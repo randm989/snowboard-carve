@@ -74,9 +74,14 @@ inline Layout gully() {
                   {785, "The frozen fall", "Drop off the ledge beside the ice, or go around on the right."}};
     // A way past the high banks, through an arch in the rock.
     l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 6}, {545, 7}, {740, 6.5}, {795, 6}}});
-    l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635)}, {Sight::Icefall, 848, floor(848) - 21 - l.line(848), 0.95, 1.1}};
+    l.mouth();
+    // And one along the left rim in the first half, for whoever would rather look down on the creek than cross it. It drops back in where the ravine opens.
+    l.ways.push_back({"rim", "The Rim", "Stay up on the left and look down on the creek. No bridges, but it drops back in fast.", 74, 392, {{74, floor(74) - 3}, {118, floor(118) - 25}, {175, floor(175) - 32}, {280, floor(280) - 32}, {335, floor(335) - 25}, {392, floor(392)}}, {{74, 6}, {130, 6.5}, {340, 6.5}, {392, 6}}});
+    l.mouth();
+    l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635), std::atan((l.ways[0].line(637) - l.ways[0].line(633)) / 4), 1.4}, {Sight::Icefall, 848, floor(848) - 21 - l.line(848), 0.95, 1.1}};
     l.sights.insert(l.sights.end(), ice.begin(), ice.end());
     l.arch(Sight::Bent, 52, 0, 1.4);
+    l.sights.push_back({Sight::Bent, 226, l.ways[1].line(226) - l.line(226), 0, 1.75});
     for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
     l.breakUp(378, 500, 34, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
     return l;
