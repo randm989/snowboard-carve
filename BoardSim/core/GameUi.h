@@ -7,6 +7,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Courses.h"
+#include "Credits.h"
 #include "Duet.h"
 #include "Helper.h"
 #include "Lessons.h"
@@ -1244,6 +1245,7 @@ private:
         else if (!(in.held & Cross) && !in.jumping) jump_ = false;
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");
+        if (m && m->passed && m->mission->flows && alone() && onto() >= 0 && ended_ > 0.1 && !due_) { rideMission(onto(), out); return; }
         if (over && ended_ > 0.4 && onward && !due_) {
             if (m && m->passed && alone() && onto() >= 0) { rideMission(onto(), out); return; }
             if (!l && !m && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
@@ -1450,12 +1452,20 @@ private:
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
         if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
         const bool slides = m && !m->failed && m->deadly > 0.3 && m->ends > 0 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
-        const bool hurry = m && down && m->mission->avalanche.head > 0 && !m->warning.empty();  // the warning says to get up, and with which key
-        const bool carded = !(m && (m->gone || m->failed)) && !slides && !hurry && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
+        const bool chased = m && down && m->mission->avalanche.head > 0 && !m->warning.empty();  // the warning says to get up, and with which key
+        const bool carded = !(m && (m->gone || m->failed)) && !slides && !chased && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
         if (learning && !carried && !night_ && !opening()) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m, down);
+        if (m && m->mission->credits && ride.course && ended_ <= 0 && !spoken_) {
+            const auto now = board::Credits::at(ride.state->pos.x, ride.course->length);
+            if (now.clear > 0) {
+                const board::Credit& one = board::Credits::all()[size_t(now.card)];
+                if (*one.what) c_.text(Body, one.what, w / 2, 168, 24, fade(ink, 0.8 * now.clear), Align::Centre);
+                c_.text(ui::Title, one.who, w / 2, *one.what ? 226 : 210, *one.what ? 54 : 74, fade(ink, now.clear), Align::Centre);
+            }
+        }
         if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
@@ -1497,7 +1507,7 @@ private:
         else if (m && m->gone) {}  // the ink has it, see drawBlack
         else if (m && ended_ > 0 && m->passed) drawMissionEnd(*m);
         else if (!l && !m && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
-        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && (m->gone || m->failed)) && !slides && !hurry) drawFall(ride);
+        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && (m->gone || m->failed)) && !slides && !chased) drawFall(ride);
 
         duet.mine.foot = 700 / 4;
         if (!radio_.saying()) return;

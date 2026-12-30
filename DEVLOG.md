@@ -413,6 +413,8 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **Too true to life.** The designer liked the new arms and chest but missed the old legs. The better a rider is, the straighter they stand, and in a game that looks like nothing is happening. So the legs now go only half way to the real ones: the knees bend about 12 degrees more in fast turns, and the rest of the body is as it was filmed.
 
+**Everything at once.** A later film showed a big carve in slow motion, and there it was plain that a body doesn't turn all at once. The chest goes in, the legs follow, and the arms come last and are still up when the turn is over. Our rider moved every part in step with the lean, which is part of what makes a figure look like a machine. Now the chest is a little early and the arms a little late, and the back hand swings up on a big toe turn.
+
 No motion from the films is in the game, only what they taught us.
 
 ## 32. People who talk
@@ -945,6 +947,14 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - The first version of the hole looked like a dent. It was 18 m deep, but pale snow lit from above has no depth. Black walls with a small island of snow at the bottom fixed it.
 - Falling off land that hangs upside down should drop you into the sky, and there was no sky: the folded valley filled the view. So clouds close in. The first ones looked like boulders. Flat washes of paper with an ink outline look like clouds.
 - The ink worked so well that it now stands for every way to fail. It creeps in as the avalanche gains on you, as the clock runs out, as you lose sight of whoever you follow. The failure cards are gone.
+
+## Structure before looks
+
+- The hardest run of the campaign was built once as one line to follow, with everything on it, and it was dull: the player had nothing to decide. The second time only the plain shape came first. A track glows in the snow, and four times it splits: round a stand of trees, along the short side of a gap beside the drop or straight over its wide part, up a wall or low under a falling tree.
+- Gaps had been the same width from side to side. Making them shorter at one side (`Notch::less`) turned each one into a question.
+- Scripted riders ride any of the ways on request, so each is measured by itself. Crossing from one side to the other between two gaps looked easy on paper. At 80 km/h nobody made it until the ways moved closer to the middle.
+- Pieces of land that hang in the air were first 13 m up, and nobody could see it: the hill falls away, so they were still below the eye. At 56 m they tower. Two heaves that cancel each other, one of them long done, let land sink into place and leave the hill exactly as it was.
+- They must be the same curve upside down, key by key. Sampling one of them every metre left a hidden step of a metre, and every rider fell on it.
 
 ## Being worked on
 

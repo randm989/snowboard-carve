@@ -331,7 +331,7 @@ inline Mission goodRiddance() {
     m.ones = 1;
     m.story = true;
     m.acts = {"hold", "throw", "break", "run", "found", "dig", "bare", "pull", "free", "glow", "take", "show", "moved"};
-    m.top = "clearing";
+    m.top = "put-it-back";
     m.cues = {"landed", "loose", "in", "lit", "out"};
     m.avalanche.head = 46; m.avalanche.pace = 10.2; m.avalanche.middling = 0.97; m.avalanche.soft = 0.77;
     m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
@@ -344,11 +344,66 @@ inline Mission goodRiddance() {
     return m;
 }
 
+// The same night. One track glows, and they follow it back to where all of it began, down everything the mountain has.
+inline Mission putItBack() {
+    Mission m;
+    m.feel = Mission::Feel::Calm;
+    m.key = "put-it-back"; m.title = "Put It Back"; m.kind = "Follow the track"; m.rating = Rating::DoubleBlack;
+    m.who = "Bram, at the edge of the trees";
+    m.before = "We put it back.";
+    m.goal = "Follow the glowing track. Don't lose it, and don't stop.";
+    m.after = "There.";
+    m.lost = "Once more, from the top.";
+    m.course = CourseId::NightTrail;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = m.deadly = m.finds = m.returns = m.flows = true;
+    m.ones = 1;
+    m.omens.glows = true;
+    m.omens.marks = {120, 880, 1130, 1385, 1640, 1836, 2165};
+    m.odd = {"light", "track", "folds", "over", "again", "steep", "closing", "clear", "strayed", "strayed-again", "back"};
+    m.follow.wide = 4.2; m.follow.calls = 1.4; m.follow.loses = 5;
+    m.acts = {"in", "put", "right", "leave"};  // AtCabin.h
+    m.cues = {"lit"};
+    m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, -15},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.98, 17, 0.5, 5, true, Manner::Keen, 1, -8},
+              {"Isa", Cast::Joins, {14.5, -4.4}, 0.99, 17, 0.5, 3, false, Manner::Showy, 1, -36},
+              {"Bram", Cast::Joins, {10.5, 5.6}, 0.98, 17, 0, 4, false, Manner::Worrier, 0, -22},
+              {"Joey", Cast::Joins, {13.6, -6.0}, 0.98, 17, 0, 6, false, Manner::Learner, 1, -29}};
+    return m;
+}
+
+// And then a morning like any other. Everybody is as they were on the first day, and it goes all the way to the bottom.
+inline Mission theWayDown() {
+    Mission m;
+    m.feel = Mission::Feel::Calm;
+    m.key = "the-way-down"; m.title = "The Way Down"; m.kind = "Ride with the group"; m.rating = Rating::Green;
+    m.who = "Isa, at the top";
+    m.before = "Joey, do you want to go first?";
+    m.goal = "Ride down with the group.";
+    m.after = "Can we go again?";
+    m.lost = "No rush. We'll go again.";
+    m.course = CourseId::HomeRun;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = m.credits = true;
+    m.ones = 2;
+    m.omens.glows = true;  // nothing here does. It only has them end up standing together
+    m.cues = {"in"};
+    m.cast = {{"Joey", Cast::Joins, {15, -1.6}, 0.95, 15, 2, 6, false, Manner::Learner, 1, 27},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.95, 15, 1.5, 5, true, Manner::Keen, 1},
+              {"Isa", Cast::Joins, {12.6, -5.0}, 0.97, 15, 3, 3, false, Manner::Showy, 1, 14},
+              {"Bram", Cast::Joins, {10.5, 5.6}, 0.95, 15, 3, 4, false, Manner::Worrier, 0, 18},
+              {"Rook", Cast::Joins, {13.5, 3.4}, 0.97, 15, 4, 1, false, Manner::Keen, 0, 22},
+              {"Walt", Cast::Meets, {0, 0}, 0.99, 15, 0, 3, false, Manner::Mellow}};
+    return m;
+}
+
 }  // namespace missions_
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), oneMore(), offTheMountain(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), oneMore(), offTheMountain(), goodRiddance(), putItBack(), theWayDown()};
     return all;
 }
 
