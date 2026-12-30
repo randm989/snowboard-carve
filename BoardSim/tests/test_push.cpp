@@ -197,6 +197,8 @@ int main(int argc, char**) {
         for (double x = 20; x < c.length - 30; x += 5)
             for (double aside : {0.0, 0.6, -0.6, 1.3, -1.3}) {
                 const double y = c.trackCentre(x) + aside * c.trackHalf(x);
+                // Right at the lip of a gap the way on is into it, and then they start again above it.
+                if (std::any_of(c.notches().begin(), c.notches().end(), [&](const Notch& n) { return x > n.x - 1.5 && x < n.x + 0.5; })) continue;
                 BoardSim sim;
                 const Ground at = c.sample(x, y);
                 const Vec3 pull = onPlane(at.down, at.normal);
