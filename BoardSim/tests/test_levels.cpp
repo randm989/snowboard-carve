@@ -235,6 +235,7 @@ static int ways(const char* only) {
     int bad = 0;
     for (const Level& level : levels) {
         if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
+        if (level.id == CourseId::Impossible) continue;  // these riders only know the hill; see test_impossible_ways.cpp
         const Course c(level.id);
         for (size_t i = 0; i < c.ways().size(); ++i) {
             const Way& w = c.ways()[i];

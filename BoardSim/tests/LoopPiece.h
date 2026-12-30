@@ -26,7 +26,7 @@ inline const char* const level = R"({
 )";
 
 inline Path path() {
-    Path p = levels_::impossible().paths[2];  // its plunge and its loop
+    Path p = levels_::impossible().paths[3];  // its plunge and its loop
     p.from = {0, 0, -0.05};
     p.length = 276;
     p.loopFrom = p.loopTo = p.gateIn = p.gateOut = 0;

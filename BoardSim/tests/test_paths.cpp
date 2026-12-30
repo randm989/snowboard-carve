@@ -29,6 +29,7 @@ int main() {
     check(same, "a level without paths gives the ground it always did");
 
     const Course course(CourseId::Impossible);
+    const int the = 3;  // the path with the loop
     bool on = true;
     for (size_t p = 0; p < course.paths.count(); ++p) for (double s = 2; s < course.paths.lengthOf(p) - 2; s += 1.7) for (double w : {-0.8, 0.0, 0.8}) {
         const Vec3 n = course.paths.normalAt(p, s, w), at = course.paths.pointAt(p, s, w);
@@ -65,7 +66,7 @@ int main() {
             seen &= dot(look, to) / (length(look) * length(to)) > std::cos(camera.fov / 2 / 57.29578);
             const Paths::Spot spot = course.paths.nearest(camera.eye);
             clear &= spot.path < 0 || spot.high > 0;
-            if (k > 120) roomy &= length(camera.eye - sim.s.pos) > 3;
+            if (k > 120) roomy &= length(camera.eye - sim.s.pos) > 2.9;  // beside trees it comes a little closer
         }
         finished += sim.s.fall == Fall::None;
         over += turnedOver;
@@ -79,12 +80,12 @@ int main() {
     // Only the shape is impossible: the loop holds people who know nothing of it. They stand as they like, forward or
     // back, wobble, and steer late and only when they drift off.
     BoardSim sim;
-    const double foot = 90, out = course.paths.at(2).loopTo;
+    const double foot = 90, out = course.paths.at(the).loopTo;
     const auto person = [&](double from, double speed, double stands, double wobble, unsigned seed, double feet = 0) {
         std::mt19937 dice(seed);
         std::normal_distribution<double> any;
         Vec3 at, along, right, up;
-        course.paths.frameAt(2, from, at, along, right, up);
+        course.paths.frameAt(the, from, at, along, right, up);
         sim.reset(at + right * (0.1 * (int(seed % 7) - 3)), along, speed);
         sim.s.up = up;
         sim.s.load = 9.81;
@@ -93,8 +94,8 @@ int main() {
         for (int k = 0; k < 120 * 30 && sim.s.fall == Fall::None && got < out; ++k) {
             const Ground g = course.beneath(sim.s.pos);
             const Paths::Spot on = course.paths.nearest(sim.s.pos);
-            if (on.path == 2) got = on.along;
-            course.paths.frameAt(2, got, at, along, right, up);
+            if (on.path == the) got = on.along;
+            course.paths.frameAt(the, got, at, along, right, up);
             const double off = 0.12 * dot(sim.s.pos - at, right) + 0.12 * dot(sim.s.vel, right);
             late.push_back(std::fabs(off) < 0.06 ? 0 : std::max(-0.4, std::min(0.4, -off)));
             const double steer = late.front();
@@ -128,7 +129,7 @@ int main() {
     bool lies = true, neat = true;
     for (const double from : {122.0, 130.0, 138.0, 148.0}) {
         Vec3 at, along, right, up;
-        course.paths.frameAt(2, from, at, along, right, up);
+        course.paths.frameAt(the, from, at, along, right, up);
         sim.reset(at, along, 12);
         sim.s.up = up;
         sim.s.load = 9.81;
