@@ -1343,6 +1343,7 @@ private:
                 features.push_back({Feature::Boulder, x - s.scale * r, x + s.scale * r, w - s.scale * r, w + s.scale * r, high, surfaces::rock}); features.back().drawn = false;
             };
             if (s.room() > 0) clear(s.x, y, s.room());
+            if (s.up > 3) continue;  // it hangs in the air, so there is room to ride under it
             switch (s.kind) {
             case Sight::Icefall: for (double a : {-5.0, -2.5, 0.0, 2.5, 5.0}) solid(a, 0, 1.9, 6); break;
             case Sight::Gondola: solid(0, 0, 1.3, 1.6); break;
