@@ -1,4 +1,4 @@
-// The long way off the mountain, steeper than anything before it: down through leaning ground and trees that fold in from the sides,
+// The long way off the mountain, steeper than anything before it: down past walls that rear up beside it and trees that fold in from the sides,
 // over holes that burst open right across the way and have to be flown, and out to where the road begins. There the valley stands
 // up with everything in it, and comes over the top until the way down is its ceiling. Only ridden in the campaign.
 #pragma once
@@ -43,10 +43,10 @@ inline Layout valleyRoad() {
     l.snow = mix(surfaces::groomed, surfaces::medium, 0.3);
     l.besides = 1;
     l.beside = surfaces::medium;
-    l.heaveHalf = 9;
-    l.leans(x(196), x(290), 8, 110, 26);
-    l.leans(x(340), x(436), -11, 45, 22);
-    l.leans(x(480), x(576), 11, 42, 22);
+    l.heaveHalf = 10;
+    l.walls(x(196), x(290), -1, 110, 26);
+    l.walls(x(340), x(436), 1, 45, 22);
+    l.walls(x(480), x(576), -1, 42, 22);
     // Trees at the edge of the woods fold in and leave a little more than half of the run.
     const auto tree = [&](double s, double hand, double shake, double folds) { l.snaps.push_back({x(s), hand * (wide(x(s)) + 6.5), -hand, shake, folds}); };
     tree(318, 1, 0.9, 0.3);
@@ -76,7 +76,7 @@ inline Layout valleyRoad() {
     l.folds = {wall, ceiling};
     l.sights = {{Sight::Lot, a + 118, 38, 0, 1, 0, -0.40}, {Sight::Lot, b + 215, -38, 3.14159265358979, 1, 0, 0.24}};
     l.sections = {{0, "The Valley Road", "The long way off the mountain. It gets steep in a hurry."},
-                  {x(180), "Leaning", "Take the side that comes up and ride across it."},
+                  {x(180), "Walls", "One side is coming up. Ride the floor, or carve up the wall and back."},
                   {x(660), "Holes", "Straight at the wave, and off the top of it. There's no way around."},
                   {x(900), "Steeper", "Set your edge early and look for the open side."},
                   {a - 320, "The road", "Almost there."},
