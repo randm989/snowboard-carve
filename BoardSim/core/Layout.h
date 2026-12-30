@@ -805,8 +805,8 @@ struct Layout {
     }
 
     // Makes the last way show from up the run: poles on both sides of its mouth, and tall old firs that split it from the run and stand across from there.
-    void mouth() {
-        const Way& w = ways.back();
+    void mouth() { mouth(ways.back()); }
+    void mouth(const Way& w) {
         for (double x = w.x0; x < w.x1; x += 1) {
             const double apart = w.line(x) - line(x), hand = apart > 0 ? 1 : -1, wide = w.half(x);
             if (std::fabs(apart) < half(x) + wide + 2.4) continue;
