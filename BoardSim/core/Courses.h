@@ -1109,9 +1109,9 @@ private:
         const double a = r.line(x - e), c = r.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
         const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = r.kicker > 0 ? (r.kicker - x) / flat : 1e4;  // sharp is positive for a bend to the right
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
-        double floor = dig_.floorAt(left);
+        double floor = dig_.floorAt(left, r.kicker > 0 ? fallAt(r.kicker) : 0);
         double wide = dig_.widens(left);
-        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 19) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
+        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 25) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
         d.height = dig_.across(out, slope, floor, wide);
         d.hold = share * dig_.hold(out);
         d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);

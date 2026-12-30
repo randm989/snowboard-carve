@@ -1,5 +1,5 @@
-// Small jumps on every run are worth taking: 0.5 to 1.5 s in the air, and no harder a landing than legs take with ease. They need no landing
-// of their own; the medium and big ones, which do, are in the parks (tests/test_board.cpp). Josh, 2026-12-27.
+// Small jumps on every run are worth taking: 0.5 to 1.5 s in the air, and no harder a landing than legs take with ease. The medium and big
+// ones are in the parks (tests/test_board.cpp). Josh, 2026-12-27. Between trees every landing is higher and longer than its kicker (Josh, 2026-12-30).
 // Deep snow and tree runs are ridden slowly, so jumps there give a little less to whoever only rolls over them.
 // To see how every jump lands when it is ridden as part of its run, use playtest/landings.cpp.
 #include "../core/Courses.h"
@@ -62,6 +62,17 @@ int main() {
         for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, std::tan(j.yaw), c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5, {11.0, 12.5, 14.0});
         const auto carved = [&](const Curve& line, const std::vector<Piece>& pieces, double kicker) {
             const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
+            // How high the way up is and how high the way down, against the slope around it, and how long.
+            const auto big = [&](const char* kind, double lip) {
+                const auto z = [&](double x) { return c.hill(x, line(x)); };
+                const double fall = (z(lip - 24) - z(lip + 24)) / 48;
+                double foot = 1e9, top = -1e9, low = 1e9, from = 0, to = 0, crest = 0;
+                for (double u = -7; u <= 4; u += 0.1) { const double h = z(lip + u) + fall * u; if (u <= 0 && h < foot) { foot = h; from = u; } if (u >= -1 && h > top) { top = h; crest = u; } }
+                for (double u = crest; u < 15; u += 0.1) if (const double h = z(lip + u) + fall * u; h < low) { low = h; to = u; }
+                CHECK(top - low >= top - foot && to - crest >= 0.95 * (crest - from), "%s, the %s at %.0f m: %.1f m up over %.1f m, %.1f m down over %.1f m", level.name, kind, lip, top - foot, crest - from, top - low, to - crest);
+            };
+            for (const Piece& p : pieces) if (p.jump()) big("small jump", p.at);
+            if (kicker > 0) big("kicker", kicker);
             for (const Piece& p : pieces) if (p.jump()) look("small jump", 6, p.at, line(p.at), along(p.at), 0.33, {7.5, 8.5, 9.5});
             if (kicker > 0) look("kicker", 8, kicker, line(kicker), along(kicker), 0.4, {9.0, 10.5, 12.0});
         };
