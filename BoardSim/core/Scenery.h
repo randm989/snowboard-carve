@@ -1237,6 +1237,50 @@ public:
         bar(snowy, {0, -0.36, 2.38}, {0, -0.72, 2.34}, 0.06, 0.01, 0.30, 4);
         for (double z : {1.4, 1.65, 1.9}) ball(snowy, {0, -0.55, z}, 0.06, 0.06, 0.04, 5);
 
+        // For a day with a contest. A feather flag: a pole that bends over at the top, and dark cloth with a pale bar on it.
+        Shape& feather = of(Sight::Feather);
+        {
+            const auto pole = [](double t) { return Vec3{0.9 * t * t * t, 0, 4.6 * t - 0.35 * t * t * t}; };
+            for (int k = 0; k < 6; ++k) {
+                const double t = k / 6.0, u = (k + 1) / 6.0;
+                bar(feather, pole(t) - Vec3{0, 0, k ? 0 : 0.5}, pole(u), 0.05, 0.04, 0.10, 4);
+                if (k < 1) continue;
+                const double w0 = 0.35 + 0.65 * std::sin(pi * (0.15 + 0.7 * t)), w1 = 0.35 + 0.65 * std::sin(pi * (0.15 + 0.7 * u));
+                const Vec3 a = pole(t), b = pole(u), c = b + Vec3{w1, 0.05, -0.1}, d = a + Vec3{w0, 0.05, -0.1};
+                for (double side : {-1.0, 1.0}) quad(feather, a, b, c, d, {0, side, 0}, k == 3 ? 0.90 : 0.13);
+            }
+        }
+        // The judges' tower: scaffold, a deck with a rail, three heads behind it, and a roof with snow on it. It looks along -y.
+        Shape& judges = of(Sight::Judges);
+        for (double x : {-2.0, 2.0}) for (double y : {0.0, 2.4}) bar(judges, {x, y, -1.5}, {x, y, 6.2}, 0.07, 0.07, 0.10, 4);
+        for (double y : {0.0, 2.4}) { bar(judges, {-2, y, -0.2}, {2, y, 3.3}, 0.04, 0.04, 0.14, 3); bar(judges, {2, y, -0.2}, {-2, y, 3.3}, 0.04, 0.04, 0.14, 3); }
+        for (double x : {-2.0, 2.0}) bar(judges, {x, 0, -0.2}, {x, 2.4, 3.3}, 0.04, 0.04, 0.14, 3);
+        box(judges, {-2.3, -0.3, 3.4}, {2.3, 2.7, 3.6}, 0.30, 0.90);
+        box(judges, {-2.3, -0.32, 3.6}, {2.3, -0.24, 4.5}, 0.16, 0.92);  // a banner along its front, with a pale stripe
+        box(judges, {-1.9, -0.36, 3.95}, {1.9, -0.30, 4.2}, 0.90, 0.90);
+        box(judges, {-2.6, -0.6, 6.2}, {2.6, 3.0, 6.45}, 0.18, 0.97);
+        for (double x : {-1.2, 0.1, 1.25}) { ball(judges, {x, 0.7, 4.55}, 0.32, 0.45, 0.20 + 0.1 * std::fabs(x), 6); ball(judges, {x, 0.68, 5.2}, 0.17, 0.2, 0.45, 6); }
+
+        // People behind a low fence with cloth on it, 8 m of them, looking along -y. No two stand or are dressed alike, and some have their arms up.
+        Shape& crowd = of(Sight::Crowd);
+        box(crowd, {-4.0, -0.45, -0.5}, {4.0, -0.39, 0.95}, 0.20, 0.88);
+        for (int k = 0; k < 4; ++k) box(crowd, {-3.7 + 2.0 * k, -0.48, 0.25}, {-2.3 + 2.0 * k, -0.44, 0.65}, 0.88, 0.88);
+        for (int k = 0; k < 11; ++k) {
+            const double x = -3.8 + 0.76 * k + 0.3 * (chance(k, 2700) - 0.5), y = 0.1 + 1.5 * chance(k, 2701) * (k % 2), tall = 1.62 + 0.25 * chance(k, 2702), tone = 0.08 + 0.38 * chance(k, 2703);
+            bar(crowd, {x, y, -0.4}, {x, y, 0.85}, 0.17, 0.19, 0.10, 5);
+            bar(crowd, {x, y, 0.8}, {x, y, tall - 0.28}, 0.26, 0.21, tone, 6);
+            ball(crowd, {x, y, tall - 0.08}, 0.14, 0.17, 0.72, 6);
+            bar(crowd, {x, y, tall - 0.04}, {x, y, tall + 0.16}, 0.16, 0.10, 0.08 + 0.5 * chance(k, 2704), 6);
+            const bool up = k % 3 == 1;
+            for (double hand : {-1.0, 1.0}) bar(crowd, {x + 0.22 * hand, y, tall - 0.36}, up ? Vec3{x + 0.42 * hand, y - 0.05, tall + 0.35} : Vec3{x + 0.30 * hand, y - 0.12, 0.85}, 0.07, 0.05, tone, 4);
+        }
+        // An arch full of air to start under, dark with pale bands. 15 m from foot to foot.
+        Shape& gate = of(Sight::StartArch);
+        for (int k = 0; k < 14; ++k) {
+            const auto at = [](int i) { const double t = pi * i / 14; return Vec3{0, -7.5 * std::cos(t) * (1 + 0.10 * std::sin(t)), 5.6 * std::pow(std::sin(t), 0.6)}; };
+            bar(gate, at(k) - Vec3{0, 0, k == 0 ? 0.6 : 0}, at(k + 1) - Vec3{0, 0, k == 13 ? 0.6 : 0}, 0.62, 0.62, k % 4 == 1 || k % 4 == 2 ? 0.88 : 0.13, 8);
+        }
+
         // Where the wind has swept a creek: clear ice, black from the water under it, with white cracks. It lies on the ice and `tilt` takes it down with the hill.
         Shape& clear = of(Sight::BlackIce);
         const auto shore = [](int i, double k) { const double t = i * 2 * pi / 12, r = k * (1 + 0.16 * std::sin(3 * t + 1) + 0.09 * std::sin(5 * t)); return Vec3{1.75 * r * std::cos(t), 1.0 * r * std::sin(t), 0.02}; };

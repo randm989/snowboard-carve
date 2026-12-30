@@ -473,13 +473,13 @@ struct Trace {
 
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
 struct Sight {
-    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, OldTree, Lot, Gun, Buoy, Lighthouse, Boards, Sled, Lamp, Signal, Cab, House, Goat, BlackIce, Cottage, Snowman, KindCount } kind;  // Bent is two birches bowed over the way by snow, OldTree one that people have hung things on, Lot a plowed lot full of cars beside the road
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, OldTree, Lot, Gun, Buoy, Lighthouse, Boards, Sled, Lamp, Signal, Cab, House, Goat, BlackIce, Cottage, Snowman, Feather, Judges, Crowd, StartArch, KindCount } kind;  // Bent is two birches bowed over the way by snow, OldTree one that people have hung things on, Lot a plowed lot full of cars beside the road
     double x, off;                    // where it stands, and how far to the right of the line, m
     double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
     double up = 0;                    // over the snow, for what flies
     double tilt = 0;
     double room() const {             // kept free of trees around it, m
-        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5, 6, 25, 3, 1.5, 7, 3, 3, 1.5, 2, 3, 7, 0, 0, 7, 1.5};
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5, 6, 25, 3, 1.5, 7, 3, 3, 1.5, 2, 3, 7, 0, 0, 7, 1.5, 0.8, 4, 3.5, 0};
         return all[kind] * scale;
     }
 };
