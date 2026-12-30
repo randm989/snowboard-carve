@@ -203,6 +203,7 @@ inline TrunkLook lookOfTrunk(int i) {
 // One that folds is always a full-grown fir.
 inline TrunkLook lookOfTrunk(int i, const Feature& f) {
     if (f.young) return {0.55 + 0.5 * sameChance(i, 954), 3};
+    if (f.grown) return {1.5 + 0.35 * sameChance(i, 954), 1};
     return f.snap < 0 ? lookOfTrunk(i) : TrunkLook{1.0, f.snap % 3};
 }
 // What lies across the way of it: how long, and how wide at the thick end, m.
