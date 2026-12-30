@@ -857,6 +857,7 @@ A new run starts as a quiet blue through the woods. Below the trees the snow sta
 - The leans were climbs at first. One side of the run rose, the middle came up with it, and whoever was slow stopped there. Now the run tips about its middle, one side down as far as the other goes up.
 - The steeper leans come where the run bends, so the high side is a bank to turn on.
 - With all of that fixed, every scripted rider who used their edges got down, beginners too. So the second half got steeper and leans more.
+- Then the designer said about other runs that ground rising on one side barely shows, and the pictures agreed: from the board, the first leans looked like any other slope. Leaning harder wasn't the way out. At 13 degrees nearly everybody got down, at 18 only one good rider in four. So each side now curls up into a wall like a quarter pipe, lower at first, with a floor that stays flat. It's far easier to see, and no harder to ride.
 
 ## Moguls under the chairlift (29 December)
 
