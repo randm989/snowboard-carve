@@ -13,9 +13,9 @@ inline Layout blasting() {
     l.side = 72;
     l.seed = 14;  // puts no tree where people go around a crater
     // Steeper above each split than at it, so that all the ways are seen from there.
-    l.pitch = {{0, 23}, {30, 24}, {58, 12}, {80, 11}, {170, 11}, {230, 9}, {280, 11}, {320, 15}, {365, 14}, {410, 10.5}, {600, 10.5}, {635, 15}, {670, 14}, {704, 11}, {715, 12}, {727, 17}, {742, 15}, {762, 12}, {790, 11}, {805, 12}, {817, 17}, {830, 15}, {848, 9},
+    l.pitch = {{0, 23}, {30, 24}, {58, 12}, {80, 11}, {170, 11}, {230, 9}, {280, 11}, {320, 15}, {365, 14}, {410, 10.5}, {600, 10.5}, {635, 15}, {670, 14}, {704, 11}, {715, 12}, {726, 20}, {743, 19}, {762, 11}, {790, 11}, {805, 12}, {816, 20}, {833, 18}, {849, 8},
                {860, 7}, {cliff - 6.5, 8}, {cliff + 7.5, 21}, {cliff + 28.5, 23}, {cliff + 73.5, 23}, {cliff + 113.5, 9}, {l.length, 8}};
-    l.half = {{0, 16}, {90, 14}, {130, 12}, {300, 12}, {350, 14}, {385, 7}, {560, 7}, {610, 14}, {650, 13}, {672, 11.5}, {684, 7}, {824, 7}, {856, 15}, {wall - 12, 19}};
+    l.half = {{0, 16}, {90, 15}, {140, 13}, {300, 12}, {350, 14}, {385, 7}, {560, 7}, {610, 14}, {650, 13}, {672, 11.5}, {684, 7}, {824, 7}, {856, 15}, {wall - 12, 19}};
     l.line = {{0, 0}, {345, 0}, {420, 7}, {482, 0}, {546, -7}, {610, 0}, {l.length, 0}};  // it swings with the ways that wind around it
     l.bankLeft = l.bankRight = {{0, 0.05}, {60, 0.16}, {290, 0.16}, {340, 0.05}, {390, 0.2}, {560, 0.2}, {610, 0.08}, {690, 0.2}, {815, 0.2}, {845, 0}};
     l.flat = {{0, 6}, {350, 7}, {385, 5}, {560, 5}, {610, 7}, {690, 5}, {815, 5}, {850, 6}};
@@ -47,10 +47,10 @@ inline Layout blasting() {
     on(l.ways[2], Bit::Lip, 680, 2, 0.6, 2.2);
 
     // It's patrol's road: their hut and sleds at the top, lights over the road where it is about to go, and boards wherever it is closed.
-    l.sights.push_back({Sight::Cottage, 50, 20, 1.1, 1, 1.8});
-    for (auto [x, off, yaw] : {std::array{44.0, 16.5, 0.5}, {48.0, 18.5, 0.2}, {318.0, 17.5, 1.3}, {612.0, -20.5, -1.1}, {858.0, 22.0, 0.8}}) l.sights.push_back({Sight::Sled, x, off, yaw, 1.7, 0.2});
+    l.sights.push_back({Sight::Cottage, 50, 24, 1.1, 1, 1.8});
+    for (auto [x, off, yaw] : {std::array{44.0, 20.2, 0.5}, {48.0, 22.0, 0.2}, {318.0, 17.5, 1.3}, {612.0, -20.5, -1.1}, {858.0, 22.0, 0.8}}) l.sights.push_back({Sight::Sled, x, off, yaw, 1.7, 0.2});
     for (double x : {702.0, 792.0}) l.sights.push_back({Sight::Signal, x, 0});
-    for (double off : {10.5, 12.5}) l.sights.push_back({Sight::Boards, 690 + 5 * (off - 10.5), off, 1.45});
+    for (double off : {11.0, 13.0}) l.sights.push_back({Sight::Boards, 697 + 5 * (off - 11), off, 1.45});
     for (int side : {-1, 1}) for (double x : {873.0, 879.0}) l.sights.push_back({Sight::Boards, x, side * (l.half(x) + 2.5), side * 0.5 + (side < 0 ? 3.14159265358979 : 0), 1.1});
 
     Path tunnel;
