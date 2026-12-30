@@ -722,11 +722,16 @@ struct Layout {
                 const auto heads = [&](double at) { return std::atan((mid(at + 2) - mid(at - 2)) / 4); };
                 if ((b.kind == Bit::Lip || b.kind == Bit::Ledge || b.kind == Bit::Hip || b.kind == Bit::Rock) && std::fabs(heads(b.x + b.after() + 12) - heads(b.x - 6)) > 0.3) return false;
                 if (own ? !fitsOn(b, mid, own) : !fits(b, built)) return false;
+                // Never two of a kind one after the other.
+                const Bit *above = nullptr, *below = nullptr;
+                for (const Bit& o : all) if (o.x <= b.x) { if (!above || o.x > above->x) above = &o; } else if (!below || o.x < below->x) below = &o;
+                if ((above && above->kind == b.kind) || (below && below->kind == b.kind)) return false;
                 for (const Bit& o : all) {
                     double a, c;
                     o.place(b.x, b.y, a, c);
                     const double apart = std::fabs(c) - b.side() - o.side();
                     if (a - b.before() - 3 < o.after() && a + b.after() + 3 > -o.before() && apart < lane) return false;          // side by side
+                    if ((b.kind == Bit::Beam || o.kind == Bit::Beam) && a - b.before() - 14 < o.after() && a + b.after() + 14 > -o.before() && apart < 5) return false;  // whoever rides one needs to look at nothing else
                     if (a - b.before() - 11 < o.after() && a + b.after() + 11 > -o.before() && apart < 0) return false;               // one behind the other
                 }
                 return true;

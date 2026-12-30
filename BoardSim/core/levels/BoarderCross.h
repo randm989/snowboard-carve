@@ -52,7 +52,7 @@ inline Layout boarderCross() {
     // Heights and spacings vary, as on real courses, so there is no one rhythm to settle into.
     // Each jump is a long run up and a landing at one slope, steeper than the run and longer than anybody flies. Test riders come to them
     // at 45 to 63 km/h and land as from 0.3 to 0.9 m onto level snow. The jumps before these gave them 1 to 1.8 m. Whoever is slow rolls over.
-    const Rise small{26, 3.8, 0.35, 0.18, 9}, big{29, 4.6, 0.35, 0.19, 11};
+    const Rise small{26, 3.8, 0.35, 0.20, 12}, big{29, 4.6, 0.35, 0.19, 11};
     rollers(44, 1, 12, 0.45); rollers(57, 2, 10, 0.4);
     jump(106, small);
     rollers(228, 1, 13, 0.55);

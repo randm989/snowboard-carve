@@ -49,12 +49,12 @@ inline Layout bigParkTwo() {
     const auto easy = [&](std::initializer_list<double> at, const Rise& shape, double side, double y = -42) { for (double x : at) { l.flowJump(x, y, 6, shape); l.jumps.back().side = side; } };
     easy({86, 298, 510, 1815, 1910}, {20, 3.6, 0.9, 0.23, 10}, 10);
     easy({235, 447}, {16, 2.6, 0.8, 0.22, 9}, 10);
-    easy({624}, {16, 2.1, 0.8, 0.17, 9}, 8);
+    easy({624}, {16, 2.1, 0.8, 0.20, 10.5}, 8);
     easy({1450, 1530}, {18, 2.9, 0.8, 0.22, 11}, 10, 42);
     easy({2066}, {26, 3.7, 0.8, 0.18, 12}, 10);
     easy({2680}, {26, 3.7, 0.8, 0.18, 12}, 10, 42);
     easy({2742}, {22, 3.0, 0.8, 0.18, 12}, 10, 42);
-    for (auto [x, y] : {std::pair{1456.0, 10.0}, {1574.0, 0.0}}) l.flowJump(x, y, 7, {17, 2.6, 0.8, 0.20, 9});
+    for (auto [x, y] : {std::pair{1456.0, 10.0}, {1574.0, 0.0}}) l.flowJump(x, y, 7, {17, 2.6, 0.8, 0.24, 11.5});
     l.rail(308, 20, 12, 0.4, 0.6);
     l.rail(1450, -10, 14, 0.4, 0.6, 1.5);
     l.rail(1570, 10, 18, 0.4, 0.6, 1.5);
@@ -97,7 +97,7 @@ inline Layout bigParkTwo() {
     // A jump on the easy lane beside every bend, turned the way the lane goes, with a landing.
     for (double x : {750.0, 884.0, 1008.0, 1163.0, 1255.0, 1347.0, 2290.0, 2415.0, 2544.0}) {
         const Curve& lane = l.ways[0].line;
-        l.jumps.push_back({x, lane(x), 2.5, {18, 3.2, 0.8, 0.22, 9}, 10, std::atan((lane(x + 2) - lane(x - 2)) / 4)});
+        l.jumps.push_back({x, lane(x), 2.5, {18, 3.2, 0.8, 0.24, 8.6}, 10, std::atan((lane(x + 2) - lane(x - 2)) / 4)});
     }
     // Contest day. Everything stands outside the run and the lane, the crowd beside what there is to see.
     constexpr double pi = 3.14159265358979;
