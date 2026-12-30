@@ -667,8 +667,11 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 | `swell(x0, count, long, high, tip)` | The same with sharper crests, and they come rolling up the hill from further down. Each leans `tip` degrees to one side and the next to the other. A crest of 2.4 m every 38 m still throws a fast rider |
 | `swells(x0, up, lean)` | One sea given by its height and its lean, for crests that stand on the left and the right in turn. "Groundswell" has both kinds |
 | `seaFrom`, `seaTo` | Between them the near side of every wave gets a brushed wash (`FoldSea` in `Look/fold.hlsl`, `Swell` in `Look/snow.hlsl`). Without it a wave straight ahead is only one thin line |
+| `seaWash` | How strong that wash is, 0 to 1 |
+| `carries(lip, high, run, gap, hole, lands, back)` | A kicker and its landing that come up in front of the rider, `wide` m to each side of the line. With `hole` there is a cut across the run between them that nobody gets round |
 | `folds`, `heaves` | What the first three are made of, for other shapes |
 
+- A heave with `sharp` set has an edge, such as a lip. While it rises it is drawn from a profile of its own with 28 points (`Folding::Strip`), for the next 16 of them, and it has its own `half` and `soft` in place of `heaveHalf`. `core/levels/OnceMore.h` is made of these and `tests/test_once_more.cpp` checks and rides it.
 - Heaves reach `heaveHalf` to each side of the line and come down to nothing over the next 14 m. Two of them may not overlap. `core/Fold.h` works both out, and `Look/fold.hlsl` draws them.
 - `core/Stillness.h` holds the places where loose snow slows to a stop. Anybody can own a list of them. A spot with `own` stops only the snow that the hill threw up, so that what boards throw doesn't fill the air and use up all the grains.
 - A tree's `shake` and `folds` say how long the warning lasts and how fast it goes. The shake looks the same in every level, so that it can be learned. It is down 1.7 s before a rider who keeps their speed gets there (`core/Snaps.h`), and only then is the crown solid. It never comes down on a rider: until they have moved away it is only a picture.
@@ -682,7 +685,9 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 
 `Layout::traces` lists tracks that were there before anybody came down today: how far each keeps to the side of the run's middle, where it comes in from the woods and ends, and whether skis or a board left it. They are real dents, laid when a mission starts, so a board feels them. "First Chair" (`core/levels/OldTracks.h`) has five.
 
-A mission with `follow.wide` above 0 asks the player to stay that close to one of them (`core/Following.h`). Away from all of them for `calls` seconds somebody says so, and after `loses` it starts again. `follow.around` names a way that is fine to take instead. The group rides behind the player there, so that the only tracks ahead are the old ones. `Gem::hum`, from 0 to 1, is how well the player follows, and the sound bed `hum` goes by it.
+`Mission::top` names another mission. When the live scene at the end says `act moved`, everybody stands at the start of that one from one frame to the next, on its hill and in its light. `topHours` sets another time of day. The hosts need nothing for it: it goes through `Missions::moves()` and `start()`. `omens.marks` says how far down each word of `odd` after the light happens.
+
+Set aside: `somebody()` in `missions/List.h` says how to bring it back, and its scene is in `data/scenes/aside`. A mission with `follow.wide` above 0 asks the player to stay that close to one of them (`core/Following.h`). Away from all of them for `calls` seconds somebody says so, and after `loses` it starts again. `follow.around` names a way that is fine to take instead. The group rides behind the player there, so that the only tracks ahead are the old ones. `Gem::hum`, from 0 to 1, is how well the player follows, and the sound bed `hum` goes by it.
 
 The first version of the run was as narrow on its steep pitches as between them, and hardly a scripted rider got down. Pitches are 20 m wide now, stay wide for 70 m after they end, and only the benches between them are tight.
 
