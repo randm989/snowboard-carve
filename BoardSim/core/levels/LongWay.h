@@ -102,7 +102,7 @@ inline Layout longWay() {
                   {1760, "Three ways down", "Trees left, creek right, or keep cruising."},
                   {2380, "Big trees", "Stay loose over the rollers. The woods on the left are open."},
                   {2890, "The step", "It drops off here. Set an edge and ride it out.", "It drops off here. Turn across it to keep your speed down."},
-                  {3130, "Through the herd", "Wide open, elk on both sides. Big, easy turns to the bottom."}};
+                  {3130, "Through the herd", "They're standing on the run. Go around or between them, big easy turns."}};
     // The land falls away to the left between the side trails, and further down a railway crosses overhead.
     l.brinks = {{1000, 1050, 1320, 1425, -1, 5, 40, 8, true}};
     l.sights = {{Sight::Glider, 1200, -66, -0.5, 1.3, 58}, {Sight::Trestle, 2358, 0, 0}};
@@ -122,7 +122,13 @@ inline Layout longWay() {
     herd(236, 236, 1, -1, 0);
     herd(1022, 1052, 3, -1, 5);
     herd(1822, 1880, 5, -1, 7);
-    herd(3150, 3270, 26, 0, 9);
+    herd(600, 660, 4, 1, 2);
+    herd(2690, 2770, 6, 1, 3);
+    herd(3150, 3270, 22, 0, 5);
+    // The rest of them stand on the run itself, in three bunches, now on one side and now on the other. Go between them, or around.
+    for (auto [at, off] : {std::pair{3178.0, -10.0}, {3226.0, 11.0}, {3274.0, -10.0}}) for (int i = 0; i < 4; ++i)
+        l.sights.push_back({Sight::Elk, at + 5.5 * std::sin(2.2 * i + at), off + 3.4 * std::cos(2.2 * i + at), 1.57 * (i % 2 ? 1 : -1) + 0.6 * std::sin(i + at), 0.9 + 0.1 * std::sin(i * 1.7)});
+    l.sights.push_back({Sight::OldTree, 2800, l.half(2800) + 7, 0.6, 1.3});
     l.wander({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}});
     for (const Way& w : std::vector<Way>(l.ways)) if (w.sign && !w.carved && w.x0 != 300) l.mouth(w);  // big firs where each one parts. The deep snow leaves too slowly for that
     l.tunnel(722, -8);

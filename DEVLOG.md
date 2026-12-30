@@ -961,6 +961,8 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Five long-finished runs were ridden again from the rider's eyes, by taking pictures 50 to 70 m above every fork and crossing. A run about a frozen river hardly ever showed its river, and most forks of the longest run lay behind an edge of the hill. Test riders had never complained: they know the numbers and don't look.
 - The fix was nearly the same everywhere: steep above, flat at the spot itself. One then looks down on it. With tall firs in the forks, average test riders got down the long run 95% of the time instead of 75.
 - A log lay exactly where people landed from a jump. It took an hour of reshaping the landing before anybody listed what stood there.
+- A second look at nine runs found the other half of it: white on white. Piles of snow, a frozen river and glazed straights were all there and nobody could see them. Bamboo along the piles, dark ice, and huts or arches where something begins did more than any change of the hill.
+- Two lanes side by side in the race course, a tall jump beside a low one, looked good on paper and threw most test riders off the step between them. Taken out again.
 
 ## Being worked on
 

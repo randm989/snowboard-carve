@@ -27,11 +27,14 @@ inline Layout topToBottom() {
         const double y = l.line(x) + off;
         l.mounds.push_back({x, y, long_, wide, high});
         l.mounds.push_back({x + 0.45 * long_, y - 0.3 * wide * gun, 0.6 * long_, 0.65 * wide, 0.22 * high});
+        // White on white hides them from above, so bamboo stands along the back of each, as patrol puts it there.
+        for (double t : {-0.45, 0.0, 0.45, 0.9}) l.poles.push_back({x + t * long_, y - 0.3 * wide * gun * std::max(0.0, t)});
         if (gun) stand(x - 5, gun);
     };
     // One to fly off, in the middle of the run. Its back goes on down for a long way, so whoever comes over it lands softly.
     const auto launch = [&](double x, double high, int gun) {
         l.jumps.push_back({x, l.line(x), 1.2, {12, high, 0.16, 0.22, 6}, 11.5});
+        for (double back : {0.0, 9.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({x - back, l.line(x) + s * 6.4});
         stand(x - 5, gun);
     };
     // The first one lies alone in the open. Then four to go round, or over.
@@ -69,9 +72,14 @@ inline Layout topToBottom() {
     for (const Sight& s : {Sight{Sight::Gondola, 1482, 27, 0.5, 1.8, -0.3, 0.22}, {Sight::Gondola, 1490, 32, 2.3, 1.8, -0.1, -0.12}, {Sight::Gondola, 1501, 28, 1.2, 1.8, -0.5, 0.3}}) l.sights.push_back(s);
     l.wander({{0, 0}, {55, 0}, {170, 34}, {335, 60}, {385, 50}, {490, -34}, {530, -46}, {695, -45}, {780, -12}, {930, 8}, {1000, 16}, {1100, -10}, {1140, -20}, {1280, -34}, {1430, -34}, {1540, 26}});
     l.crossing("lodge", "Lodge Road", "Around the trees, and back over the run. Look uphill before you cross.", 712, 1010, {{770, -18}, {900, -24}});
+    // Where the cat track swings off across the hill, the pipe that feeds the guns goes on straight down. So can you.
+    l.crossing("hose-road", "Hose Road", "Straight down where the pipe runs, past the pump house. No whales down there, just speed.", 318, 786, {{365, 72}, {430, 76}, {520, 70}, {600, 44}, {690, 14}, {750, -4}}, 7);
+    l.mouth();
+    for (double x : {412.0, 486.0, 560.0}) l.sights.push_back({Sight::Lamp, x, l.ways.back().line(x) - l.line(x) + 8.6});
+    l.sights.push_back({Sight::House, 462, l.ways.back().line(462) - l.line(462) + 17, -0.5, 0.9});
     l.tunnel(832, 11);
     l.breakUp(376, 505, 34, 1, {});
-    l.breakUp(690, 1100, 52, 6, {});
+    l.breakUp(690, 1100, 46, 8, {});
     l.breakUp(1440, l.length - 40, 50, 3, {});
     return l;
 }

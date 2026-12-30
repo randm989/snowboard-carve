@@ -28,13 +28,15 @@ inline Layout ricochet() {
     l.pitch = pitch;
     // A wall outside each bend: on the right where the run turns from right to left.
     std::vector<Curve::Key> half, left, right;
+    // Low where one of the ways goes over it, out or back in.
+    const auto door = [](double at) { double most = 0; for (const double d : {303.0, 440.0, 648.0, 789.0}) { const double t = std::max(0.0, std::min(1.0, 2 - std::fabs(at - d) / 16)); most = std::max(most, t * t * (3 - 2 * t)); } return most; };
     for (double s = 0; s <= road.length(); s += 6) {
         if (!half.empty() && x(s) < half.back().x + 0.5) continue;
         const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20, bend = std::min(1.0, std::fabs(turns) / 0.035);
         const auto near = [&](double at) { const double t = std::max(0.0, 1 - std::fabs(s - at) / 60); return t * t * (3 - 2 * t); };
         half.push_back({x(s), 7.8 + 3 * bend + 6 * std::max(0.0, 1 - s / 60) + 6 * std::max(0.0, 1 - (road.length() - s) / 90) + 9 * near(600) + 5 * near(1330)});
         left.push_back({x(s), 0.12 + (turns > 0 ? 0.72 * bend : 0)});
-        right.push_back({x(s), 0.12 + (turns < 0 ? 0.72 * bend : 0)});
+        right.push_back({x(s), 0.12 + (turns < 0 ? 0.72 * bend : 0) * (1 - 0.75 * door(x(s)))});
     }
     l.half = half; l.bankLeft = left; l.bankRight = right;
     l.flat = 3;
@@ -56,10 +58,15 @@ inline Layout ricochet() {
     l.flowJump(x(1330), -3, 7, {12, 1.7, 1.4, 0.5, 2});
     l.wander(road.line, 0.8, 1, 1);
     l.tunnel(x(575), 11);
+    // Where a sled that didn't make the bend went on: over the wall, straight down through the trees, and back onto the track further on.
+    l.crossing("crew-path", "The Crew's Path", "How the track crew got down. It cuts the big bend of the Snake.", 282, 472, {{312, 13}, {350, 13}, {410, 3}, {445, -6}}, 6);
+    l.mouth();
+    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. Straight, steep and quick.", 604, 814, {{640, -5}, {700, -3}, {760, 4}, {790, 9}}, 6);
+    l.mouth();
     // Nothing stands in the Horseshoe.
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
     l.breakUp(25, x(872), 42, 3, of);
-    l.breakUp(x(1030), l.length - 30, 42, 3, of);
+    l.breakUp(x(1030), l.length - 30, 42, 9, of);
     // The Leap, and the four small lips that landed hardest, get snow that falls away for as long as a fast rider flies. Changed only
     // now, so that everything placed above stays where it was.
     l.jumps.back().shape = {16, 2.2, 0.6, 0.22, 7};
@@ -76,8 +83,12 @@ inline Layout ricochet() {
         const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20;
         if (std::fabs(turns) < 0.012 || ++piece % 6 == 0) continue;
         const int side = turns > 0 ? -1 : 1;
+        if (std::any_of(l.ways.begin(), l.ways.end(), [&](const Way& w) { return x(s) > w.x0 && x(s) < w.x1 && std::fabs(w.line(x(s)) - l.line(x(s)) - side * (l.half(x(s)) + 2.6)) < w.half(x(s)) + 3; })) continue;  // broken through
         l.sights.push_back({Sight::Boards, x(s), side * (l.half(x(s)) + 2.6), road.heads(s) + (side < 0 ? 3.14159265358979 : 0), 1, 0, side * -0.2});
     }
+    // Dark where it's glazed, so that it shows from the bend above.
+    for (const double at : {182.0, 368.0, 752.0, 1628.0}) for (const auto& [on, off] : {std::pair{-9.0, -1.6}, {-3.0, 1.2}, {3.0, -0.8}})
+        l.sights.push_back({Sight::BlackIce, x(at + on), off, road.heads(at + on), 1.5 + 0.1 * on / 3, 0.04, -std::atan((l.pitch(x(at + on)) / 57.3) * std::cos(road.heads(at + on)))});
     l.sights.push_back({Sight::Trestle, x(1240), 0, road.heads(1240)});
     l.sights.push_back({Sight::Sled, x(1190), l.half(x(1190)) + 3.0, road.heads(1190) + 1.4, 1.9, 0.25, 0.12});
     return l;
