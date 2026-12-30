@@ -6,5 +6,5 @@
     {"park, hands off over the first jump", CourseId::Park, 6, 0, 0, 0, 0, 0, 0, 12, 104.8418, 6.0000, 12.9496, Fall::None},
     {"park, edging on a metal box", CourseId::Park, -6, 0.2, 0, 0.4, 0, 0, 7.2, 8.7, 63.8597, -6.0000, 9.7924, Fall::WashedOut},
     {"tree run, linked turns", CourseId::TreeRun, 0, 0.25, 0, 0.3, 0, 4, 0, 8, 34.6380, 0.0540, 6.4322, Fall::None},
-    {"boarder cross, hands off", CourseId::BoarderCross, 0, 0, 0, 0, 0, 0, 0, 15, 57.5904, 10.1024, 0.0000, Fall::WashedOut},
-    {"boarder cross, linked turns", CourseId::BoarderCross, 0, 0.2, 0, 0.25, 0, 8, 0, 9, 72.9658, 10.0909, 12.7585, Fall::None},
+    {"boarder cross, hands off", CourseId::BoarderCross, 0, 0, 0, 0, 0, 0, 0, 15, 65.8973, 12.9363, 0.0000, Fall::WashedOut},
+    {"boarder cross, linked turns", CourseId::BoarderCross, 0, 0.2, 0, 0.25, 0, 8, 0, 9, 69.3553, 8.6913, 12.7407, Fall::None},

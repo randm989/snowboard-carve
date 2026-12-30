@@ -48,7 +48,7 @@ int main() {
         CHECK(flat == 0, "%s: %d kickers that drop off onto the flat", level.name, flat);
         for (const FlowJump& j : c.jumps()) {  // somebody at rest anywhere on one can start again
             double least = 9;
-            for (double x = j.lip - j.shape.run; x < j.lip + j.shape.back(); x += 0.25) if (!c.inRiver(x, j.y) && !c.inNotch(x, j.y)) { const Ground g = c.sample(x, j.y); least = std::min(least, g.normal.x / g.normal.z - 1.25 * g.surface.glide); }
+            for (double u = -j.shape.run; u < j.shape.back(); u += 0.25) { const double x = j.lip + u * std::cos(j.yaw), y = j.y + u * std::sin(j.yaw); if (!c.inRiver(x, y) && !c.inNotch(x, y)) { const Ground g = c.sample(x, y); least = std::min(least, (g.normal.x * std::cos(j.yaw) + g.normal.y * std::sin(j.yaw)) / g.normal.z - 1.25 * g.surface.glide); } }
             CHECK(least > -0.16, "%s, the jump at %.0f m: whoever stops on it can push over it (%.3f to spare)", level.name, j.lip, least);
         }
         const auto look = [&](const char* kind, double from, double lip, double y, double along, double least, std::initializer_list<double> speeds) {
@@ -59,7 +59,7 @@ int main() {
             const bool stays = up || from < 7;  // the smallest lie across the hill now and then, where nobody stays up without hands
             CHECK(stays && air > least && air < 1.5 && drop < 2.2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
-        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5, {11.0, 12.5, 14.0});
+        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, std::tan(j.yaw), c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5, {11.0, 12.5, 14.0});
         const auto carved = [&](const Curve& line, const std::vector<Piece>& pieces, double kicker) {
             const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
             for (const Piece& p : pieces) if (p.jump()) look("small jump", 6, p.at, line(p.at), along(p.at), 0.33, {7.5, 8.5, 9.5});
