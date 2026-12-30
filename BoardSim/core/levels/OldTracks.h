@@ -1,8 +1,8 @@
 // The campaign's fifth mission rides this one, early, after a night of snow: steep, never groomed and tight. The only thing to go by
 // is a track, and later several, left by whoever came down first (Layout::traces). They wind through the trees where other gaps look
 // just as good, climb the side of a gully, go straight off a lip and end all at once at an old tree.
-// Each stretch asks for more than the one before: steep and tight, then trees that fold with less room beside them, then ground that
-// leans, one gap that can be ridden round, land that rolls right over, and the steepest and tightest woods last.
+// Each stretch asks for more than the one before: steep and tight, then trees that fold with less room beside them, then a gully whose
+// sides stand up, one gap that can be ridden round, land that rolls right over, and the steepest and tightest woods last.
 #pragma once
 #include "../Layout.h"
 #include <array>
@@ -25,7 +25,7 @@ inline Layout oldTracks() {
     l.half = {{0, 16}, {40, 9}, {90, 5.0}, {275, 5.0}, {300, 10}, {410, 10}, {450, 6}, {545, 6}, {570, 10}, {690, 10}, {735, 8.5}, {765, 10.5}, {945, 10.5}, {985, 8}, {1010, 7.5}, {1070, 7}, {1088, 7.5}, {1150, 8.5}, {1200, 8}, {1530, 8}, {1590, 5.0}, {1620, 5.0},
               {1645, 11}, {1800, 11}, {1840, 7}, {1890, 16}, {1960, 18}};
     l.flat = {{0, 10}, {60, 3}, {700, 3}, {750, 2}, {960, 2}, {1010, 3}, {1540, 3}, {1880, 10}};
-    // A gully, whose sides are too steep to ride up until the land leans (below).
+    // A gully, and one side of it after the other curls up into a wall (below).
     l.bankLeft = l.bankRight = {{0, 0}, {80, 0.1}, {700, 0.1}, {760, 0.36}, {950, 0.36}, {1010, 0.08}, {1200, 0.14}, {1530, 0.14}, {1590, 0.08}, {1880, 0}};
     l.shoulder = 6;
     l.woods = {{0, 0.5}, {50, 0.95}, {980, 0.95}, {1060, 0.7}, {1180, 0.6}, {1500, 0.7}, {1580, 1}, {1840, 1}, {1880, 0.7}, {1960, 0.8}};
@@ -43,8 +43,9 @@ inline Layout oldTracks() {
     tree(1606, 1, 0.7, 0.25);
     tree(1828, -1, 0.65, 0.25);
 
-    l.leans(752, 852, -10);
-    l.leans(860, 962, 10);
+    l.heaveHalf = 14;
+    l.walls(752, 852, -1);
+    l.walls(860, 962, 1);
 
     // The gap. Whoever stops before it finds a way round its right end.
     l.flowJump(1088, 0, 8, {10.5, 1.45, 0.5, 0.5, 3});
@@ -57,7 +58,7 @@ inline Layout oldTracks() {
     // What was left there in the night. Each comes in from the woods, and at a tree that folds they have gone past on the side that
     // stays open.
     const double end = l.length + 17;
-    l.traces = {{{{0, -1}, {60, 0.6}, {110, -1.2}, {160, 1.4}, {215, -1.4}, {270, 0.8}, {330, -1.6}, {390, 1.2}, {438, -1.6}, {470, -2.6}, {500, 0}, {528, 2.6}, {560, 0.4}, {620, -1.4}, {680, 1}, {745, 0}, {790, -5.8}, {824, -6.2}, {862, 0}, {900, 5.8}, {934, 6.2},
+    l.traces = {{{{0, -1}, {60, 0.6}, {110, -1.2}, {160, 1.4}, {215, -1.4}, {270, 0.8}, {330, -1.6}, {390, 1.2}, {438, -1.6}, {470, -2.6}, {500, 0}, {528, 2.6}, {560, 0.4}, {620, -1.4}, {680, 1}, {745, 0}, {790, -8.6}, {824, -9}, {862, 0}, {900, 8.6}, {934, 9},
                   {990, 0.6}, {1040, 0}, {1130, 0}, {1200, -1}, {1290, -5}, {1380, -2.5}, {1450, -5.2}, {1535, -0.6}, {1580, 1.6}, {1606, -2.6}, {1650, 0}, {1700, -2.2}, {1760, 1}, {1800, 0.6}, {1828, 2.6}, {1880, -1}, {end, 0.4}}, 4, end},
                 {{{318, 14}, {350, 4}, {390, 2.4}, {438, -2.4}, {470, -3.4}, {500, -1}, {528, 3.4}, {570, -1.2}, {640, 1.8}, {700, -1.4}, {748, -1.6}, {792, -4.4}, {826, -4.8}, {862, 1}, {900, 4.4}, {930, 4.8}, {990, -1.2}, {1050, 0.9}, {1130, 1.1}, {1210, 1.6}, {1300, 5.2}, {1370, 2.6}, {1460, 5.4},
                   {1535, 1}, {1606, -1.8}, {1660, 1.6}, {1720, -1}, {1790, 1.6}, {1828, 3.6}, {1890, 2.4}, {end - 1, 1.6}}, 318, end - 1, true},

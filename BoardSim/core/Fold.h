@@ -34,7 +34,7 @@ public:
     static constexpr double step = 14;              // m between them
     static constexpr double wide = 124;             // of the land that a curl rolls up. Past that it goes straight on
 
-    static constexpr int numbers = 20, lifts = 4;   // of a row in the table that `rows` gives, and how often in a row heaves are given
+    static constexpr int numbers = 24, lifts = 4;   // of a row in the table that `rows` gives, and how often in a row heaves are given
 
     // `half`: how far to each side of the line the heaves go, see Layout.
     void set(std::vector<Fold> folds, double length, std::function<Vec3(double)> line, std::vector<Heave> heaves = {}, double half = 16, std::vector<Straight> straight = {}) {
@@ -71,22 +71,22 @@ public:
         for (int i = place(x0), last = std::min(count - 1, place(x1) + 1); i <= last; ++i) {
             const Row& r = rows_[size_t(i)];
             if (length(r.seen - r.rest) > 0.05 || length(r.turned.v) > 1e-4 || std::fabs(r.curl) > 1e-6 || std::fabs(r.roll) > 1e-4) return true;
-            for (const Lift& l : r.missing) if (std::fabs(l.up) + std::fabs(l.lean) * half_ > 0.05) return true;
+            for (const Lift& l : r.missing) if (std::fabs(l.up) + std::fabs(l.lean) * half_ + std::fabs(l.wall) * Heave::wallTop(half_) > 0.05) return true;
         }
         return false;
     }
 
     // What heaves make of the snow at one place down the hill: how much higher it is, and how much it leans, rise over run.
     struct Lift {
-        double up = 0, lean = 0;
+        double up = 0, lean = 0, wall = 0;  // and how much of Heave::wall stands there
         double at(double off, double half) const {
             const double y = std::max(-half, std::min(half, off)), out = std::fabs(off) - half;
-            return (up + std::fabs(lean) * half - lean * y) * (1 - smooth(out / Heave::side));
+            return (up + std::fabs(lean) * half - lean * y) * (1 - smooth(out / Heave::side)) + (wall == 0 ? 0 : std::fabs(wall) * Heave::wallAt(wall < 0 ? -off : off, half));
         }
     };
     static Lift lifted(const std::vector<Heave>& heaves, double x) {
         Lift all;
-        for (const Heave& h : heaves) { all.up += h.up(x); if (const double a = h.lean(x); a != 0) all.lean += std::tan(a * deg); }
+        for (const Heave& h : heaves) { all.up += h.up(x); all.wall += h.wall(x); if (const double a = h.lean(x); a != 0) all.lean += std::tan(a * deg); }
         return all;
     }
 
@@ -137,7 +137,7 @@ public:
     Row row(int i) const { return rows_[size_t(i)]; }
 
     // The rows for someone at x and y, who finds the snow under them where the hill at rest has it. `numbers` each,
-    // for a texture `count` high and five texels wide: seen and curl, the rotation, rest and roll, four heights and four slopes. All
+    // for a texture `count` high and six texels wide: seen and curl, the rotation, rest and roll, four heights, four slopes and four walls. All
     // on the simulation's axes.
     const float* rows(double x, double y) const {
         rows_.assign(size_t(count), {});
@@ -174,6 +174,7 @@ public:
             for (double v : {r.seen.x, r.seen.y, r.seen.z, r.curl, r.turned.v.x, r.turned.v.y, r.turned.v.z, r.turned.w, r.rest.x, r.rest.y, r.rest.z, r.roll}) sent_.push_back(float(v));
             for (const Lift& l : r.missing) sent_.push_back(float(l.up));
             for (const Lift& l : r.missing) sent_.push_back(float(l.lean));
+            for (const Lift& l : r.missing) sent_.push_back(float(l.wall));
         }
         return sent_.data();
     }
@@ -186,7 +187,7 @@ public:
         const double t = k - i, in = std::max(0.0, std::min(1.0, t)), at = in * lifts;
         const int part = std::min(lifts - 1, int(at));
         const Lift &l = one.missing[size_t(part)], &m = part + 1 < lifts ? one.missing[size_t(part) + 1] : two.missing[0];
-        const Lift low{l.up + (m.up - l.up) * (at - part), l.lean + (m.lean - l.lean) * (at - part)};
+        const Lift low{l.up + (m.up - l.up) * (at - part), l.lean + (m.lean - l.lean) * (at - part), l.wall + (m.wall - l.wall) * (at - part)};
         const Vec3 mid = one.rest + (two.rest - one.rest) * t, off = p - mid - Vec3{0, 0, low.at(p.y - mid.y, half_)};
         const Turned over = Turned::by({one.roll + (two.roll - one.roll) * in, 0, 0});
         const auto from = [&](const Row& r) { return r.seen + r.turned(mid - r.rest + over(curled(off, r.curl))); };
@@ -253,8 +254,9 @@ private:
             const double k = done(h, rider), from = x - (1 - k) * h.comes, tall = std::min(1.0, 3 * k) * (1 + 1.8 * (1 - k));
             if (k >= 1) continue;
             all.up += h.up(x) - tall * h.up(from);
+            all.wall += h.wall(x) - tall * h.wall(from);
             all.lean += std::tan(h.lean(x) * deg) - tall * std::tan(h.lean(from) * deg);
-        } else if (const double k = 1 - done(h, rider); k > 0) { all.up += k * h.up(x); if (const double a = h.lean(x); a != 0) all.lean += k * std::tan(a * deg); }
+        } else if (const double k = 1 - done(h, rider); k > 0) { all.up += k * h.up(x); all.wall += k * h.wall(x); if (const double a = h.lean(x); a != 0) all.lean += k * std::tan(a * deg); }
         return all;
     }
     double curl(double x, double rider) const {
