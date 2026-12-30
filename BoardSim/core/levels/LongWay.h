@@ -87,7 +87,7 @@ inline Layout longWay() {
     // Old trees with room between them, and what is left of a stair.
     for (int i = 0; i < 72; ++i) {
         const double tx = 2466 + 4.9 * i, ty = -25 + 17 * std::sin(i * 2.4) + 2 * std::sin(i * 5.1);
-        if (!(tx > 2585 && tx < 2672 && ty < -33)) l.tree(tx, ty);
+        if (!(tx > 2585 && tx < 2672 && ty < -33) && !(tx > 2688 && tx < 2702 && std::fabs(ty + 29) < 6)) l.tree(tx, ty);  // and none in the way out of the narrow one
     }
     l.rail(2618, -38, 14, 0.4, 0.6);
     l.flowJump(3000, -30, 11, {10.5, 1.4, 1.5, 0.25, 2});
