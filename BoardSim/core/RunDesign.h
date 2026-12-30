@@ -40,12 +40,8 @@ inline auto parts(const Path& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k
 inline auto parts(const Charge& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const Cavern& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Fold& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
-<<<<<<< HEAD
 inline auto parts(const Straight& it) { const auto& [a, b] = it; return std::tie(a, b); }
-inline auto parts(const Heave& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
-=======
 inline auto parts(const Heave& it) { const auto& [a, b, c, d, e, f] = it; return std::tie(a, b, c, d, e, f); }
->>>>>>> origin/claude/project-thread-aqwmd4
 inline auto parts(const Snap& it) { const auto& [a, b, c, d, e, f] = it; return std::tie(a, b, c, d, e, f); }
 inline auto parts(const Pole& it) { const auto& [a, b, c] = it; return std::tie(a, b, c); }
 inline auto parts(const Brink& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }

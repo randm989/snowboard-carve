@@ -449,6 +449,8 @@ int main() {
             if (std::any_of(c.pillows().begin(), c.pillows().end(), [&](const Pillow& p) { return p.at(x - 0.1, y) > 0 || p.at(x + 0.1, y) > 0; })) continue;  // they drop off on purpose; test_pillows rides them
             const auto falls = [&](const Brink& b) { const double out = b.side * (y - c.trackCentre(x)) - c.trackHalf(x) - b.off; return b.share(x) > 0 && out > -1 && (b.lost || out < b.face + 1); };
             if (cliff || std::any_of(c.brinks().begin(), c.brinks().end(), falls)) continue;  // where the run bends, its open edge crosses this line
+            const auto lip = [&](const Heave& h) { const double w = h.wall(x), half = c.fold.half(), out = (y - c.trackCentre(x)) * (w < 0 ? -1 : 1); return w != 0 && out > half - Heave::wallFace - 0.3 && out < half + 0.3; };
+            if (std::any_of(c.heaves().begin(), c.heaves().end(), lip)) continue;  // the straight face of a wall, and its lip
             const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
             step = std::max(step, std::fabs(d - a) / (2 * e) / (wall ? 10 : 1)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
         }
