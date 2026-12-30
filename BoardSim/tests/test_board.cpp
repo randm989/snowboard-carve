@@ -456,7 +456,7 @@ int main() {
             if (cliff || std::any_of(c.brinks().begin(), c.brinks().end(), falls)) continue;  // where the run bends, its open edge crosses this line
             const auto lip = [&](const Heave& h) { const double w = h.wall(x), half = c.fold.half(), out = (y - c.trackCentre(x)) * (w < 0 ? -1 : 1); return w != 0 && out > half - Heave::wallFace - 0.3 && out < half + 0.3; };
             if (std::any_of(c.heaves().begin(), c.heaves().end(), lip)) continue;  // the straight face of a wall, and its lip
-            const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
+            const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 890) < 6 || std::fabs(x - 962) < 3);  // the one to be blown open, and the cliff
             step = std::max(step, std::fabs(d - a) / (2 * e) / (wall ? 10 : 1)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
         }
         for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -c.halfWidth && f.y1 < c.halfWidth;
