@@ -15,6 +15,8 @@
 #include "Missions.h"
 #include "LiftRide.h"
 #include "LevelFolder.h"
+#include "Live.h"
+#include "LiveEdit.h"
 #include "Lost.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
@@ -75,8 +77,12 @@ public:
 	/** Free riding on a course, counted from 1. Ends any lesson. */
 	void ChooseCourse(int32 Number);
 	void ReadScenes();
-	/** Players' own levels: one that was saved again while its hill is ridden is built anew, and the ride starts over. */
+	/** Players' own levels: one that was saved again while its hill is ridden is built anew. Whoever rides alone keeps their place. */
 	void TendLevels(double DeltaSeconds);
+	/** The same hill from its new file, with the rider where they were. After a fall they are put a few seconds ahead of it. */
+	void RebuildHere();
+	/** With -live, while the game is paused: tells the other end where the rider is and that they are talking. */
+	void TendTalk(double DeltaSeconds);
 	/** One of board::missions(), by its place there. */
 	void ChooseMission(int32 Index);
 	void ShareMission();
@@ -205,6 +211,10 @@ private:
 	TUniquePtr<FLevelFolder> OwnLevels = MakeUnique<FLevelFolder>();
 	std::string LevelNote; // what became of a file that was just saved
 	double LevelNoteLeft = 0.0;
+	bool bLevelWaits = false; // its new file has been read, and the hill is built once the ride stands still
+	board::LiveRide LastStretch; // of the ride, see core/Live.h
+	TUniquePtr<FLiveEdit> Live; // only with -live
+	bool bToldWhere = false;
 	TUniquePtr<FRideTogether> Together;
 	TUniquePtr<board::LiftRide> Lift = MakeUnique<board::LiftRide>();
 	double WorldClock = 0.0;	// s from the clock that rides are timed by to the one that all computers share

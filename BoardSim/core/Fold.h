@@ -61,12 +61,16 @@ public:
             const Turned here = lie(i, i), on = lie(i - h, i).back() * lie(i + h, i);
             bool upright = false;
             for (const Fold& f : folds_) upright = upright || (f.rights && i >= f.to);
-            felt_.push_back({upright ? last * here : here, lie(i, i, true), on.v * (2 * (on.w < 0 ? -1 : 1) / (2 * h)), curl(i, i)});
+            felt_.push_back({upright ? last * here : here, lie(i, i, true), on.v * (2 * (on.w < 0 ? -1 : 1) / (2 * h)), curl(i, i, true)});
         }
     }
     bool empty() const { return folds_.empty(); }                       // no land without end that bends,
     bool still() const { return folds_.empty() && heaves_.empty(); }    // and nothing on the hill ever moves
     double half() const { return half_; }
+    // How far down the hill what `Fold::zips` has shut, and how far ahead of that it still stands as far open as it can.
+    mutable double shut = -1e9;
+    static constexpr double shuts = 12, opens = 95, openest = 0.42;
+    double zipped(double x) const { return 1 - (1 - openest) * smooth((x - shut - shuts) / (opens - shuts)); }
     double seaFrom = 0, seaTo = 0, seaWash = 1;  // as in Layout, for FoldSea in Look/fold.hlsl
     // Whether far land stays as far as it lies at rest, so that a host can draw it plainer. Rolling about the line keeps every
     // distance to somebody on it. Any other bend can bring land from far off close by.
@@ -318,10 +322,10 @@ private:
         } else if (const double k = 1 - done(h, rider); k > 0) { all.up += k * h.up(x); all.wall += k * h.wall(x); if (const double a = h.lean(x); a != 0) all.lean += k * std::tan(a * deg); }
         return all;
     }
-    double curl(double x, double rider) const {
+    double curl(double x, double rider, bool felt = false) const {
         double all = 0;
         x = as(x, rider);
-        for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0) all += k * f.curl(x) * deg / wide;
+        for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && !(felt && f.zips)) all += k * f.curl(x) * (f.zips ? zipped(x) : 1) * deg / wide;
         return all;
     }
     static double middle(double off) { return std::max(-wide / 2, std::min(wide / 2, off)); }  // as far as a curl reaches

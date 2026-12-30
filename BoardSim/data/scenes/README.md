@@ -46,6 +46,8 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 | `off-the-mountain`, after | `in`: everybody stands there. `on=spot` is where the tracks stop | |
 | `good-riddance`, before | `landed`: what Rook threw is in the trees. `loose`: the avalanche comes | `throw`: Rook throws it. `break`: the snow above them breaks loose. `run`: everybody but the player sets off |
 | `good-riddance`, after | `in`: at once. `lit`: the light is on. `out`: the gem is out of the jacket | everybody is on foot. Before the first `act` they search, and one of them digs in the wrong place. `found`: Joey kneels at the end of a scarf in the snow. `dig`: all of them dig round it. `bare`: her head and shoulders are out. `pull`: Bram has her by both hands. `free`: she sits in the snow and he still holds her hands. `glow`: the light comes on in player 1's jacket. `take`: the hand is in the pocket. `show`: the gem is on the open palm |
+| `put-it-back`, amid | `lit`: the light has filled the room | `in`: everybody is in the room. `put`: it is set down. `right`: it is turned. `leave`: outside again. Nothing thaws |
+| `the-way-down`, after | `in`: everybody has stopped. `on=spot` is the lift | |
 
 ## What a scene is made of
 

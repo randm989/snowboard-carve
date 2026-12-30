@@ -19,6 +19,7 @@
 #include "levels/GoatPath.h"
 #include "levels/Gully.h"
 #include "levels/HighWire.h"
+#include "levels/HomeRun.h"
 #include "levels/Impossible.h"
 #include "levels/Keyhole.h"
 #include "levels/Knuckles.h"
@@ -26,6 +27,7 @@
 #include "levels/LongWay.h"
 #include "levels/LostLine.h"
 #include "levels/MineRoad.h"
+#include "levels/NightTrail.h"
 #include "levels/OldTracks.h"
 #include "levels/OnceMore.h"
 #include "levels/OpenMountain.h"
@@ -55,7 +57,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38, OnceMore = 39 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38, OnceMore = 39, NightTrail = 40, HomeRun = 41 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -108,6 +110,8 @@ inline constexpr Level levels[] = {
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
     {CourseId::OnceMore, "once-more", "One More", "Letting it run", "A wide, plain run that nobody has built anything on.", levels_::onceMore, Rating::Black, true},
     {CourseId::ValleyRoad, "valley-road", "The Valley Road", "Committing", "The long way off the mountain.", levels_::valleyRoad, Rating::Black, true},
+    {CourseId::NightTrail, "night-trail", "The Track", "Not letting go", "One track, down through the trees in the dark.", levels_::nightTrail, Rating::DoubleBlack, true},
+    {CourseId::HomeRun, "home-run", "The Way Down", "Nothing in particular", "A wide, easy run to the lift.", levels_::homeRun, Rating::Green, true},
 };
 // Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
 // ride them. To bring one back, move its line up into the list, and see test_mountain for how many runs the game may have.
@@ -206,6 +210,7 @@ inline TrunkLook lookOfTrunk(int i) {
 // One that folds is always a full-grown fir.
 inline TrunkLook lookOfTrunk(int i, const Feature& f) {
     if (f.young) return {0.55 + 0.5 * sameChance(i, 954), 3};
+    if (f.grown) return {1.5 + 0.35 * sameChance(i, 954), 1};
     return f.snap < 0 ? lookOfTrunk(i) : TrunkLook{1.0, f.snap % 3};
 }
 // What lies across the way of it: how long, and how wide at the thick end, m.

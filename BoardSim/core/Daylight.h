@@ -40,6 +40,7 @@ inline constexpr Daylight daylights[] = {
     {"Evening", 32, 9, 0.30, 0.40, 0.50, 0.0},
     {"Snowfall", -30, 35, 0.12, 0.85, 0.45, 1.0},
     {"Across", 92, 12, 0.40, 0.12, 0.20, 0.0},  // from the side, so that ridges down the hill have a bright and a dark face
+    {"Night", -32, 14, 0.22, 0.22, 0.34, 0.0, 0.9, -16},  // the moon stands where its light comes from
 };
 inline constexpr int daylightCount = int(sizeof(daylights) / sizeof(daylights[0]));
 

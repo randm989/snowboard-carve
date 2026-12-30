@@ -383,6 +383,15 @@ function hangLights() {
     mine.forEach(([x, y, z, yaw, k], n) => mesh.setMatrixAt(n, one.compose(conv(x, y, z), turned.setFromAxisAngle(WORLD_UP, -yaw), sized.set(k, k, k))));
     mesh.frustumCulled = false; bulbs.add(mesh);
   }
+  const long = sim.ribbon(), at = doubles(sim.litList(), long * 4), pos = [], which = [], idx = [];
+  if (!long) return;
+  for (let i = 0; i < long; i++) {
+    for (const side of [-1, 1]) { pos.push(at[i * 4 + 1], at[i * 4 + 2], -at[i * 4] - 5000); which.push(side, 0, 1000); }
+    if (at[i * 4 + 3]) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('which', new THREE.Float32BufferAttribute(which, 3)); g.setIndex(idx);
+  const glowing = new THREE.InstancedMesh(g, bulbInk, 1); glowing.setMatrixAt(0, one.makeTranslation(0, 0, 5000)); // its foot, as the shader sees it, is where no tree sways
+  glowing.frustumCulled = false; bulbs.add(glowing);
 }
 const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
 life.mesh.castShadow = true;

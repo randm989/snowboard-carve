@@ -72,6 +72,45 @@ UStaticMesh* MakeShapeMesh(UObject* Outer, const board::Shape& Shape, UMaterialI
 	return FinishMesh(Outer, Description, Material);
 }
 
+UStaticMesh* MakeRibbonMesh(UObject* Outer, const std::vector<std::vector<board::Vec3>>& Lines, UMaterialInterface* Material)
+{
+	FMeshDescription Description;
+	FStaticMeshAttributes Attributes(Description);
+	Attributes.Register();
+	Attributes.GetVertexInstanceUVs().SetNumChannels(2);
+	const FPolygonGroupID Group = Description.CreatePolygonGroup();
+	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = TEXT("Ink");
+	for (const std::vector<board::Vec3>& Line : Lines)
+	{
+		FVertexInstanceID Before[2];
+		bool bFirst = true;
+		for (const board::Vec3& Place : Line)
+		{
+			FVertexInstanceID Now[2];
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const float Across = Side ? 1.0f : -1.0f;
+				const FVertexID Point = Description.CreateVertex();
+				Attributes.GetVertexPositions()[Point] = FVector3f(FVector(Place.x, Place.y, Place.z) * 100.0 - RibbonFoot) + FVector3f(0.0f, Across, 0.0f); // 2 cm wide, as a strip without a width could be thrown away
+				Now[Side] = Description.CreateVertexInstance(Point);
+				Attributes.GetVertexInstanceNormals()[Now[Side]] = FVector3f(0.0f, 0.0f, 1.0f);
+				Attributes.GetVertexInstanceUVs().Set(Now[Side], 0, FVector2f(Across, 0.0f));
+				Attributes.GetVertexInstanceUVs().Set(Now[Side], 1, FVector2f(static_cast<float>(board::TreeLights::ribbonNumber), 0.0f));
+			}
+			if (!bFirst)
+			{
+				const FVertexInstanceID First[] = {Before[0], Before[1], Now[0]}, Second[] = {Before[1], Now[1], Now[0]};
+				Description.CreateTriangle(Group, First);
+				Description.CreateTriangle(Group, Second);
+			}
+			bFirst = false;
+			Before[0] = Now[0];
+			Before[1] = Now[1];
+		}
+	}
+	return FinishMesh(Outer, Description, Material);
+}
+
 UStaticMesh* MakeBulbMesh(UObject* Outer, int32 TreeKind, UMaterialInterface* Material)
 {
 	FMeshDescription Description;
