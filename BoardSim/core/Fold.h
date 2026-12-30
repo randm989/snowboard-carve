@@ -49,8 +49,9 @@ public:
         straight_ = std::move(straight);
         heaves_ = std::move(heaves);
         half_ = half;
-        keepsAway_ = true;
+        keepsAway_ = onlyCurls_ = true;
         for (const Fold& f : folds_) for (double x = first; x < length + 1300; x += step / 2) keepsAway_ = keepsAway_ && f.rise(x) == 0 && f.turn(x) == 0 && f.curl(x) == 0;
+        for (const Fold& f : folds_) for (double x = first; x < length + 1300; x += step / 2) onlyCurls_ = onlyCurls_ && f.rise(x) == 0 && f.turn(x) == 0;
         rows_.clear();
         if (still()) return;
         for (double x = first; x < length + 1300; x += step) line_.push_back(line(x));
@@ -75,6 +76,9 @@ public:
     // Whether far land stays as far as it lies at rest, so that a host can draw it plainer. Rolling about the line keeps every
     // distance to somebody on it. Any other bend can bring land from far off close by.
     bool keepsAway() const { return keepsAway_; }
+    // The same where sides also roll up over the line. Whatever is hundreds of metres down the hill still is, so it can be drawn plainer. But it is
+    // seen in another direction than it lies, so a host must not leave out single things for lying out of the picture.
+    bool onlyCurls() const { return onlyCurls_; }
     // Whether any land between x0 and x1 is seen elsewhere than it lies, by the last `rows`. What isn't can be left out when it is out of sight.
     bool bent(double x0, double x1) const {
         if (rows_.empty()) return false;
@@ -245,7 +249,7 @@ private:
     std::vector<Heave> heaves_;
     std::vector<Straight> straight_;
     double half_ = 16;
-    bool keepsAway_ = true;
+    bool keepsAway_ = true, onlyCurls_ = true;
     std::vector<Vec3> line_;    // the middle of the hill, every `step`
     std::vector<Felt> felt_;    // for the middle of the hill, every metre
     mutable std::vector<Row> rows_;  // the last ones asked for

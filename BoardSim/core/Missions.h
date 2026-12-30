@@ -866,7 +866,7 @@ private:
     // False once it has them.
     double closes_ = 0;                    // m/s
     bool shuts_ = false;                   // it has begun
-    static constexpr double shutPace = 20, shutClose = 30, shutFrom = 70;  // m/s in the ride's own time, m behind them that it keeps, and that it begins
+    static constexpr double shutPace = 17, shutClose = 33, shutFrom = 65, shutGains = 3;  // m/s in the ride's own time, m behind them that it keeps, and that it begins, and m/s that it gains on whoever is down
     bool zip(const State& s, const Course& course, double dt) {
         for (const Fold& f : course.folds()) if (f.zips) {
             const double from = f.curl.first(), to = f.curl.last();
@@ -875,7 +875,9 @@ private:
             const double gap = s.pos.x - at, pace = shutPace * ridePace * (school.level == Helper::Beginner ? 0.55 : school.level == Helper::Medium ? 0.82 : 1);
             const double band = std::max(0.7, std::min(1.8, 1 + (gap - shutClose) / 50)), up = s.fall != Fall::None ? 0.5 : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
             behind_ = s.pos.x > to - 6 ? 1e9 : gap;
-            closes_ += (pace * band * up - closes_) * (1 - std::exp(-dt / 0.6));
+            // Nobody gets away from it by speed alone, and a body slides down there faster than anybody rides.
+            const double goes = std::max(0.0, s.vel.x), wants = s.fall != Fall::None ? std::max(pace * band * up, goes + shutGains) : std::max(pace * up, 0.97 * goes) * band;
+            closes_ += (wants - closes_) * (1 - std::exp(-dt / 0.6));
             at = std::min(at + closes_ * dt, to - 4);  // it ends where the clearing begins
             if (gap > 1.5 || s.pos.x > to - 6) return true;
             trips_ = s.fall == Fall::None;

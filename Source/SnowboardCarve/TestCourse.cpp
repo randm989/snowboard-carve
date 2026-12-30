@@ -160,7 +160,9 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 			if (UPrimitiveComponent* Drawn = Cast<UPrimitiveComponent>(Piece))
 			{
 				const FBoxSphereBounds Lies = Drawn->CalcBounds(Drawn->GetComponentTransform());
-				Loose.Add({Drawn, (Lies.Origin.X - Lies.BoxExtent.X) / 100.0, (Lies.Origin.X + Lies.BoxExtent.X) / 100.0, true});
+				// The fine ground reaches as far here as the rough one under it, so that both count as bent together and one of them is always drawn.
+				const double More = Drawn->ComponentHasTag(TEXT("ground")) ? RoughAlong : 0.0;
+				Loose.Add({Drawn, (Lies.Origin.X - Lies.BoxExtent.X) / 100.0 - More, (Lies.Origin.X + Lies.BoxExtent.X) / 100.0 + More, true});
 			}
 		}
 	}
@@ -277,8 +279,8 @@ void ATestCourse::BuildHill()
 			}
 		}
 	};
-	// Folded land may be seen from much nearer than it lies, and then all of it is fine.
-	const bool bRough = Course->fold.keepsAway();
+	// Folded land may be seen from much nearer than it lies, and then all of it is fine. Where only the sides roll up it stays far enough down the hill.
+	const bool bRough = Course->fold.onlyCurls();
 	BuildCharges();
 	BuildModels();
 	// Where a model took something out of the hill the core cuts the squares finely along the edge of that.
