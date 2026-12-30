@@ -202,8 +202,8 @@ private:
             // over, or which pictures a frame rate shows would decide when the view opens. (What `hidden` says is smooth already.)
             if (wait < 5) since = std::max(0.0, std::min(wait + 0.25, since + (1 - (1 + 2 * wait) * ease((coming - held) / 0.2 + 1)) * dt));
             else since = coming > held - 0.1 ? 0 : since + dt;
-            if (wanted > held) held = wanted;
-            else if (since > wait) held = std::max(coming, held - (wait < 5 ? 0.4 : 0.15) * dt);
+            if (wanted > held) held = std::min(wanted, held + 2.5 * dt);  // over a moment, or one picture would decide how far it goes
+            else if (since > wait) held = std::min(held, std::max(coming, held - (wait < 5 ? 0.4 : 0.15) * dt));  // what is coming keeps it there, and never brings it back early
             if (under) held = std::max(0.0, held - 1.5 * dt);  // under the hill there is no room to stand back
             at.to(held, under ? 0.6 : held > at.at ? 1.4 : wait < 5 ? 1.5 : 2.6, dt);
         }

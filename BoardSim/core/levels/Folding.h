@@ -11,25 +11,25 @@ inline Layout folding() {
     Layout l;
     l.length = 2620;
     // Steeper just past each gap, so that what is flown over it lands downhill.
-    l.pitch = {{0, 9}, {40, 11}, {440, 11}, {560, 12}, {752, 12}, {764, 22}, {782, 21}, {812, 9.5}, {870, 11.5}, {928, 12}, {940, 23}, {960, 21}, {992, 9}, {1050, 11}, {1435, 11}, {1460, 8}, {1486, 9.5},
+    l.pitch = {{0, 23}, {32, 24}, {62, 12}, {90, 11}, {440, 11}, {560, 12}, {752, 12}, {764, 22}, {782, 21}, {812, 9.5}, {870, 11.5}, {928, 12}, {940, 23}, {960, 21}, {992, 9}, {1050, 11}, {1435, 11}, {1460, 8}, {1486, 9.5},
                {1500, 20}, {1514, 18}, {1540, 7}, {1585, 7.5}, {1615, 11}, {2130, 11}, {2196, 12}, {2210, 16}, {2226, 15}, {2256, 10}, {2310, 12}, {2324, 16}, {2342, 15}, {2372, 10}, {2430, 11}, {2520, 11}, {2620, 7}};
-    // The run itself goes straight at whatever stands in its way. The turns are beside it, and where the land bends or rolls over it lies
-    // straight too, or it would bend across the turns.
-    l.line = {{0, 0}, {80, 0}, {170, 8}, {265, -8}, {360, 8}, {440, 0}, {1830, 0}, {1900, -12}, {1980, 12}, {2050, -8}, {2110, 0}, {2620, 0}};
-    l.half = {{0, 17}, {110, 13}, {500, 13}, {530, 14}, {565, 13}, {600, 6}, {1040, 6}, {1100, 15}, {1420, 14}, {1452, 13}, {1482, 6}, {1530, 6}, {1575, 13}, {1830, 13}, {1890, 11}, {2040, 11}, {2100, 14}, {2140, 13},
+    // On the slope that stands on end it swings with the ways beside it. Where the land bends or rolls over it lies straight, or that would bend across the turns.
+    l.line = {{0, 0}, {80, 0}, {165, 12}, {255, -12}, {345, 11}, {425, 0}, {590, 0}, {675, -10}, {756, 10}, {845, 0}, {932, -10}, {1022, 9}, {1095, 0}, {1830, 0}, {1900, -13}, {1980, 13}, {2050, -8}, {2110, 0}, {2620, 0}};
+    l.half = {{0, 17}, {110, 13}, {500, 13}, {530, 14}, {565, 13}, {600, 6}, {775, 6}, {800, 10}, {840, 10}, {870, 6}, {948, 6}, {975, 10}, {1010, 9}, {1040, 8}, {1100, 15}, {1420, 14}, {1452, 13}, {1482, 6}, {1530, 6}, {1575, 13}, {1830, 13}, {1890, 11}, {2040, 11}, {2100, 14}, {2140, 13},
               {2170, 4.5}, {2370, 4.5}, {2430, 14}, {2520, 15}, {2620, 20}};
     l.flat = {{0, 8}, {545, 8}, {600, 4}, {1040, 4}, {1100, 8}, {1452, 8}, {1482, 4}, {1530, 4}, {1575, 8}, {1890, 5}, {2040, 5}, {2100, 8}, {2175, 4}, {2370, 4}, {2430, 8}};
     l.bankLeft = l.bankRight = {{0, 0.18}, {520, 0.18}, {560, 0.08}, {600, 0.2}, {1040, 0.2}, {1100, 0.1}, {1420, 0.15}, {1580, 0.15}, {1640, 0.1}, {1810, 0.1}, {1870, 0.24}, {2070, 0.24}, {2130, 0.05}, {2410, 0.05}, {2490, 0.3}};
     l.woods = {{0, 0.7}, {60, 0.9}, {2070, 0.8}, {2140, 0.45}, {2410, 0.45}, {2490, 0.8}, {2620, 0.5}};
 
-    // On end: the slope stands up ahead like a map, and all three ways up it can be read from the foot of it. Straight over two gaps, a tight
-    // weave on the left, or wide and easy on the right, with time to look up at what is folding over.
-    l.ways.push_back({"weave", "The Weave", "Narrow, and all quick turns. No gaps.", 500, 1110, {{500, -5}, {545, -14}, {595, -26}, {690, -35}, {760, -26}, {830, -34}, {900, -25}, {970, -33}, {1035, -24}, {1075, -13}, {1110, -5}}, {{500, 7}, {600, 8}, {1040, 8}, {1110, 9}}});
-    l.ways.push_back({"long-side", "The Long Side", "Wide and easy. Take a look around.", 500, 1110, {{500, 5}, {545, 15}, {595, 28}, {740, 46}, {860, 38}, {960, 48}, {1050, 25}, {1110, 6}}, {{500, 7}, {600, 11}, {1040, 11}, {1110, 9}}});
+    // On end: the slope stands up ahead like a map, and all three ways up it can be read from the foot of it. Over two gaps in the middle,
+    // or by one of two ways that wind around the middle and each other like the strands of a rope: left of it, across, and back. Where they cross
+    // anybody can change their mind.
+    l.ways.push_back({"weave", "The Weave", "Narrow, and all quick turns. No gaps.", 500, 1125, {{500, -5}, {545, -14}, {595, -24}, {660, -29}, {735, -26}, {815, 1}, {890, 23}, {935, 22}, {997, -2}, {1062, -23}, {1125, -7}}, {{500, 7}, {600, 8}, {745, 8}, {785, 14}, {860, 14}, {900, 10}, {940, 10}, {970, 14}, {1020, 14}, {1055, 9}, {1125, 11}}});  // wide where they cross, so that no trees stand in the narrow end between two ways
+    l.ways.push_back({"long-side", "The Long Side", "Wide and easy. Take a look around.", 500, 1125, {{500, 5}, {545, 15}, {595, 28}, {665, 34}, {745, 35}, {825, 3}, {895, -30}, {940, -31}, {1003, 0}, {1066, 25}, {1125, 7}}, {{500, 7}, {600, 11}, {750, 10}, {790, 14}, {855, 14}, {890, 10}, {940, 10}, {970, 15}, {1030, 14}, {1065, 10}, {1125, 11}}});
     // On the ceiling: a hole in it, with where they came from a long way below. Or around it.
     l.ways.push_back({"past-the-hole", "Past the Hole", "Tight, but there's snow all the way.", 1405, 1605, {{1405, 5}, {1455, 15}, {1500, 19}, {1545, 15}, {1605, 4}}, {{1405, 7}, {1460, 6}, {1500, 4.5}, {1540, 5}, {1605, 8}}});
-    // In the canyon the floor has two gaps in it, and the sides are coming up: the way around is on the wall.
-    l.ways.push_back({"the-wall", "The Wall", "Up the side and hold your edge. No gaps.", 2095, 2440, {{2095, -4}, {2145, -14}, {2190, -17}, {2330, -17}, {2385, -13}, {2440, -4}}, {{2095, 8}, {2150, 11.5}, {2370, 11.5}, {2440, 8}}});
+    // In the canyon the floor has two gaps in it, and the sides are coming up: past the first on the left wall, across, and past the second on the right one.
+    l.ways.push_back({"the-wall", "The Wall", "Up the left side, across, up the right. No gaps.", 2095, 2440, {{2095, -4}, {2145, -15}, {2190, -20}, {2214, -19}, {2257, 0}, {2300, 19}, {2330, 20}, {2385, 14}, {2440, 4}}, {{2095, 8}, {2150, 11}, {2210, 9}, {2257, 11}, {2304, 9}, {2370, 11}, {2440, 8}}});
 
     // What parts the three ways up has to show from far below, so at its foot stand a rock and a thick stand of firs on either side of the middle.
     for (int side : {-1, 1}) {
@@ -40,8 +40,8 @@ inline Layout folding() {
     // The gaps, each as wide as the run is there.
     const Rise leap{10.5, 1.45, 0.5, 0.45, 3};
     for (auto [x, gap] : {std::pair{756.0, 4.4}, {932.0, 6.2}, {1492.0, 4.8}, {2200.0, 4.8}, {2314.0, 5.6}}) {
-        l.flowJump(x, 0, x > 2000 ? 9 : 12, leap);
-        for (double back : {32.0, 24.0, 16.0, 8.0}) for (double side : {-1.0, 1.0}) l.poles.push_back({x - back, side * (6.4 + 0.06 * back)});  // a lip is one thin line from here, so poles lead up to it
+        l.flowJump(x, l.line(x), x > 2000 ? 9 : 12, leap);
+        for (double back : {32.0, 24.0, 16.0, 8.0}) for (double side : {-1.0, 1.0}) l.poles.push_back({x - back, l.line(x - back) + side * (6.4 + 0.06 * back)});  // a lip is one thin line from here, so poles lead up to it
         l.notches.push_back({x, gap, 14, x > 2000 ? 1.0 : 2.5});
     }
 
@@ -63,15 +63,17 @@ inline Layout folding() {
     canyon.curl = {{2080, 0}, {2210, 165}, {2380, 165}, {2510, 0}};
     l.folds = {wall, ceiling, over, canyon};
 
-    // On the slope that stands on end each way has its own things: a line of lips between the gaps, each bigger than the last with room beside it,
+    // On the slope that stands on end each way has its own things: a line of lips, each bigger than the last with room beside it,
     // and long humps to carve round on the easy side. After the canyon three jumps in a row on the left, to finish on.
+    const auto on = [&](const Curve& w, Bit::Kind kind, double x, double off, double high, double half) { l.bits.push_back({kind, x, w(x) + off, high, half, std::atan((w(x + 2) - w(x - 2)) / 4)}); };
+    const Curve weave = l.ways[0].line, easy = l.ways[1].line;
     for (int k = 0; k < 3; ++k) {
-        l.bits.push_back({Bit::Lip, 826.0 + 21 * k, 3.9, 0.45 + 0.12 * k, 1.5});
-        l.bits.push_back({Bit::Lip, 1000.0 + 21 * k, -3.9, 0.5 + 0.12 * k, 1.5});
-        l.flowJump(2468 + 38 * k, -6.5, 9, {6, 0.5 + 0.18 * k, 0.35, 0.3, 2});
+        on(weave, Bit::Lip, 640.0 + 26 * k, 4.5, 0.4 + 0.1 * k, 1.8);
+        if (k < 2) on(weave, Bit::Lip, 902.0 + 24 * k, 4, 0.5 + 0.12 * k, 2);
+        on(l.line, Bit::Lip, 1035.0 + 20 * k, 3.5, 0.45 + 0.12 * k, 1.8);
+        l.flowJump(2464 + 42 * k, -6.5, 9, {6, 0.55 + 0.17 * k, 0.35, 0.18, 3});
     }
-    const Curve& easy = l.ways[1].line;
-    for (int k = 0; k < 4; ++k) { const double x = 655 + 74 * k; l.bits.push_back({Bit::Hump, x, easy(x) + (k % 2 ? 4.5 : -4.5), 0.6 + 0.1 * k, 3.2, std::atan((easy(x + 2) - easy(x - 2)) / 4)}); }
+    for (int k = 0; k < 5; ++k) { const double at[] = {640, 712, 880, 950, 1062}; on(easy, Bit::Hump, at[k], k % 2 ? 4.5 : -4.5, 0.6 + 0.1 * k, 3.2); }
 
     // Balloon day. They stand straight off the snow wherever it goes, sideways on the slope and head down from the ceiling, so the eye knows at once
     // which way is up over there. Clear of every way, and lower where other land hangs close above.
@@ -80,17 +82,17 @@ inline Layout folding() {
     for (const auto& b : balloons) l.sights.push_back({Sight::Balloon, b.x, b.off - l.line(b.x), 0.7 * b.x, b.size, b.up});
 
     // Small things to play with where the land lies still: on the way to the first fold, and after the roll, before the canyon.
-    l.breakUp(100, 420, 60, 4);
+    l.breakUp(100, 420, 60, 7);
     l.breakUp(1840, 2070, 60, 9);
     for (double x : {80.0, 420.0, 640.0, 1230.0, 1600.0, 1810.0, 2080.0}) l.gate(x);
     l.sections = {{0, "Balloon day", "Nice and mellow up here. Listen for it."},
                   {80, "It moves", "Keep riding. It'll be done moving by the time you get there."},
-                  {420, "On end", "Three ways up ahead. Straight over the gaps, weave on the left, easy on the right."},
+                  {420, "On end", "Three ways, and they cross. Over the gaps, or wind around them."},
                   {900, "Company", "Look up. Those people are riding too, and that's the right way up for them."},
                   {1230, "Over the top", "Your turn. Ride it like normal and you'll stick."},
                   {1420, "The other side", "There's a hole in the ceiling. Jump it, or keep right."},
                   {1600, "Right side up", "It rolls over. Go straight and let it carry you."},
-                  {2080, "It closes", "Two gaps on the floor. Jump them, or carve up the left wall and around."},
+                  {2080, "It closes", "Two gaps on the floor. Jump them, or go up the left wall, across, and up the right."},
                   {2440, "Out again", "You're through. Three more jumps on the left, if you want them."}};
     return l;
 }
