@@ -2,7 +2,7 @@
 // at least 60 m with a feature or two on it, turns of about 100 degrees, and long straights between them; Canada Snowboard's manual for
 // builders has every turn go the other way from the one before, and be a whole arc, not a slight bend, or riders bunch up in it.
 // So: five turns, each one wall from its way in to its way out, and rollers and jumps only where the run goes straight, across the hill
-// and back. Every landing goes on far enough for whoever comes fast, and leaves room to set up for what is next.
+// and back. The last straight heads for the lift, or nobody could roll into it. Every landing goes on far enough for whoever comes fast, and leaves room to set up for what is next.
 #pragma once
 #include "../Layout.h"
 
@@ -11,7 +11,7 @@ namespace board::levels_ {
 inline Layout boarderCross() {
     // Where each turn has its middle, which way the run goes after it, and how long it is, m along the run.
     struct Turn { double at, heading, bend; };
-    const Turn turns[] = {{188, 54, 66}, {366, -54, 86}, {506, 48, 82}, {735, -58, 106}, {868, 0, 68}};
+    const Turn turns[] = {{188, 54, 66}, {366, -54, 86}, {506, 48, 82}, {735, -58, 106}, {868, 30, 86}};
     std::vector<Road::Leg> legs{{0, 0}};
     for (const Turn& t : turns) legs.push_back({t.at, t.heading, t.bend});
     const Road road(legs, 1068);
@@ -20,7 +20,7 @@ inline Layout boarderCross() {
     l.wild = {9, 0, 0, 8.1};
     const auto x = [&](double along) { return road.x(along); };
     // Degrees along the run: steep out of the gate, eased off into each turn, where the pull is, and steeper again out of it.
-    const Curve steep{{0, 13}, {30, 11.5}, {76, 11.5}, {100, 13}, {140, 13}, {178, 9}, {206, 10}, {228, 14}, {305, 14}, {335, 9}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 14}, {640, 14}, {688, 8.5}, {764, 8.5}, {786, 12.5}, {824, 12.5}, {848, 9.5}, {888, 9.5}, {908, 13}, {1002, 13}, {1028, 8.5}};
+    const Curve steep{{0, 13}, {30, 11.5}, {76, 11.5}, {100, 13}, {140, 13}, {178, 9}, {206, 10}, {228, 14}, {305, 14}, {335, 9}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 14}, {640, 14}, {688, 8.5}, {764, 8.5}, {786, 12.5}, {824, 12.5}, {848, 9.5}, {888, 9.5}, {908, 14.5}, {1002, 14.5}, {1028, 8.5}};
     std::vector<Curve::Key> pitch, half, flat, left, right, wall;
     for (double s = 0; s <= road.length(); s += 4) {
         if (!pitch.empty() && x(s) < pitch.back().x + 0.5) continue;
