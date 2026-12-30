@@ -962,7 +962,7 @@ private:
             Slide& it = course.slide;
             it.loose(course.length - 74);
             it.speed = 9; it.power = 1; it.clock = 60; it.arms = 8; it.watched = true;
-            if (searching()) { it.loose(course.length - Search::back - 14); it.speed = 0.8; it.power = 0.6; it.clock = 60; it.arms = 4; it.watched = true; }
+            if (searching()) { it.loose(course.length - Search::back - 14); it.speed = 0.8; it.lies = 0.8; it.power = 0.6; it.clock = 60; it.arms = 4; it.watched = true; }
         }
     }
     // The ride begins, with the snow where it has to be by now.
@@ -1102,6 +1102,7 @@ private:
     // Down, and it lies still. Then the light, in the jacket of whoever is player 1.
     void comeIn(const State& s, Riders& riders, const Course& course, double dt) {
         course.slide.speed *= std::exp(-dt / 2.2);
+        course.slide.lies += (1 - course.slide.lies) * (1 - std::exp(-dt / 2.2));
         course.slide.arms += (3 - course.slide.arms) * (1 - std::exp(-dt / 3));
         const Riders::Person* mate = nullptr;
         for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) {
