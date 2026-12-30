@@ -1442,7 +1442,7 @@ private:
         for (const Notch& n : course.notches()) if (s.pos.x > n.x - 2 && s.pos.x < n.x + n.gap + 3) return n.x + 0.35 + n.gap / 2;
         return s.pos.x;
     }
-    static bool missed(const State& s, const Course& course) { return course.inNotch(s.pos.x, s.pos.y) && course.under(s.pos.x, s.pos.y, s.pos.z) > 1.8; }
+    static bool missed(const State& s, const Course& course) { return course.inNotch(s.pos.x, s.pos.y) && (s.fall != Fall::None || course.under(s.pos.x, s.pos.y, s.pos.z) > 1.8); }  // as Lost.h, which would put them back
     static constexpr double standsAt = 55;  // degrees that the land has turned, from which a fall is one off it
     Gone::Kind wants_ = Gone::Nothing;      // begins with the next step, which may change the ride
     const Course* over_what_ = nullptr;

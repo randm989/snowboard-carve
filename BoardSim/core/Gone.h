@@ -39,7 +39,7 @@ public:
         way_ = flat > 0.5 ? Vec3{s.vel.x / flat, s.vel.y / flat, 0} : Vec3{1, 0, 0};
         if (s.fall == Fall::None) s.fall = Fall::OverNose;
         s.rising = false;
-        if (kind == Pit) { s.vel = {0.45 * s.vel.x, 0.45 * s.vel.y, std::min(s.vel.z, 0.0)}; return; }
+        if (kind == Pit) { s.loose = {0, 0, -9.81}; s.vel = {(hole_ - s.pos.x) / 0.45, 0.3 * s.vel.y, std::min(s.vel.z, -2.5)}; s.airborne = s.taken = true; return; }  // it takes them, however fast they came tumbling
         // Nothing holds them to land like that. They come straight off it and away, into the clouds (Life::bank).
         s.loose = (course.fold.felt(s.pos.x, s.pos.y).lies.back()({0, 0, -1}) * 0.25 + s.up * 0.9) * 9.81;
         s.vel = s.vel * 0.3 + s.up * 2.5;

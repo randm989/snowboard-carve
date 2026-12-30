@@ -1717,8 +1717,13 @@ private:
         };
         const auto flat = [&](const Vec3& p) { return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z); };
         const bool loose = dot(s.loose, s.loose) > 0;
+        if (s.taken) {  // however fast it came, it goes down there too
+            const Vec3 off = s.pos - doll_.middle(), miss = s.vel + off * 4 - doll_.speed();
+            doll_.push(Vec3{miss.x, miss.y, std::min(0.0, miss.z)} * (1 - std::exp(-dt / 0.12)));
+        }
         doll_.falls = loose ? s.loose : Vec3{0, 0, -9.81};
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
+            if (s.taken && course) { const double z = course->hill(s.pos.x, s.pos.y); return {{p.x, p.y, z}, {0, 0, 1}}; }  // a narrow hole has no room for walls
             if (loose) return Ragdoll::nothing();  // not on any land any more
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
             if (course->spatial()) { const board::Ground g = course->under(p); return {g.point, g.normal}; }  // which may be a wall or a roof
