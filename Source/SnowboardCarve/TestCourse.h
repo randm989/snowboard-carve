@@ -47,7 +47,7 @@ public:
 	/** Opens a loop where the rider goes through its own snow. Call once a frame. */
 	void OpenGates(const board::State& State);
 	/** On land that folds, lets the pieces that lie as they are drawn be left out while they are out of sight. Once a frame, after AScenery::Bend. */
-	void KeepInSight();
+	void KeepInSight(bool bRiding);
 
 	/** Puts back what dynamite has done. For friends all of it has gone off already, so that everybody rides the same ground. */
 	void RearmBlasts(bool bSpent) { Blasts.reset(*Course, bSpent); }
@@ -90,6 +90,8 @@ private:
 		TWeakObjectPtr<UPrimitiveComponent> Mesh;
 		double From, To; // m down the hill
 		bool bBent;
+		int32 Ground = 0; // where KeepInSight chooses between them: 1 is the fine ground, 2 the rough
+		bool bShown = true;
 	};
 	TArray<FLoose> Loose; // the pieces of land that folds
 	TArray<TPair<int32, TWeakObjectPtr<UProceduralMeshComponent>>> Gates; // see board::Paths::passing

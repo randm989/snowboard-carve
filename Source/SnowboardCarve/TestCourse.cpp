@@ -1,9 +1,11 @@
 #include "TestCourse.h"
 
 #include "Async/ParallelFor.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "FeaturePaint.h"
+#include "GameFramework/PlayerController.h"
 #include "LifeActor.h"
 #include "LightLevel.h"
 #include "LoadTime.h"
@@ -162,7 +164,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 				const FBoxSphereBounds Lies = Drawn->CalcBounds(Drawn->GetComponentTransform());
 				// The fine ground reaches as far here as the rough one under it, so that both count as bent together and one of them is always drawn.
 				const double More = Drawn->ComponentHasTag(TEXT("ground")) ? RoughAlong : 0.0;
-				Loose.Add({Drawn, (Lies.Origin.X - Lies.BoxExtent.X) / 100.0 - More, (Lies.Origin.X + Lies.BoxExtent.X) / 100.0 + More, true});
+				Loose.Add({Drawn, (Lies.Origin.X - Lies.BoxExtent.X) / 100.0 - More, (Lies.Origin.X + Lies.BoxExtent.X) / 100.0 + More, true, Drawn->ComponentHasTag(TEXT("swaps")) ? 1 : Drawn->ComponentHasTag(TEXT("rough")) ? 2 : 0});
 			}
 		}
 	}
@@ -173,11 +175,51 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 }
 
-void ATestCourse::KeepInSight()
+void ATestCourse::KeepInSight(bool bRiding)
 {
+	if (Loose.IsEmpty())
+	{
+		return;
+	}
+	// Land that rolls goes far to the side and up, but never along the run (Fold::onlyCurls). So how far down the run something is says for
+	// certain how near it can be, and whether it can be seen by somebody who looks down the run. Only while they ride, as a scene may cut to any view.
+	struct FEye
+	{
+		double X, Beside; // m, and how far from straight up the run the edge of the picture is, rad
+	};
+	TArray<FEye, TInlineAllocator<2>> Eyes;
+	for (FConstPlayerControllerIterator Each = GetWorld()->GetPlayerControllerIterator(); Each; ++Each)
+	{
+		const APlayerController* Player = Each->Get();
+		if (Player && Player->PlayerCameraManager)
+		{
+			const double Up = FMath::Acos(FMath::Clamp(-Player->PlayerCameraManager->GetCameraRotation().Vector().X, -1.0, 1.0));
+			const double Corner = FMath::Atan(1.2 * FMath::Tan(FMath::DegreesToRadians(Player->PlayerCameraManager->GetFOVAngle() / 2.0)));
+			Eyes.Add({Player->PlayerCameraManager->GetCameraLocation().X / 100.0, Up - Corner});
+		}
+	}
 	for (FLoose& Piece : Loose)
 	{
-		const bool bBent = Course->fold.bent(Piece.From, Piece.To);
+		bool bBent = Course->fold.bent(Piece.From, Piece.To);
+		if (Piece.Ground != 0 && !Eyes.IsEmpty())
+		{
+			bool bSeen = !bRiding;
+			double Away = UE_BIG_NUMBER;
+			for (const FEye& Eye : Eyes)
+			{
+				const double Past = Eye.X - Piece.To;
+				Away = FMath::Min(Away, FMath::Max3(0.0, Past, Piece.From - Eye.X));
+				bSeen = bSeen || Past < 40.0 || Eye.Beside < UE_DOUBLE_HALF_PI + 0.1;
+			}
+			// With wide bounds the fine ground is never too far off to be drawn, and with its own it always is where the rough one takes over.
+			bBent = bSeen && (Piece.Ground == 1 ? Away < FineTo : bBent);
+			const bool bShown = Piece.Ground == 1 || Away > RoughFrom;
+			if (bShown != Piece.bShown && Piece.Mesh.IsValid())
+			{
+				Piece.bShown = bShown;
+				Piece.Mesh->SetVisibility(bShown);
+			}
+		}
 		if (bBent != Piece.bBent && Piece.Mesh.IsValid())
 		{
 			Piece.bBent = bBent;
@@ -317,10 +359,11 @@ void ATestCourse::BuildHill()
 		Fine[Number].Commit(Mesh, Snow->GetBroadMaterial());
 		if (bRough)
 		{
+			Mesh->ComponentTags.Add(TEXT("swaps"));
 			Mesh->SetCullDistance(FineTo * 100.0);
 			UProceduralMeshComponent* Far = AddSurface(false);
 			Far->ComponentTags.Add(TEXT("rough"));
-			Far->MinDrawDistance = RoughFrom * 100.0;
+			Far->MinDrawDistance = Course->fold.empty() ? RoughFrom * 100.0 : 0.0; // on land that rolls KeepInSight sees to it
 			Rough[Number].Commit(Far, Snow->GetBroadMaterial()); // which also hands the distance on to the renderer
 		}
 	}

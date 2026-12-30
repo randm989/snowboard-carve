@@ -1770,7 +1770,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	const board::Vec3 Folded = Missions->foldedAt(State); // held where somebody fell off it
 	const bool bFalls = Missions->gone.kind == board::Gone::Sky;
 	Course->GetScenery()->Bend(Course->GetCourse()->fold, bFalls ? Folded.x : Position.X / ToCentimetres, bFalls ? Folded.y : Position.Y / ToCentimetres);
-	Course->KeepInSight();
+	Course->KeepInSight(State.fall == board::Fall::None && board::length(State.vel) > 4.0);
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
