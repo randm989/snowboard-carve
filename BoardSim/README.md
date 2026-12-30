@@ -602,6 +602,8 @@ After a fall it goes back to the last moment the rider could still have held it 
 
 ## Missions
 
+Every mission says how its first seconds should feel, `Mission::feel`: calm, brisk or urgent. `tests/test_openings.cpp` measures the hill from where the ride starts and fails when it doesn't match, or when nothing is said.
+
 `core/missions/List.h` holds the missions and `core/missions/Mission.h` says what one is made of: a place, a start, the people in it, what it takes, and the words before and after. There are no kinds of mission in the code. A chase is somebody who rides ahead and has to be met, a delivery is something that spills and a limit on falls, and one mission may ask for both. Whatever is set has to be done:
 
 - `to`, `seconds`, `falls`, `first`, `fragile`: get there, in time, on your feet, ahead of the others, with most of it left.
