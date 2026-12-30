@@ -326,21 +326,21 @@ inline Mission goodRiddance() {
     m.lost = "Once more, from the top.";
     m.course = CourseId::Runout;
     m.feel = Mission::Feel::Urgent;
-    m.from = {192};
+    m.from = {188};  // the clearing's edge: it drops away right in front of them
     m.speed = 0;
     m.ones = 1;
     m.story = true;
     m.acts = {"hold", "throw", "break", "run", "found", "dig", "bare", "pull", "free", "glow", "take", "show", "moved"};
     m.top = "put-it-back";
     m.cues = {"landed", "loose", "in", "lit", "out"};
-    m.avalanche.head = 46; m.avalanche.pace = 13.1; m.avalanche.middling = 0.9; m.avalanche.soft = 0.55; m.avalanche.close = 32;
+    m.avalanche.head = 46; m.avalanche.pace = 10.2; m.avalanche.middling = 0.97; m.avalanche.soft = 0.72;
     m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
-    m.avalanche.lost = 2; m.avalanche.loses = 1300; m.avalanche.finder = 4; m.avalanche.helper = 3;
-    m.cast = {{"Rook", Cast::Joins, {197, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},
-              {"Partner", Cast::Learns, {192.5, -2.6}, 0.95, 17, 0, 5, true, Manner::Keen, 1, 7},
-              {"Isa", Cast::Joins, {198.5, -4.8}, 0.96, 17, 0, 3, false, Manner::Showy, 1, 30},
-              {"Bram", Cast::Joins, {195, 7}, 0.88, 17, 0, 4, false, Manner::Worrier, 0, 17},
-              {"Joey", Cast::Joins, {194.5, -7}, 0.88, 17, 0, 6, false, Manner::Learner, 1, 12}};
+    m.avalanche.lost = 2; m.avalanche.loses = 1304; m.avalanche.finder = 4; m.avalanche.helper = 3;
+    m.cast = {{"Rook", Cast::Joins, {192, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},
+              {"Partner", Cast::Learns, {188.5, -2.6}, 0.95, 17, 0, 5, true, Manner::Keen, 1, 7},
+              {"Isa", Cast::Joins, {193, -4.8}, 0.96, 17, 0, 3, false, Manner::Showy, 1, 30},
+              {"Bram", Cast::Joins, {191, 7}, 0.88, 17, 0, 4, false, Manner::Worrier, 0, 17},
+              {"Joey", Cast::Joins, {190.5, -7}, 0.88, 17, 0, 6, false, Manner::Learner, 1, 12}};
     return m;
 }
 

@@ -5,6 +5,7 @@
 //
 // Everything here should be missable: rare, small, and off to the side of where the rider looks.
 #pragma once
+#include "SlideWall.h"
 #include "Blasts.h"
 #include "Gusts.h"
 #include "RiderPose.h"
@@ -270,6 +271,7 @@ private:
     std::vector<Flock> flocks_;
     std::vector<Lump> lumps_;
     std::array<std::vector<Shape::Vertex>, 4> billows_;
+    SlideWall wall_;
     std::vector<Trail> trails_;
     Hare hare_;
     std::vector<Bear> bears_;
@@ -285,7 +287,7 @@ private:
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
-    double rushWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
+    double floodWait_ = 0, rushWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
     bool held_ = false;
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
@@ -1111,14 +1113,23 @@ private:
     // Fine snow that an avalanche blows ahead of itself, past the rider and on.
     void rush(const State& s, Snow& snow, double dt) {
         const Slide& a = course.slide;
-        // Spray along its edge, wherever somebody may see it.
-        if (a.on && a.power > 0.3) for (sprayWait_ += 85 * a.power * clamp(a.speed / 6, 0, 1) * dt; sprayWait_ >= 1; sprayWait_ -= 1) {
-            const double half = Slide::lane(course.trackHalf(std::max(0.0, a.front))), side = chance(int(a.clock * 977), 1, 71) < 0.5 ? -1 : 1, aside = side * (half + random(1, 12)), tip = a.at(aside, half);
-            const double x = a.watched ? tip + random(-3, 1) : random(std::max(a.front, s.pos.x - 6), std::max(s.pos.x, tip + 1));
+        // Strokes of white and ink along its edge, thrown out from its foot and off its crest, wherever somebody may see it.
+        if (a.on && a.power > 0.3) for (sprayWait_ += 150 * a.power * clamp(a.speed / 6, 0, 1) * dt; sprayWait_ >= 1; sprayWait_ -= 1) {
+            const double half = course.trackHalf(std::max(0.0, a.front)), lane = Slide::lane(half), wide = course.halfWidth + 10;
+            const double aside = a.watched ? random(-wide, wide) : (random() < 0.5 ? -1 : 1) * (lane + random(1, 14)), tip = a.at(aside, half);
+            const double x = a.watched ? tip : random(std::max(a.front, s.pos.x - 6), std::max(s.pos.x, tip));
             if (x > tip + 1.5 || x < 0) continue;
-            const double y = course.trackCentre(x) + aside;
-            snow.plume({x, y, ground(x, y) + random(0.5, 2.5)}, {a.speed * 0.8 + random(0, 5), -side * random(0, 3), random(2, 6)}, 0.006);
+            const double y = course.trackCentre(x) + aside, side = aside < 0 ? -1 : 1, high = SlideWall::tall(a, std::fabs(aside) - lane, a.front + a.arms - x, aside, a.rolled);
+            const bool crest = random() < 0.45, beside = x < tip - 6;
+            const double off = away(x, y, s.pos), much = off < 14 ? 0.004 : random(0.01, 0.09);
+            snow.plume({x + (beside ? 0 : 1), y, ground(x, y) + (crest ? high * random(0.7, 1.05) : random(0.3, 2.5))}, {a.speed * 0.9 + random(2, 9), beside ? -side * random(1, 5) : random(-2, 2), crest ? random(1, 5) : random(2, 7)}, much);
         }
+        // Over them: the picture fills with strokes of it, going down the hill faster than they ever did.
+        if (const double over = s.pos.x - a.front; a.on && a.speed > 2 && over < 10 && over > -45)
+            for (floodWait_ += (over > 3 ? 160 : 600) * a.power * dt; floodWait_ >= 1; floodWait_ -= 1) {
+                const Vec3 at = s.pos + Vec3{random(-11, over > 3 ? -4 : 9), random(-10, 10), random(0.5, 3.5)};
+                snow.plume(at, {a.speed * 0.8 + random(4, 12), random(-3, 3), random(-1, 3)}, random(0.004, 0.05));
+            }
         const double gap = s.pos.x - a.front, much = a.on ? a.power * clamp(1 - (gap - 6) / 40, 0, 1) : 0;
         if (much <= 0) return;
         for (rushWait_ += 60 * much * dt; rushWait_ >= 1; rushWait_ -= 1) {
@@ -1703,30 +1714,45 @@ private:
         }
     }
 
-    // The avalanche: a wall of rolling cloud from side to side, with broken trees in it. Behind a rider who looks down the hill
-    // only what may come past them is drawn.
+    // The avalanche: a wall of rolling cloud from side to side (SlideWall.h), with broken trees in it and lumps of snow tumbling ahead of
+    // it. Behind a rider who looks down the hill only what may come past them is drawn.
     void drawSlide() {
         const Slide& a = course.slide;
-        if (!a.on) return;
+        if (!a.on || a.power < 0.02) return;
         const double from = a.watched ? -1e9 : rider_.x - 12, wide = a.watched ? course.halfWidth + 16 : std::min(course.halfWidth + 16, 60.0);  // further out it is beside the picture
-        const Vec3 up{0, 0, 1};
-        a.balls(wide, from, [&](double) { return course.trackHalf(std::max(0.0, a.front)); }, [&](const Slide::Ball& b) {
-            const double y = course.trackCentre(std::max(0.0, b.x)) + b.aside;
-            const double turn = b.look + 0.7 * a.clock, off = std::hypot(b.x - rider_.x, y - rider_.y);
-            const double low = clamp(off / 5, 0.6, 1), r = b.radius * low, looks = b.radius / std::max(1.0, off);  // not a wall in front of the rider's face
-            const int fine = looks > 0.13 ? 3 : looks > 0.07 ? 2 : looks > 0.03 ? 1 : 0;
-            const double aside = a.watched || off < 9 ? 1.1 : 0.2 + 5.0 / off;  // the camera stands up to that far from the rider
-            billow({b.x, y, ground(b.x, y) + b.high * low}, r, turn, fine, b.high * low < 0.6 * r, aside);
-        });
-        for (int i = 0; i < 26; ++i) {  // trunks it has taken along
-            const double turn = a.clock * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);
+        const double lane = course.trackHalf(std::max(0.0, a.front));
+        const auto place = [&](double x, double aside) { const double y = course.trackCentre(std::max(0.0, x)) + aside; return Vec3{x, y, ground(x, y)}; };
+        const auto put = [&](const SlideWall::Corner& c) {
+            const double up = 1.1 * clamp(0.5 + 1.1 * c.out.z, 0, 1);  // white on top whichever way the sun is, as in billow()
+            const Vec3 n = unit(c.out + toSun_ * up);
+            mesh.indices.push_back(unsigned(mesh.vertices.size()));
+            mesh.vertices.push_back({float(c.at.x), float(c.at.y), float(c.at.z), float(n.x), float(n.y), float(n.z), float(c.tone)});
+        };
+        const auto send = [&](const SlideWall::Corner& p, const SlideWall::Corner& q, const SlideWall::Corner& r) { put(p); put(q); put(r); };
+        wall_.build(a, lane, wide, from, rider_ + Vec3{a.watched ? -5.0 : 0.0, 0, 2}, rider_.y - course.trackCentre(rider_.x), place, send);
+        if (const double over = rider_.x - a.front; over < 11 && over > -60 && a.speed > 1) wall_.flood(a, lane, rider_.x, rider_.y - course.trackCentre(rider_.x), place, send);
+        // Lumps that it pushes ahead of itself. Each is thrown out of the foot, hops down the hill and is caught up with again.
+        for (int i = 0; i < 150; ++i) {
+            const double turn = a.rolled * (0.35 + 0.35 * chance(i, 1, 67)) + chance(i, 2, 67), age = turn - std::floor(turn);
+            const int again = int(std::floor(turn)) & 255;
+            const double aside = wide * (2 * chance(i, again, 68) - 1), ahead = (1.5 + 6 * chance(i, again, 69)) * std::sin(pi * age) * a.power, x = a.edge(aside, lane) + ahead + 0.4;
+            if (x < from || a.power < 0.15) continue;
+            const double r = (0.14 + 0.75 * std::pow(chance(i, again, 70), 3)) * std::min(1.0, 6 * (1 - age)) * clamp(std::hypot(x - rider_.x, course.trackCentre(x) + aside - rider_.y) / 12 - 0.3, 0.15, 1), hop = std::fabs(std::sin(3 * pi * age)) * 1.7 * (1 - age) * a.power;
+            const Vec3 at = place(x, aside) + Vec3{0, 0, 0.5 * r + hop};
+            const int fine = fineness(at, r);
+            if (fine < 0) continue;
+            const double roll = 9 * age + i;
+            blob(at, {std::cos(roll), 0, -std::sin(roll)}, {std::sin(roll), 0, std::cos(roll)}, {r, r * 0.85, r * 0.8}, 0.96, 0.70, 1 + i % 90, fine);
+        }
+        for (int i = 0; i < 30; ++i) {  // trunks it has taken along
+            const double turn = a.rolled * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);
             const int again = int(std::floor(turn)) & 255;
             const double aside = (course.halfWidth + 16) * (2 * chance(i, again, 62) - 1), half = Slide::lane(course.trackHalf(std::max(0.0, a.front)));
             if (std::fabs(aside) < half + 3) continue;
-            const double x = a.edge(aside, half) + 1.5 - 6 * age, y = course.trackCentre(std::max(0.0, x)) + aside;
+            const double x = a.edge(aside, half) + 3.5 - 4 * age, y = course.trackCentre(std::max(0.0, x)) + aside;
             if (x < from || a.power < 0.4) continue;
             const double spin = 5 * age + 6 * chance(i, again, 63);
-            const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 5 * std::sin(pi * age)};
+            const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 0.6 * SlideWall::tall(a, std::fabs(aside) - half, a.front + a.arms - x, aside, a.rolled) * std::sin(pi * age)};
             const double long_ = (1.4 + 2.2 * chance(i, again, 65)) / length(along);
             limb(at - along * long_, at + along * long_, 0.13 + 0.1 * chance(i, again, 66), 0.07);
         }
