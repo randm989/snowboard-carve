@@ -480,7 +480,9 @@ public:
     // Where there is dynamite it leaves a gap, for `chargePiece`.
     Paths::Sheet hillPiece(double x0, double x1, double y0, double y1, double step) const {
         const int nx = std::max(1, int(std::ceil((x1 - x0) / step))), ny = std::max(1, int(std::ceil((y1 - y0) / step)));
-        const double wx = (x1 - x0) / nx, wy = (y1 - y0) / ny;
+        // Its squares have to be those of `chargePiece`, or strips of light show beside a blast. Then it may reach a little past y1.
+        const bool blasted = !l_.charges.empty();
+        const double wx = blasted ? step : (x1 - x0) / nx, wy = blasted ? step : (y1 - y0) / ny;
         return piece(x0, wx, nx, y0, wy, ny, step, [&](double x, double y) {
             for (const Charge& c : l_.charges) if (c.covers(x, y)) return true;
             return false;
@@ -1264,6 +1266,7 @@ private:
             for (double y = -halfWidth + 3; y < halfWidth - 3; y += 7) {
                 const double tx = x + random() * 4.5, ty = y + random() * 4.5, kind = random();
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
+                if (ty + 0.3 >= halfWidth) continue;
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
                 for (const Brink& b : l_.brinks) {  // the view is open, and so is the way along below and back up
