@@ -101,7 +101,7 @@ inline constexpr Level levels[] = {
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue, false, 1},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
-    {CourseId::Lopsided, "lopsided", "Lopsided", "Holding an edge across the hill", "Nothing's quite level up here, and it gets worse as you go.", levels_::lopsided, Rating::Open},
+    {CourseId::Lopsided, "lopsided", "Lopsided", "Turning on walls of snow", "Nothing's quite level up here, and it gets worse as you go.", levels_::lopsided, Rating::Open},
     {CourseId::Groundswell, "groundswell", "Groundswell", "Reading what's coming", "A quiet run through the woods, until the snow starts rolling like the sea.", levels_::groundswell, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
@@ -282,6 +282,11 @@ public:
         if (const Cavern& c = l_.cavern; c.any()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
             return f.kind == Feature::Trunk && x > c.x0 && x < c.x2 && std::fabs(y - l_.line(x)) < l_.half(x) + c.wall + 0.6 + (x < c.x1 + 4 ? 6 : 0);
+        }), features.end());
+        // Nor on the face of a wall that comes up, or right at its lip.
+        if (!l_.heaves.empty()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            const double w = walled((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2);
+            return (f.kind == Feature::Trunk || f.kind == Feature::Boulder) && w > 0.1;
         }), features.end());
         for (size_t i = 0; i < l_.snaps.size(); ++i) {
             const Snap& t = l_.snaps[i];
@@ -559,9 +564,17 @@ public:
         return more * (across * (felt + (1 - felt) * beside) * (0.72 * std::sin(y / 15 + 1.5 * std::sin(x / 57 + s) + 2 * s) + 0.28 * std::sin(y / 7.1 + 1.1 * std::sin(x / 29 + 3 * s) + s))
                      + along * (0.70 * std::sin(x / 19 + 1.2 * std::sin(y / 17 + 2 * s) + 1.3 * std::sin(x / 83 + s)) + 0.30 * std::sin(x / 8.7 + 1.5 * std::sin(y / 11 + s) + 3 * s)));
     }
+    // How much of a wall somebody is on that has come up beside the run, from its foot to its lip, 0 to 1.
+    double walled(double x, double y) const {
+        double w = 0;
+        for (const Heave& h : l_.heaves) w += h.wall(x);
+        if (w == 0) return 0;
+        const double out = (y - l_.line(x)) * (w < 0 ? -1 : 1);
+        return std::fabs(w) * ease((out - Heave::wallFoot(l_.heaveHalf)) / 1.5) * (1 - ease((out - l_.heaveHalf - 1) / 1.5));
+    }
     double heaved(double x, double y) const {
         const Folding::Lift h = Folding::lifted(l_.heaves, x);
-        return h.up == 0 && h.lean == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
+        return h.up == 0 && h.lean == 0 && h.wall == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
@@ -615,6 +628,8 @@ public:
     };
     mutable Swell swell;
     mutable Slide slide;  // an avalanche on its way down, while a mission has one. Like the swell, only that mission moves it
+    struct Burial { bool on = false; Vec3 at; double open = 0; };  // somebody lies under what an avalanche left, and how far they have been dug out, 0 to 1
+    mutable Burial burial;
     mutable Gem gem;  // the same goes for this: only a mission sets it
     mutable Cabin cabin;
     mutable double ahead = -1e9;  // how far down whoever is first of a party has come, for what has to be out of their way too. A mission sets it
@@ -714,6 +729,7 @@ public:
         if (!l_.ribs.empty()) s = mix(s, surfaces::deep, ease(Rib::all(l_.ribs, x, y - l_.route(x)) / 1.2));
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
+        if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
         if (!l_.pillows.empty()) if (const double on = Pillow::all(l_.pillows, x, y).snow; on > s.depth) s.depth = on;
         return s;

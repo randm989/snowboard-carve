@@ -145,14 +145,18 @@ int main() {
     moves(c, l.heaves);
     for (size_t i = 0; i < l.heaves.size(); ++i) {
         const Heave& h = l.heaves[i];
-        for (double x = 0; x <= h.to + 12; x += 2) CHECK(h.up(x) == 0 && h.lean(x) == 0, "a heave that is over at %.0f m lifts the snow at %.0f", h.to, x);
+        for (double x = 0; x <= h.to + 12; x += 2) CHECK(h.up(x) == 0 && h.lean(x) == 0 && h.wall(x) == 0, "a heave that is over at %.0f m lifts the snow at %.0f", h.to, x);
         for (size_t j = 0; j < i; ++j) for (double x = 0; x < c.length; x += 2)
-            CHECK((h.up(x) == 0 && h.lean(x) == 0) || (l.heaves[j].up(x) == 0 && l.heaves[j].lean(x) == 0), "two heaves lie at %.0f m", x);
+        {
+            const auto lies = [&](const Heave& a) { return a.up(x) == 0 && a.lean(x) == 0 && a.wall(x) == 0; };
+            CHECK(lies(h) || lies(l.heaves[j]), "two heaves lie at %.0f m", x);
+        }
     }
-    // It leans as much as it says, from its low side up.
+    // One side stands up like a wall, and the rest of the run stays as it was.
     const Course flat(CourseId::BunnyHill);
     const Folding::Lift lift = Folding::lifted(l.heaves, 225);
-    CHECK(lift.at(-10, l.heaveHalf) - lift.at(10, l.heaveHalf) > 2.5 && lift.at(l.heaveHalf, l.heaveHalf) > -1e-9, "a side of the run rises by %.1f m", lift.at(-10, l.heaveHalf));
+    const double lip = lift.at(-l.heaveHalf, l.heaveHalf), face = lift.at(-l.heaveHalf + 0.1, l.heaveHalf) - lift.at(-l.heaveHalf + 1.1, l.heaveHalf);
+    CHECK(lip > 8 && face > 2.7 && lift.at(5, l.heaveHalf) == 0 && lift.at(-4, l.heaveHalf) == 0, "a side of the run stands up %.1f m, its face %.1f m for each one across, above a flat floor", lip, face);
     CHECK(flat.fold.still() && !c.fold.still(), "only levels that ask for it move");
     // Right over, and nobody falls off.
     double over = 1;

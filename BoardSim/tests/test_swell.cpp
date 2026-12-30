@@ -65,7 +65,7 @@ int main() {
     CHECK(down(CourseId::Groundswell, "expert, fast", skills::expert, 15) >= 13, "too hard at speed");
     CHECK(down(CourseId::Groundswell, "middling", skills::intermediate, 0) >= 12, "too hard for most");
 
-    // The mountain that tips: on its feet, over once and over twice, and each lean is still before anybody is on it.
+    // The mountain that tips: on its feet, over once and over twice, and each wall is still before anybody is on it.
     const Course tips(CourseId::Lopsided);
     double lowest = 1;
     for (double x = 0; x < tips.length; x += 6) {
@@ -73,7 +73,7 @@ int main() {
         lowest = std::min(lowest, tips.fold.felt(x, tips.trackCentre(x)).lies({0, 0, 1}).z);
         const Vec3 p{x, tips.trackCentre(x), tips.bare(x, tips.trackCentre(x))};
         CHECK(length(tips.fold.seen(p) - p) < 0.35, "at %.0f m the snow is seen %.2f m from where it is ridden", x, length(tips.fold.seen(p) - p));
-        for (const Heave& h : tips.heaves()) if (x <= h.to + 12) CHECK(h.up(x) == 0 && h.lean(x) == 0, "a lean that is still from %.0f m on is under the rider at %.0f", h.to, x);
+        for (const Heave& h : tips.heaves()) if (x <= h.to + 12) CHECK(h.up(x) == 0 && h.lean(x) == 0 && h.wall(x) == 0, "a wall that is still from %.0f m on is under the rider at %.0f", h.to, x);
     }
     CHECK(lowest < -0.95, "the land never lies upside down");
     CHECK(down(CourseId::Lopsided, "expert", skills::expert, 0) >= 15, "too hard for the best");

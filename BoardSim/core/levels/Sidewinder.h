@@ -52,7 +52,7 @@ inline Layout sidewinder() {
     l.flowJump(2396, -24, 7, {9, 1.8, 1.5, 0.55, 2}, false);
     l.flowJump(2528, -34, 7, {9, 1.8, 1.5, 0.55, 2}, false);
     l.flowJump(2606, -13, 6, {9, 1.8, 1.5, 0.55, 2}, false);
-    for (auto [tx, ty] : {std::pair{2340.0, -22.0}, {2346, -24.5}, {2367, -36}, {2413, -30}, {2434, -8.5}, {2456, -20}, {2460, -22}, {2482, -28}, {2505, -13}, {2523, -28}, {2549, -23}, {2573, -26}, {2578, -11}, {2600, -29}, {2625, -9}, {2650, -33}}) l.tree(tx, ty);
+    for (auto [tx, ty] : {std::pair{2340.0, -22.0}, {2346, -24.5}, {2367, -36}, {2413, -30}, {2434, -12}, {2456, -20}, {2460, -22}, {2482, -28}, {2505, -13}, {2523, -28}, {2549, -23}, {2573, -26}, {2578, -11}, {2600, -29}, {2625, -9}, {2650, -33}}) l.tree(tx, ty);
     l.rockBed(2466, 2469, -17, -14);
     l.rockBed(2560, 2563, -20, -16);
     // Where the two halves meet.
@@ -73,7 +73,7 @@ inline Layout sidewinder() {
     l.arch(Sight::Arch, 1645, 0, 0.8);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
-    l.breakUp(2388, l.length - 45, 66, 7, {});
+    l.breakUp(2460, l.length - 45, 66, 7, {});
     return l;
 }
 
