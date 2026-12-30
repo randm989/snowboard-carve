@@ -24,6 +24,8 @@ public:
 
 	/** Where to read what is wrong with a level, as a player finds it: Levels/sawmill.report.md. */
 	FString ReportFor(int32 Number) const;
+	/** The level's own file, in the same way. */
+	FString FileOf(int32 Number) const { return ReportFor(Number).Replace(TEXT(".report.md"), TEXT(".json")); }
 
 private:
 	struct FFile

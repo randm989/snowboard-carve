@@ -2055,7 +2055,11 @@ private:
             const size_t at = size_t(i);
             const Bone foot = i ? FootR : FootL, leg = i ? ThighR : ThighL;
             const Bone shin = i ? CalfR : CalfL;
-            put(foot, bend(leg, shin, foot, hip(leg), ankle(foot), b.knee[at] - hip(leg), {0, 1, 0}, Animator::thigh, calf), b.board.turn * seat(foot, 0, face).turn);
+            // In a leg slammed straight the knee is as good as on the line from hip to ankle, and a hair behind it would draw
+            // the leg folded forward. So it always stays a little on the side the thigh faces.
+            const Vec3 kneeAt = b.knee[at] - hip(leg), down = unit(ankle(foot) - hip(leg)), front = b.thigh[at] * Vec3{0, 1, 0};
+            const Vec3 pole = kneeAt + front * std::max(0.0, 0.02 - dot(kneeAt - down * dot(kneeAt, down), front));
+            put(foot, bend(leg, shin, foot, hip(leg), ankle(foot), pole, {0, 1, 0}, Animator::thigh, calf), b.board.turn * seat(foot, 0, face).turn);
             // Turned about its own length as the body has it, which a nearly straight leg does not show.
             for (const auto& [bone, turn] : {std::pair{leg, b.thigh[at]}, std::pair{shin, b.shin[at]}})
                 pose[size_t(bone)].turn = arc(turn * boneWay(bone), pose[size_t(bone)].turn * boneWay(bone)) * turn;
