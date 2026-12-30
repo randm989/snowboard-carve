@@ -825,7 +825,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.lifted = Lift->on();
 	View.idle = Missions->idle();
 	View.skip = Lift->hint();
-	View.cover = FMath::Max(Lift->fade(), Lost.fade());
+	View.cover = FMath::Max(Lift->fade(), Missions->gone.on() ? 0.0 : Lost.fade());
 	return View;
 }
 
@@ -1064,7 +1064,12 @@ void ARiderPawn::PracticeSpot(int32 Wanted)
 void ARiderPawn::PutBack()
 {
 	const board::Course& Hill = *Course->GetCourse();
-	const board::LessonStart To = Lost.back(Hill);
+	const bool bGone = Missions->gone.on(); // a fall that would have ended a mission, the first time
+	const board::LessonStart To = bGone ? Missions->gone.back(Hill) : Lost.back(Hill);
+	if (bGone)
+	{
+		Missions->putBack();
+	}
 	const board::Ground Ground = Hill.sample(To.x, To.y);
 	Sim.reset(Ground.point, board::onPlane(To.heading, Ground.normal), To.speed);
 	PreviousPosition = ToUnreal(Sim.s.pos);
@@ -1465,6 +1470,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Missions->school.level = Ui.control();
 		Missions->school.speaking = Ui.talking();
 		Missions->act = Ui.act();
+		for (int32 Kind = board::Gone::Pit; Kind <= board::Gone::Sky; ++Kind)
+		{
+			Missions->taught[Kind] = Ui.taught(Kind);
+		}
 		// A player in the middle of a lesson has slower time than everybody else.
 		const double Slow = Missions->slow(), OwnSeconds = Slow * StepSeconds;
 		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s), Sim.s, Sim.tune, OwnSeconds); // with the tracks in it
@@ -1518,7 +1527,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
 		}
-		if (Lost.step(Sim.s, Hill, StepSeconds))
+		if (Missions->gone.on() ? Missions->gone.due() : Lost.step(Sim.s, Hill, StepSeconds))
 		{
 			PutBack();
 		}
@@ -1651,7 +1660,9 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Up = FMath::Lerp(Up, ToUnreal(State.up), 1.0 - FMath::Exp(-DeltaSeconds / 0.05)).GetSafeNormal();
 	SetActorLocationAndRotation(Position, FRotationMatrix::MakeFromXZ(ToUnreal(State.heading), Up).ToQuat());
 
-	Course->GetScenery()->Bend(Course->GetCourse()->fold, Position.X / ToCentimetres, Position.Y / ToCentimetres);
+	const board::Vec3 Folded = Missions->foldedAt(State); // held where somebody fell off it
+	const bool bFalls = Missions->gone.kind == board::Gone::Sky;
+	Course->GetScenery()->Bend(Course->GetCourse()->fold, bFalls ? Folded.x : Position.X / ToCentimetres, bFalls ? Folded.y : Position.Y / ToCentimetres);
 	Course->KeepInSight();
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
@@ -1732,6 +1743,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		PreviousPosition = ToUnreal(State.pos);
 	}
+	Course->GetLife()->SetBank(Missions->gone.at, Missions->gone.falls(), Missions->gone.kind == board::Gone::Sky ? Missions->gone.age : 0.0);
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, IsReplay() ? OthersLate / StepSeconds : Blend);
 	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
@@ -1748,7 +1760,11 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Watch.style = Ui.settings.camera;
 	Watch.goofy = Ui.settings.goofy;
 	Watch.steadyFov = 50.5; // 80 degrees across a 16:9 screen, as the first camera had here
-	if (Lost.on())
+	if (Missions->gone.on())
+	{
+		Missions->gone.film(Watch, {At.X + Body.X, At.Y + Body.Y, At.Z + Body.Z}, *Course->GetCourse(), DeltaSeconds);
+	}
+	else if (Lost.on())
 	{
 		Watch.letGo({At.X, At.Y, At.Z}, DeltaSeconds);
 	}

@@ -60,6 +60,7 @@ inline Layout valleyRoad() {
         c.hangs = true;
         c.ramp = ramp;
         c.across = 2.1;
+        c.pit = 13;
         l.charges.push_back(c);
     };
     hole(712, 4.4, 2.4, 1.38);

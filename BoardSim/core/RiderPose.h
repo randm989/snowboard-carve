@@ -1716,7 +1716,10 @@ private:
             return found;
         };
         const auto flat = [&](const Vec3& p) { return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z); };
+        const bool loose = dot(s.loose, s.loose) > 0;
+        doll_.falls = loose ? s.loose : Vec3{0, 0, -9.81};
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
+            if (loose) return Ragdoll::nothing();  // not on any land any more
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
             if (course->spatial()) { const board::Ground g = course->under(p); return {g.point, g.normal}; }  // which may be a wall or a roof
             // Under a tree there is snow like anywhere else.

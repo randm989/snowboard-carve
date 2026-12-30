@@ -280,6 +280,7 @@ struct Charge {
     double ramp = 0;              // of what it throws up, a wave this high stands before the crater, m, to be ridden up and over it
     double lid = 0;               // no dynamite either: snow over the way into a `Cavern`, whole until it falls in. How far it reaches
     double across = 1;            // how many times as wide as it is long. One that spans the run is a gap to be flown
+    double pit = 0;               // m that its middle goes down further, straight, so that nobody comes out again: see Gone.h
     static constexpr double runUp = 8;  // m that such a wave takes to rise
     double reach() const { return lid > 0 ? lid : through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius * across, radius + runUp + 1.007) : 1.8 * radius * across; }  // it changes nothing further off, sideways or lengthways
     bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
