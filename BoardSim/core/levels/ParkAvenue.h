@@ -81,7 +81,7 @@ inline Layout parkAvenue() {
         for (double x : {t.lip, t.knuckle}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, t.y + s * (t.half + 0.5)});
     }
     l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1890, 26}, {2540, 26}, {2615, 10}, {2670, 0}}, {{1835, 7}, {1910, 10}, {2600, 10}, {2670, 8}}});
-    l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4140, {{3860, 0}, {3905, 28}, {4100, 28}, {4140, 8}}, {{3860, 7}, {3930, 11}, {4140, 11}}});
+    l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3905, 28}, {4090, 28}, {4230, 6}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
     l.sections = {{0, "Three in a row", "Let it run. Each jump lands you at the next one."},
                   {395, "Crossing left", "Narrow from here. Small jumps on the uphill side, walls to turn on."},
                   {790, "The underpass", "Through the tunnel and off the kicker, or past it on the right."},
@@ -116,7 +116,7 @@ inline Layout parkAvenue() {
     const auto heads = [&](double x) { return std::atan((l.line(x + 2) - l.line(x - 2)) / 4); };
     const double pi = 3.14159265358979;
     const auto kerb = [&](Sight::Kind kind, double x, int side, double out, double turn = 0) {
-        const bool lane = side > 0 && ((x > 1825 && x < 2680) || (x > 3850 && x < 4150));
+        const bool lane = side > 0 && ((x > 1825 && x < 2680) || (x > 3850 && x < 4220));
         if (lane) return;
         l.sights.push_back({kind, x, side * (l.half(x) + out), heads(x) + (side < 0 ? pi : 0) + turn});
     };
