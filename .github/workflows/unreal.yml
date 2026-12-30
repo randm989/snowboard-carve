@@ -24,10 +24,10 @@ jobs:
         uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - if: env.EPIC_GHCR_TOKEN != ''
-        name: Merge with claude/next
+        name: Merge with claude/next-clean
         run: |
           git config user.name checks && git config user.email checks@localhost
-          git merge --no-edit origin/claude/next
+          git merge --no-edit origin/claude/next-clean
       - if: env.EPIC_GHCR_TOKEN != ''
         name: Make room for the engine
         run: |

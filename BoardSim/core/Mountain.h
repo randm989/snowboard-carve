@@ -765,9 +765,9 @@ public:
         };
         for (int i = 30; i < lip - 45; ++i) {
             straight = share[size_t(i)] > 0.9 && std::fabs(bend(t, i, 5)) < 0.028 ? straight + 1 : 0;
-            if (straight < 13 || i - last < 26) continue;
+            if (straight < 11 || i - last < 24) continue;
             const Trail::Point &a = t.points[size_t(i - 12)], &b = t.points[size_t(i)];
-            if (const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 12; grade < 0.07 || grade > 0.2) continue;
+            if (const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 12; grade < 0.06 || grade > 0.25) continue;
             int pick = int(4 * grow::chance(i, 1, seed));
             if (pick == before) pick = (pick + 1) % 4;
             before = pick;
@@ -1885,7 +1885,7 @@ inline void Mountain::carveRuns() {
             const double left = ends.lip - i, kick = TreeRunShape::ease((shape.ramp + shape.into + 6 - left) / 6);
             double& c = share[size_t(i)];
             if (leaves) { c *= TreeRunShape::ease(i / 5.0) * TreeRunShape::ease((n - 1 - i) / 8.0); continue; }
-            c = left < -shape.behind() ? 0 : left <= 0 ? 1 : std::max(kick, TreeRunShape::ease((wood[size_t(i)] - 0.12) / 0.2)) * (i < ends.in ? 0 : TreeRunShape::ease((i - ends.in) / 14.0)) * c;
+            c = left < -shape.behind() ? 0 : left <= 0 ? 1 : std::max(kick, TreeRunShape::ease((wood[size_t(i)] - 0.12) / 0.2)) * (i < ends.in ? 0 : TreeRunShape::ease((i - ends.in) / 9.0)) * c;
         }
         {   // a line that crosses a groomed run leaves it flat
             std::vector<double> soft = share;
@@ -1895,6 +1895,7 @@ inline void Mountain::carveRuns() {
         const auto mouth = [&](double at) { return leaves ? 1.1 * TreeRunShape::ease(at / 6) : 0.0; };  // a way out is wider than the line it leaves
         const std::vector<Piece> pieces = leaves ? std::vector<Piece>{} : piecesOf(t, share, ends.lip);
         if (!leaves) pieces_[size_t(which)] = pieces;
+        const double lasts = leaves || ends.lip < 12 || ends.lip + 12 >= n ? 0 : (level[size_t(ends.lip - 12)] - level[size_t(ends.lip + 12)]) / 24;
         std::vector<Cell>& out = made[size_t(which)];
         for (int i = 1; i < std::min(n - 1, ends.lip + 1 + int(shape.behind())); ++i) {
             if (share[size_t(i)] <= 0) continue;
@@ -1913,7 +1914,7 @@ inline void Mountain::carveRuns() {
                     const double grade = (level[size_t(std::max(0, i - 12))] - level[size_t(std::min(n - 1, i + 12))]) / 24;
                     const double speed = runSpeed * std::sqrt(std::max(0.5, std::min(1.5, grade / 0.14)));
                     const double slope = shape.bank(k, speed) * (1 - kick);
-                    double high = shape.floorAt(left);
+                    double high = shape.floorAt(left, lasts) + (leaves ? 0 : shape.startAt(i + along - ends.in));
                     double wide = shape.widens(left) + mouth(i + along);
                     for (const Piece& piece : pieces) if (const double to = piece.at - i - along; to < shape.before(piece) + 1 && to > -shape.after(piece) - 1) {
                         const int lip = int(piece.at);
