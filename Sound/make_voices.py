@@ -35,14 +35,14 @@ MOUTHS = 12  # times a second, as in Scenes.h
 # From the Voice Library, all with two years' notice before one may go. Who talks in the scenes:
 PEOPLE = {
     "Walt": "Q4oILuo4P8VeXtE6FMLI", "Rook": "6IwYbsNENZgAB1dtBZDp", "Isa": "54Cze5LrTSyLgbO6Fhlc", "Bram": "mrQhZWGbb2k9qWJb5qeA",
-    "Pip": "n7Wi4g1bhpw4Bs8HK5ph", "Sam": "yM93hbw8Qtvdma2wCnJG", "Patrol": "DMyrgzQFny3JI1Y1paM5",
+    "Joey": "n7Wi4g1bhpw4Bs8HK5ph", "Sam": "yM93hbw8Qtvdma2wCnJG", "Patrol": "DMyrgzQFny3JI1Y1paM5",
 }
 # Two people for each manner, a and b. Those with a name call out in their own voice: List.h gives each of them this manner and place.
 CAST = {
     "keen": [PEOPLE["Rook"], "BZgkqPqms7Kj9ulSkVzn"],
     "mellow": [PEOPLE["Walt"], "kdnRe2koJdOK4Ovxn2DI"],
     "worrier": [PEOPLE["Bram"], PEOPLE["Sam"]],
-    "learner": ["4e32WqNVWRquDa1OcRYZ", PEOPLE["Pip"]],
+    "learner": ["4e32WqNVWRquDa1OcRYZ", PEOPLE["Joey"]],
     "showy": ["rHWSYoq8UlV0YIBKMryp", PEOPLE["Isa"]],
     "teacher": ["Cz0K1kOv9tD8l0b5Qu53", "MnUw1cSnpiLoLhpd3Hqp"],
 }

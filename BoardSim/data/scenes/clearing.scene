@@ -12,19 +12,24 @@ shot on=Walt ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
 move over=7 around=140 away=8.5
 title Losing Walt
 wait 4.2
+shot on=Joey around=-20 up=2 away=3.6 y=0.05
+pose Joey is=peers look=self
+Joey (happy): It smells like cold dirt in here!
 shot on=Walt around=20 up=2 away=3.6 y=0.05
-Walt (happy): Hey, you two. We've got time for one good one, so we're doing the trees.
-Walt: There's a packed track in there. It's narrow. Stay in it and it does half the work.
-shot on=Pip around=-20 up=2 away=3.6 y=0.05
-Pip (worried): Who does the other half?
+Walt: There's a packed track, one board wide. Stay in it and it does half the work.
+shot on=Bram around=165 up=2 away=3.6 y=0.05
+pose Bram is=counts look=self
+Bram (worried): I counted twenty trees. That's only the first row.
 shot on=Walt around=20 up=2 away=3.6 y=0.05
-Walt (wry): You do, Pip.
-shot on=Rook around=15 up=2 away=3.6 y=0.05
-Rook (grin): What if I leave the track?
+Walt: Keep me in sight. That's the only rule in here.
+shot on=Joey around=-20 up=2 away=3.6 y=0.05
+pose Joey is=stands look=Walt
+Joey: What if we lose you?
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt: Then stop, and I'll come back for you.
 shot on=Isa around=-65 up=2 away=3.6 y=0.05
-Isa: Then you're swimming. And we're filming it.
-shot on=Walt around=20 up=2 away=3.6 y=0.05
-Walt: Look at the gaps, not at the trees. And keep me in sight.
+pose Isa is=points look=self
+Isa: You heard him. Close together. I want to hear all of you breathing.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
 pose Walt is=thumbs look=rider
@@ -32,50 +37,43 @@ Walt (happy): Okay. Follow me.
 
 # In the trees, by how far down they are.
 scene during at=62
-Isa (happy): Oh, this is good. Who packed this?
-Walt: Forty years of me going the same way.
+Rook: Hey, Walt! Who packed this?
+Walt: Forty years of me.
 
 scene during at=145
-Pip: Tree. Tree. Tree. Big tree.
-Bram: You don't have to call them out.
-Pip (happy): It's helping!
+Joey: Sorry, tree. Sorry. Sorry, tree.
+Isa: Joey, you don't have to talk to them.
 
 scene during at=235
-Rook: What's everybody eating after this?
-Isa (happy): Fries. The big basket.
-Bram: The chili's better.
-Rook (annoyed): Nobody rides for chili, Bram.
-Bram (happy): I do.
+Bram: That one had a sign on it. Did anybody read the sign?
+Rook (grin): It said go faster.
 
 # He is getting away from them by now.
 scene during at=345
-Walt: Little roller up here. Don't brake, just let it go.
-Pip (happy): Whoo!
+Isa: Small roller. Ride over it, don't brake.
 
 scene during at=430
-Isa: Does anybody still see Walt?
-Rook: He's right there.
-Isa (annoyed): That's a stump, Rook.
+Bram (worried): Where's Walt?
+Isa: Ahead. Keep going.
 
 scene during at=515
-Bram (worried): Did he go left or right back there?
-Pip (worried): There was a left or right?
+Rook: No tracks. He'd leave tracks, wouldn't he?
 
 scene during at=600
-Rook (grin): He's fast for an old guy. Bet he's already got his feet up.
-Isa: Just stay in the track. It has to go somewhere.
+Joey: Walt!
+Joey (worried): ...Walt?
 
 # Then they go quiet. The snow in the air slows down from about here, and nobody mentions it.
 
 # When the player goes down.
 scene during fell=1
-Isa: You okay? The trees usually win.
+Isa: Up. Look at the gaps, not at the trees.
 
 scene during fell=3
-Rook (grin): You're supposed to go between them.
+Bram (worried): That sounded bad. Was it bad?
 
 scene during fell=5
-Pip (happy): I hit that one too!
+Rook (grin): Did the tree say sorry?
 
 # At the cabin, with their boards off. `in` is through the door, `lift` is when the stone is picked up, `dark` when its light has gone.
 scene amid live=yes
@@ -84,22 +82,19 @@ shot on=rider around=8 up=9 away=6.5 fov=52 side=-0.4 aim=1.5 y=-0.05
 pose Rook is=peers look=self
 pose Isa is=stands look=self
 pose Bram is=clasps look=self
-pose Pip is=peers look=self
+pose Joey is=peers look=self
 move over=7 away=5.2
 wait 6
 # Time to look round. Nobody has a word for it.
-shot on=Pip around=188 up=1 away=3.1 aim=1.45 y=0.05
-wait 1.6
+shot on=Joey around=188 up=1 away=3.1 aim=1.45 y=0.05
+wait 2.2
 shot on=Rook around=190 up=1 away=3.1 aim=1.45 y=0.05
-Rook: Nobody call Walt.
-shot on=Bram around=170 up=1 away=3.1 aim=1.45 y=0.05
-Bram (worried): I was just about to call Walt.
+wait 1.8
 shot on=spot around=-20 up=5 away=10.5 fov=42 aim=0.6 y=0.1
 move over=8 away=9
 wait 4
-Isa: Forty years up here, and he never mentioned this place?
-Rook (grin): Maybe he forgot. Let's go remind him.
-Bram (worried): That's not what's happening. We're not doing that.
+Bram (worried): He said if we lose him, we stop.
+Isa: We stopped. Now I want to see who lives here.
 fade out over=0.5
 wait 0.6
 act in
@@ -107,7 +102,7 @@ act in
 pose Rook is=peers
 pose Isa is=hips
 pose Bram is=holds-back
-pose Pip is=clasps
+pose Joey is=clasps
 pose rider is=stands
 pose Partner is=peers
 fade in over=0.9
@@ -117,21 +112,26 @@ wait 5
 shot on=spot around=52 up=24 away=0.72 fov=34 aim=-0.01 y=0.12
 move over=9 around=92 up=17 away=0.5
 wait 7
-shot on=Rook around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
-pose Rook is=crossed
-Rook: I owe my buddy an apology.
-pose Rook is=offers look=rider
-Rook (grin): You two were first in the door. Go ahead.
-# One jump, and the hand is on it. The next one waits until Bram has said his piece.
+shot on=Bram around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
+pose Bram is=holds-back look=Isa
+Bram (worried): This is somebody's. We should go.
+shot on=Joey around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.08
+pose Joey is=peers look=spot
+Joey: Whose?
+shot on=Isa around=215 up=2 away=1.7 fov=42 aim=1.5 y=0.08
+pose Isa is=hips look=spot
+Isa: I want to see what happens if somebody picks it up.
+# One jump, and the hand is on it. The next one waits until Isa has said her piece.
 act reach
 pose rider is=reaches look=spot
 pose Bram is=despairs
-pose Pip is=peers
-pose Isa is=clasps
+pose Joey is=peers
+pose Isa is=stands look=rider
 shot on=spot around=158 up=14 away=1.4 fov=50 aim=0.12 y=0.16
 wait 1.2
 move over=6 away=1.2
-Bram (worried): Can we not? Can we just, for once, not?
+Bram (worried): Isa.
+Isa: It's a rock. Go on.
 act lift
 pose rider is=carries
 shot on=spot around=150 up=10 away=1.6 fov=48 aim=0.3 y=0
@@ -140,7 +140,7 @@ wait 2.5
 # The same picture as before, only that it looks like everything else now. Nobody says so.
 shot on=spot around=52 up=24 away=0.72 fov=34 aim=-0.01 y=0.12
 move over=7 around=80 up=19 away=0.58
-pose Pip is=huddles look=spot
+pose Joey is=huddles look=spot
 pose Isa is=stands look=spot
 pose Rook is=scratches look=spot
 wait 4.5
@@ -148,11 +148,11 @@ wait 4.5
 shot on=Bram around=172 up=2 away=1.35 fov=54 aim=1.4 y=-0.12
 pose Bram is=stands look=self
 wait 2.6
-shot on=Pip around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.08
-pose Pip is=clasps look=Isa
-Pip (worried): Can we go outside now?
+shot on=Joey around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.08
+pose Joey is=clasps look=Isa
+wait 1.6
 shot on=Isa around=215 up=2 away=1.7 fov=42 aim=1.5 y=0.08
-Isa: Yep.
+Isa: Huh. Nothing.
 wait 0.5
 fade out over=0.5
 wait 0.6
@@ -161,75 +161,79 @@ pose rider is=carries
 pose Rook is=fist look=rider
 pose Isa is=hips
 pose Bram is=clasps
-pose Pip is=peers look=rider
+pose Joey is=peers look=rider
 pose Partner is=stands
 fade in over=0.9
 shot on=rider around=202 up=5 away=4.1 fov=56 aim=1.3 y=0
 move over=6 around=190 away=3.4
 wait 1.6
-Rook (grin): That is coming home with us.
+shot on=Rook around=60 up=1 away=2.6 aim=1.45 y=0.05
+pose Rook is=offers look=rider
+Rook (grin): Okay. Nobody touch it. Actually, I'll touch it. How much is that?
 shot on=Bram around=-6 up=1 away=2.1 aim=1.45 y=0.05
 pose Bram is=holds-back look=Rook
-Bram: Somebody put it on a stand, Rook.
+Bram: Somebody put it there.
 shot on=Rook around=60 up=1 away=2.6 aim=1.45 y=0.05
-pose Rook is=offers look=Bram
-Rook: Yeah, so people like us would find it. Do you know what that's worth?
-shot on=Isa around=-72 up=1 away=1.9 aim=1.45 y=0.05
-pose Isa is=hips look=Rook
-pose Bram is=clasps
-Isa: Do you?
-shot on=Rook around=60 up=1 away=2.6 aim=1.45 y=0.05
-pose Rook is=shrugs look=Isa
-Rook (grin): A lot. Probably.
+pose Rook is=shrugs look=Bram
+Rook (grin): And left it there!
 act thaw
 pose Rook is=stands look=self
 pose Isa is=stands look=self
 pose Bram is=stands look=self
-pose Pip is=peers look=self
+pose Joey is=peers look=self
 shot on=rider around=196 up=-4 away=4.2 fov=60 aim=1.9 y=-0.1
 move over=6 up=-9
 wait falls
 wait 2.5
 shot on=Isa around=-72 up=1 away=1.9 aim=1.45 y=0.05
-Isa: Boards on. Walt's going to kill us.
+pose Isa is=points look=rider
+Isa: Boards on. Let's find Walt.
 fade out over=0.6
 wait 0.7
 
 # Boards back on, and down through the rest of the trees.
 scene during at=780
-Rook (grin): New boards for everybody. I'm calling it.
-Isa (happy): New boards? I'm getting a truck.
-Bram: You can't drive, Isa.
+Rook (grin): I know a guy. Rocks, coins, a stuffed bear once.
+Joey (happy): Can we see the bear?
 
 scene during at=885
-Pip: That was the weirdest thing I've ever seen. And I've had the chili.
-Bram: The chili is good.
+Bram (worried): What do we tell Walt?
+Isa: Nothing. We got lost.
 
 scene during at=985
-Isa: So what do we tell Walt?
-Rook: Nothing. Not till we know what it's worth.
-Bram (worried): I'm really bad at nothing.
+Joey (happy): There he is!
+Rook: Okay. Everybody look normal.
 
 # The end of a trail like any other. Walt has been here a while, and he still moves the way everybody used to.
+# Nell is said once in the whole game, here, and nobody takes it up.
 scene after
 fade in over=0.8
+pose Walt is=points look=self
 shot on=Walt around=10 up=6 away=7.5 fov=46 y=0
 move over=4 away=6.5
 wait 2
 shot on=Walt around=18 up=2 away=3.4 y=0.05
-Walt: There you are.
-Walt: I counted you twice just now. Don't do that to me again.
-shot on=Pip around=200 up=1 away=2.8 aim=1.45 y=0.05
-Pip: Sorry, Walt. We were looking at this cab...
+Walt: Three, four. Five.
+wait 2.4
+Walt: Again. One, two, three, four, five. Six.
 shot on=Rook around=140 up=1 away=2.8 aim=1.45 y=0.05
-Rook (annoyed): View. We were looking at the view.
+pose Rook is=shrugs look=Walt
+Rook (grin): Scenic route. Sorry.
 shot on=Walt around=18 up=2 away=3.4 y=0.05
-Walt (wry): Must have been some view.
-Walt: Well, this trail stops here, and the parking lot's on the other side. We ride the lift up and take the front way home.
+pose Walt is=stands look=Isa
+Walt: You don't go in there and not come out, Nell.
 shot on=Isa around=150 up=1 away=2.8 aim=1.45 y=0.05
-Isa (happy): Great. Back to the resort. Can't wait.
+pose Isa is=stands look=Walt
+wait 2.4
+shot on=Walt around=18 up=2 away=3.4 y=0.05
+Walt: Isa. Stay where I can see you, Isa.
 shot on=Bram around=165 up=1 away=2.8 aim=1.45 y=0.05
-Bram (worried): Me too. No reason.
+pose Bram is=holds-back look=Walt
+Bram (worried): Walt, we found-
+shot on=Isa around=150 up=1 away=2.8 aim=1.45 y=0.05
+Isa: We took a wrong turn. That's all.
+shot on=Walt around=18 up=2 away=3.4 y=0.05
+Walt: Trail stops here. One more lift, then home by the front.
 shot around=172 side=-0.8 up=4 away=4 fov=42 aim=1.1 y=0
 move over=5 away=3.2
 wait 3.6

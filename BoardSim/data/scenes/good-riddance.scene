@@ -1,6 +1,6 @@
-# Late in the campaign. They get rid of the thing they found, or think they do. Every line is a placeholder until there is a script.
+# Dusk. They get rid of the thing they found, or think they do. The script of 2026-12-29.
 # The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
-# Rook has lost his nerve, Isa keeps everybody moving, Bram has been worried from the start and was right, Pip is Pip.
+# Rook has run out of deals, Isa still wants to see what happens, Bram knows it won't work, Joey asks.
 
 # Only written while the story still changes. Take the next line out and the recordings are heard again.
 voices off
@@ -12,126 +12,156 @@ move over=7 around=20 away=9
 title Good Riddance
 wait 3.4
 shot on=Rook around=15 up=2 away=3.4 y=0.05
-pose Rook is=hips look=rider
-pose Bram is=clasps look=Rook
-Rook (annoyed): Come on, you two. Give it here.
-shot on=Isa around=-12 up=2 away=3.4 y=0.05
-pose Isa is=crossed look=Rook
-Isa: What about your buyer?
-shot on=Rook around=15 up=2 away=3.4 y=0.05
 pose Rook is=offers look=rider
-Rook (annoyed): You want to try that road again?
+pose Bram is=clasps look=Rook
+Rook (annoyed): Give it to me. I don't want to sell it. I want it gone.
 shot on=Bram around=12 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=Rook
-Bram (worried): I don't think you can just throw it away. It's not a soda can.
+Bram (worried): It won't work. I don't know why. It just won't.
+shot on=Isa around=-12 up=2 away=3.4 y=0.05
+pose Isa is=crossed look=Rook
+Isa: Throw it. I want to see what it does.
 act hold
 pose Rook is=carries look=self
 shot on=Rook around=35 up=20 away=2.4 fov=42 y=0.1
-Rook: Watch me.
+wait 1.6
 pose Rook is=flings look=self
 act throw
 wait 0.5
 shot on=spot around=-150 up=-4 away=1.5 fov=46 aim=0 y=0
 move over=1.4 away=2.6
 wait landed
-wait 0.5
-shot on=Pip around=20 up=2 away=3.4 y=0.05
-pose Pip is=shades look=self
-Pip: Huh. That's it?
+wait 3.4
+shot on=Joey around=20 up=2 away=3.4 y=0.05
+pose Joey is=peers look=self
+Joey: Is that it? Did that do it?
 shot on=Isa around=-12 up=2 away=3.4 y=0.05
-pose Isa is=thumbs look=Pip
+pose Isa is=shrugs look=Joey
 pose Rook is=hips
-Isa (happy): That's it. It's the trees' problem now. Let's ride.
+Isa: Huh. Nothing.
+shot on=Rook around=15 up=2 away=3.4 y=0.05
+pose Rook is=laughs look=rider
+Rook (grin): Ha. Good riddance.
 # Up the hill, over their shoulders.
 pose Bram is=points look=self
-pose Pip is=stands
-pose Isa is=stands
+pose Joey is=stands
+pose Isa is=shades look=self
 shot on=rider around=180 up=2 away=9 fov=56 aim=1.4 y=-0.6
 act break
 wait loose
-wait 3.4
+wait 2.6
 shot on=Bram around=12 up=2 away=3.4 y=0.05
-Bram (worried): Rook.
+pose Bram is=holds-back look=Isa
+Bram (worried): Isa. We're leaving.
+# She stands there a moment too long.
+shot on=Isa around=170 up=2 away=3.4 y=0.05
+pose Isa is=shades look=self
+Isa: Wait. I want to see-
 shot on=rider around=165 up=2 away=7 fov=58 aim=1.2 y=-0.45
+Joey (worried): Isa!
 act run
-Isa: Go. Go, go, GO!
+Isa: Go. Go, go, go!
 
 # On the way, by how far down they are.
 scene during at=75
-Pip (worried): How bad is it? Don't tell me if it's bad!
-Isa: Just look where you're going!
+Isa: Straight down! Behind me! Nobody stops!
 
 scene during at=150
-Bram (worried): I said don't throw it! I said that!
-Rook (annoyed): You said soda can!
+Bram (worried): I said don't! I said it!
+Rook (annoyed): Not now!
 
 scene during at=262
-Isa: Gap! Don't brake! Straight off it!
+Isa: Gap! Don't brake!
 
 scene during at=360
-Isa: Gully! Ride up the walls, they'll throw you down the hill!
+Isa: Gully! Ride up the walls!
 
 scene during at=520
-Pip (happy): I've never been this fast! I'm so good at this!
-Bram (worried): Tell us at the bottom!
-
-scene during at=680
-Rook: Trees! Stay on the road!
+Joey (worried): I've never gone this fast! I don't like it!
 
 scene during at=608
-Bram (worried): Left or right? Isa! Left or right?
-Isa: Straight! Just go straight!
+Rook: Left or right? Isa! Left or right?
+Isa: Straight! I think... straight!
+
+scene during at=680
+Isa: Trees! Stay on the road!
 
 scene during at=985
-Isa: Banks! Lean in and let it throw you!
+Isa: Banks! Lean in! Keep... keep leaning!
 
 scene during at=1130
-Rook (annoyed): I'm sorry! Okay? I'm sorry, mountain!
+Rook (annoyed): I'm sorry! Okay? I'm sorry!
 
+# She goes down about here, and nobody says a word until they miss her.
 scene during at=1255
-Isa: Last one! Point it! Point it and hang on!
+Isa: Last one! Point it and-
 
-scene during at=1420
-Pip (worried): Don't stop don't stop don't stop!
+scene during at=1440
+Bram (worried): Isa? Which way?
+Joey (worried): Isa?
 
-# They are down, it lies still, and one of them is missing. The pictures are set, the few words are only there until the script is.
-# By themselves everybody does what the picture is about (core/Search.h); a `pose` line changes that.
+# It lies still, and there is one too few. A long look for her, and hope runs out before Joey finds her. Then the light.
 scene after live=yes
 fade in over=0.7
 shot on=spot around=205 up=14 away=17 fov=48 aim=1.0 y=-0.05
 move over=6 around=190 away=14
 wait in
-wait 3.2
+wait 4
 shot on=Bram around=205 up=4 away=3.6 y=0.05
-Bram (worried): Isa!
+pose Bram is=counts look=self
+Bram (worried): One, two, three, four. And me. Five.
+wait 1
+Bram (worried): Five. No. Do it again. Five.
+pose Bram
+shot on=spot around=160 up=26 away=22 fov=48 aim=0.5 y=0
+move over=8 up=22 away=19
+Joey (worried): Isa!
+wait 2.4
+shot on=Rook around=215 up=4 away=3.6 y=0.05
+Rook: Isa! Come on! Tell me I'm doing it wrong!
 wait 1.6
+shot on=Joey around=205 up=4 away=3.6 aim=1.0 y=0.05
+Joey (worried): Where's the patrol? Somebody must have heard that.
+# He digs, hard, and it isn't her.
 shot on=Rook around=215 up=10 away=3.6 aim=0.7 y=0.05
 wait 2.4
-shot on=Pip around=205 up=4 away=3.6 aim=1.0 y=0.05
-wait 1.6
+Bram (worried): Rook. That's a rock.
+wait 2.4
+# Nobody calls any more.
+shot on=spot around=200 up=18 away=24 fov=48 aim=0.8 y=0
+move over=9 away=20
+wait 6
 # A bit of green in the snow.
 act found
 shot on=spot around=170 up=30 away=2.2 fov=40 aim=0.05 y=0
 move over=4 away=1.7
-wait 2.6
-shot on=Pip around=210 up=6 away=3.4 aim=0.9 y=0.05
-Pip (worried): Here! She's here!
+wait 3
+shot on=Joey around=210 up=6 away=3.4 aim=0.9 y=0.05
+Joey (worried): That's hers.
 act dig
 shot on=spot around=165 up=24 away=4.6 fov=46 aim=0.5 y=0
 wait 2.4
 shot on=Rook around=205 up=6 away=2.6 aim=0.7 y=0
-wait 1.5
+wait 2
 act bare
 shot on=spot around=172 up=16 away=3.2 fov=42 aim=0.5 y=0
-wait 2.8
+wait 3
+Isa: Did everybody make the turn?
 act pull
 shot on=spot around=120 up=6 away=4.4 fov=44 aim=0.9 y=0
-wait 2
+wait 1.6
+Bram (worried): Everybody's here.
 act free
 shot on=spot around=100 up=6 away=4.2 fov=44 aim=0.6 y=0
-wait 3
+wait 2
+Rook: What do we do now, Isa?
 shot on=Isa around=118 up=4 away=2.6 aim=0.75 y=0.05
-Isa: I'm okay. I'm... give me a second.
+wait 1.6
+Isa: I don't know.
+wait 1
+# She has hold of a hand, and she doesn't let go of it.
+shot on=spot around=100 up=6 away=3.4 fov=42 aim=0.6 y=0
+wait 4
 # Nobody says a word for a moment.
 pose rider is=stands look=self
 shot on=holder around=190 up=5 away=5 fov=42 aim=1.15 y=0
@@ -143,7 +173,7 @@ wait 3
 # One look at the others. They have seen it too, and that is all there is to say.
 shot on=Bram around=188 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=rider
-pose Pip is=clasps look=rider
+pose Joey is=clasps look=rider
 pose Isa is=sits look=rider
 pose Rook is=stands look=rider
 wait 1.8
@@ -158,9 +188,15 @@ wait out
 wait 2.4
 shot on=Rook around=188 up=2 away=3.4 aim=1.45 y=0.05
 pose Rook is=despairs look=rider
-Rook (annoyed): I threw it. I threw it really far.
+Rook (annoyed): I threw that.
 shot on=holder around=190 up=20 away=2.8 fov=40 aim=1.3 y=0
 move over=8 away=2.2 around=187
 wait 3.4
+# Everybody looks at the stone but her.
+pose Isa is=sits look=self
+shot on=Isa around=118 up=4 away=2.6 aim=0.75 y=0.05
+move over=6 away=2
+wait 4
+# To come, once a scene can move them (`act moved`): black trees, night. Joey: This is where we lost Walt.
 fade black over=2.6
 wait 3.2
