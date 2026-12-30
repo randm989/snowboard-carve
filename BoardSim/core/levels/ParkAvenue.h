@@ -83,10 +83,10 @@ inline Layout parkAvenue() {
     l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1890, 26}, {2540, 26}, {2615, 10}, {2670, 0}}, {{1835, 7}, {1910, 10}, {2600, 10}, {2670, 8}}});
     l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3905, 28}, {4090, 28}, {4230, 6}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
     l.sections = {{0, "Three in a row", "Let it run. Each jump lands you at the next one."},
-                  {395, "Crossing left", "Narrow from here. Small jumps on the uphill side, walls to turn on."},
+                  {395, "Crossing left", "Street left, alley straight on. Small jumps on the street's uphill side."},
                   {790, "The underpass", "Through the tunnel and off the kicker, or past it on the right."},
                   {930, "Transfers", "Ride up one side, clear the top, land on the other. They get wider."},
-                  {1225, "Crossing right", "All the way across the hill. Hold your uphill edge between the turns."},
+                  {1225, "Crossing right", "Block by block across the hill. Turn early into the alleys, or late with the street."},
                   {1815, "Three crossings", "Every light means a gap. Stay straight and don't slow down, or go round them on the right."},
                   {2585, "Crossing left again", "Quick feet. It goes left, down, and left again."},
                   {2935, "Rails and boxes", "Long rail on the left, boxes to hop between on the right."},
@@ -105,12 +105,36 @@ inline Layout parkAvenue() {
     for (double d = 0; d < 5; ++d) for (double side : {-1.0, 1.0}) if (d > 0 || side > 0) l.poles.push_back({3572 + 3 * d, side * 0.7 * d});
     for (double x = 3600; x < 3785; x += 14) for (double y : {-19.5, 0.0, 19.5}) l.poles.push_back({x, y});
     l.wander(way, 0.8, 1);
+    // Where the street crosses the hill it takes a block at a time, and an alley cuts the corners: straight on where the street turns, and back over it at the next one.
+    l.crossing("first-alley", "The Alley", "Straight on where the street turns. Narrow, then a hard left.", 418, 750, {{470, 85}, {535, 60}, {610, 13}, {680, -40}}, 5.5);
+    l.mouth();
+    l.crossing("back-alleys", "The Back Alleys", "Cuts every corner. Look uphill where it crosses the street.", 1275, 1835, {{1330, -58}, {1390, -32}, {1480, -22}, {1520, 14}, {1570, 38}, {1650, 46}, {1690, 78}, {1740, 98}}, 5);
+    l.mouth();
     l.tunnel(885, -8);
     l.bits.back().half = 2.8;
     // Small jumps on the uphill side of the crossings, and whatever else fits between them.
     for (double x : {500.0, 590.0, 670.0, 1345.0, 1435.0, 1520.0, 1605.0, 1690.0, 1775.0, 2650.0, 2730.0, 2820.0, 3370.0, 3430.0}) {
         const double heads = std::atan((l.line(x + 2) - l.line(x - 2)) / 4), up = heads < 0 ? -1 : 1;
         l.bits.push_back({Bit::Lip, x, l.line(x) + up * 4.2 / std::cos(heads), 1.2, 2.2, heads, int(up), 0});
+    }
+    // The blocks between street and alley have a row of houses, too.
+    for (auto [x, y] : {std::pair{505.0, 62.0}, {1362, -62}, {1572, 8}, {1742, 72}}) if (std::fabs(y - l.line(x)) > l.half(x) + 9) l.sights.push_back({Sight::House, x, y - l.line(x), std::atan((l.line(x + 2) - l.line(x - 2)) / 4) + (y < l.line(x) ? 3.14159265358979 : 0), 0.8});
+    // Lamps down the alleys, first on one side and then on the other, and along the street while it crosses.
+    for (const Way& w : l.ways) if (!w.sign || w.half(w.x0) < 6) {
+        int hand = 1;
+        for (double x = w.x0 + 30; x < w.x1 - 12; x += 21, hand = -hand) {
+            const double lean = std::atan((w.line(x + 2) - w.line(x - 2)) / 4), y = w.line(x) + hand * (w.half(x) + 2.2) / std::cos(lean);
+            if (std::fabs(y - l.line(x)) > l.half(x) + 3) l.sights.push_back({Sight::Lamp, x, y - l.line(x), lean + (hand < 0 ? 3.14159265358979 : 0)});
+        }
+    }
+    for (auto [from, to] : {std::pair{420.0, 750.0}, {1270.0, 1810.0}, {2650.0, 2915.0}, {3325.0, 3480.0}}) {
+        int hand = 1;
+        for (double x = from; x < to; x += 34, hand = -hand) {
+            const double y = l.line(x) + hand * (l.half(x) + 2.6);
+            bool clear = true;
+            for (const Way& w : l.ways) if (x > w.x0 - 5 && x < w.x1 + 5 && std::fabs(y - w.line(x)) < w.half(x) + 3) clear = false;
+            if (clear) l.sights.push_back({Sight::Lamp, x, y - l.line(x), std::atan((l.line(x + 2) - l.line(x - 2)) / 4) + (hand < 0 ? 3.14159265358979 : 0)});
+        }
     }
     // The street. Whatever stands on the right keeps clear of the lanes round the ravines.
     const auto heads = [&](double x) { return std::atan((l.line(x + 2) - l.line(x - 2)) / 4); };

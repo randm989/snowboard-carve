@@ -1732,14 +1732,14 @@ private:
         wall_.build(a, lane, wide, from, rider_ + Vec3{a.watched ? -5.0 : 0.0, 0, 2}, rider_.y - course.trackCentre(rider_.x), place, send);
         if (const double over = rider_.x - a.front; over < 11 && over > -60 && a.speed > 1) wall_.flood(a, lane, rider_.x, rider_.y - course.trackCentre(rider_.x), place, send);
         // Lumps that it pushes ahead of itself. Each is thrown out of the foot, hops down the hill and is caught up with again.
-        for (int i = 0; i < 150; ++i) {
+        for (int i = 0; i < 130; ++i) {
             const double turn = a.rolled * (0.35 + 0.35 * chance(i, 1, 67)) + chance(i, 2, 67), age = turn - std::floor(turn);
             const int again = int(std::floor(turn)) & 255;
             const double aside = wide * (2 * chance(i, again, 68) - 1), ahead = (1.5 + 6 * chance(i, again, 69)) * std::sin(pi * age) * a.power, x = a.edge(aside, lane) + ahead + 0.4;
             if (x < from || a.power < 0.15) continue;
             const double r = (0.14 + 0.75 * std::pow(chance(i, again, 70), 3)) * std::min(1.0, 6 * (1 - age)) * clamp(std::hypot(x - rider_.x, course.trackCentre(x) + aside - rider_.y) / 12 - 0.3, 0.15, 1), hop = std::fabs(std::sin(3 * pi * age)) * 1.7 * (1 - age) * a.power;
             const Vec3 at = place(x, aside) + Vec3{0, 0, 0.5 * r + hop};
-            const int fine = fineness(at, r);
+            const int fine = std::min(fineness(at, r), r > 0.5 ? 2 : 1);  // they tumble by too fast for more
             if (fine < 0) continue;
             const double roll = 9 * age + i;
             blob(at, {std::cos(roll), 0, -std::sin(roll)}, {std::sin(roll), 0, std::cos(roll)}, {r, r * 0.85, r * 0.8}, 0.96, 0.70, 1 + i % 90, fine);

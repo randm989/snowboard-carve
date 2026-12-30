@@ -85,7 +85,7 @@ inline Layout valleyRoad() {
                   {x(180), "Steep", "Set your edge early. It eases off at the bottom."},
                   {x(330), "Walls", "One side is coming up. Ride the floor, or carve up the wall and back."},
                   {x(660), "Holes", "Straight at the wave, and off the top of it. There's no way around."},
-                  {x(900), "Steeper", "Set your edge early and look for the open side."},
+                  {x(900), "Steeper", "Set your edge early and look for the open side. There's an edge to drop off, or go around it."},
                   {a - 320, "The road", "Almost there."},
                   {1190, "The slot", "Around with the bend, or straight down between the trees."},
                   {a, "On end", "It rides like any other slope. Don't fall."},
@@ -93,6 +93,9 @@ inline Layout valleyRoad() {
                   {b + 140, "Right side up", "It rolls over. Go straight and let it carry you."}};
     l.wander(road.line, 0.8, 1, 1);
     // On the long breather the run splits: around with the bend, or straight down a slot between the trees, as fast as the pitch above it left them.
+    // At the head of each of the last two pitches the wind has left an edge across half of the run, on one side and then on the other: off it, or round it.
+    l.ledges.push_back({914, l.line(914) - 10, l.line(914) - 0.5, 0.9, 8});
+    l.ledges.push_back({1067, l.line(1067) + 0.5, l.line(1067) + 10, 1.1, 8});
     l.crossing("the-slot", "The Slot", "Straight and narrow. Come in slow or come in brave.", 1216, 1384, {{1250, 13}, {1300, 13}, {1345, 21}}, 4);
     l.mouth();
     return l;

@@ -1,7 +1,7 @@
 // Big Park, Crossed: no jump lies straight below one in the stage above, so there is a turn between any two, and a ridge
 // under the first landings sends you left or right to jumps of different sizes. Between its stages the run winds, with banked
 // turns, quarter pipes, rails, spine jumps to cross from side to side, and a hip to land on sideways. An easy lane goes all the
-// way down the left. It began as a level file, and how the sizes were found is in DEVLOG.md.
+// way down the left. It is the day of a contest: a start arch, flags at the lips, judges on their towers, and people along the fence below each landing. It began as a level file, and how the sizes were found is in DEVLOG.md.
 #pragma once
 #include "../Layout.h"
 
@@ -108,6 +108,21 @@ inline Layout bigParkTwo() {
         const double way = std::atan((l.line(x + 2) - l.line(x - 2)) / 4);
         l.jumps.push_back({x, l.line(x) + y / std::cos(way), 2.5, {18, 3.2, 0.8, 0.24, 7}, 10, way});
     }
+    // Contest day. Everything stands outside the run and the lane, the crowd beside what there is to see.
+    constexpr double pi = 3.14159265358979;
+    const Way& lane = l.ways[0];
+    const auto stand = [&](Sight::Kind kind, double x, int side, double out, double turn = 0) {
+        const double heads = std::atan((l.line(x + 2) - l.line(x - 2)) / 4), run = side * (l.half(x) + out), by = side < 0 ? std::min(run, lane.line(x) - lane.half(x) - out - l.line(x)) : run;
+        l.sights.push_back({kind, x, by, heads + (side < 0 ? pi : 0) + turn});
+    };
+    l.sights.push_back({Sight::StartArch, 14, 0, 0, 1.6});
+    for (auto [from, to] : {std::pair{116.0, 160.0}, {332.0, 376.0}, {546.0, 600.0}, {1130.0, 1190.0}, {1318.0, 1376.0}, {2100.0, 2160.0}, {2670.0, 2730.0}})
+        for (double x = from; x < to; x += 8.6) stand(Sight::Crowd, x, 1, 4.2 + 0.4 * std::sin(x));
+    for (double at : {750.0, 1010.0, 1675.0, 2415.0}) for (double x = at - 22; x < at + 24; x += 8.8) stand(Sight::Crowd, x, 1, 4.5);  // where a bank turns the riders
+    for (const Table& t : l.tables) for (double x : {t.lip - 9, t.lip, t.knuckle + 10}) for (int side : {-1, 1}) l.sights.push_back({Sight::Feather, x, t.y - l.line(x) + side * (t.half + 3.4), side < 0 ? pi : 0, 1.25});  // cloth on a thin pole: nobody is hurt by one
+    for (auto [from, to] : {std::pair{345.0, 372.0}, {1225.0, 1285.0}, {1750.0, 1800.0}, {2110.0, 2150.0}}) for (double x = from; x < to; x += 8.6) stand(Sight::Crowd, x, -1, 5 + 0.5 * std::sin(x));
+    for (auto [x, side] : {std::pair{168.0, 1}, {384.0, -1}, {610.0, 1}, {1200.0, 1}, {1830.0, 1}, {2168.0, 1}, {2745.0, 1}}) stand(Sight::Judges, x, side, 7);
+    for (double x : {60.0, 78.0, 96.0, 270.0, 288.0, 306.0, 484.0, 502.0, 520.0, 1100.0, 1410.0, 1430.0, 1730.0, 2036.0, 2054.0, 2072.0, 2620.0, 2640.0, 2800.0, 2822.0}) for (int side : {-1, 1}) stand(Sight::Feather, x, side, 2.8, side < 0 ? pi : 0);
     return l;
 }
 

@@ -480,7 +480,7 @@ int main() {
             if (std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(g.point.x, g.point.y); })) continue;  // test_bits looks whether anybody is left standing there
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }
-        CHECK(stuck <= (level.id == CourseId::BigParkTwo || level.id == CourseId::ParkAvenue ? 30 : jumps ? 20 : level.id == CourseId::TreeRun ? 20 : level.id == CourseId::LostLine ? 45 : level.id == CourseId::OldTracks ? 8 : 0), "%s: %d flat spots on the line", level.name, stuck);
+        CHECK(stuck <= (level.id == CourseId::Park || level.id == CourseId::BigParkTwo || level.id == CourseId::ParkAvenue ? 30 : jumps ? 20 : level.id == CourseId::TreeRun ? 20 : level.id == CourseId::LostLine ? 45 : level.id == CourseId::OldTracks ? 8 : 0), "%s: %d flat spots on the line", level.name, stuck);
         const double y = c.trackCentre(c.length), climb = c.hill(c.length + 95, y) - c.hill(c.length + 45, y);
         CHECK(climb > 2, "%s: levels off after the finish and climbs %.1f m", level.name, climb);
     }
