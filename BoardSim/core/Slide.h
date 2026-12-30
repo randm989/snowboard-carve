@@ -17,6 +17,7 @@ struct Slide {
     double power = 0;     // 0 to 1: how much snow is in the air. It grows after it breaks loose and settles once it stops
     double arms = 0;      // m that it is ahead of that in the woods
     double clock = 0;     // s since it broke loose
+    double rolled = 0;    // s that it has rolled: once it lies still, so do its folds
     double crack = -1e9;  // where the snow broke, for the line it leaves behind
     bool watched = false; // somebody looks up the hill at it, so all of it has to be drawn
 
@@ -31,11 +32,13 @@ struct Slide {
         return front + arms * t * t * (3 - 2 * t);
     }
     // The same with the ragged edge that it is drawn with.
-    double edge(double aside, double half) const { return at(aside, half) + 2.2 * std::sin(0.31 * aside + 0.9 * clock) + 1.3 * std::sin(0.83 * aside - 1.7 * clock); }
+    double edge(double aside, double half) const { return at(aside, half) + 2.2 * std::sin(0.31 * aside + 0.9 * rolled) + 1.3 * std::sin(0.83 * aside - 1.7 * rolled); }
 
+    double rolls() const { return std::max(0.0, std::min(1.0, speed / 5)); }  // 1 as it comes down, 0 when it has come to rest
     void step(double dt) {
         if (!on) return;
         clock += dt;
+        rolled += dt * rolls();
         front += speed * dt;
         const double to = speed > 1.5 ? 1 : 0.12;
         power += (to - power) * (1 - std::exp(-dt / (to > power ? 1.2 : 4.0)));

@@ -970,9 +970,9 @@ private:
         let_ = true;
         course.gem = {};
         Slide& it = course.slide;
-        const double clock_ = it.clock;
+        const double clock_ = it.clock, rolled = it.rolled;
         it.loose(s.pos.x - mission_.avalanche.head);
-        it.clock = clock_; it.power = 1; it.speed = 8;
+        it.clock = clock_; it.rolled = rolled; it.power = 1; it.speed = 8;
         view_.cue = Loose;
         push_ = std::max(length(s.vel), 5.5 * ridePace);
     }

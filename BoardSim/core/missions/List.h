@@ -333,7 +333,7 @@ inline Mission goodRiddance() {
     m.acts = {"hold", "throw", "break", "run", "found", "dig", "bare", "pull", "free", "glow", "take", "show", "moved"};
     m.top = "put-it-back";
     m.cues = {"landed", "loose", "in", "lit", "out"};
-    m.avalanche.head = 46; m.avalanche.pace = 10.2; m.avalanche.middling = 0.97; m.avalanche.soft = 0.77;
+    m.avalanche.head = 46; m.avalanche.pace = 10.2; m.avalanche.middling = 0.97; m.avalanche.soft = 0.72;
     m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
     m.avalanche.lost = 2; m.avalanche.loses = 1304; m.avalanche.finder = 4; m.avalanche.helper = 3;
     m.cast = {{"Rook", Cast::Joins, {192, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},

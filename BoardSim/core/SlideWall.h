@@ -20,13 +20,13 @@ public:
     // How high it stands: `out` m beside the lane it leaves clear, and `behind` m behind its furthest tip.
     static double tall(const Slide& a, double out, double behind, double along, double now) {
         const double woods = ease(out / 22), uneven = 0.5 + 0.5 * std::sin(0.115 * along + 0.7 * now) * std::sin(0.047 * along - 0.31 * now + 1.3);
-        return (0.25 + 0.75 * a.power) * a.power * (17 + 4 * woods) * (0.72 + 0.56 * uneven) * (0.40 + 0.60 * ease((behind + std::max(0.0, 14 - a.arms)) / 14));
+        return (0.25 + 0.75 * a.power) * a.power * (17 + 4 * woods) * (0.72 + 0.56 * uneven) * (0.40 + 0.60 * ease((behind + std::max(0.0, 14 - a.arms)) / 14)) * (0.34 + 0.66 * a.rolls());
     }
 
     // place(x, aside): that spot on the snow. emit(a, b, c) takes the three corners of a triangle, each with its own way out and tone.
     struct Corner { Vec3 at, out; double tone; };
     template <class Place, class Emit> void build(const Slide& a, double half, double wide, double from, const Vec3& eye, double eyeAside, Place place, Emit emit) {
-        const double now = std::floor(a.clock * 12) / 12, lane = Slide::lane(half), tip = a.front + a.arms;
+        const double now = std::floor(a.rolled * 12) / 12, rests = 1 - a.rolls(), lane = Slide::lane(half), tip = a.front + a.arms;
         // Its edge, in steps that look about equally long from here.
         line_.clear();
         const auto spot = [&](double aside) { return Point{a.edge(aside, half), aside}; };
@@ -63,10 +63,11 @@ public:
                 double fold1 = 0, fold2 = 0;
                 const double b1 = bulge(p.aside / big, (p.x - a.front) / big, climbs / big, 1, fold1), b2 = bulge(p.aside / small, (p.x - a.front) / small, climbs / small, 2, fold2);
                 const double puff = puffs * (1.25 * b1 + 0.42 * b2 - 0.8);
-                const double deep = s[0] * high - puff * up / m, h = s[1] * high + puff * in / m + 0.3 * puff * ease(s[1] / 0.4);
+                // At rest it is no wall any more but a heap, with a long slope before it.
+                const double deep = (s[0] + rests * (1.9 * s[1] + 0.35 * k / rows)) * high - puff * up / m, h = s[1] * high + puff * in / m + 0.3 * puff * ease(s[1] / 0.4);
                 Corner& c = at(i, k);
                 c.at = {foot.x + inX * deep, foot.y + inY * deep, foot.z + h};
-                c.tone = (0.12 + 0.88 * ease(fold1 / 0.30)) * (0.42 + 0.58 * ease((s[1] + 0.45 * (b1 - 0.5)) / 0.62)) * (0.62 + 0.38 * ease(fold2 / 0.28));
+                c.tone = (0.12 + 0.88 * ease(fold1 / 0.30)) * (0.42 + 0.36 * rests + (0.58 - 0.36 * rests) * ease((s[1] + 0.45 * (b1 - 0.5)) / 0.62)) * (0.62 + 0.38 * ease(fold2 / 0.28));
             }
         }
         for (int i = 0; i < n; ++i) for (int k = 0; k < rows && !within_[size_t(i)]; ++k) {

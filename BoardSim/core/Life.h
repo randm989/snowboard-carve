@@ -1119,7 +1119,7 @@ private:
             const double aside = a.watched ? random(-wide, wide) : (random() < 0.5 ? -1 : 1) * (lane + random(1, 14)), tip = a.at(aside, half);
             const double x = a.watched ? tip : random(std::max(a.front, s.pos.x - 6), std::max(s.pos.x, tip));
             if (x > tip + 1.5 || x < 0) continue;
-            const double y = course.trackCentre(x) + aside, side = aside < 0 ? -1 : 1, high = SlideWall::tall(a, std::fabs(aside) - lane, a.front + a.arms - x, aside, a.clock);
+            const double y = course.trackCentre(x) + aside, side = aside < 0 ? -1 : 1, high = SlideWall::tall(a, std::fabs(aside) - lane, a.front + a.arms - x, aside, a.rolled);
             const bool crest = random() < 0.45, beside = x < tip - 6;
             const double off = away(x, y, s.pos), much = off < 14 ? 0.004 : random(0.01, 0.09);
             snow.plume({x + (beside ? 0 : 1), y, ground(x, y) + (crest ? high * random(0.7, 1.05) : random(0.3, 2.5))}, {a.speed * 0.9 + random(2, 9), beside ? -side * random(1, 5) : random(-2, 2), crest ? random(1, 5) : random(2, 7)}, much);
@@ -1733,7 +1733,7 @@ private:
         if (const double over = rider_.x - a.front; over < 11 && over > -60 && a.speed > 1) wall_.flood(a, lane, rider_.x, rider_.y - course.trackCentre(rider_.x), place, send);
         // Lumps that it pushes ahead of itself. Each is thrown out of the foot, hops down the hill and is caught up with again.
         for (int i = 0; i < 150; ++i) {
-            const double turn = a.clock * (0.35 + 0.35 * chance(i, 1, 67)) + chance(i, 2, 67), age = turn - std::floor(turn);
+            const double turn = a.rolled * (0.35 + 0.35 * chance(i, 1, 67)) + chance(i, 2, 67), age = turn - std::floor(turn);
             const int again = int(std::floor(turn)) & 255;
             const double aside = wide * (2 * chance(i, again, 68) - 1), ahead = (1.5 + 6 * chance(i, again, 69)) * std::sin(pi * age) * a.power, x = a.edge(aside, lane) + ahead + 0.4;
             if (x < from || a.power < 0.15) continue;
@@ -1745,14 +1745,14 @@ private:
             blob(at, {std::cos(roll), 0, -std::sin(roll)}, {std::sin(roll), 0, std::cos(roll)}, {r, r * 0.85, r * 0.8}, 0.96, 0.70, 1 + i % 90, fine);
         }
         for (int i = 0; i < 30; ++i) {  // trunks it has taken along
-            const double turn = a.clock * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);
+            const double turn = a.rolled * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);
             const int again = int(std::floor(turn)) & 255;
             const double aside = (course.halfWidth + 16) * (2 * chance(i, again, 62) - 1), half = Slide::lane(course.trackHalf(std::max(0.0, a.front)));
             if (std::fabs(aside) < half + 3) continue;
             const double x = a.edge(aside, half) + 3.5 - 4 * age, y = course.trackCentre(std::max(0.0, x)) + aside;
             if (x < from || a.power < 0.4) continue;
             const double spin = 5 * age + 6 * chance(i, again, 63);
-            const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 0.6 * SlideWall::tall(a, std::fabs(aside) - half, a.front + a.arms - x, aside, a.clock) * std::sin(pi * age)};
+            const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 0.6 * SlideWall::tall(a, std::fabs(aside) - half, a.front + a.arms - x, aside, a.rolled) * std::sin(pi * age)};
             const double long_ = (1.4 + 2.2 * chance(i, again, 65)) / length(along);
             limb(at - along * long_, at + along * long_, 0.13 + 0.1 * chance(i, again, 66), 0.07);
         }
