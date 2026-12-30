@@ -69,6 +69,7 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 | `rating` | `green`, `blue`, `black`, `double black`, `park` or `freeride`. Without it: blue |
 | `light` | `morning`, `midday`, `evening`, `snowfall` or `low sun`. Without it the game picks |
 | `people` | Other riders on the hill (0 to 12). Without it: 5 |
+| `whitebox` | `true` for a run that is only its structure so far, to find out if it's fun before it gets a theme. It's then under **Whitebox** in the list, not under **Yours** |
 | `luck` | A whole number. Another one puts the trees in other places |
 
 ### The shape of the hill
@@ -135,7 +136,7 @@ For all of them `x` is the lip, or where the box or rail begins. The run up is a
 
 | Name | What it is |
 |---|---|
-| `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` takes them away) |
+| `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` takes them away), `sides` (how many metres its sides take to come down, 1 to 15. Without it 3; a tall jump needs 7 or more) |
 | `tabletops` | A park jump with a flat deck: `[{"x": 300, "off": 0, "runUp": 12, "height": 2, "deck": 7, "landing": 18, "width": 7}]`. Here `landing` is its length in metres. `sideLeft` and `sideRight` (2 to 25, without them 6) are how far its sides take to come down: make one 12 or so and you have a hip, to land on sideways |
 | `kickers` | A small ramp with nothing behind it: `[{"x": 200, "off": 0, "runUp": 5, "height": 0.6, "width": 4}]` |
 | `boxes` | Metal, so ride it flat: `[{"x": 200, "off": 0, "length": 9, "width": 3, "height": 0.2}]`. With `"jumpGap": 2` there is a kicker that far in front of it |
@@ -203,7 +204,7 @@ A `lip` needs a `height` of 1.05 to 1.25 for 0.6 to 0.8 s of air at the usual 10
 | Name | What it is |
 |---|---|
 | `dynamite` | Goes off as you get near and leaves a crater: `[{"x": 300, "off": 0, "radius": 5.5, "depth": 0.6}]` |
-| `bursts` | The same, but the snow hangs in the air: `[{"x": 300, "off": 0, "radius": 5.5, "wave": 0.6}]` |
+| `bursts` | The same, but the snow hangs in the air: `[{"x": 300, "off": 0, "radius": 5.5, "wave": 0.6}]`. `wave` (0 to 2) is how high the snow stands up in front of it, to ride off. `hole` (0 to 10 m) makes it a hole nobody rides out of, and `width` (4 to 40 m) makes it that wide from side to side. Then it needs a `wave` to fly it from or room to go past, and `markers` beside it, because it isn't there until the rider is about 40 m away |
 | `fallingTrees` | A tree that comes down across the run: `[{"x": 300, "off": 14, "shake": 0.9, "falls": 0.35}]` (seconds) |
 | `leans` | The whole hill leans over: `[{"from": 200, "to": 320, "degrees": 8}]` (-14 to 14, from 140 m on) |
 | `walls` | One side of the run rises ahead of you like a quarter pipe, into a steep wall: `[{"from": 200, "to": 300, "side": "left"}]` (from 140 m on, at least 60 m long). Its lip is 16 m from the middle, so keep the run at least 9 m wide to each side |

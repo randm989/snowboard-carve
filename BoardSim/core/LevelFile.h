@@ -272,6 +272,7 @@ private:
         own_.note = all.words("note", 110);
         static const Rating ratings[] = {Rating::Green, Rating::Blue, Rating::Black, Rating::DoubleBlack, Rating::Park, Rating::Open};
         own_.level.rating = ratings[all.pick("rating", {"green", "blue", "black", "double black", "park", "freeride"}, 1)];
+        own_.whitebox = all.flag("whitebox", false);
         own_.light = all.has("light") ? all.pick("light", {"morning", "midday", "evening", "snowfall", "low sun"}, 0) : -1;
         own_.people = all.has("people") ? all.whole("people", 5, 0, 12) : -1;
 
@@ -362,6 +363,7 @@ private:
             if (high > run / 4) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m. It has to be at least four times as long as it is high");
             const Rise r{run, high, p.number("crest", 0.4, 0.1, 3), tangent(p.number("landing", 15, 4, 40)), p.number("foot", 2.5, 0.5, 20), p.number("gap", 0, 0, 15), p.number("scoop", 0, 0, 2)};
             l_.flowJump(x, y, wide, r, p.flag("poles", true));
+            l_.jumps.back().side = p.number("sides", 3, 1, 15);
         });
         every(all, "tabletops", 20, [&](Part& p) {
             const double x = p.x(), y = mid(x) + p.off(), run = p.number("runUp", 12, 4, 40), high = p.number("height", 2, 0.4, 5), deck = p.number("deck", 7, 1, 40), landing = p.number("landing", 18, 5, 90), wide = p.number("width", 7, 2, 30);
@@ -407,7 +409,7 @@ private:
 
         // Ground that moves.
         every(all, "dynamite", 12, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), r = p.number("radius", 5.5, 2, 12); l_.charges.push_back({x, y, r, p.number("depth", 0.6, 0.1, 1.5)}); });
-        every(all, "bursts", 12, [&](Part& p) { const double x = p.x(); Charge c{x, mid(x) + p.off(), p.number("radius", 5.5, 2, 12), p.number("depth", 0.6, 0.1, 1.5)}; c.hangs = true; c.ramp = p.number("wave", 0, 0, 1.2); l_.charges.push_back(c); });
+        every(all, "bursts", 12, [&](Part& p) { const double x = p.x(); Charge c{x, mid(x) + p.off(), p.number("radius", 5.5, 2, 12), p.number("depth", 0.6, 0.1, 3)}; c.hangs = true; c.ramp = p.number("wave", 0, 0, 2); c.across = std::max(1.0, p.number("width", 2 * c.radius, 4, 40) / (2 * c.radius)); c.pit = p.number("hole", 0, 0, 10); l_.charges.push_back(c); });
         every(all, "fallingTrees", 12, [&](Part& p) { const double x = p.x(), off = p.off("off", none); l_.snaps.push_back({x, mid(x) + off, off > 0 ? -1.0 : 1.0, p.number("shake", 0.9, 0.3, 3), p.number("falls", 0.35, 0.15, 2)}); });
         every(all, "leans", 10, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); if (a < 140) fail(p.j.line, p.name + ": \"from\" has to be at least 140, so that it is seen coming"); else if (b < a + 60) fail(p.j.line, p.name + " has to be at least 60 m long"); else l_.leans(a, b, p.number("degrees", none, -14, 14)); });
         every(all, "walls", 10, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); const int side = p.pick("side", {"left", "right"}, -1) ? 1 : -1; if (a < 140) fail(p.j.line, p.name + ": \"from\" has to be at least 140, so that it is seen coming"); else if (b < a + 60) fail(p.j.line, p.name + " has to be at least 60 m long"); else l_.walls(a, b, side); });

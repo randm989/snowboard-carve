@@ -22,6 +22,7 @@ struct Feature {
     int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
     bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
     bool drawn = true;   // or something else is there to be seen, see Sight
+    bool grown = false;  // of a tree: an old fir, half as tall again as the others, to be seen from far off
     // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
     static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
     double metalHalf() const { return kind == Rail ? bar / 2 : (y1 - y0) / 2; }

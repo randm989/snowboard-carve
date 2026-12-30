@@ -413,6 +413,8 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **Too true to life.** The designer liked the new arms and chest but missed the old legs. The better a rider is, the straighter they stand, and in a game that looks like nothing is happening. So the legs now go only half way to the real ones: the knees bend about 12 degrees more in fast turns, and the rest of the body is as it was filmed.
 
+**Everything at once.** A later film showed a big carve in slow motion, and there it was plain that a body doesn't turn all at once. The chest goes in, the legs follow, and the arms come last and are still up when the turn is over. Our rider moved every part in step with the lean, which is part of what makes a figure look like a machine. Now the chest is a little early and the arms a little late, and the back hand swings up on a big toe turn.
+
 No motion from the films is in the game, only what they taught us.
 
 ## 32. People who talk
@@ -930,6 +932,12 @@ The moguls under the chairlift also turned out to lift the camera to a different
 - The mission that should feel the most urgent began on 2 degrees, flatter than the bunny hill. The player noticed at once. Our tests never could: they count who gets down, and scripted riders don't feel hurried.
 - So every mission now says how its first seconds should feel, calm, brisk or urgent, and a test measures the hill from where the ride really starts. A mission that says nothing fails.
 - The same measurement found a chase, a race against the clock and a rush to get off the mountain that set off as slowly as a lesson. They now begin already moving. The chase then ended in 19 seconds instead of 50, so the one being chased got a longer lead.
+
+## Whitebox first (30 December)
+
+- New runs now start as plain structure: slope, width, gaps, branches. No theme and no scenery until it is fun to ride. They are ordinary level files, so they reload while the game runs, and they have their own part of the run list.
+- The first one splits in three, three times. Its first version had a flat above each split, to give time to choose. From the rider's eyes the splits were hidden behind the edge of that flat. Test riders got down all the same and noticed nothing. Now the hill is steep above a split and flat at it, and all three ways lie open from above.
+- The report on a level file now also sends test riders into every side trail. Before, they only ever followed the middle.
 
 ## A fall that ends the run has to look like one
 
