@@ -64,10 +64,12 @@ inline Layout easyStreet() {
     l.crossing("the-short-end", "The Short End", "Steep and narrow, with a small drop. The run goes around.", 2052, 2236, {{2095, -6.5}, {2140, -9}, {2190, -5}}, 5.5);
     l.mouth();
     l.ledges.push_back({2136, -16, -2, 0.8, 9});
+    // Where the others have come to grief and it goes straight for a moment: three swells in a row, to pump, or to go off the first and land on the back of the second.
+    l.rollers = {{984, 3, 19, 0.45}};
     const BitMix of{1, 1.2, 2.2, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4};
     l.breakUp(25, lip - 45, 25, 14, of);
     l.breakUp(lip + 60, x(690), 25, 10, of);
-    l.breakUp(x(730), x(1090), 48, 3, {0.6, 0.8, 0.8, 0, 0.6, 0.8, 0.8, 0, 0.7, 0.4, 0.4, 0.4, 0.4, 0.4});  // room for the others to come to grief on their own
+    l.breakUp(x(730), 960, 48, 3, {0.6, 0.8, 0.8, 0, 0.6, 0.8, 0.8, 0, 0.7, 0.4, 0.4, 0.4, 0.4, 0.4});  // room for the others to come to grief on their own
     l.breakUp(x(1120), x(1455), 34, 8, of);
     l.breakUp(x(1645), x(1790), 30, 5, of);
     l.breakUp(x(2260), l.length - 40, 28, 11, of);

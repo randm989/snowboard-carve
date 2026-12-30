@@ -69,6 +69,9 @@ inline Layout spines() {
     }
     // Wind has built an edge along the left of the ridge. Off it, or round it on the right.
     l.ledges.push_back({60, -21, -7, 1.6, 12});
+    // And another where the wall breaks away, on its left, for whoever is still slow from the ledge.
+    l.ledges.push_back({468, -19, -4, 1.5, 10});
+    for (double y : {-19.0, -3.0}) l.poles.push_back({467, y});  // from above nobody would see it
     // The crack: the run gets less steep before it and steeper past it, so that whoever is over it lands on a slope like their flight.
     // It stays that steep for 40 m, as fast riders fly far.
     l.flowJump(1008, 0, 26, {10.5, 1.5, 0.5, 0.5, 3});
@@ -84,7 +87,7 @@ inline Layout spines() {
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
                   {62, "First spines", "Off the edge on the left, or roll in on the right. Then up one side and down the other."},
                   {350, "The ledge", "Breathe. Left to the big ones, or straight on through the gap in the rocks."},
-                  {465, "The wall", "Side to side. Go light over the top, sink in between."},
+                  {465, "The wall", "Drop in off the edge on the left, or roll in. Then side to side: light over the top, sink in between."},
                   {915, "The big crack", "Straight at it, let it run. Or slow down for the snow bridge on the left."},
                   {1140, "Runout", "Big open turns. Stay back and let it float."}};
     l.wander({{0, 0}, {315, 0}, {490, -66}, {1280, -66}}, 0, 0);
