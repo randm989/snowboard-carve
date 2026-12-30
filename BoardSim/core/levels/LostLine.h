@@ -15,8 +15,8 @@ inline Layout lostLine() {
     l.snow = surfaces::untouched;
     l.chop = {{10, 0}, {26, 0.08}, {40, 0}, {796, 0}, {806, 0.05}, {816, 0}};
     // It swings wide from one side of the wood to the other, and winds from tree to tree on the way.
-    const Curve down = l.treeRun(Curve::through({{-20, 0}, {44, 0}, {190, 9}, {340, -8}, {480, 10}, {600, 2}, {720, 0}}), 44, 655, {{{60, 20.4}, {220, 18}, {430, 16.2}, {640, 15.6}}, {{60, 0.06}, {220, 0.076}, {430, 0.086}, {640, 0.09}}, 58, 2.5, 21}, l.pieces);
-    const Curve out = l.treeRun(Curve::through({{700, 0}, {800, 0}, {920, -8}, {1050, 0}, {1130, 0}}), 806, 1052, {{{806, 18}, {1050, 16.8}}, {{806, 0.072}, {1050, 0.084}}, 62, 2.5, 34}, l.pieces);
+    const Curve down = l.treeRun(Curve::through({{-20, 0}, {44, 0}, {190, 9}, {340, -8}, {480, 10}, {600, 2}, {720, 0}}), 44, 655, {{{60, 20.4}, {220, 18}, {430, 16.2}, {640, 15.6}}, {{60, 0.06}, {220, 0.08}, {430, 0.091}, {640, 0.093}}, 58, 2.5, 21}, l.pieces);
+    const Curve out = l.treeRun(Curve::through({{700, 0}, {800, 0}, {920, -8}, {1050, 0}, {1130, 0}}), 806, 1052, {{{806, 18}, {1050, 16.8}}, {{806, 0.08}, {1050, 0.09}}, 62, 2.5, 34}, l.pieces);
     std::vector<Curve::Key> all;
     for (double x = -16; x <= 1190; x += 1) all.push_back({x, x < 740 ? down(x) : out(x)});
     l.line = Curve::through(all);
