@@ -1,5 +1,6 @@
 // Rides The Spines the way it is meant to be ridden: over one crest and back again, side to side, all the way down.
 //   test_spines            for a few sizes of turn
+//   test_spines where      and where each of them fell
 //   test_spines trace      what one of those rides does, five times a second
 #include "Lost.h"
 #include "Pilot.h"
@@ -94,7 +95,7 @@ static Run ride(const Course& c, const Crest& crest, double pace, double wide, d
     Lost lost;
     int i = 0;
     for (; r.t < 200 && s.pos.x < c.length && s.fall == Fall::None; r.t += DT, ++i) {
-        const bool leap = std::any_of(c.notches().begin(), c.notches().end(), [&](const Notch& q) { return s.pos.x > q.x - 45 && s.pos.x < q.x + 70; });
+        const bool leap = std::any_of(c.notches().begin(), c.notches().end(), [&](const Notch& q) { return s.pos.x > q.x - 45 && s.pos.x < q.x + 160; });
         if (leap && !runner) runner = std::make_unique<Pilot>(c, skills::expert, seed + 1);
         if (!leap && runner) { runner.reset(); rider.seen.clear(); }
         b.step(runner ? (*runner)(s, DT) : rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
@@ -147,7 +148,7 @@ int main(int argc, char** argv) {
             most += r.most / rides; air += r.air / rides;
             if (r.done) t += r.t;
             else if (r.lost) ++gone;
-            else { ++kinds[int(r.s.fall)]; ++where[std::min(3, int(r.s.pos.x / 295))]; }
+            else { if (argc > 1) std::printf("fell %.0f\n", r.s.pos.x); ++kinds[int(r.s.fall)]; ++where[std::min(3, int(r.s.pos.x / 295))]; }
         }
         std::printf("at %2.0f m/s, %3.1f m to each side, hands %.1f: %2d of %d get down in %3.0f s, crests crossed %4.1f, top %4.1f m/s, %.1f to %.1f g, %.1f s of air | falls by quarter %d %d %d %d |", all[w].pace, all[w].wide, all[w].noise, done, rides, t / std::max(1, done), crossed, top, least, most, air, where[0], where[1], where[2], where[3]);
         for (int k = 0; k < 7; ++k) if (kinds[k]) std::printf(" %s %d", falls[k], kinds[k]);
