@@ -30,12 +30,12 @@ static Curve laneOf(const Layout& l, Route route) {
         at(318, out); at(342, out); at(432, 5); at(500, -4); at(568, 5.3);
     }
     at(605, 0);
-    if (route == Over) { at(690, 0); at(720, 0); at(925, 0); }
+    if (route == Over) { at(690, 0); at(720, 0); at(1000, 0); }
     else along(l.ways[route == Easy ? 0 : 1]);
     const Charge& last = *holes.back();
     if (route == Over || route == Mixed) for (double by : {-80.0, -20.0, 20.0}) at(last.x + by, last.y - l.line(last.x));
     else { at(last.x - 47, -10); at(last.x, -10.5); at(last.x + 28, -9); }
-    at(1215, 0); at(1260, 0);
+    at(1280, 0); at(1324, 0);
     return Curve::through(k);
 }
 
