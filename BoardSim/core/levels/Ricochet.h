@@ -66,7 +66,7 @@ inline Layout ricochet() {
     // Nothing stands in the Horseshoe.
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
     l.breakUp(25, x(872), 42, 3, of);
-    l.breakUp(x(1030), l.length - 30, 42, 3, of);
+    l.breakUp(x(1030), l.length - 30, 42, 9, of);
     // The Leap, and the four small lips that landed hardest, get snow that falls away for as long as a fast rider flies. Changed only
     // now, so that everything placed above stays where it was.
     l.jumps.back().shape = {16, 2.2, 0.6, 0.22, 7};
