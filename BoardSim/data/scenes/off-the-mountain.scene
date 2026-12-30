@@ -96,45 +96,40 @@ Bram (worried): Please don't stay there. Please.
 scene during waiting=1
 Isa: Where are those two?
 
-# At the top again. The tracks say it.
+# Down at last, by the road, and only breathing. Then they aren't.
 scene after live=yes
-fade in over=2
-shot on=rider around=174 up=9 away=18 fov=46 side=1 y=0.05
-pose rider is=stands look=self
-pose Partner is=stands look=self
+fade in over=1.4
+shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
 pose Isa is=stands look=self
 pose Rook is=stands look=self
 pose Bram is=huddles look=self
 pose Joey is=huddles look=self
 wait in
 wait 4
-shot on=Isa around=-165 up=2 away=3.4 y=0.05
+shot on=Isa around=8 up=2 away=3.4 y=0.05
 Isa: That's it. We're off it. We're down.
 wait 1.6
 # Nobody cheers. He looks past her.
-shot on=Rook around=172 up=2 away=3.4 y=0.05
+shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=stands look=self
 move over=6 away=2.4
 wait 4.5
-# To come, once a scene can move them (`act moved`): they come to at the top of the next run, at dusk, instead of this one.
-# Over Joey's shoulder, down the hill, where seven tracks go.
-shot on=Joey around=14 up=14 away=5 fov=46 y=-0.25
-pose Joey is=peers look=spot
-move over=6 up=18 away=4.4
-wait 5
-shot on=spot around=0 up=30 away=17 fov=44 aim=0 y=0
-move over=9 up=36 away=13
-wait 6
-shot on=Joey around=-165 up=2 away=3.4 y=0.05
-Joey: Those are ours.
-shot on=rider around=174 up=9 away=18 fov=46 side=1 y=0.05
+# Dusk, the top of a huge open slope. No road, no van.
+act moved
+pose Rook is=stands look=self
+pose Isa is=stands look=self
+pose Bram is=clasps look=self
+pose Joey is=peers look=self
+shot on=rider around=174 up=4 away=17 fov=50 side=1 y=0.05
+move over=8 away=20
+wait 6.5
+shot on=Joey around=172 up=2 away=3.4 y=0.05
+Joey (worried): Where did the people go?
+wait 1.6
 pose Joey is=clasps look=Rook
 pose Bram is=stands look=Rook
 pose Isa is=stands look=Rook
-pose Partner is=stands look=spot
-move over=6 away=16.5
-wait 3
-shot on=Isa around=140 up=2 away=3.4 y=0.05
+shot on=Isa around=172 up=2 away=3.4 y=0.05
 Isa: Rook. Say something.
 shot on=Rook around=172 up=2 away=3.4 y=0.05
 pose Rook is=hand look=self
