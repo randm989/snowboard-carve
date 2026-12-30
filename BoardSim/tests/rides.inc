@@ -1,5 +1,5 @@
     {"bunny hill, hands off", CourseId::BunnyHill, 0, 0, 0, 0, 0, 0, 0, 20, 246.2566, 0.0000, 17.4252, Fall::None},
-    {"bunny hill, linked turns", CourseId::BunnyHill, 0, 0.3, 0, 0.35, 0, 4, 0, 20, 225.7222, 0.5786, 15.9097, Fall::None},
+    {"bunny hill, linked turns", CourseId::BunnyHill, 0, 0.3, 0, 0.35, 0, 4, 0, 20, 225.8087, 0.7222, 15.9440, Fall::None},
     {"bunny hill, twist alone", CourseId::BunnyHill, 0, 0, 0, 0, -1, 0, 0, 6, 39.1326, -3.8800, 10.2593, Fall::None},
     {"bunny hill, light edge, lean and twist", CourseId::BunnyHill, 0, -0.2, 0.25, 0, -1, 0, 0, 6, 3.3296, -3.0537, 0.0000, Fall::WashedOut},
     {"bunny hill, too much edge", CourseId::BunnyHill, 0, 0.05, 0, 1, 0, 0, 6, 9, 50.9292, 10.2947, 0.0000, Fall::OverEdged},
@@ -7,4 +7,4 @@
     {"park, edging on a metal box", CourseId::Park, -6, 0.2, 0, 0.4, 0, 0, 5.6, 7, 64.2086, -6.0000, 11.9582, Fall::WashedOut},
     {"tree run, linked turns", CourseId::TreeRun, 0, 0.25, 0, 0.3, 0, 4, 0, 8, 47.0946, -0.5013, 8.4532, Fall::None},
     {"boarder cross, hands off", CourseId::BoarderCross, 0, 0, 0, 0, 0, 0, 0, 15, 82.7813, 15.7418, 0.0000, Fall::WashedOut},
-    {"boarder cross, linked turns", CourseId::BoarderCross, 0, 0.2, 0, 0.25, 0, 8, 0, 9, 97.2163, 0.7411, 16.1603, Fall::None},
+    {"boarder cross, linked turns", CourseId::BoarderCross, 0, 0.2, 0, 0.25, 0, 8, 0, 9, 97.2221, 0.7609, 16.1612, Fall::None},

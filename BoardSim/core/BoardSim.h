@@ -192,13 +192,24 @@ struct Tuning {
     double alignRate = 2.5;       // flat board swinging to point where it is going, 1/s
     double fallLineRate = 4.0;    // flat board swinging downhill, 1/s
     double airDrag = 0.0045;      // 1/m
+    // What stops the ride from going faster and faster. A slope pulls pace^2 times as hard here as a real one, so against
+    // the wind of a real rider everybody would end up 1.25 times too fast. From `fastFrom` on the wind grows to match,
+    // and the snow, which has to get out of the way ever quicker, holds a little more too. Nothing below that changes.
+    double fastWind = 0.0020;     // how much more air there is to push through, 1/m
+    double fastSnow = 0.35;       // how much more the snow holds, as a share of its glide
+    double fastFrom = 21, fastTo = 25;  // none of it up to the first speed, all of that at the second and ever more past it, m/s
+    // An edge can turn the board no harder than the snow holds it. Past the speed where a carve asks for all of that, the
+    // same edge draws a wider turn with the same push, so riding gets no harder from there on.
+    double steady = 1;            // 0 turns as tight as the sidecut at any speed, and tears the edge loose
+    double pushesOut = 1.5;       // how much of that a full twist into the turn takes away again
+    double steadyRoom = 1.0;      // that speed, as a share of what the grip works out to
     double slideFriction = 0.45;  // after a fall
     double halfWidth = 0.13;      // board centre to edge, m
     double hardTilt = 0.03;       // tilt at which the base leaves a hard surface, rad
     double softTilt = 0.17;       // extra tilt before it leaves snow that the edge sinks into, rad
     double bodyInertia = 0.10;    // roll inertia about the rider's middle, relative to about their feet
     double absorbTime = 0.10;     // how long the legs take to soak up a bump, s
-    double legLimit = 8.8;        // load at which the legs give way, in g
+    double legLimit = 10.6;       // load at which the legs give way, in g
     double stepHeight = 0.20;     // tallest sudden rise the board can ride over, m
     double noseReach = 0.75;      // from the middle of the board to its tip, m
     double bodyReach = 0.35;      // half the width of a fallen rider, m
@@ -417,6 +428,17 @@ public:
     static double edgeHolds(const Tuning& tune, double tilt, double skid, double speed) {
         return tune.edgeGrip * std::sin(tilt) * (1 - skid * (1 - tune.skidGrip)) * (1 + tune.calm * smooth((speed - tune.calmFrom) / (tune.calmTo - tune.calmFrom)));
     }
+
+    // Radius of the turn that an edge draws, m, for each tan of its tilt: the sidecut's, until the grip is used up.
+    // Pressed harder the edge holds more, and across a slope the hill pulls as well. Both bend the path, and a board that
+    // came round slower than its path would end up on the wrong edge. `load` and `pull` are in m/s^2.
+    static double radius(const Tuning& tune, double speed, double load = 0, double pull = 0) {
+        const double most = tune.steadyRoom * tune.steadyRoom * (tune.edgeGrip * std::max(tune.gravity, load) + std::fabs(pull)) * tune.sidecut;
+        return tune.sidecut * (1 + tune.steady * std::max(0.0, speed * speed / most - 1));
+    }
+    // How much of what only fast riders feel there is at this speed: 0 up to fastFrom, 1 at fastTo, and 4 twice as far on.
+    static double rushing(const Tuning& tune, double speed) { const double t = std::max(0.0, (speed - tune.fastFrom) / (tune.fastTo - tune.fastFrom)); return t * t; }
+    static double windDrag(const Tuning& tune, double speed) { return tune.airDrag + tune.fastWind * rushing(tune, speed); }
 
     // Riding away from the natural direction.
     bool ridingSwitch() const { return s.travel < 0; }
@@ -786,9 +808,9 @@ private:
         const double grip = under.scrape + under.hold * bite * stands + heap * (1 - s.lifted);
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double wading = sinkIn(under, load, vLong, dt);
-        const double baseAcc = -((under.glide + under.hold * tune.edgeDrag * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
+        const double baseAcc = -((under.glide * (1 + tune.fastSnow * rushing(tune, speed)) + under.hold * tune.edgeDrag * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
         const double leans = s.handDown * load / (1 + tune.handSinks * under.depth);  // on the hand, as far as the snow bears it
-        const double alongAcc = baseAcc - tune.airDrag * speed * vLong - tune.handDrag * leans * std::tanh(vLong / 0.1);
+        const double alongAcc = baseAcc - windDrag(tune, speed) * speed * vLong - tune.handDrag * leans * std::tanh(vLong / 0.1);
         s.catching = ((leading && grip > 0.6) || heap > 0.15) && std::fabs(vLat) > 0.25;
         s.catchImpulse *= std::exp(-dt / 0.8);
         if (s.catching) s.catchImpulse -= sideAcc * dt;
@@ -796,7 +818,10 @@ private:
         // Steering: sidecut on a cutting edge, drifting toward travel and the fall line when
         // flat. All of it needs a surface that the board can press into.
         const double cut = std::min(1.0, under.hold);
-        double steer = vLong * std::tan(s.edge) / tune.sidecut * (1 - s.skid);
+        // A twist into the turn pushes the tail out all the same, and tears the edge loose on purpose. That is how to brake.
+        const double pushed = clamp(tune.pushesOut * s.twist * sign(s.edge), 0, 1);
+        const double drawn = 1 / (pushed / tune.sidecut + (1 - pushed) / radius(tune, speed, load, dot(downhill, right)));
+        double steer = vLong * std::tan(s.edge) / drawn * (1 - s.skid);
         const double drift = (1 - engaged) * (1 - s.skid);  // a board scraping sideways has no front to follow
         if (speed > 0.05) steer += drift * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
         // Pressed hard, feet have more to push against and a flat board holds its way.
@@ -1184,7 +1209,7 @@ private:
     // Nothing to push against: spin and tipping carry on from takeoff.
     void fly(const Input& in, const Vec3& gravity, double dt, double real) {
         s.airTime += real;
-        s.vel = s.vel + (gravity - s.vel * (tune.airDrag * length(s.vel))) * dt;
+        s.vel = s.vel + (gravity - s.vel * (windDrag(tune, length(s.vel)) * length(s.vel))) * dt;
         s.pos = s.pos + s.vel * dt;
         if (s.fall != Fall::None) { s.handLeft = s.handRight = s.handDown = 0; return; }
         // They can get down for the next jump already, but there is nothing to push or to turn against.
