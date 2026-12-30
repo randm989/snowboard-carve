@@ -31,6 +31,12 @@ inline Layout folding() {
     // In the canyon the floor has two gaps in it, and the sides are coming up: the way around is on the wall.
     l.ways.push_back({"the-wall", "The Wall", "Up the side and hold your edge. No gaps.", 2095, 2440, {{2095, -4}, {2145, -14}, {2190, -17}, {2330, -17}, {2385, -13}, {2440, -4}}, {{2095, 8}, {2150, 11.5}, {2370, 11.5}, {2440, 8}}});
 
+    // What parts the three ways up has to show from far below, so at its foot stand a rock and a thick stand of firs on either side of the middle.
+    for (int side : {-1, 1}) {
+        l.boulder(583, side * 13.2, 1.7);
+        for (int i = 0; i < 12; ++i) for (int j = 0; j < 3; ++j) l.tree(588 + 4.2 * i + 1.3 * (j % 2), side * (10.2 + 3 * j) + 0.5 * std::sin(2.1 * i + j));
+    }
+
     // The gaps, each as wide as the run is there.
     const Rise leap{10.5, 1.45, 0.5, 0.45, 3};
     for (auto [x, gap] : {std::pair{756.0, 4.4}, {932.0, 6.2}, {1492.0, 4.8}, {2200.0, 4.8}, {2314.0, 5.6}}) {
