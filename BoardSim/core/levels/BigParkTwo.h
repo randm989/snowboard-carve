@@ -115,7 +115,7 @@ inline Layout bigParkTwo() {
         const double heads = std::atan((l.line(x + 2) - l.line(x - 2)) / 4), run = side * (l.half(x) + out), by = side < 0 ? std::min(run, lane.line(x) - lane.half(x) - out - l.line(x)) : run;
         l.sights.push_back({kind, x, by, heads + (side < 0 ? pi : 0) + turn});
     };
-    l.sights.push_back({Sight::StartArch, 40, 0, 0, 1.3});
+    l.sights.push_back({Sight::StartArch, 14, 0, 0, 1.6});
     for (auto [from, to] : {std::pair{116.0, 160.0}, {332.0, 376.0}, {546.0, 600.0}, {1130.0, 1190.0}, {1318.0, 1376.0}, {2100.0, 2160.0}, {2670.0, 2730.0}})
         for (double x = from; x < to; x += 8.6) stand(Sight::Crowd, x, 1, 4.2 + 0.4 * std::sin(x));
     for (double at : {750.0, 1010.0, 1675.0, 2415.0}) for (double x = at - 22; x < at + 24; x += 8.8) stand(Sight::Crowd, x, 1, 4.5);  // where a bank turns the riders
