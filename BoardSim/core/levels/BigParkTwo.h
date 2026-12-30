@@ -44,12 +44,16 @@ inline Layout bigParkTwo() {
     // Walls to ride up and turn on, and walls to fly over.
     for (auto [x, side] : {std::pair{1130.0, -1}, {1222.0, 1}, {1314.0, -1}}) l.quarters.push_back({x, x + 66, side * 13.0, -side, 3.4, 52 / 57.29577951308232, 2.5, 9, 0, 18, 20});
     for (auto [x, y] : {std::pair{1745.0, -5.0}, {1868.0, 5.0}}) l.quarters.push_back({x, x + 80, y, 0, 1.8, 38 / 57.29577951308232, 0.6, 9, 0, 16, 18});
-    // Small jumps: the easy lane's, and two among the rails.
-    struct Small { double x, y, wide, high, landing; };
-    for (const Small& j : {Small{86, -42, 6, 1.4, 24}, {298, -42, 6, 1.4, 24}, {510, -42, 6, 1.4, 24}, {2066, -42, 6, 1.4, 24}, {195, -42, 6, 1.35, 22}, {404, -42, 6, 1.35, 22},
-          {624, -42, 6, 1.35, 22}, {1450, -42, 6, 1.35, 22}, {1530, -42, 6, 1.35, 22}, {1790, -42, 6, 1.35, 22}, {1900, -42, 6, 1.35, 22},
-          {2680, -42, 6, 1.35, 22}, {2760, -42, 6, 1.35, 22}, {1456, 10, 7, 1.2, 20}, {1574, 0, 7, 1.3, 20}})
-        l.flowJump(j.x, j.y, j.wide, {9, j.high, 0.4, slope(j.landing), 2.5});
+    // Small jumps: the easy lane's, and two among the rails. Their landings are long enough for whoever comes fast, and stand where the
+    // hill falls away under them. The one at 624 m has no such spot: the lane has just come down a steep pitch there, so its lip is lower.
+    const auto easy = [&](std::initializer_list<double> at, const Rise& shape, double side) { for (double x : at) { l.flowJump(x, -42, 6, shape); l.jumps.back().side = side; } };
+    easy({86, 298, 510, 1790, 1900}, {20, 3.6, 0.9, 0.24, 8}, 10);
+    easy({235, 447}, {16, 2.6, 0.8, 0.24, 7}, 10);
+    easy({624}, {16, 2.1, 0.8, 0.20, 6}, 8);
+    easy({1450, 1530}, {18, 2.9, 0.8, 0.24, 8}, 10);
+    easy({2066, 2680}, {26, 3.7, 0.8, 0.20, 10}, 10);
+    easy({2742}, {22, 3.0, 0.8, 0.20, 9}, 10);
+    for (auto [x, y] : {std::pair{1456.0, 10.0}, {1574.0, 0.0}}) l.flowJump(x, y, 7, {17, 2.6, 0.8, 0.24, 6});
     l.rail(308, 20, 12, 0.4, 0.6);
     l.rail(1450, -10, 14, 0.4, 0.6, 1.5);
     l.rail(1570, 10, 18, 0.4, 0.6, 1.5);
@@ -99,10 +103,10 @@ inline Layout bigParkTwo() {
                   {2610, "The pipe", "Cross the flat bottom, ride up, turn on the wall."}};
     l.wander({{0, 0}, {604, 0}, {750, 26}, {880, -26}, {1010, 26}, {1110, 0}, {1163, -9}, {1255, 9}, {1347, -9}, {1420, 0}, {1605, 0}, {1675, 20}, {1745, 0}, {2160, 0},
                {2290, -22}, {2415, 22}, {2540, -22}, {2626, 0}, {2835, 0}}, 0.7, 1);
-    // A lip on the easy lane beside every bend.
+    // A jump on the easy lane beside every bend, turned the way the lane goes, with a landing.
     for (auto [x, y] : {std::pair{750.0, -57.6}, {880.0, -26.4}, {1010.0, -57.6}, {1163.0, -36.6}, {1255.0, -47.4}, {1347.0, -36.6}, {1675.0, -54}, {2290.0, -28.8}, {2415.0, -55.2}, {2540.0, -28.8}}) {
         const double way = std::atan((l.line(x + 2) - l.line(x - 2)) / 4);
-        l.bits.push_back({Bit::Lip, x, l.line(x) + y / std::cos(way), 1.0, 2.5, way, -1, 0});
+        l.jumps.push_back({x, l.line(x) + y / std::cos(way), 2.5, {18, 3.2, 0.8, 0.24, 7}, 10, way});
     }
     return l;
 }

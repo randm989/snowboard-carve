@@ -1,82 +1,111 @@
-# The campaign's first mission. Walt, Pip and Bram and all their lines are placeholders until there is a script.
+# The campaign's first mission. The script of 2026-12-29.
 # The two riders have no names and never talk. Everybody calls them "you two", "they" or "them".
 # For the camera the second one is Partner. That word is never shown.
 
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
 # On the way up, over the ride.
 scene during lesson=chair
-Pip: Hey! You two on the chair! Are you in Walt's group?
-Pip (happy): He's waving at you! Tips up, and just slide off!
+Joey (happy): Hey! You two on the chair! Slide off when it pushes you!
+Joey: Keep your tips up!
 
 scene before
 fade in over=0.8
+pose Joey is=sits look=self
+pose Walt is=stands look=Joey
+pose Bram is=clasps look=Joey
 shot on=Walt ahead=-3 side=1 around=165 up=10 away=9.5 fov=42 y=-0.05
 move over=7 around=145 away=7.5
 title Welcome to Heelside
 wait 3.4
+shot on=Joey around=165 up=6 away=3.6 aim=0.8 y=0.05
+Joey (happy): My board went sideways.
 shot on=Walt around=20 up=2 away=3.6 y=0.05
-Walt (happy): There they are. Come on in, you two. I'm Walt.
-Walt (wry): I've taught on this mountain for forty years, and I still don't know all of it.
-shot on=Pip around=-20 up=2 away=3.6 y=0.05
-Pip (worried): Forty years? Is it hard? It looks kind of steep.
-shot on=Walt around=20 up=2 away=3.6 y=0.05
-Walt: This is the bunny hill, Pip. The steep part's behind it.
+pose Walt is=offers look=Joey
+Walt: Boards do that. Give me your hand.
+pose Joey is=stands look=rider
+pose Walt is=stands look=rider
+Walt (happy): I'm Walt. That's Bram. This is Joey, mostly the right way up.
 shot on=Bram around=165 up=2 away=3.6 y=0.05
-Bram (worried): Behind it. Great.
+pose Bram is=clasps look=rider
+Bram (worried): Sorry. I think I was standing where you were going to land.
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt: Plenty of room for everybody.
+shot on=Bram around=165 up=2 away=3.6 y=0.05
+pose Bram is=counts look=self
+Bram: Three clicks on the left, four on the right. Is that too tight?
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt: Can you feel your toes?
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=huddles look=self
+Joey: I can feel mine. They're really cold.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
 pose Walt look=rider
-Walt: You two stick together. One piece at a time, as many runs as we need.
+Walt (wry): Then you're both fine. Come on. We'll take it one piece at a time.
 
 # What Walt says as each move comes up. Expert has toes, lean, toe-turn, heels, heel-turn, twist and stop.
 # Medium has steer, lean, turn, turn-back, brake and stop. Beginner has the same without lean.
 scene during lesson=toes
-Walt: Start with your toes. Squeeze, and watch that edge tip into the snow.
+Walt: Start with your toes. Squeeze them down, and watch the edge bite.
 
 scene during lesson=lean
-Walt: Now your body. Lean over that same side.
+Walt: Now lean your body over that same side.
 
 scene during lesson=toe-turn
-Walt (happy): That's a carve. Now ride one for real.
+Walt (happy): There. Hold it, and put a real carve on it.
 
 scene during lesson=heels
-Walt: Good. Now your heels. It's the same thing on the other edge.
+Walt: Now the same on the other edge. Shift to your heels.
 
 scene during lesson=heel-turn
-Walt: Sit into it a little and hold the turn.
+Walt: Sit into it, and hold the turn.
 
 scene during lesson=twist
-Walt: Last one. Stay light on that edge and swing the board across.
+Walt: Stay light on that edge, and swing the board across.
 
 scene during lesson=steer
-Walt: It starts in your feet. Twist, and watch the board come around.
+Walt: Twist with your feet. The board comes around with them.
 
 scene during lesson=turn
-Walt: Just like that. Now make a real turn.
+Walt: That's it. Let it turn.
 
 scene during lesson=turn-back
-Walt: And back the other way.
+Walt: Bring it back the other way.
+Joey: Is it meant to feel like floating?
 
 scene during lesson=brake
 Walt: Now the brakes. Keep twisting till the board's all the way across.
 
 scene during lesson=stop
-Walt: And that's how you stop. Go ahead, park it.
+Walt: You're stopping. Go ahead, park it.
 
 scene during lesson=again
-Walt (wry): Everybody back up? Good. We'll pick up where we left off.
+Walt (happy): Another lap. We'll pick up where we left off.
 
 scene during lesson=learned
-Walt (happy): That's all of it! Let it run and meet us at the bottom.
+Walt (happy): That's all of it. Meet us at the bottom.
 
 scene after
 fade in over=0.8
 shot on=Walt ahead=-3 side=0 around=160 up=12 away=9 y=0
 move over=6 around=140 away=7
-Walt (happy): Well, look at that. Everybody made it, and everybody can stop.
-shot on=Pip around=-20 up=2 away=3.6 y=0.05
-Pip (happy): I only fell a little!
+wait 2
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=whoops look=Walt
+Joey (happy): I stopped! I used my knees, and I stopped!
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt (wry): Snow helped. We'll take it.
+shot on=Bram around=165 up=2 away=3.6 y=0.05
+pose Bram is=counts look=self
+Bram: I think I did thirteen turns. Fourteen. Sorry, does the last one count?
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 pose Walt is=points look=rider
-Walt (wry): And you two. You don't say much, but you listen. Nice work, all of you.
-pose Walt look=rider
-Walt (happy): Rest your legs. Tomorrow I'll show you what's past the ropes.
+Walt: One, two, three, four. That's everybody.
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=points look=Walt
+Joey: Can we go in the trees now?
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+pose Walt is=stands look=Joey
+Walt (happy): Tomorrow. There's a lot more mountain tomorrow.
