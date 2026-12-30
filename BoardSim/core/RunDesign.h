@@ -22,7 +22,7 @@ namespace design {
 // Whatever else a level is made of, part by part. One that still has the value everything starts out with is passed over, so a
 // new part added at the end of one of these, or anywhere in Layout, leaves the runs that don't use it as they were. If one of these
 // lines doesn't compile, something has a new part: add it here, too.
-inline auto parts(const Rollers& it) { const auto& [a, b, c, d] = it; return std::tie(a, b, c, d); }
+inline auto parts(const Rollers& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Mound& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Moguls& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
@@ -30,7 +30,7 @@ inline auto parts(const Pillow& it) { const auto& [a, b, c, d, e, f, g] = it; re
 inline auto parts(const Rib& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const Ledge& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Table& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
-inline auto parts(const FlowJump& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
+inline auto parts(const FlowJump& it) { const auto& [a, b, c, d, e, f] = it; return std::tie(a, b, c, d, e, f); }
 inline auto parts(const Rise& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Pipe& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
 inline auto parts(const Quarter& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k); }

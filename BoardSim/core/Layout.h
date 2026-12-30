@@ -130,8 +130,19 @@ private:
     }
 };
 
-// Evenly spaced bumps right across the line, starting and ending level.
-struct Rollers { double x0; int count; double spacing, height; };
+// Evenly spaced bumps right across the line, starting and ending level. Where the run goes across the hill they turn with it by `yaw`
+// (rad, dy/dx is its tangent) round their start at x0, y, and reach `half` m to each side. With `half` 0 they go right across the hill.
+struct Rollers {
+    double x0; int count; double spacing, height;
+    double yaw = 0, y = 0, half = 0;
+    double length() const { return count * spacing; }
+    double at(double x, double py) const {
+        const double c = std::cos(yaw), s = std::sin(yaw), u = half > 0 ? (x - x0) * c + (py - y) * s : x - x0;
+        if (u <= 0 || u >= length()) return 0;
+        const double out = half > 0 ? std::max(0.0, std::min(1.0, (std::fabs((py - y) * c - (x - x0) * s) - half) / 6)) : 0;
+        return height * (1 - std::cos(u * 2 * 3.14159265358979 / spacing)) / 2 * (1 - out * out * (3 - 2 * out));
+    }
+};
 // A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
@@ -242,7 +253,12 @@ struct Ledge {
 // `right` above 0 is how far its right side takes to come down, where `side` is then only the left one. A long side is a landing: a hip.
 struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6, right = 0; };
 // A jump with a downhill landing, for a run that flows: see Rise.h. It is part of the hill, `half` its width at the lip. The landing is wider.
-struct FlowJump { double lip, y, half; Rise shape; double side = 3; };
+// Where the run goes across the hill it turns with it by `yaw` (rad) round the middle of its lip.
+struct FlowJump {
+    double lip, y, half; Rise shape; double side = 3, yaw = 0;
+    double past(double x, double py) const { return (x - lip) * std::cos(yaw) + (py - y) * std::sin(yaw); }  // m beyond the lip
+    double off(double x, double py) const { return (py - y) * std::cos(yaw) - (x - lip) * std::sin(yaw); }   // m to the right of its middle
+};
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
