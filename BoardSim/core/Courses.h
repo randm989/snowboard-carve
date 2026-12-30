@@ -319,6 +319,7 @@ public:
         }
         down_.assign(l_.snaps.size(), 0);
         rearm();
+        openLandings();
         putPoles();
         for (size_t i = 0; i < features.size(); ++i)
             for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
@@ -1110,9 +1111,9 @@ private:
         const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = r.kicker > 0 ? (r.kicker - x) / flat : 1e4;  // sharp is positive for a bend to the right
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left, r.kicker > 0 ? fallAt(r.kicker) : 0);
-        double wide = dig_.widens(left);
-        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
-        d.height = dig_.across(out, slope, floor, wide);
+        double wide = dig_.widens(left), beside = dig_.shoulder(-left);
+        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); if (p.jump()) beside = std::max(beside, dig_.shoulder((x - p.at) / flat)); }
+        d.height = dig_.across(out, slope, floor, wide) + beside * dig_.shoulderAt(out);
         d.hold = share * dig_.hold(out);
         d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);
         d.packed = share * dig_.packed(out, slope, wide);
@@ -1374,6 +1375,18 @@ private:
         }
     }
 
+    // No trunk beside a landing between trees: its branches would hide it from the way up.
+    void openLandings() {
+        const auto hides = [&](const Run& r, double lip, const Feature& f) {
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+            return x > lip - 5 && x < lip + 13 && std::fabs(y - r.line(x)) < 4.8;
+        };
+        features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            return f.kind == Feature::Trunk && std::any_of(run_.begin(), run_.end(), [&](const Run& r) {
+                return (r.kicker > 0 && hides(r, r.kicker, f)) || std::any_of(r.pieces.begin(), r.pieces.end(), [&](const Piece& p) { return p.jump() && hides(r, p.at, f); });
+            });
+        }), features.end());
+    }
     void putPoles() {
         poles = l_.poles;
         if (l_.marked)
@@ -1381,6 +1394,18 @@ private:
                 for (double side : {-1.0, 1.0}) poles.push_back({x, l_.line(x) + side * (l_.half(x) - 1.5), Pole::Edge});
         for (const Brink& b : l_.brinks) if (b.cliff())
             for (double x = b.x0; x < b.x1; x += 9) if (b.share(x) > 0.15) poles.push_back({x, l_.line(x) + b.side * (l_.half(x) + b.off - 1.6), Pole::Edge});
+        // Down both sides of every landing between trees, so that it is seen before the lip.
+        const auto land = [&](const Run& r, double lip) {
+            for (double past : TreeRunShape::flagged) {
+                const double heads = (r.line(lip + past + 1) - r.line(lip + past - 1)) / 2, flat = 1 / std::sqrt(1 + heads * heads), x = lip + past * flat;
+                for (double out : {-TreeRunShape::flaggedOut, TreeRunShape::flaggedOut}) poles.push_back({x - out * heads * flat, r.line(x) + out * flat, Pole::Edge});
+            }
+        };
+        for (const Run& r : run_) {
+            for (const Piece& p : r.pieces) if (p.jump()) land(r, p.at);
+            if (r.kicker > 0) land(r, r.kicker);
+        }
+        if (mountain) for (const auto& at : mountain->landings) poles.push_back({at.x, at.y, Pole::Edge});
         const double half = std::min(10.0, l_.half(length));
         for (int i = -5; i <= 5; ++i) poles.push_back({length, l_.line(length) + i * half / 5, Pole::Finish});
     }

@@ -37,6 +37,7 @@ struct TreeRunShape {
     double hopInto = 3;       // the hollow before that
     double eased = 29;         // from the lip of a jump to where the floor is as it was
     double drop = 1.1;        // how far one that leaves another run falls away at once
+    double stands = 1.7;      // how far the snow along a landing stands up, before `hold` takes some of it
     double reach = 4.6;       // nothing changes further out than this
 
     // How much of a bend it is, 0 to 1.
@@ -85,6 +86,12 @@ struct TreeRunShape {
         const double fast = std::max(0.0, std::min(1.3, (grade - 0.09) / 0.08)), ends = r.back() + longer + 5 * fast;  // a steeper run is ridden faster
         return r.at(past) - (past > 0 ? (under + 0.8 * fast) * smooth(0.5, ends, past) * (1 - smooth(ends, eased, past)) : 0);
     }
+    // Nobody sees a landing over the lip before it. So the snow stands up along both sides of it, higher than what is around, and
+    // shows from the way up as a chute to drop into. How high `past` metres behind the lip, and its shape across, `out` from the middle.
+    double shoulder(double past) const { return past <= 0 ? 0 : stands * smooth(0.5, 3, past) * (1 - smooth(8, 15, past)); }
+    double shoulderAt(double out) const { const double t = std::fabs(std::fabs(out) - 3.3) / 1.25; return t < 1 ? (1 - t * t) * (1 - t * t) : 0; }
+    // Thin poles stand on that snow: how far past the lip each pair is, and how far out from the middle.
+    static constexpr double flagged[] = {2.5, 5.5, 8.5}, flaggedOut = 3.2;
     // How much of the way there the kicker is all that counts, 0 to 1.
     double kick(double left) const { return ease((ramp + into - left) / 6); }
     // What a small jump adds to the floor, `left` metres before its lip, on a run that drops `grade` a metre. Steeper ones
