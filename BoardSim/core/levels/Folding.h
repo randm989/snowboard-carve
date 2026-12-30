@@ -29,7 +29,7 @@ inline Layout folding() {
     // On the ceiling: a hole in it, with where they came from a long way below. Or around it.
     l.ways.push_back({"past-the-hole", "Past the Hole", "Tight, but there's snow all the way.", 1405, 1605, {{1405, 5}, {1455, 15}, {1500, 19}, {1545, 15}, {1605, 4}}, {{1405, 7}, {1460, 6}, {1500, 4.5}, {1540, 5}, {1605, 8}}});
     // In the canyon the floor has two gaps in it, and the sides are coming up: past the first on the left wall, across, and past the second on the right one.
-    l.ways.push_back({"the-wall", "The Wall", "Up the left side, across, up the right. No gaps.", 2095, 2440, {{2095, -4}, {2145, -15}, {2190, -20}, {2214, -19}, {2257, 0}, {2300, 19}, {2330, 20}, {2385, 14}, {2440, 4}}, {{2095, 8}, {2150, 11}, {2210, 9}, {2257, 11}, {2304, 9}, {2370, 11}, {2440, 8}}});
+    l.ways.push_back({"the-wall", "The Wall", "Up the left side, across, up the right. No gaps.", 2095, 2440, {{2095, -4}, {2145, -15}, {2190, -20}, {2214, -19}, {2257, 0}, {2300, 19}, {2330, 20}, {2385, 14}, {2440, 4}}, {{2095, 8}, {2140, 12}, {2176, 13}, {2204, 9}, {2257, 11}, {2304, 9}, {2370, 11}, {2440, 8}}});
 
     // What parts the three ways up has to show from far below, so at its foot stand a rock and a thick stand of firs on either side of the middle.
     for (int side : {-1, 1}) {
