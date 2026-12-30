@@ -1,7 +1,7 @@
 // A fall that nobody gets up from. In some missions a hole across the run, or land that stands on end, ends the run for whoever falls there.
 // This shows that it does: the body drops into the hole, or off the land and away into the sky, while the view swings round to it, and then
 // black ink closes over the picture. The ink is the sign for it everywhere: it also creeps in from the edges ahead of any stretch where a
-// fall ends that way (`MissionView::deadly`), and it is used for nothing else. Standard C++17, no engine dependency.
+// fall ends that way (`MissionView::deadly`). Any other way to fail a mission closes in the same ink, and it is used for nothing else. Standard C++17, no engine dependency.
 //
 // The first time that somebody falls so is free, for each of the two kinds: they see all of it and are put back a little above the place.
 //
