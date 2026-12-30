@@ -1,6 +1,7 @@
 // Land that changes its shape. A mountain among other mountains, plain and quiet. Then the way ahead stands up on end with
 // everything on it, comes over the top until it hangs low overhead with people riding on it, rolls right side up again, and at last its sides close.
-// Each move is slow and for good, and each time it is what gets ridden next.
+// Each move is slow and for good, and each time it is what gets ridden next. What has folded is also where the choices are: the slope that stands
+// up shows every way at once, the ceiling has a hole in it, and the sides of the canyon are the way past the gaps in its floor.
 #pragma once
 #include "../Layout.h"
 
@@ -9,14 +10,34 @@ namespace board::levels_ {
 inline Layout folding() {
     Layout l;
     l.length = 2620;
-    l.pitch = {{0, 9}, {40, 11}, {2520, 11}, {2620, 7}};
-    // The turns get wider and quicker with every fold. They stop where the land bends or rolls over, or it would bend across them.
-    l.line = {{0, 0}, {80, 0}, {170, 8}, {265, -8}, {360, 8}, {440, 0}, {600, 0}, {690, 11}, {780, -11}, {870, 12}, {960, -12}, {1050, 11}, {1130, 0}, {1430, 0},
-              {1500, -9}, {1570, 8}, {1630, 0}, {1830, 0}, {1900, -12}, {1980, 12}, {2050, -10}, {2110, 0}, {2500, 0}, {2620, 0}};
-    l.half = {{0, 17}, {110, 13}, {560, 13}, {660, 12}, {1100, 12}, {1160, 14}, {1420, 14}, {1500, 12}, {2040, 12}, {2090, 15}, {2520, 15}, {2620, 20}};
-    l.flat = {{0, 8}, {560, 7}, {660, 5}, {2040, 5}, {2090, 8}};
-    l.bankLeft = l.bankRight = {{0, 0.18}, {600, 0.18}, {680, 0.24}, {1580, 0.24}, {1640, 0.1}, {1810, 0.1}, {1870, 0.24}, {2070, 0.24}, {2130, 0.05}, {2410, 0.05}, {2490, 0.3}};
+    // Steeper just past each gap, so that what is flown over it lands downhill.
+    l.pitch = {{0, 9}, {40, 11}, {440, 11}, {560, 12}, {752, 12}, {764, 22}, {782, 21}, {812, 9.5}, {870, 11.5}, {928, 12}, {940, 23}, {960, 21}, {992, 9}, {1050, 11}, {1435, 11}, {1460, 8}, {1486, 9.5},
+               {1500, 20}, {1514, 18}, {1540, 7}, {1585, 7.5}, {1615, 11}, {2130, 11}, {2196, 12}, {2210, 16}, {2226, 15}, {2256, 10}, {2310, 12}, {2324, 16}, {2342, 15}, {2372, 10}, {2430, 11}, {2520, 11}, {2620, 7}};
+    // The run itself goes straight at whatever stands in its way. The turns are beside it, and where the land bends or rolls over it lies
+    // straight too, or it would bend across the turns.
+    l.line = {{0, 0}, {80, 0}, {170, 8}, {265, -8}, {360, 8}, {440, 0}, {1830, 0}, {1900, -12}, {1980, 12}, {2050, -8}, {2110, 0}, {2620, 0}};
+    l.half = {{0, 17}, {110, 13}, {500, 13}, {530, 14}, {565, 13}, {600, 6}, {1040, 6}, {1100, 15}, {1420, 14}, {1452, 13}, {1482, 6}, {1530, 6}, {1575, 13}, {1830, 13}, {1890, 11}, {2040, 11}, {2100, 14}, {2140, 13},
+              {2170, 4.5}, {2370, 4.5}, {2430, 14}, {2520, 15}, {2620, 20}};
+    l.flat = {{0, 8}, {545, 8}, {600, 4}, {1040, 4}, {1100, 8}, {1452, 8}, {1482, 4}, {1530, 4}, {1575, 8}, {1890, 5}, {2040, 5}, {2100, 8}, {2175, 4}, {2370, 4}, {2430, 8}};
+    l.bankLeft = l.bankRight = {{0, 0.18}, {520, 0.18}, {560, 0.08}, {600, 0.2}, {1040, 0.2}, {1100, 0.1}, {1420, 0.15}, {1580, 0.15}, {1640, 0.1}, {1810, 0.1}, {1870, 0.24}, {2070, 0.24}, {2130, 0.05}, {2410, 0.05}, {2490, 0.3}};
     l.woods = {{0, 0.7}, {60, 0.9}, {2070, 0.8}, {2140, 0.45}, {2410, 0.45}, {2490, 0.8}, {2620, 0.5}};
+
+    // On end: the slope stands up ahead like a map, and all three ways up it can be read from the foot of it. Straight over two gaps, a tight
+    // weave on the left, or wide and easy on the right, with time to look up at what is folding over.
+    l.ways.push_back({"weave", "The Weave", "Narrow, and all quick turns. No gaps.", 500, 1110, {{500, -5}, {545, -14}, {595, -26}, {690, -35}, {760, -26}, {830, -34}, {900, -25}, {970, -33}, {1035, -24}, {1075, -13}, {1110, -5}}, {{500, 7}, {600, 8}, {1040, 8}, {1110, 9}}});
+    l.ways.push_back({"long-side", "The Long Side", "Wide and easy. Take a look around.", 500, 1110, {{500, 5}, {545, 15}, {595, 28}, {740, 46}, {860, 38}, {960, 48}, {1050, 25}, {1110, 6}}, {{500, 7}, {600, 11}, {1040, 11}, {1110, 9}}});
+    // On the ceiling: a hole in it, with where they came from a long way below. Or around it.
+    l.ways.push_back({"past-the-hole", "Past the Hole", "Tight, but there's snow all the way.", 1405, 1605, {{1405, 5}, {1455, 15}, {1500, 19}, {1545, 15}, {1605, 4}}, {{1405, 7}, {1460, 6}, {1500, 4.5}, {1540, 5}, {1605, 8}}});
+    // In the canyon the floor has two gaps in it, and the sides are coming up: the way around is on the wall.
+    l.ways.push_back({"the-wall", "The Wall", "Up the side and hold your edge. No gaps.", 2095, 2440, {{2095, -4}, {2145, -14}, {2190, -17}, {2330, -17}, {2385, -13}, {2440, -4}}, {{2095, 8}, {2150, 11.5}, {2370, 11.5}, {2440, 8}}});
+
+    // The gaps, each as wide as the run is there.
+    const Rise leap{10.5, 1.45, 0.5, 0.45, 3};
+    for (auto [x, gap] : {std::pair{756.0, 4.4}, {932.0, 6.2}, {1492.0, 4.8}, {2200.0, 4.8}, {2314.0, 5.6}}) {
+        l.flowJump(x, 0, x > 2000 ? 9 : 12, leap);
+        for (double back : {32.0, 24.0, 16.0, 8.0}) for (double side : {-1.0, 1.0}) l.poles.push_back({x - back, side * (6.4 + 0.06 * back)});  // a lip is one thin line from here, so poles lead up to it
+        l.notches.push_back({x, gap, 14, x > 2000 ? 1.0 : 2.5});
+    }
 
     // The rest of the mountain stands up on end.
     Fold wall{80, 420};
@@ -33,18 +54,21 @@ inline Layout folding() {
     l.straight = {{1200, 700}, {1850, 1800}};
     // The sides come up and close.
     Fold canyon{1810, 2060};
-    canyon.curl = {{2080, 0}, {2210, 190}, {2380, 190}, {2510, 0}};
+    canyon.curl = {{2080, 0}, {2210, 165}, {2380, 165}, {2510, 0}};
     l.folds = {wall, ceiling, over, canyon};
 
+    // Small things to play with where the land lies still: on the way to the first fold, and after the roll, before the canyon.
+    l.breakUp(100, 420, 60, 4);
+    l.breakUp(1840, 2070, 60, 9);
     for (double x : {80.0, 420.0, 640.0, 1230.0, 1600.0, 1810.0, 2080.0}) l.gate(x);
     l.sections = {{0, "A quiet mountain", "Nice and mellow up here. Listen for it."},
                   {80, "It moves", "Keep riding. It'll be done moving by the time you get there."},
-                  {420, "On end", "It rides like any other slope. Just don't look down."},
+                  {420, "On end", "Three ways up ahead. Straight over the gaps, weave on the left, easy on the right."},
                   {900, "Company", "Look up. Those people are riding too."},
                   {1230, "Over the top", "Your turn. Ride it like normal and you'll stick."},
-                  {1430, "The other side", "That's where you just were, up there."},
+                  {1420, "The other side", "There's a hole in the ceiling. Jump it, or keep right."},
                   {1600, "Right side up", "It rolls over. Go straight and let it carry you."},
-                  {2080, "It closes", "Carve up the walls if you want, but don't get greedy."},
+                  {2080, "It closes", "Two gaps on the floor. Jump them, or carve up the left wall and around."},
                   {2510, "Out again", "Easy now, you're through."}};
     return l;
 }
