@@ -61,6 +61,9 @@ struct Mission {
     CourseId course = CourseId::BunnyHill;
     Spot from;
     double speed = 2;             // m/s at the start, in the ride's own time
+    // How the first seconds should feel, which the hill has to back up from `from` on. Every mission says it, and
+    // tests/test_openings.cpp measures it: with somebody behind you the ground falls away at once, on a calm day it doesn't.
+    enum class Feel { Unsaid, Calm, Brisk, Urgent } feel = Feel::Unsaid;
     bool crowd = false;           // other people about
     double hours = 0, hoursLate = 0;  // the time of day at the start and when `seconds` are up, on the mountain. 0 leaves it alone
     std::vector<Cast> cast;
