@@ -197,6 +197,7 @@ float Blocked(float3 gem, float3 p, float4 who)
 	float high = (gem.z + d.z * t - who.z) / who.w; // 0 at the feet, 1 on top
 	float wide = high > 0.86 ? 0.12 : high > 0.45 ? 0.23 : 0.17;
 	float body = smoothstep(wide + 0.05 * t + 0.03, wide - 0.02, length(off)) * smoothstep(1.02, 0.98, high) * smoothstep(-0.02, 0.0, high);
+	body *= smoothstep(0.15, 0.40, length(a)); // whoever has it on them is lit up by it, and it gets out all round
 	return 1.0 - 0.88 * body * step(t, 0.985 - 0.30 / sqrt(flat_ + 0.1)); // nobody is in their own shadow
 }
 
@@ -213,12 +214,95 @@ float2 Spill(float3 p, float2 way)
 	return through * float2(smoothstep(front + 0.5, front + 0.9, out_), smoothstep(0.32, 0.22, abs(out_ - front)));
 }
 
+// Four numbers of chance for a square of the ground, the same each time.
+float4 GemLuck(float2 cell)
+{
+	cell -= 1024.0 * floor(cell / 1024.0);
+	float4 q = frac(float4(cell.x, cell.y, cell.x, cell.y) * float4(0.1031, 0.1030, 0.0973, 0.1099));
+	q += dot(q, q.wzxy + 33.33);
+	return frac((q.xxyz + q.yzzw) * q.zywx);
+}
+
+// Perlin's noise, about -0.7 to 0.7: smooth, and with no grain, unlike noise.png.
+float Perlin(float2 at)
+{
+	float2 cell = floor(at), f = at - cell, k = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	float2 a = GemLuck(cell).xy * 2.0 - 1.0, b = GemLuck(cell + float2(1.0, 0.0)).xy * 2.0 - 1.0, c = GemLuck(cell + float2(0.0, 1.0)).xy * 2.0 - 1.0, d = GemLuck(cell + float2(1.0, 1.0)).xy * 2.0 - 1.0;
+	return lerp(lerp(dot(a, f), dot(b, f - float2(1.0, 0.0)), k.x), lerp(dot(c, f - float2(0.0, 1.0)), dot(d, f - float2(1.0, 1.0)), k.x), k.y);
+}
+
+// Its light on snow by day. The pattern lies on the hill, so it runs through under whoever carries the stone, and it is never still:
+// a veil that drifts, bright threads that cross and part in it, waves that go outward, and grains of snow that catch it.
+// snow: the paper there. p: from the stone, at: the place on the hill, both m. power: how much gets there. grain: m that ten points of the picture cover there.
+float3 GemOnSnow(float3 snow, float3 p, float2 at, float power, float seconds, float grain, float3 dir)
+{
+	float r = length(p), t = seconds;
+	float2 way = p.xy / max(length(p.xy), 0.05);
+	// How far it gets differs all round and changes, as with a flame.
+	float2 warp = float2(Perlin(at * 0.8 + float2(0.0, t * 0.31)), Perlin(at * 0.8 + float2(7.3 - t * 0.27, 3.1)));
+	float veil = Perlin(at * 1.15 + warp * 1.5 + float2(t * 0.35, -t * 0.22)) + 0.5 * Perlin(at * 2.6 - warp * 1.2 + float2(-t * 0.42, t * 0.37));
+	float tongues = Perlin(way * 2.3 + float2(r * 0.55 - t * 0.95, r * 0.35 - t * 0.50));
+	float far_ = max(r - 0.95, 0.0) * (1.0 - 0.75 * tongues - 0.55 * veil);
+	float fall = power * exp(-far_ * far_ * 0.10 - far_ * 0.62) * smoothstep(7.0, 4.5, r);
+	float wave = 0.5 + 0.5 * sin(r * 3.4 - t * 3.1 + 2.5 * veil);
+	// Threads, where two noises are both near nothing or either is.
+	float a = abs(Perlin(at * 1.9 + warp * 2.1 + float2(t * 0.33, t * 0.21))), b = abs(Perlin(at * 2.7 - warp * 1.7 + float2(-t * 0.29, t * 0.44)));
+	float thread = 0.6 * pow(saturate(1.0 - 11.0 * a), 2.0) + 0.4 * pow(saturate(1.0 - 13.0 * b), 2.0) + 1.3 * saturate(1.0 - 6.0 * (a + b));
+	thread *= smoothstep(-0.25, 0.45, veil + 0.5 * warp.x); // here and there, not a net
+	float amount = 1.0 - exp(-fall * (0.70 + 0.9 * veil + 0.30 * wave));
+	float3 blue = lerp(float3(0.10, 0.34, 0.95), float3(0.36, 0.30, 0.98), saturate(0.45 + 1.3 * warp.x + 0.25 * sin(t * 0.7 + r)));
+	blue = lerp(blue, float3(0.22, 0.70, 1.0), saturate(0.3 + 1.2 * warp.y));
+	float3 result = lerp(snow, blue, 0.84 * amount);
+	result = lerp(result, float3(0.70, 0.95, 1.0), saturate(thread * fall * (0.35 + 0.5 * wave)) * 0.75);
+	// Grains. Their squares keep about the same size in the picture, so none is too small to be seen.
+	for (int i = 0; i < 2; i++)
+	{
+		float size = max(grain, 0.02) * (i == 0 ? 1.1 : 2.6);
+		size = exp2(ceil(log2(size)));
+		float2 cell = floor(at / size);
+		float4 luck = GemLuck(cell + float(i) * 17.0);
+		float2 off = at / size - cell - 0.5 - 0.5 * (luck.xy - 0.5);
+		// Each has its own beat, and flashes when the eye passes the way it looks.
+		float flash = pow(0.5 + 0.5 * sin(t * (2.0 + 4.5 * luck.z) + 6.2831853 * luck.w + 30.0 * dot(dir, luck.zwx - 0.5)), i == 0 ? 7.0 : 16.0);
+		float star = i == 0 ? smoothstep(0.24, 0.05, length(off)) : saturate(1.0 - 9.0 * sqrt(abs(off.x * off.y)) - 2.2 * length(off)) + smoothstep(0.13, 0.04, length(off));
+		result = lerp(result, float3(0.97, 1.0, 1.0), saturate(star * flash * step(i == 0 ? 0.35 : 0.5, luck.y) * saturate(fall * 3.0)));
+	}
+	return result;
+}
+
+// Motes that rise round whoever carries it, on three sheets that face the eye. near_: how far off the picture is there, along `ahead`.
+float3 GemMotes(float3 result, float3 view, float3 across, float4 gem, float3 eye, float near_, float3 ahead, float seconds)
+{
+	float3 side = normalize(across);
+	float middle = dot(gem.xyz, ahead) / dot(ahead, ahead);
+	for (int i = 0; i < 3; i++)
+	{
+		float away = middle + 0.75 * (float(i) - 1.0);
+		if (away < 0.5 || away > near_) { continue; }
+		float3 q = view * away, off = q - gem.xyz;
+		float strength = gem.w * exp(-dot(off, off) * 0.55);
+		if (strength < 0.02) { continue; }
+		float2 at = float2(dot(q + eye, side), q.z + eye.z - seconds * (0.34 + 0.13 * float(i))) / 0.21 + float(i) * 31.7;
+		at.x += 0.35 * sin(at.y * 1.1 + seconds * 0.8);
+		float2 cell = floor(at);
+		float4 luck = GemLuck(cell);
+		float2 from = at - cell - 0.5 - 0.6 * (luck.xy - 0.5);
+		float size = (0.05 + 0.07 * luck.z) * saturate(0.25 + away * 0.2), // no big blobs in front of a close camera
+			d = length(from) / size, beat = 0.55 + 0.45 * sin(seconds * (3.0 + 5.0 * luck.z) + luck.w * 6.2831853);
+		float there = step(0.62, luck.w) * saturate(strength * 1.6) * beat;
+		result = lerp(result, float3(0.16, 0.50, 1.0), there * 0.75 * exp(-d * d * 0.55));
+		result = lerp(result, float3(0.85, 0.98, 1.0), there * smoothstep(0.75, 0.3, d));
+	}
+	return result;
+}
+
 // Over the finished ink. picture: what was drawn there, light of any strength where it is real, and k: how much it is that.
 // gem: from the eye, and how strongly it shines. dim: how much darker the room is than the snow outside, 0 to 1, or 0 for a picture from outside.
 // solid: 1 where the stone itself can be seen, so that it darkens what it rests on.
+// eye: where the picture is seen from, on the hill.
 // way: which way the cabin's front looks, or 0 where there is none round it and the light goes everywhere.
 float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k, float3 dir, float3 ahead, float3 across, float3 upward, float4 gem, float dim, float2 way, float solid, float seconds,
-	float4 a, float4 b, float4 c, float4 d, float4 e, float4 f)
+	float4 a, float4 b, float4 c, float4 d, float4 e, float4 f, float3 eye)
 {
 	float3 result = inked;
 	if (gem.w > 0.0 || dim > 0.0)
@@ -227,6 +311,7 @@ float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k
 		float3 view = ahead + (uv.x * 2.0 - 1.0) * across + (uv.y * 2.0 - 1.0) * upward, p = view * depth;
 		float3 px = across * (2.0 * pixel.x), py = upward * (2.0 * pixel.y);
 		float3 light = float3(0.0, 0.0, 0.0);
+		float falls = 0.0;
 		if (gem.w > 0.0 && depth < 40.0)
 		{
 			// Which way the surface looks, from its neighbours, on the side where nothing juts out.
@@ -236,9 +321,11 @@ float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k
 			n = dot(n, dir) > 0.0 ? -n : n;
 			float open = Blocked(gem.xyz, p, a) * Blocked(gem.xyz, p, b) * Blocked(gem.xyz, p, c) * Blocked(gem.xyz, p, d) * Blocked(gem.xyz, p, e) * Blocked(gem.xyz, p, f);
 			light = GemLight(TEXARGS, p - gem.xyz, n, gem.w, seconds) * open;
+			falls = gem.w * open * smoothstep(-0.1, 0.45, dot(n, normalize(gem.xyz - p)));
 			if (dim <= 0.0 && dot(way, way) > 0.5)
 			{
 				float2 spill = Spill(p - gem.xyz, way);
+				falls *= spill.x * 1.6;
 				light = light * spill.x * 5.0 + float3(0.25, 0.62, 1.6) * spill.y * gem.w * 1.6;
 			}
 		}
@@ -246,12 +333,18 @@ float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k
 		float least = min(result.r, min(result.g, result.b)), most = max(result.r, max(result.g, result.b));
 		float pale = dim > 0.0 ? 1.0 : smoothstep(0.34, 0.5, least) * smoothstep(0.55, 0.4, 1.0 - least / max(most, 0.001));
 		light *= lerp(0.4, 1.0, pale);
+		float3 bare = saturate(result);
 		// Paint that light falls on, and a little that hangs in the air of the room.
 		float3 paint = result * (1.0 - dim) + (result * 0.86 + 0.05) * light;
 		float lit = saturate(gem.w * 3.0);
 		result = dim > 0.0 ? lerp(result * (1.0 - dim), 1.0 - exp(-1.25 * paint), lit) : 1.0 - (1.0 - saturate(result)) * exp(-1.25 * (result * 0.86 + 0.12) * light);
 		// Snow is near white already, so blue on it has to take the other colours away.
-		if (dim <= 0.0) result *= 1.0 - float3(0.55, 0.22, 0.0) * saturate(light.b) * pale;
+		if (dim <= 0.0)
+		{
+			result *= 1.0 - float3(0.55, 0.22, 0.0) * saturate(light.b) * pale;
+			if (falls * pale > 0.0 && dot(p - gem.xyz, p - gem.xyz) < 49.0) { result = lerp(result, GemOnSnow(bare, p - gem.xyz, p.xy + eye.xy, falls, seconds, 20.0 * pixel.y * length(upward) * depth, dir), pale); }
+			if (gem.w > 0.0 && dot(way, way) < 0.5) { result = GemMotes(result, view, across, gem, eye, depth, ahead, seconds); }
+		}
 	}
 	if (solid > 0.0)
 	{

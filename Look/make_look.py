@@ -139,7 +139,7 @@ float3 drawn = K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Second
 	if (K.Marked(at, 1.0)) { real = 1.0; } // the stone, wherever nothing is in front of it
 	else if (K.Marked(at, 2.0)) { real = K.Reality(Noise, NoiseSampler, view * K.Depth(at) + eye - Stand.xyz, Stand.w); }
 	drawn = K.Shine(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, drawn, K.Scene(at), real, normalize(view), ahead, across, down, float4(Stone.xyz - eye, Stone.w), Room.x, Room.yz, Room.w, Seconds,
-		float4(Near0.xyz - eye, Near0.w), float4(Near1.xyz - eye, Near1.w), float4(Near2.xyz - eye, Near2.w), float4(Near3.xyz - eye, Near3.w), float4(Near4.xyz - eye, Near4.w), float4(Near5.xyz - eye, Near5.w));
+		float4(Near0.xyz - eye, Near0.w), float4(Near1.xyz - eye, Near1.w), float4(Near2.xyz - eye, Near2.w), float4(Near3.xyz - eye, Near3.w), float4(Near4.xyz - eye, Near4.w), float4(Near5.xyz - eye, Near5.w), eye);
 }
 return drawn;
 """

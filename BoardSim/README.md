@@ -341,6 +341,8 @@ The model itself is not in this repository.
 
 At every difficulty a twist held to the side holds the board across, and a stick rolled on from the side to down brings the other end round, so the rider goes switch and stays so until the stick goes round again (`core/SideHold.h`, test `hold`). `Helper` does it by moving the twist, so the board gets no help it wouldn't have had. In Expert the edges are still the player's: a flat board hardly twists, held or not. The end that is followed is the one that led when the stick went to the side.
 
+In Medium and Expert, weight on the front foot, from either stick, makes a twist lift the back foot (`core/TailWhip.h`, test `whip`, switch `Whips`). The stick then says where the tail comes down: 1.1 rad across the path to its side, or straight behind with the stick up. `Helper` asks for the twist that gets it there, at no more than 5 rad/s, and for `Input::lifts`. What follows is in `BoardSim`: with `State::lifted` the edge has only the front half of the board to hold with, and an edge that leads the slide has nothing to dig in with until the foot is down. That is the whole grace for changing edges early or late, and `Tuning::liftDown` sets how long it lasts.
+
 By default the left stick leans and the right one twists, at every difficulty, and in Beginner either one steers. Settings, Controls, Sticks swaps them. Texts are written for the default and swapped on the way out (`StickLean::worded`).
 
 `Input::fore` leans the rider over the end that leads (1) or back from it (-1), with a wide dead zone on a stick. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
