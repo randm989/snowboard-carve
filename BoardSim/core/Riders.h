@@ -70,6 +70,8 @@ struct Part {
     Vec3 eyes;
     Vec3 faces;            // or stands with their chest that way, at once, for a scene
     bool afoot = false;    // out of their bindings, with no board
+    double buried = 0;     // m under the snow, for a scene. From 3 on nobody sees them
+    rider::Animator::Grip grip;  // has hold of something, in a scene
     int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
     rider::Animator::Offer offer;  // takes something out of their jacket
     rider::Animator::Still panel;  // holds a pose, in a scene
@@ -280,6 +282,8 @@ public:
     static constexpr double drawnUp = 1.6;  // 1/s, on top of what the edge does
     // Somebody goes down, for a scene.
     void trip(int id) { if (Person* p = find(id); p && p->doing == Doing::Ride && p->sim.s.fall == Fall::None) { p->sim.s.fall = Fall::OverNose; p->sim.s.vel = p->sim.s.vel * 0.7; } }
+    // Loose snow drags at them, by this share of their speed a second.
+    void slowDown(int id, double rate, double dt) { if (Person* p = find(id)) p->sim.s.vel = p->sim.s.vel * std::exp(-rate * dt); }
     // Whoever has that id, or null once they are gone.
     const Person* person(int id) const { for (auto& p : people_) if (p->id == id) return p.get(); return nullptr; }
     Part* partOf(int id) { Person* p = find(id); return p ? p->part.get() : nullptr; }
@@ -386,18 +390,20 @@ public:
             p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
             if (p.doing == Doing::Help) lendHands(p, dt);
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
-            if (p.part) { p.animator.offer = p.part->offer; p.animator.panel = p.part->panel; }
+            const double deep = p.sink + (p.part ? p.part->buried : 0);
+            if (p.part) { p.animator.offer = p.part->offer; p.animator.panel = p.part->panel; if (p.part->afoot) p.animator.grip = p.part->grip, p.animator.sunk = p.sink + p.part->buried / p.outfit.tall; }  // as the body measures, and it is drawn that much larger or smaller
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt * (p.part ? p.part->pace : 1), p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
             if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
             if (p.doing == Doing::Help) joinHands(p, dt);
             rider::tumble(p.animator, s, course, snow, dt, p.sink, p.limbs);
+            if (p.part && p.part->buried >= 3) { p.drawn.clear(); continue; }
             if (!seen) {
                 p.drawn.clear();
-                if (away < 15) stand(p.animator, p.outfit, p.sink, s, 0);  // just out of the picture, but its shadow may reach in
+                if (away < 15) stand(p.animator, p.outfit, deep, s, 0);  // just out of the picture, but its shadow may reach in
             }
-            else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
+            else if (away < 12 || deep > p.sink) { paint(p.animator, p.outfit, deep, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else if (p.part && p.part->above && away > 35) {  // larger than life, as somebody that far up is a speck
                 rider::Outfit wears = p.outfit;
                 const double larger = 1 + 3 * smooth((away - 30) / 45);
