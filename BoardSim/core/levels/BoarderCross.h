@@ -70,7 +70,7 @@ inline Layout boarderCross() {
     for (const Turn& t : turns) {
         const int in = road.heads(t.at + 9) > road.heads(t.at - 9) ? 1 : -1;
         for (double s : {t.at - 24, t.at, t.at + 24}) put(Sight::Feather, s, in * (l.half(x(s)) + 1.5), in < 0 ? 3.14159265358979 : 0, 1.25);
-        for (double s = t.at - 26; s < t.at + 27; s += 8.8) put(Sight::Crowd, s, -in * (l.half(x(s)) + 9), in > 0 ? 1.5708 : -1.5708);
+        for (double s = t.at - 26; s < t.at + 27; s += 8.8) put(Sight::Crowd, s, -in * (l.half(x(s)) + 6.5), in > 0 ? 1.5708 : -1.5708);
     }
     for (double s : {106.0, 276.0, 618.0, 964.0}) for (int side : {-1, 1}) put(Sight::Feather, s, side * 12.5, side < 0 ? 3.14159265358979 : 0, 1.25);
     put(Sight::Judges, 1000, 17, -1.5708);
