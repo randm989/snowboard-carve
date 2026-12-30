@@ -216,7 +216,8 @@ static void returnToSpot() {
 }
 // Onto the run again after a fall over the edge. The clock runs on.
 static void putBack() {
-    const LessonStart to = lost.back(*course);
+    const LessonStart to = errands.gone.on() ? errands.gone.back(*course) : lost.back(*course);
+    if (errands.gone.on()) errands.putBack();
     const Ground g = course->sample(to.x, to.y);
     const Vec3 along = onPlane(to.heading, g.normal);
     sim.reset(g.point, along * (1 / length(along)), to.speed);
@@ -253,14 +254,14 @@ EXPORT(courseId) int courseId() { return int(course->id); }
 EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.goofy = menu.settings.goofy; camera.restart(sim.s, facing, *course); stick.reset(facing); helper.reset(); }
 // Where the land folds, the rows of core/Fold.h for a texture three numbers of four wide, and how the land lies under the
 // rider as a quaternion, for the sky. Else 0.
-EXPORT(foldRows) const float* foldRows() { return course->fold.still() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
+EXPORT(foldRows) const float* foldRows() { return course->fold.still() ? nullptr : course->fold.rows(errands.foldedAt(sim.s).x, errands.foldedAt(sim.s).y); }
 EXPORT(foldHalf) double foldHalf() { return course->fold.half(); }
 EXPORT(seaFrom) double seaFrom() { return course->fold.seaFrom; }
 EXPORT(seaTo) double seaTo() { return course->fold.seaTo; }
 EXPORT(seaWash) double seaWash() { return course->fold.seaWash; }
 EXPORT(foldCount) int foldCount() { return Folding::count; }
 EXPORT(foldLies) const double* foldLies() {
-    const Turned q = course->fold.felt(sim.s.pos.x, sim.s.pos.y).lies;
+    const Turned q = course->fold.felt(errands.foldedAt(sim.s).x, errands.foldedAt(sim.s).y).lies;
     out[0] = q.v.x; out[1] = q.v.y; out[2] = q.v.z; out[3] = q.w;
     return out;
 }
@@ -269,7 +270,8 @@ EXPORT(foldLies) const double* foldLies() {
 EXPORT(cameraAt) const double* cameraAt(double dt) {
     camera.style = menu.settings.camera; camera.goofy = menu.settings.goofy;
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
-    if (lost.on()) camera.letGo(sim.s.pos, dt);
+    if (errands.gone.on()) errands.gone.film(camera, sim.s.pos + along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
+    else if (lost.on()) camera.letGo(sim.s.pos, dt);
     else camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
     lift.look(camera, sim.s.pos, *course, dt);
     const ScenePlayer::View seen = menu.through({camera.eye, camera.target, camera.overhead, camera.fov, camera.roll}, rideView());  // a scene has its own
@@ -393,6 +395,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     errands.school.goofy = menu.settings.goofy; errands.school.device = lessons.device; errands.school.stick = &stick;
     errands.school.level = menu.control(); errands.school.speaking = menu.talking();
     errands.act = menu.act();
+    for (int k = 1; k < 3; ++k) errands.taught[k] = menu.taught(k);
     const double slow = errands.slow(), mine = slow / 120;  // a player in the middle of a lesson has slower time than everybody else
     blasts.step(*course, sim.s, snow, 1.0 / 120);
     const Ground g = snow.under(course->beneath(sim.s), sim.s, sim.tune, mine);
@@ -445,7 +448,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         if (finish == 0 && !errands.chosen() && sim.s.pos.x > course->length) finish = clock_;
     }
     if (!errands.chosen()) spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
-    if (lost.step(sim.s, *course, 1.0 / 120)) putBack();
+    if (errands.gone.on() ? errands.gone.due() : lost.step(sim.s, *course, 1.0 / 120)) putBack();
     sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
     for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
@@ -920,7 +923,7 @@ static ui::RideView rideView() {
     v.stick = &stick;
     v.camera = &camera; v.trees = scenery ? &scenery->trees : nullptr;
     v.spot = spots.any();
-    v.lifted = lift.on(); v.idle = errands.idle(); v.skip = lift.hint(); v.cover = std::max(lift.fade(), lost.fade());
+    v.lifted = lift.on(); v.idle = errands.idle(); v.skip = lift.hint(); v.cover = std::max(lift.fade(), errands.gone.on() ? 0 : lost.fade());
     // Scripted friends stand in for real ones, to try the menu with.
     static ui::FriendsView friends;
     if (friendCount) {
@@ -1213,6 +1216,7 @@ EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->emptyChair = lift.companionChair();
     life->emptyAlso.clear();
     for (int k = 0; k < lift.alsoCount(); ++k) life->emptyAlso.push_back(lift.alsoChair(*course, k));
+    life->bank(errands.gone.at, errands.gone.falls(), errands.gone.kind == Gone::Sky ? errands.gone.age : 0);
     life->draw(snow, liftSeconds);
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.

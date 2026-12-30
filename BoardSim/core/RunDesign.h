@@ -37,7 +37,7 @@ inline auto parts(const Quarter& it) { const auto& [a, b, c, d, e, f, g, h, i, j
 inline auto parts(const RiverNode& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Feature& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k); }
 inline auto parts(const Path& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p); }
-inline auto parts(const Charge& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
+inline auto parts(const Charge& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
 inline auto parts(const Cavern& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Fold& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
 inline auto parts(const Straight& it) { const auto& [a, b] = it; return std::tie(a, b); }

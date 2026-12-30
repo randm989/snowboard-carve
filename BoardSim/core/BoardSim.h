@@ -358,6 +358,8 @@ struct State {
     double spun = 0;          // how far the board has turned since it last left the ground, kept after landing, rad, positive right
     int travel = 1;           // +1 nose first, -1 tail first
     Fall fall = Fall::None;
+    bool taken = false;       // a hole has them, and the body goes where this goes, see Gone.h
+    Vec3 loose;               // off the land for good, and pulled this way instead, m/s^2 in real time. All zeros for everybody else, see Gone.h
     bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
     bool helped = false;      // and somebody is on their way to pull them up, see Riders::help
     double grace = 0;         // 1 right after a change of slope or a heavy hit, fading; see Tuning. Kept up at every difficulty
@@ -444,6 +446,14 @@ public:
     // The same on a hill that can be asked its height anywhere, so that the nose and a fallen
     // body meet what stands in their way, and not only the middle of the board. On metal the whole base carries it.
     template <class Hill> void step(const Input& in, const Ground& middle, const Hill& hill, double dt) {
+        if (dot(s.loose, s.loose) > 0) { s.airborne = true; s.vel = s.vel + s.loose * dt; s.pos = s.pos + s.vel * dt;
+            if (s.taken) {  // to the middle of the hole, clear of its walls, and down to its floor
+                const double slows = std::exp(-dt / 0.45);
+                s.vel.x *= slows; s.vel.y *= slows;
+                if (s.pos.z < middle.point.z) { s.pos.z = middle.point.z; s.vel.z = 0; }
+            }
+            return;
+        }
         const Ground g = hill.resting(middle, s);
         if (pushAlong(in, g, [&](const Vec3& at) { return hill.beneath(at); }, [&](const Vec3& way) { return roomAhead(hill, g, way, tune.pushRoom) >= tune.pushRoom; }, dt)) {
             if (s.airborne || length(s.vel) <= 0) return;

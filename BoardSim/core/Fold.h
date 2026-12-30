@@ -191,6 +191,33 @@ public:
         }
         return sent_.data();
     }
+    // The other way round: the spot on the hill at rest that is seen at `at`. `p` is where to start looking. False where none is found.
+    bool lying(const Vec3& at, Vec3& p) const {
+        for (int i = 0; i < 12; ++i) {
+            const Vec3 now = seen(p), miss = at - now;
+            if (length(miss) < 0.05) return true;
+            const double e = 0.05;
+            const Vec3 a = (seen(p + Vec3{e, 0, 0}) - now) * (1 / e), b = (seen(p + Vec3{0, e, 0}) - now) * (1 / e), c = (seen(p + Vec3{0, 0, e}) - now) * (1 / e);
+            const double d = dot(a, cross(b, c));
+            if (std::fabs(d) < 0.02) return false;
+            const Vec3 go{dot(miss, cross(b, c)) / d, dot(a, cross(miss, c)) / d, dot(a, cross(b, miss)) / d};
+            p = p + go * std::min(1.0, 8 / std::max(1e-9, length(go)));
+        }
+        return false;
+    }
+    // The same without knowing where to start.
+    bool found(const Vec3& at, Vec3& p) const {
+        p = at;
+        if (lying(at, p)) return true;
+        double best = 1e9;
+        Vec3 from;
+        for (int i = -16; i <= 16; ++i) for (int up = 0; up < 6; ++up) {
+            const Vec3 q{at.x + 12.0 * i, at.y, line(at.x + 12.0 * i).z + 12.0 * up}, miss = seen(q) - at;
+            if (const double off = length(miss); off < best) { best = off; from = q; }
+        }
+        p = from;
+        return lying(at, p);
+    }
     // What Look/fold.hlsl does with them: where a spot on the hill at rest is seen. For tests, and for sounds or names over heads.
     Vec3 seen(const Vec3& p) const {
         if (rows_.empty()) return p;  // nobody has asked for them yet, or nothing folds

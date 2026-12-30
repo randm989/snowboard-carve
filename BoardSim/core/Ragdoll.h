@@ -86,12 +86,15 @@ public:
 
     void shift(const Vec3& by) { for (Body& b : body_) b.pos = b.pos + by; }  // all of it, as it lies
 
+    void push(const Vec3& by) { for (Body& b : body_) b.vel = b.vel + by; }     // m/s, all of it alike
+
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
     Vec3 middleSpeed;      // how the ride it belongs to is moving, m/s
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
     Vec3 tip;              // and on the chest, to bring down one still crouched over the board
     Vec3 sag;              // and on the hips, when they are propped up in the air
     double rough = 1;      // how much the snow drags on it, 1 on a groomed run
+    Vec3 falls{0, 0, -9.81};  // which way things fall, m/s2
     bool leading = false;  // the ride follows the body, so nothing holds the body back
     double shock = 0;      // 0 to 1, how stunned by the last hit
     bool touched = false;  // the trunk or head has met the snow
@@ -197,7 +200,7 @@ private:
         body_[Hips].vel = body_[Hips].vel + sag * h;
         for (Body& b : body_) {
             // Packed in, the snow carries it, or a body propped on its knees would sink a little for ever.
-            b.vel = cap(b.vel * (1 - 25 * settled * h) + (Vec3{0, 0, -9.81 * (1 - settled)} + back) * h, 40);
+            b.vel = cap(b.vel * (1 - 25 * settled * h) + (falls * (1 - settled) + back) * h, 40);
             b.rate = cap(b.rate * (1 - (0.8 + 4 * settled) * h), 22);
             b.pos = b.pos + b.vel * h;
             b.turn = unit(spun(b.rate * h) * b.turn);
