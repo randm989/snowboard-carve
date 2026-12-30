@@ -61,7 +61,7 @@ inline Layout impossible() {
 
     // Or past the tunnel on the left, out over the hill and round two walls.
     Path wall;
-    wall.from = {318, -4.5, 0.02};
+    wall.from = {318, -6.7, 0.02};  // so that its right side stands clear of whoever goes straight on between it and the tunnel
     wall.length = 100;
     wall.pitch = {{0, 11}, {100, 11}};
     wall.turn = Curve::through({{0, 0}, {10, 0}, {36, -48}, {70, 28}, {92, 0}, {100, 0}});
