@@ -15,7 +15,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -25,7 +25,7 @@ struct Trials {
             {"stance", "Low stance keeps you steady", "The lower you get at speed, the more your legs can take, so fast is about as hard as slow.", "You still crouch at speed, but it doesn't help."},
             {"speed", "A quarter faster", "Everything's 25 percent faster. Lines, edge hold, and jumps are the same.", "The slower speed from before. Everyone else stays fast."},
             {"spin", "Wind up your spins", "Hold jump and push the left stick one way, then let go and you spin the other way.", "You just spin the way you twist."},
-            {"triggers", "Triggers warn of too much edge", "PS5 triggers stay loose until you press more edge than your lean can hold, then they firm up.", "They push back harder the harder an edge holds, and chatter when you skid."},
+            {"triggers", "Triggers warn of too much edge", "PS5 triggers stay loose until you press more edge than your lean can hold, then they push back a little.", "They push back harder the harder an edge holds, and chatter when you skid."},
             {"feet", "Feet on their own stick", "Right stick up presses your front foot and lifts the back one, down does the reverse. Left stick just leans.", "Left stick moves your body and feet together. Right stick up and down does nothing."},
             {"legs", "Stronger legs", "Your legs soak up a third more on heavy landings, and popping near the lip of a halfpipe drops you back onto the wall.", "The weaker legs from before, and popping in a pipe shoots you out to the flat bottom."},
             {"air", "Move in the air", "In the air, the right stick turns the board under you and presses either foot, and a lean slowly tips you that way.", "Once you're in the air, the board stays the way it left the snow."},
@@ -37,12 +37,13 @@ struct Trials {
             {"push", "Push when you're stuck", "Out of speed on the flat? Push the left stick up, or hold W, and you skate along on your back foot.", "You stay put until you restart."},
             {"holds", "Roll into switch", "Right stick to the side holds a stop. Roll it on around to the bottom and the board follows into switch.", "On Expert, holding the right stick keeps the board spinning. Rolling it does nothing."},
             {"flips", "Wind up your flips", "Hold jump and push the left stick all the way up for a backflip, or down for a front flip.", "Up is a front flip and down is a backflip."},
+            {"whips", "Lift your back foot in quick turns", "Weight on your front foot, then roll the right stick over the top. Your back foot lifts and sets the tail down on the other side.", "The tail swings as hard as you flick the stick, and never leaves the snow."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,

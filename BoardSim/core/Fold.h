@@ -37,8 +37,9 @@ public:
     static constexpr int numbers = 20, lifts = 4;   // of a row in the table that `rows` gives, and how often in a row heaves are given
 
     // `half`: how far to each side of the line the heaves go, see Layout.
-    void set(std::vector<Fold> folds, double length, std::function<Vec3(double)> line, std::vector<Heave> heaves = {}, double half = 16) {
+    void set(std::vector<Fold> folds, double length, std::function<Vec3(double)> line, std::vector<Heave> heaves = {}, double half = 16, std::vector<Straight> straight = {}) {
         folds_ = std::move(folds);
+        straight_ = std::move(straight);
         heaves_ = std::move(heaves);
         half_ = half;
         keepsAway_ = true;
@@ -47,12 +48,13 @@ public:
         if (still()) return;
         for (double x = first; x < length + 1300; x += step) line_.push_back(line(x));
         if (empty()) return;
-        const double h = 0.5;
+        const double h = 0.5, end = length + 400;
+        const Turned last = lie(end, end).back();
         for (int i = 0; i < int(length) + 400; ++i) {
             const Turned here = lie(i, i), on = lie(i - h, i).back() * lie(i + h, i);
             bool upright = false;
             for (const Fold& f : folds_) upright = upright || (f.rights && i >= f.to);
-            felt_.push_back({upright ? Turned{} : here, lie(i, i, true), on.v * (2 * (on.w < 0 ? -1 : 1) / (2 * h)), curl(i, i)});
+            felt_.push_back({upright ? last * here : here, lie(i, i, true), on.v * (2 * (on.w < 0 ? -1 : 1) / (2 * h)), curl(i, i)});
         }
     }
     bool empty() const { return folds_.empty(); }                       // no land without end that bends,
@@ -196,6 +198,7 @@ private:
     static constexpr double deg = 1 / 57.29578, first = -900;
     std::vector<Fold> folds_;
     std::vector<Heave> heaves_;
+    std::vector<Straight> straight_;
     double half_ = 16;
     bool keepsAway_ = true;
     std::vector<Vec3> line_;    // the middle of the hill, every `step`
@@ -221,6 +224,11 @@ private:
         const double t = std::max(0.0, std::min(1.0, (rider - f.from) / (f.to - f.from))), u = 1 - std::pow(1 - t, 1.3);
         return u * u * (3 - 2 * u);
     }
+    // The place whose bend the land at x has for someone at `rider`: its own, or for what now goes straight on behind them, that of where it begins.
+    double as(double x, double rider) const {
+        for (const Straight& s : straight_) if (rider >= s.from) x = std::max(x, s.before);
+        return x;
+    }
     // How the land lies at x for someone at `rider`: rolled, then raised, then turned to where it goes.
     Turned lie(double x, double rider, bool heavy = false) const {
         return tipped(x, rider, heavy) * Turned::by({roll(x, rider, heavy), 0, 0});
@@ -228,11 +236,13 @@ private:
     // The same without the roll, and the roll.
     Turned tipped(double x, double rider, bool heavy = false) const {
         double turn = 0, rise = 0;
+        x = as(x, rider);
         for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) { turn += k * f.turn(x); rise += k * f.rise(x); }
         return Turned::by({0, 0, turn * deg}) * Turned::by({0, -rise * deg, 0});
     }
     double roll(double x, double rider, bool heavy = false) const {
         double bank = 0;
+        x = as(x, rider);
         for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) bank += f.comes > 0 ? f.bank(x - (1 - k) * f.comes) : k * f.bank(x);
         return -bank * deg;
     }
@@ -249,6 +259,7 @@ private:
     }
     double curl(double x, double rider) const {
         double all = 0;
+        x = as(x, rider);
         for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0) all += k * f.curl(x) * deg / wide;
         return all;
     }
