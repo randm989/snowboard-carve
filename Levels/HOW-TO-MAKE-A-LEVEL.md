@@ -206,6 +206,7 @@ A `lip` needs a `height` of 1.05 to 1.25 for 0.6 to 0.8 s of air at the usual 10
 | `bursts` | The same, but the snow hangs in the air: `[{"x": 300, "off": 0, "radius": 5.5, "wave": 0.6}]` |
 | `fallingTrees` | A tree that comes down across the run: `[{"x": 300, "off": 14, "shake": 0.9, "falls": 0.35}]` (seconds) |
 | `leans` | The whole hill leans over: `[{"from": 200, "to": 320, "degrees": 8}]` (-14 to 14, from 140 m on) |
+| `walls` | One side of the run rises ahead of you like a quarter pipe, into a steep wall: `[{"from": 200, "to": 300, "side": "left"}]` (from 140 m on, at least 60 m long). Its lip is 16 m from the middle, so keep the run at least 9 m wide to each side |
 | `waves` | The hill rolls like the sea: `[{"x": 200, "length": 38, "count": 3, "height": 2}]` (from 140 m on, `height` at most a tenth of `length`) |
 | `corkscrews` | The land turns right over: `[{"from": 400, "to": 640, "turns": 1}]` (from 340 m on, at least 200 m a turn) |
 | `folds` | The land bends ahead of you, as in The Fold: `[{"begins": 100, "settles": 300, "rise": [[320, 0], [420, 60], [600, 60]]}]`. `turn`, `rise`, `bank` and `curl` are degrees, each *changes down the hill* and begins with 0 at a place after `settles`. `view` (0 to 30) widens the picture, `"skyUpright": true` keeps the sky level, `"heavy": true` keeps gravity pointing down |

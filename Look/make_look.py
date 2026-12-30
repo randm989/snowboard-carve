@@ -214,16 +214,17 @@ if not any(str(one.get_editor_property("parameter_name")) == "Bent0" for one in 
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
 # Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level where any land moves, with how far heaves reach
-# next to it, then come its rows, five each. A material reads them
+# next to it, then come its rows, WIDE each. A material reads them
 # straight out of the collection's memory, which holds four numbers for each vector parameter in their order here, after the single
 # ones. That works only while a material uses no other collection.
 ROWS = int(re.search(r"count = (\d+)", text(os.path.join("..", "BoardSim", "core", "Fold.h"))).group(1))
+WIDE = int(re.search(r"numbers = (\d+)", text(os.path.join("..", "BoardSim", "core", "Fold.h"))).group(1)) // 4
 known = list(shared.get_editor_property("vector_parameters"))
 rows = [one for one in known if re.fullmatch(r"Fold\d+", str(one.get_editor_property("parameter_name")))]
-if len(rows) != ROWS * 5:  # made for rows of another size, and they have to stand together
+if len(rows) != ROWS * WIDE:  # made for rows of another size, and they have to stand together
     known = [one for one in known if one not in rows]
 names = [str(one.get_editor_property("parameter_name")) for one in known]
-for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 5)]:
+for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * WIDE)]:
     if name not in names:
         one = unreal.CollectionVectorParameter()
         one.set_editor_property("parameter_name", name)
@@ -233,7 +234,7 @@ for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 5)]:
 shared.set_editor_property("vector_parameters", known)
 unreal.EditorAssetLibrary.save_loaded_asset(shared)
 FOLD_FROM = (len(shared.get_editor_property("scalar_parameters")) + 3) // 4 + names.index("Fold0")
-FOLD = f"#undef FOLD\n#define FOLD(row, k) MaterialCollection0.Vectors[{FOLD_FROM} + (row) * 5 + (k)]\nstruct FFold\n{{\n" + text("fold.hlsl") + "\n};\nFFold K;\n"
+FOLD = f"#undef FOLD\n#define FOLD(row, k) MaterialCollection0.Vectors[{FOLD_FROM} + (row) * {WIDE} + (k)]\nstruct FFold\n{{\n" + text("fold.hlsl") + "\n};\nFFold K;\n"
 
 
 def folded(owner, moved=None):
