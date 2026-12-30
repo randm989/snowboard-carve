@@ -16,7 +16,7 @@ inline Layout park() {
     l.length = 690;
     l.startY = -6;
     // Quick at first, then easy up to each lip, and steeper where the bigger jumps land.
-    l.pitch = {{40, 11}, {50, 9.5}, {56, 14}, {64, 14}, {80, 6.5}, {102, 7}, {115, 8.5}, {121, 18}, {136, 18}, {152, 7.5}, {165, 7.5}, {184, 8}, {192, 21}, {206, 21}, {222, 5.5}, {250, 6.5}, {262, 10}, {270, 11}, {280, 32}, {314, 32}, {336, 5}, {366, 6}, {385, 9.5}, {545, 9.5}, {572, 9}, {592, 9}, {599, 20}, {614, 20}, {630, 7}, {690, 5}};
+    l.pitch = {{0, 25}, {12, 25}, {28, 5}, {46, 6}, {56, 14}, {64, 14}, {80, 6.5}, {102, 7}, {115, 8.5}, {121, 18}, {136, 18}, {152, 7.5}, {165, 7.5}, {184, 8}, {192, 21}, {206, 21}, {222, 5.5}, {250, 6.5}, {262, 10}, {270, 11}, {280, 32}, {314, 32}, {336, 5}, {366, 6}, {385, 9.5}, {545, 9.5}, {572, 9}, {592, 9}, {599, 20}, {614, 20}, {630, 7}, {690, 5}};
     l.tilt = {{120, 0}, {134, 0.06}, {148, 0}, {197, 0}, {209, -0.068}, {223, 0}};
     // The line runs over the boxes, and straight up to each for 20 m or more.
     l.line = {{0, -6}, {56, -6}, {92, -12}, {119, -12}, {148, -6}, {188, -6}, {226, -11}, {265, -11}, {305, -9}, {345, -7}, {425, -5}, {500, 5}, {560, -5}, {612, -5}, {690, 0}};
@@ -53,7 +53,7 @@ inline Layout park() {
     // The second yard: a wall on each side to ride up and turn on, then one more box beside one more jump.
     for (auto [x, side] : {std::pair{398.0, -1}, {480.0, 1}}) l.quarters.push_back({x, x + 62, side * 13.0, -side, 2.6, 46 / 57.29577951308232, 2.5, 9, 0, 18, 20});
     // Across from each wall there is something else to take instead: a small jump off a woodpile of snow, then a long low rail like a garden wall.
-    l.flowJump(436, 6.5, 5, {10, 1.35, 0.6, 0.28, 3});
+    l.flowJump(436, 6.5, 5, {10, 1.35, 0.6, 0.18, 6});
     l.rail(496, -7, 12, 0.3, 0.4);
     for (double s : {-1.0, 1.0}) l.poles.push_back({496, -7 + 1.3 * s});
     l.box(585, -5, 10, 3, 0.18);
@@ -80,6 +80,7 @@ inline Layout park() {
                   {188, "The other way", "Same again, on the other edge. The next box is long and skinny.", "Same again, the other way. The next box is long and skinny."},
                   {340, "The second yard", "Wall on the left or jump on the right. Then rail on the left or wall on the right."},
                   {548, "One more of each", "Box on the left, jump on the right. Take the one you skipped."}};
+    l.strew(320, 576, 24, 1);
     return l;
 }
 

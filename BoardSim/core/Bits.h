@@ -214,6 +214,9 @@ struct Bit {
     bool roofed(double a, double b) const { return kind == Tunnel && a > mouth && a < 0 && std::fabs(b) < half + wall; }
 
     double height(double px, double py) const { double a, b; place(px, py, a, b); return at(a, b); }
+    // Of a lip: how long the way up it is, and the shape of all of it.
+    double runUp() const { return run(); }
+    Rise landing() const { return shape(); }
 
 private:
     static constexpr double hollow = 4.5, roll = 6.5;
@@ -227,8 +230,9 @@ private:
         const double u = (a + run() + hollow) / hollow;
         return u <= 0 ? 0 : u < 1 ? -(kind == Lip ? 0.12 : 0.3) * high * std::pow(std::sin(3.14159265358979 * u), 2) : shape().at(a);
     }
-    // A lip is steep enough for half a second of air at the pace most people come at it. It needs no landing.
-    Rise shape() const { return kind == Lip ? form == Gap ? Rise{run(), high, 0.6, 0.26, 2, 4.5, 0.35 * high} : Rise{run(), high, 0.6, 0.26, 2} : Rise{run(), high, 0.6, 0.26, 2}; }
+    // A lip is steep enough for half a second of air at the pace most people come at it. The snow behind it stays as tall as the lip and then goes
+    // down in a landing about four times as long as the way up, so that everybody sees one and comes down on it (Josh, 2026-12-30).
+    Rise shape() const { return kind == Lip ? form == Gap ? Rise{run(), high, 0.6, 0.24, 4, 4.5, 0.35 * high} : Rise{run(), high, 0.6, 0.24, 4, 3, 0.15 * high, 1} : Rise{run(), high, 0.6, 0.24, 4}; }
     // From 0 to 1 like `ease`, but still climbing at the end, so that it throws people up.
     static double kicker(double t) { return t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? t * t / 0.75 : (t - 0.25) / 0.75; }
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }

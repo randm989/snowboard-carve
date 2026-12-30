@@ -23,13 +23,14 @@ inline Layout ricochet() {
         double calm = 0;
         for (const double at : bends) { const double t = std::max(0.0, 1 - std::fabs(s - at + 15) / 45); calm = std::max(calm, t * t * (3 - 2 * t)); }
         const double ends = std::min(1.0, std::min(s / 70, (road.length() - s) / 90));
-        pitch.push_back({x(s), 8 + ends * (5 - 4 * calm)});
+        const double drop = std::max(0.0, std::min(1.0, (62 - s) / 36));  // the sleds were pushed off down a ramp
+        pitch.push_back({x(s), 8 + ends * (5 - 4 * calm) + 16 * drop * drop * (3 - 2 * drop)});
     }
     l.pitch = pitch;
     // A wall outside each bend: on the right where the run turns from right to left.
     std::vector<Curve::Key> half, left, right;
     // Low where one of the ways goes over it, out or back in.
-    const auto door = [](double at) { double most = 0; for (const double d : {303.0, 440.0, 648.0, 789.0}) { const double t = std::max(0.0, std::min(1.0, 2 - std::fabs(at - d) / 16)); most = std::max(most, t * t * (3 - 2 * t)); } return most; };
+    const auto door = [](double at) { double most = 0; for (const double d : {303.0, 442.0, 648.0, 775.0}) { const double t = std::max(0.0, std::min(1.0, 2 - std::fabs(at - d) / 16)); most = std::max(most, t * t * (3 - 2 * t)); } return most; };
     for (double s = 0; s <= road.length(); s += 6) {
         if (!half.empty() && x(s) < half.back().x + 0.5) continue;
         const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20, bend = std::min(1.0, std::fabs(turns) / 0.035);
@@ -58,25 +59,29 @@ inline Layout ricochet() {
     l.flowJump(x(1330), -3, 7, {12, 1.7, 1.4, 0.5, 2});
     l.wander(road.line, 0.8, 1, 1);
     l.tunnel(x(575), 11);
-    // Where a sled that didn't make the bend went on: over the wall, straight down through the trees, and back onto the track further on.
-    l.crossing("crew-path", "The Crew's Path", "How the track crew got down. It cuts the big bend of the Snake.", 282, 472, {{312, 13}, {350, 13}, {410, 3}, {445, -6}}, 6);
+    // Where a sled that didn't make the bend went on: over the wall and down through the trees, across the track where it comes back, and out on its other
+    // side. The track swings one way and these the other.
+    l.crossing("crew-path", "The Crew's Path", "How the track crew got down. Over the wall, across the track, and in again on the left.", 282, 566, {{312, 13}, {350, 13}, {388, 5}, {424, -11}, {460, -23}, {498, -29}, {532, -23}}, 7.5);
     l.mouth();
-    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. Straight, steep and quick.", 604, 814, {{640, -5}, {700, -3}, {760, 4}, {790, 9}}, 6);
+    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", 604, 876, {{645, -6}, {692, -4}, {735, -6}, {775, -14}, {812, -19}, {845, -12}}, 7.5);
     l.mouth();
     // Nothing stands in the Horseshoe.
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
-    l.breakUp(25, x(872), 42, 3, of);
+    l.breakUp(75, x(872), 42, 7, of);
     l.breakUp(x(1030), l.length - 30, 42, 9, of);
     // The Leap, and the four small lips that landed hardest, get snow that falls away for as long as a fast rider flies. Changed only
     // now, so that everything placed above stays where it was.
-    l.jumps.back().shape = {16, 2.2, 0.6, 0.22, 7};
+    l.jumps.back().shape = {16, 2.2, 0.6, 0.20, 10};
     l.jumps.back().side = 9;
     for (const auto& [at, turned] : {std::pair{367.0, 1.0}, {1082.0, 1.0}, {1507.0, 0.6}, {1925.0, 1.0}}) {
         const auto lip = std::find_if(l.bits.begin(), l.bits.end(), [where = x(at)](const Bit& b) { return b.kind == Bit::Lip && std::fabs(b.x - where) < 3; });
         if (lip == l.bits.end()) continue;
-        l.jumps.push_back({lip->x, lip->y, lip->half, {10, 1.3, 0.7, 0.20, 5}, 8, turned * lip->yaw});
+        l.jumps.push_back({lip->x, lip->y, lip->half, {10, 1.3, 0.7, 0.18, 6}, 8, turned * lip->yaw});
         l.bits.erase(lip);
     }
+    l.strew(75, x(872), 30, 2, of, 3.2);
+    l.strew(x(1030), l.length - 40, 30, 3, of, 3.2);
+    l.strew(l.ways[0], 34, 8, of);
     // Planks along the top of each wall, and a gap here and there where they have gone.
     int piece = 0;
     for (const double at : bends) for (double s = at - 24; s < at + 26; s += 5) {

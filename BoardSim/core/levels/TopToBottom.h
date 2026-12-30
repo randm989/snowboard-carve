@@ -10,11 +10,11 @@ inline Layout topToBottom() {
     Layout l;
     l.length = 1540;
     l.wild = {16, 0.8, 0.5, 7.7, false, 0.25};
-    l.pitch = {{0, 7}, {40, 10}, {115, 10}, {145, 8}, {180, 16}, {330, 16.5}, {368, 9}, {430, 8.5}, {478, 9}, {508, 17}, {535, 17}, {560, 13.5}, {690, 14}, {735, 9}, {795, 10.5},
+    l.pitch = {{0, 24}, {26, 24}, {62, 13}, {115, 10}, {145, 8}, {180, 16}, {330, 16.5}, {368, 9}, {430, 8.5}, {478, 9}, {508, 17}, {535, 17}, {560, 13.5}, {690, 14}, {735, 9}, {795, 10.5},
                {840, 12}, {865, 11.5}, {940, 11}, {970, 7}, {1020, 9}, {1085, 9}, {1125, 17}, {1255, 17}, {1290, 13.5}, {1385, 14}, {1400, 16}, {1435, 15}, {1490, 8}, {1540, 5}};
     l.line = {{0, 0}, {65, 8}, {130, -7}, {178, 5}, {220, -6}, {262, 6}, {304, -6}, {346, 4}, {392, 0}, {425, 7}, {462, -7}, {500, 0}, {690, 0}, {735, -8}, {785, 8},
               {820, 0}, {860, -7}, {900, 7}, {940, -4}, {980, 0}, {1030, 8}, {1085, -6}, {1128, 5}, {1172, -7}, {1216, 7}, {1260, -3}, {1290, 0}, {1410, 0}, {1470, 8}, {1540, 0}};
-    l.half = {{0, 15}, {70, 19}, {135, 14}, {180, 17}, {330, 17}, {375, 11}, {430, 7.5}, {470, 8}, {515, 14}, {560, 16.5}, {670, 16.5}, {735, 12}, {780, 13}, {825, 22}, {880, 17}, {945, 21}, {985, 11}, {1040, 14}, {1090, 12}, {1140, 18}, {1255, 18}, {1290, 16.5}, {1420, 17}, {1470, 15}, {1540, 13}};
+    l.half = {{0, 15}, {70, 19}, {135, 14}, {180, 17}, {330, 17}, {375, 11}, {430, 7.5}, {470, 8}, {515, 14}, {560, 14.5}, {670, 14.5}, {735, 12}, {780, 13}, {825, 15}, {880, 14}, {945, 15}, {985, 11}, {1040, 14}, {1090, 12}, {1140, 18}, {1255, 18}, {1290, 16.5}, {1420, 17}, {1470, 15}, {1540, 13}};
     l.bankLeft = l.bankRight = {{0, 0.15}, {40, 0.3}, {120, 0.3}, {170, 0.2}, {340, 0.2}, {400, 0.4}, {475, 0.4}, {520, 0.12}, {690, 0.12}, {740, 0.45}, {780, 0.45}, {815, 0.1}, {950, 0.1}, {990, 0.35}, {1100, 0.35}, {1140, 0.15}, {1410, 0.12}, {1460, 0.35}, {1540, 0.1}};
     l.flat = {{340, 0}, {425, 2}, {475, 2}, {520, 0}};
     l.woods = {{0, 0.5}, {150, 0.6}, {350, 0.75}, {480, 0.8}, {530, 0.6}, {780, 0.6}, {820, 0.9}, {950, 0.9}, {990, 0.55}, {1400, 0.55}, {1540, 0.3}};
@@ -44,8 +44,8 @@ inline Layout topToBottom() {
     whale(283, -11, 2.1, 14, 7, 0);
     whale(325, 11, 2.0, 13, 7, 1);
     // Two in the middle of the steepest pitch, straight down it. There is room to go by.
-    launch(562, 2.2, -1);
-    launch(630, 2.2, 1);
+    launch(550, 2.2, 1);
+    launch(660, 2.2, -1);
     // All of it together: three to swing round, then three in a row.
     whale(1150, -11, 2.0, 13, 7, -1);
     whale(1194, 11.5, 2.1, 13, 7, 1);
@@ -70,17 +70,24 @@ inline Layout topToBottom() {
     l.sights.push_back({Sight::Balloon, 235, -95, 0.4, 1, 42});
     // The gondola that came up here once.
     for (const Sight& s : {Sight{Sight::Gondola, 1482, 27, 0.5, 1.8, -0.3, 0.22}, {Sight::Gondola, 1490, 32, 2.3, 1.8, -0.1, -0.12}, {Sight::Gondola, 1501, 28, 1.2, 1.8, -0.5, 0.3}}) l.sights.push_back(s);
-    l.wander({{0, 0}, {55, 0}, {170, 34}, {335, 60}, {385, 50}, {490, -34}, {530, -46}, {695, -45}, {780, -12}, {930, 8}, {1000, 16}, {1100, -10}, {1140, -20}, {1280, -34}, {1430, -34}, {1540, 26}});
-    l.crossing("lodge", "Lodge Road", "Around the trees, and back over the run. Look uphill before you cross.", 712, 1010, {{770, -18}, {900, -24}});
-    // Where the cat track swings off across the hill, the pipe that feeds the guns goes on straight down. So can you.
-    l.crossing("hose-road", "Hose Road", "Straight down where the pipe runs, past the pump house. No whales down there, just speed.", 318, 786, {{365, 72}, {430, 76}, {520, 70}, {600, 44}, {690, 14}, {750, -4}}, 7);
+    // Two more ways down, that swing over the run and back like the other strand of a rope. While the run goes one way they go the other.
+    const std::vector<Curve::Key> hose{{318, 0}, {382, 22}, {440, 0}, {500, -25}, {548, -25}, {608, 0}, {668, 25}, {740, 0}}, lodge = Layout::strand(775, 116, {-26, 26, -26});
+    l.wander(Layout::parted({{0, 0}, {55, 0}, {170, 34}, {335, 44}, {430, 10}, {520, -20}, {695, -30}, {780, -12}, {930, 8}, {1000, 12}, {1100, -10}, {1140, -20}, {1280, -34}, {1430, -34}, {1540, 26}}, {lodge}));
+    // The pipe that feeds the guns runs under the first.
+    l.weave("hose-road", "Hose Road", "Over the run and back, along the pipe that feeds the guns. Look uphill where you cross.", hose, 7.5);
     l.mouth();
-    for (double x : {412.0, 486.0, 560.0}) l.sights.push_back({Sight::Lamp, x, l.ways.back().line(x) - l.line(x) + 8.6});
-    l.sights.push_back({Sight::House, 462, l.ways.back().line(462) - l.line(462) + 17, -0.5, 0.9});
+    for (double x : {385.0, 520.0, 690.0}) l.sights.push_back({Sight::Lamp, x, l.ways.back().line(x) - l.line(x) + 8.6});
+    l.sights.push_back({Sight::House, 400, l.ways.back().line(400) - l.line(400) + 17, -0.5, 0.9});
+    l.weave("lodge", "Lodge Road", "In and out of the trees, over the run twice. Look uphill before you cross.", lodge, 6);
     l.tunnel(832, 11);
     l.breakUp(376, 505, 34, 1, {});
     l.breakUp(690, 1100, 46, 8, {});
     l.breakUp(1440, l.length - 40, 50, 3, {});
+    l.strew(130, 540, 26, 1);
+    l.strew(660, 1130, 26, 2);
+    l.strew(1420, l.length - 40, 30, 3);
+    l.strew(l.ways[0], 34, 5);
+    l.strew(l.ways[1], 34, 7);
     return l;
 }
 

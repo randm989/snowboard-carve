@@ -49,6 +49,7 @@ inline Mission hotSoup() {
     m.lost = "The soup's in the snow.";
     m.course = CourseId::Gully;
     m.feel = Mission::Feel::Calm;
+    m.from = {62};  // below the drop in, where nobody spills a drop yet
     m.falls = 0; m.fragile = "soup";
     return m;
 }

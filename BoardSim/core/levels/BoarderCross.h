@@ -20,7 +20,7 @@ inline Layout boarderCross() {
     l.wild = {9, 0, 0, 8.1};
     const auto x = [&](double along) { return road.x(along); };
     // Degrees along the run: steep out of the gate, eased off into each turn, where the pull is, and steeper again out of it.
-    const Curve steep{{0, 13}, {30, 11.5}, {76, 11.5}, {100, 13}, {140, 13}, {178, 9}, {206, 10}, {228, 14}, {305, 14}, {335, 9}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 14}, {640, 14}, {688, 8.5}, {764, 8.5}, {786, 12.5}, {824, 12.5}, {848, 9.5}, {888, 9.5}, {908, 14.5}, {1002, 14.5}, {1028, 8.5}};
+    const Curve steep{{0, 24}, {24, 24}, {48, 12}, {76, 11.5}, {100, 13}, {140, 13}, {178, 9}, {206, 10}, {228, 14}, {305, 14}, {335, 9}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 14}, {640, 14}, {688, 8.5}, {764, 8.5}, {786, 12.5}, {824, 12.5}, {848, 9.5}, {888, 9.5}, {908, 14.5}, {1002, 14.5}, {1028, 8.5}};
     std::vector<Curve::Key> pitch, half, flat, left, right, wall;
     for (double s = 0; s <= road.length(); s += 4) {
         if (!pitch.empty() && x(s) < pitch.back().x + 0.5) continue;
@@ -52,8 +52,8 @@ inline Layout boarderCross() {
     // Heights and spacings vary, as on real courses, so there is no one rhythm to settle into.
     // Each jump is a long run up and a landing at one slope, steeper than the run and longer than anybody flies. Test riders come to them
     // at 45 to 63 km/h and land as from 0.3 to 0.9 m onto level snow. The jumps before these gave them 1 to 1.8 m. Whoever is slow rolls over.
-    const Rise small{26, 3.8, 0.35, 0.20, 7}, big{29, 4.6, 0.35, 0.20, 9};
-    rollers(22, 1, 14, 0.6); rollers(38, 1, 11, 0.4); rollers(51, 2, 10, 0.4);
+    const Rise small{26, 3.8, 0.35, 0.18, 9}, big{29, 4.6, 0.35, 0.19, 11};
+    rollers(44, 1, 12, 0.45); rollers(57, 2, 10, 0.4);
     jump(106, small);
     rollers(228, 1, 13, 0.55);
     jump(276, small);
