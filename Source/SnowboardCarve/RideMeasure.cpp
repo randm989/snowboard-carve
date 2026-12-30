@@ -217,7 +217,7 @@ void FRideMeasure::AddParts()
 	AddHidden(TEXT("animals"), {TEXT("life")});
 	AddNearOnly(TEXT("trees past 120 m"), TEXT("trees"), 120);
 	AddNearOnly(TEXT("rocks etc. past 120 m"), TEXT("props"), 120);
-	if (Course.GetCourse()->fold.onlyCurls() && !Course.GetCourse()->mountain && Course.GetCourse()->paths.empty()) // else there is no rough ground
+	if (Course.GetCourse()->fold.empty() && !Course.GetCourse()->mountain && Course.GetCourse()->paths.empty()) // else there is no rough ground, or KeepInSight chooses
 	{
 		Parts.Add({TEXT("fine ground past 100 m"), [this](bool bOut)
 		{
