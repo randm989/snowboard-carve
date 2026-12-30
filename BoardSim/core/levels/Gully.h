@@ -90,7 +90,8 @@ inline Layout gully() {
     for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
     l.breakUp(378, 500, 34, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
     l.strew(105, l.length - 50, 26, 2, {1, 0.8, 1.2, 0, 0.9, 0.9, 0.8, 0}, 1.6);
-    for (const Way& w : l.ways) l.strew(w, 34, 4);
+    l.strew(l.ways[0], 34, 4);
+    l.strew(l.ways[1], 34, 7);
     return l;
 }
 

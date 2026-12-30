@@ -56,7 +56,7 @@ inline Layout longWay() {
          {{2845, 16}, {2895, -14}, {2942, -37}, {2985, -30}, {3025, -30}, {3075, -39}, {3130, -14}}, 9},
     };
 
-    l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 436, {14.0, 0.10, 30, 2.4, 11, 0.9});
+    l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 433, {14.0, 0.10, 30, 2.4, 11, 0.9});
     l.cutBack(l.ways.back().line, l.line, l.half, 250);
     l.cutBack(l.ways.back().line, l.line, l.half, 330);
     l.treeWay("zipper", "The Zipper", "Tight and quick. Let the banks turn you.", 1750, 2290, {{1750, -4}, {1830, -38}, {2070, -38}, {2160, -31}, {2205, -30}, {2290, -8}}, 1832, 2166, 2190, {13.5, 0.11, 30, 2.3, 8, 0.9});
@@ -65,7 +65,7 @@ inline Layout longWay() {
     // Wooded ridges keep the ways out of each other's sight.
     l.mounds = {{280, -13, 90, 8, 2.5}, {620, -4, 100, 9, 3}, {840, 1, 90, 13, 4.5}, {1190, 1, 110, 9, 3}, {1350, 1, 90, 9, 3}, {1980, -23, 130, 9, 3}, {2060, 17, 160, 10, 3.5}, {2610, 5, 150, 11, 3.5}};
     // Cold Smoke: drops into the deep snow, with a way past each, and pillows below them.
-    l.flowJump(560, -30, 8, {7, 1.5, 1.1, 0.26, 3}, false);
+    l.flowJump(560, -30, 8, {7, 1.5, 1.5, 0.34, 5}, false);
     l.flowJump(652, -36, 8, {7, 1.8, 1.1, 0.28, 3}, false);
     l.flowJump(782, -26, 9, {7, 1.8, 1.1, 0.28, 3});
     for (auto [px, py] : {std::pair{602.0, -24.0}, {622, -36}, {700, -22}, {716, -35}, {742, -28}, {838, -38}, {852, -24}, {880, -33}}) l.mounds.push_back({px, py, 13, 8, 0.8});
@@ -134,7 +134,6 @@ inline Layout longWay() {
     l.wander(Layout::parted({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}}, {elk}, 0.3));
     l.weave("elk-path", "Elk Path", "Where the elk go. Out to the right, over the run, and around the other side.", elk, 8);
     for (const Way& w : std::vector<Way>(l.ways)) if (w.sign && !w.carved && w.x0 != 300) l.mouth(w);  // big firs where each one parts. The deep snow leaves too slowly for that
-    l.tunnel(850, -8);
     l.tunnel(2722, 8);
     l.tunnel(3222, -8);
     l.arch(Sight::Bent, 900, 0, 2.2);
@@ -143,9 +142,10 @@ inline Layout longWay() {
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
     l.breakUp(92, l.length - 75, 66, 8, {});
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return std::fabs(b.x - 1900) < 2 || std::fabs(b.x - 928) < 2; }), l.bits.end());  // one held whoever had nearly stopped, the other lay just where the run bends
-    l.strew(100, 3130, 40, 1, {0.3, 0.4, 1.2, 0, 1, 1.5, 1.3, 0.5, 1, 0.5, 0.9, 0.7, 0.4, 0.2});
+    l.strew(100, 3095, 40, 1, {0.3, 0.4, 1.2, 0, 1, 1.5, 1.3, 0.5, 1, 0.5, 0.9, 0.7, 0.4, 0.2});
     for (Bit& b : l.bits) if (b.kind == Bit::Beam && std::fabs(b.x - 1882) < 1) b.y -= 1.5;  // whoever stopped just above it slid straight into its end
     l.strew(l.ways.back(), 34, 8);
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.kind == Bit::Beam && (std::fabs(b.x - 824) < 2 || std::fabs(b.x - 1328) < 2 || std::fabs(b.x - 1907) < 2); }), l.bits.end());  // they lay where the hill leans
     return l;
 }
 

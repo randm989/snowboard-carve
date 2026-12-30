@@ -722,6 +722,7 @@ struct Layout {
                 const auto heads = [&](double at) { return std::atan((mid(at + 2) - mid(at - 2)) / 4); };
                 if ((b.kind == Bit::Lip || b.kind == Bit::Ledge || b.kind == Bit::Hip || b.kind == Bit::Rock) && std::fabs(heads(b.x + b.after() + 12) - heads(b.x - 6)) > 0.3) return false;
                 if (own ? !fitsOn(b, mid, own) : !fits(b, built)) return false;
+                if (b.kind == Bit::Beam) return false;  // a log to ride along needs a straight, level lead in, which `breakUp` looks for
                 // Never two of a kind one after the other.
                 const Bit *above = nullptr, *below = nullptr;
                 for (const Bit& o : all) if (o.x <= b.x) { if (!above || o.x > above->x) above = &o; } else if (!below || o.x < below->x) below = &o;

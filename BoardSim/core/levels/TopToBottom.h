@@ -83,11 +83,12 @@ inline Layout topToBottom() {
     l.breakUp(376, 505, 34, 1, {});
     l.breakUp(690, 1100, 46, 8, {});
     l.breakUp(1440, l.length - 40, 50, 3, {});
-    l.strew(130, 540, 26, 1);
-    l.strew(660, 1130, 26, 2);
+    l.strew(130, 540, 26, 4);
+    l.strew(660, 1130, 26, 4);
     l.strew(1420, l.length - 40, 30, 3);
     l.strew(l.ways[0], 34, 5);
     l.strew(l.ways[1], 34, 7);
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.kind == Bit::Beam && std::fabs(b.x - 991) < 2; }), l.bits.end());  // it lay where the hill leans
     return l;
 }
 

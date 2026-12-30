@@ -38,7 +38,7 @@ inline Layout frozenRiver() {
     // Two more, that swing round the crossings and over the run from one side to the other. They go over the river on its ramps.
     l.weave("bait-trail", "Bait Trail", "Wide to the right, down the ramp, and over the run to the other side.", {{160, 0}, {205, 25}, {262, 13}, {303, 0}, {348, -25}, {402, 0}}, 6);
     l.mouth();
-    l.weave("net-trail", "Net Trail", "Around the bend on the right. Then over the ice and across the run.", {{716, 0}, {766, 25}, {812, 5}, {828, 0}, {872, -25}, {915, -17}, {940, -14}, {978, 0}}, 6);
+    l.weave("net-trail", "Net Trail", "Around the bend on the right. Then over the ice and across the run.", {{716, 0}, {766, 25}, {806, 5}, {820, 0}, {862, -17}, {908, 0}}, 6);
     l.mouth();
     // Snow has blown across that ice: somewhere to turn.
     for (auto [x, y, s] : {std::array{446.0, 1.0, 4.5}, {463, 4, 4.5}, {486, -2, 4.5}, {505, -6, 4.5}, {526, -2, 4.5}, {548, 3, 4.5}}) l.patches.push_back({x - s, x + s, y - s, y + s, surfaces::groomed, 0.8, 4});

@@ -53,7 +53,7 @@ inline Layout parkAvenue() {
 
     // First three jumps in a row, each landing at the foot of the next.
     for (double x : {105.0, 158.0, 211.0}) l.flowJump(x, 0, 10, {12, 1.7, 0.4, slope(12), 7});
-    l.flowJump(330, 0, 9, {11, 1.6, 0.4, slope(12), 5});
+    l.flowJump(330, 0, 9, {11, 1.6, 0.4, slope(15), 8});
 
     // On the left a tunnel that ends in a lip (below, after `wander`), on the right a kicker in the open. Then three walls to fly over, from
     // one side to the other, each wider on top than the last.
@@ -65,7 +65,7 @@ inline Layout parkAvenue() {
     l.jumpToBox(2990, 8, 7.2, 0.4, 1.5, 10, 3, 0.3);
     l.jumpToBox(3013, 8, 7.6, 0.5, 2.5, 10, 2.6, 0.4);
     l.jumpToBox(3036, 8, 8, 0.6, 3.5, 12, 2.4, 0.5);
-    l.flowJump(3100, 0, 14, {11, 1.6, 0.4, slope(12), 5});
+    l.flowJump(3100, 0, 14, {11, 1.6, 0.4, slope(15), 8});
     l.rail(3170, 8, 30, 0.4, 0.6, 1.5);
     l.jumpToBox(3170, -8, 7.6, 0.5, 2, 24, 2.4, 0.4);
 
@@ -163,7 +163,7 @@ inline Layout parkAvenue() {
     l.strew(1250, 1815, 32, 6, {}, 3.2);
     l.strew(2620, 2930, 32, 6, {}, 3.2);
     l.strew(3300, 3500, 32, 6, {}, 3.2);
-    for (const Way& w : l.ways) l.strew(w, 34, 5);
+    for (size_t i = 1; i < l.ways.size(); ++i) l.strew(l.ways[i], 34, 5);  // not round the ravines, where the hill is steepest
     return l;
 }
 
