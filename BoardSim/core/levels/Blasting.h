@@ -1,24 +1,43 @@
-// Ground that changes under a ride: dynamite goes off ahead of the rider and leaves craters, and the last charge blows a
-// hole in a wall of snow. Behind it a tunnel goes down under the hill and comes out of a cliff, up into the open air.
+// Ground that changes under a ride: dynamite goes off ahead of the rider and leaves craters. First each on its own, then a field of them with
+// three ways through it, then the road itself is blown out in front of the rider, twice, and there is a detour. The last charge blows a hole in a wall of snow. Behind it a tunnel goes down under the hill and comes out of a cliff, up into the open air.
 #pragma once
 #include "../Layout.h"
 
 namespace board::levels_ {
 
 inline Layout blasting() {
-    constexpr double wall = 345, cliff = 421.5;
+    constexpr double wall = 885, cliff = 961.5;
     Layout l;
-    l.length = 605;
-    l.pitch = {{0, 9}, {30, 11}, {170, 11}, {230, 8}, {315, 7}, {415, 8}, {429, 21}, {450, 23}, {495, 23}, {535, 9}, {605, 8}};
-    l.half = {{0, 16}, {50, 12}, {300, 12}, {wall - 12, 19}};
-    l.bankLeft = l.bankRight = {{0, 0.05}, {60, 0.16}, {290, 0.16}, {320, 0}};
-    l.flat = 6;
-    l.woods = 0.5;
+    l.length = 1145;
+    l.side = 72;
+    l.seed = 14;  // puts no tree where people go around a crater
+    // Steeper above each split than at it, so that all the ways are seen from there.
+    l.pitch = {{0, 9}, {30, 11}, {170, 11}, {230, 9}, {280, 11}, {320, 15}, {365, 14}, {410, 10.5}, {600, 10.5}, {635, 15}, {675, 14}, {715, 11}, {725, 12}, {737, 17}, {752, 15}, {770, 11}, {786, 12}, {798, 17}, {813, 15}, {835, 9},
+               {855, 7}, {cliff - 6.5, 8}, {cliff + 7.5, 21}, {cliff + 28.5, 23}, {cliff + 73.5, 23}, {cliff + 113.5, 9}, {l.length, 8}};
+    l.half = {{0, 16}, {50, 12}, {300, 12}, {350, 14}, {385, 7}, {560, 7}, {610, 14}, {650, 13}, {690, 7}, {815, 7}, {850, 15}, {wall - 12, 19}};
+    l.bankLeft = l.bankRight = {{0, 0.05}, {60, 0.16}, {290, 0.16}, {340, 0.05}, {390, 0.2}, {560, 0.2}, {610, 0.08}, {690, 0.2}, {815, 0.2}, {845, 0}};
+    l.flat = {{0, 6}, {350, 7}, {385, 5}, {560, 5}, {610, 7}, {690, 5}, {815, 5}, {850, 6}};
+    l.woods = {{0, 0.5}, {310, 0.5}, {360, 0.8}, {830, 0.8}, {860, 0.5}};
     l.heaped = {{wall, 0}, {wall + 9, 9}, {cliff - 2, 9}, {cliff, -4.35}};
     // The first is off to one side, to be looked at. Then they come nearer and get deeper, up to a gate between two and one in
     // the middle. A metre deep in the same width throws everybody, so wide and shallow it is.
     l.charges = {{66, 10, 5.5, 0.5}, {104, -9, 5.5, 0.55}, {144, 6, 5.5, 0.6}, {184, -4, 6, 0.65}, {226, 10.5, 5.5, 0.65}, {226, -10.5, 5.5, 0.65}, {264, 0, 6.5, 0.75},
+                 // The crater field. In the middle a row of them, close enough to pump from one to the next.
+                 {404, 0, 5.5, 0.55}, {427, 0, 5.5, 0.6}, {450, 0, 5.5, 0.6}, {473, 0, 5.5, 0.65}, {496, 0, 5.5, 0.65}, {519, 0, 5.5, 0.7}, {542, 0, 5.5, 0.7},
+                 // On the left they go off on one side and then the other of whoever weaves between them.
+                 {414, -34, 3.6, 0.6}, {441, -23, 3.6, 0.6}, {468, -34, 3.6, 0.6}, {495, -23, 3.6, 0.6}, {522, -34, 3.6, 0.6},
+                 // The road, from edge to edge.
+                 {726, 0, 4.1, 2.4}, {787, 0, 4.5, 2.4},
                  {wall + 1, 0, 6.5, 0, wall + 5.9}};
+
+    for (Charge& c : l.charges) if (c.x == 726 || c.x == 787) { c.ramp = 1.3; c.across = 13.6 / c.radius; c.pit = 6; }
+
+    l.ways.push_back({"fuse", "The Fuse", "Tight, with blasts on both sides. Keep weaving.", 335, 610, {{335, -5}, {385, -19}, {414, -24}, {441, -32}, {468, -25}, {495, -32}, {522, -25}, {560, -20}, {610, -5}}, {{335, 8}, {390, 9}, {430, 6}, {545, 6}, {610, 8}}});
+    l.ways.push_back({"patrol-road", "Patrol Road", "They don't blast their own road. It's the long way.", 335, 610, {{335, 5}, {385, 26}, {440, 40}, {500, 34}, {555, 24}, {610, 6}}, {{335, 8}, {385, 11}, {430, 10}, {555, 9}, {610, 8}}});
+    l.ways.push_back({"detour", "Detour", "Road's out. This way around.", 615, 850, {{615, 3}, {650, 15}, {685, 27}, {725, 33}, {765, 26}, {805, 22}, {850, 5}}, {{615, 8}, {690, 10.5}, {745, 6.5}, {810, 6.5}, {850, 8}}});
+
+    // Boards across the snow between the road and the way around it, as patrol closes one.
+    for (double off : {12.5, 14.5}) l.sights.push_back({Sight::Boards, 700 + 5 * (off - 12.5), off, 1.45});
 
     Path tunnel;
     tunnel.from = {wall + 5, 0, 0.02};
@@ -34,9 +53,11 @@ inline Layout blasting() {
 
     l.sections = {{0, "Fire in the hole", "Patrol's blasting today. Crossed poles mean it's about to blow."},
                   {150, "Fresh craters", "Go around them, or stay low and soak them up."},
-                  {290, "Dead end", "Yep, that's a wall. Keep your speed, it won't be there long."},
+                  {290, "The crater field", "Pump the row in the middle, weave through on the left, or take the road on the right."},
+                  {612, "Road work", "The road's about to go. Jump the holes, or take the detour on the right."},
+                  {838, "Dead end", "Yep, that's a wall. Keep your speed, it won't be there long."},
                   {cliff, "Daylight", "Flat base, eyes on the landing."}};
-    l.wander({{0, -30}, {30, -30}, {118, 30}, {208, -28}, {300, 0}, {500, 0}, {605, -40}});
+    l.wander({{0, -30}, {30, -30}, {118, 30}, {208, -28}, {300, 0}, {cliff + 78.5, 0}, {l.length, -40}});
     return l;
 }
 

@@ -8,10 +8,12 @@
 #include <cstring>
 #include <deque>
 #include <set>
+#include <string>
 #include <utility>
 using namespace board;
 
 static int failed = 0;
+static constexpr double cliff = 961.5;  // where the tunnel comes out
 static void check(bool ok, const char* what) {
     std::printf("%s %s\n", ok ? "ok  " : "FAIL", what);
     if (!ok) ++failed;
@@ -31,6 +33,10 @@ static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::funct
     snow.reset(start.point);
     PilotOptions o;
     o.lane = lane;
+    // Off on a way beside the run, that is the run.
+    const auto beside = [&](double x) { return x > 335 && std::fabs(lane(x) - c.trackCentre(x)) > c.trackHalf(x); };
+    o.middle = [&](double x) { return beside(x) ? lane(x) : c.trackCentre(x); };
+    o.wide = [&](double x) { return beside(x) ? 6.5 : c.trackHalf(x); };
     Pilot hill(c, skill, seed, o);
     PathRider inside;
     inside.habits.aside = 0.4 * (int(seed) % 5 - 2);
@@ -39,7 +45,7 @@ static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::funct
     camera.restart(sim.s, {1, 0, 0}, c);
     const double dt = 1 / 120.0, in = c.paths.pointAt(0, 0, 0).x - 2, out = c.paths.pointAt(0, c.paths.lengthOf(0), 0).x;
     size_t gone = 0;
-    for (int k = 0; k < 120 * 120 && sim.s.fall == Fall::None && sim.s.pos.x < c.length; ++k) {
+    for (int k = 0; k < 120 * 240 && sim.s.fall == Fall::None && sim.s.pos.x < c.length; ++k) {
         blasts.step(c, sim.s, snow, dt);
         size_t now = 0;
         for (size_t i = 0; i < c.charges().size(); ++i) now += c.blown(i);
@@ -56,7 +62,7 @@ static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::funct
         const Vec3 look = camera.target - camera.eye, to = sim.s.pos + sim.s.up - camera.eye;
         r.seen &= dot(look, to) / (length(look) * length(to)) > std::cos(camera.fov / 2 / 57.29578);
         // Later some end up among the trees, where it stands back.
-        if (sim.s.pos.x > in + 25 && sim.s.pos.x < 520) { double& most = sim.s.pos.x < out ? r.farIn : r.far_; most = std::max(most, length(camera.eye - sim.s.pos)); }
+        if (sim.s.pos.x > in + 25 && sim.s.pos.x < cliff + 98.5) { double& most = sim.s.pos.x < out ? r.farIn : r.far_; most = std::max(most, length(camera.eye - sim.s.pos)); }
         const Paths::Spot spot = c.paths.nearest(camera.eye);
         // Inside it is the tunnel that hides things, and the hill over it is no obstacle.
         r.clear &= spot.path >= 0 && spot.high > 0 ? true : camera.eye.z > c.beneath(camera.eye).point.z;
@@ -85,7 +91,7 @@ int main() {
     check(same, "a blast changes nothing outside its own square");
 
     // The pieces to draw: each square of the hill is in the hill's pieces or in one charge's, in both hosts' sizes.
-    for (const auto& [step, behind, side] : {std::array<double, 3>{0.8, 25, 62}, std::array<double, 3>{1.0, 25, 62}}) {
+    for (const auto& [step, behind, side] : {std::array<double, 3>{0.8, 25, 62}, std::array<double, 3>{1.0, 25, 62}, std::array<double, 3>{0.8, 25, 72}}) {
         double hill = 0, before = 0, after = 0;
         const auto area = [](const Paths::Sheet& s) {
             double a = 0;
@@ -99,8 +105,8 @@ int main() {
             before += a; after += b;
             drawn &= a > 50 && b > 50;
         }
-        double whole = std::ceil((c.length + behind) / 40) * 40 * 2 * side, open = 0;  // less what was dug for the tunnel's far end
-        for (double x = 360; x < c.length + 20; x += 0.1) for (double y = -20; y < 20; y += 0.1) open += c.dug(x, y) ? 0.01 : 0;
+        double whole = std::ceil((c.length + behind) / 40) * 40 * std::ceil(2 * side / step) * step, open = 0;  // less what was dug for the tunnel's far end
+        for (double x = cliff - 61.5; x < c.length + 20; x += 0.1) for (double y = -20; y < 20; y += 0.1) open += c.dug(x, y) ? 0.01 : 0;
         std::printf("     step %.1f: hill %.0f + charges %.0f + dug %.0f of %.0f m2 (after %.0f)\n", step, hill, before, open, whole, after);
         check(drawn, "every charge has its two pieces");
         check(std::fabs(hill + before + open - whole) < 10, "and together they cover the hill once");
@@ -110,8 +116,8 @@ int main() {
     // Both are measured from the middle of the run, which winds.
     const auto nigh = [](double x, const Charge& q) { const double k = std::max(0.0, 1 - std::fabs(x - q.x) / 20); return k * k * (3 - 2 * k); };
     const auto off = [&](const Charge& q) { return q.y - c.trackCentre(q.x); };
-    const auto through = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && !(q.x == 226 && off(q) < 0)) if (const double k = nigh(x, q); k > most) { most = k; y = off(q) * k; } return c.trackCentre(x) + y; };
-    const auto round = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && q.x != 226) if (const double k = nigh(x, q), m = 1.6 * q.radius; k > most) { most = k; y = (std::fabs(off(q)) > m ? 0 : off(q) > 0 ? off(q) - m : off(q) + m) * k; } return c.trackCentre(x) + y; };
+    const auto through = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && std::fabs(off(q)) < 12 && !(q.x == 226 && off(q) < 0)) if (const double k = nigh(x, q); k > most) { most = k; y = off(q) * k; } return c.trackCentre(x) + y; };
+    const auto round = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && q.x < 330 && q.x != 226) if (const double k = nigh(x, q), m = 1.6 * q.radius; k > most) { most = k; y = (std::fabs(off(q)) > m ? 0 : off(q) > 0 ? off(q) - m : off(q) + m) * k; } for (const Way& w : c.ways()) if (std::string(w.key) != "fuse" && x > w.x0 + 25 && x < w.x1 - 15) return w.line(x); return c.trackCentre(x) + y; };
     constexpr int seeds = 12;
     double nearest = 1e9, least = 1e9, longest = 0;
     int good[3][2] = {};
@@ -124,6 +130,7 @@ int main() {
         seen &= r.seen; clear &= r.clear;
         if (r.fall == Fall::None) { far_ = std::max(far_, r.far_); farIn = std::max(farIn, r.farIn); }
         if (r.fall != Fall::None) { std::printf("     %s %s falls at %.0f (%d)\n", skilled[k]->name, way ? "round" : "through", r.x, int(r.fall)); continue; }
+        if (r.x < c.length) { std::printf("     %s %s stands still at %.0f\n", skilled[k]->name, way ? "round" : "through", r.x); continue; }
         ++good[k][way];
         least = std::min(least, r.air); longest = std::max(longest, r.air);
     }
@@ -148,7 +155,7 @@ int main() {
             const Vec3 way = on + Vec3{-on.y, on.x, 0} * yaw;
             sim.reset(at, way * (1 / length(way)), v);
             double lean = 0;
-            for (double t = 0; t < 25 && sim.s.fall == Fall::None && sim.s.pos.x < 470; t += 1 / 120.0) {
+            for (double t = 0; t < 25 && sim.s.fall == Fall::None && sim.s.pos.x < cliff + 48.5; t += 1 / 120.0) {
                 lean += (sim.s.balancedLean * sim.s.travel / 0.9 - lean) / 18;
                 sim.step(Input{lean}, c.beneath(sim.s.pos), c, 1 / 120.0);
             }

@@ -231,8 +231,9 @@ int main(int argc, char** argv) {
             check(v.lowest > 0.45, who + "went into the snow");
             check(v.board * all > 97, who + "lost sight of the board");
             // In both parks, the boarder cross and over the frozen river it goes up to see each landing over what is before it, and on Ricochet for its many lips, as on Easy Street for its waves and the way underground, and on Groundswell to see over the next wave.
+            // On The Fold it goes up for the five gaps, which makes 2.5 to 2.9.
             // On The Goat Path the riders fall early, so there are 66 s to count in and one change more is 0.9 a minute.
-            check(v.swaps / (v.n / 3600) < (r.name == "park" || r.name == "big-park" || r.name == "big-park-two" || r.name == "park-avenue" || r.name == "boarder-cross" || r.name == "frozen-river" || r.name == "ricochet" || r.name == "easy-street" || r.name == "groundswell" ? 5 : r.name == "goat-path" ? 7.5 : steep ? 7 : r.name == "top-to-bottom" ? 3 : 2.5), who + "keeps going up and down");
+            check(v.swaps / (v.n / 3600) < (r.name == "park" || r.name == "big-park" || r.name == "big-park-two" || r.name == "park-avenue" || r.name == "boarder-cross" || r.name == "frozen-river" || r.name == "ricochet" || r.name == "easy-street" || r.name == "groundswell" ? 5 : r.name == "goat-path" ? 7.5 : steep ? 7 : r.name == "top-to-bottom" ? 3 : r.name == "folding" ? 3.5 : 2.5), who + "keeps going up and down");
         }
     }
 

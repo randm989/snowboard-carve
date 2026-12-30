@@ -50,7 +50,14 @@ inline Layout runout() {
                   {1470, "The last face", "Steepest part. Hold on."}, {1690, "The runout", "Keep it going."}};
     // Rocks by the inside of the bends, trees that somebody missed when the way was cut, and what has fallen across it.
     for (auto [x, y, size] : {std::array{292.0, -4.0, 1.1}, {352, 5.5, 1.0}, {410, -3.5, 1.2}, {1498, -6.5, 1.3}, {1566, -7.5, 1.2}, {1664, 9.0, 1.2}}) l.boulder(x, y, size);
-    for (auto [x, out] : {std::pair{671.0, 8.3}, {769, 8.3}, {1006, 7.6}, {1270, -7.2}, {1318, 8.4}, {1032, 5.4}, {1062, -5.6}, {1090, 5.4}}) l.tree(x, l.line(x) + out);
+    for (auto [x, out] : {std::pair{671.0, 8.3}, {769, 8.3}, {1006, 7.6}, {1270, -9}, {1318, 8.4}, {1032, 5.4}, {1062, -5.6}, {1090, 5.4}}) l.tree(x, l.line(x) + out);
+    // Stands of trees on the inside of the gully's bends, or a good rider goes straight through them and leaves the snow far behind.
+    // The first bend has none: people are still landing from the gap there.
+    double side = -1;
+    for (double x : {647.0, 696.0, 745.0, 794.0}) {
+        for (auto [along, out] : {std::pair{0.0, 0.0}, {-3.5, 1.9}, {3.2, 2.3}, {-0.6, 4.2}, {6.5, 4.6}}) l.tree(x + along, l.line(x) + side * (3 + out));
+        side = -side;
+    }
     l.hem(905, 1112, 3.4);
     l.hem(580, 800, 5);
     l.wander({{0, 0}, {225, 0}, {340, 18}, {455, 10}, {570, 10}, {690, 25}, {815, 12}, {940, 12}, {1030, 18}, {1115, 14}, {1205, 14}, {1300, 22}, {1390, 6}, {1475, 6}, {1680, 6}, {1800, 18}});

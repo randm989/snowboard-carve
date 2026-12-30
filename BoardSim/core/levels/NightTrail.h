@@ -38,7 +38,8 @@ inline Layout nightTrail() {
         for (size_t i = 0; i < lips.size(); ++i) {
             const double lip = lips[i], gap = gaps[i], side = i % 2 ? -1 : 1;
             l.flowJump(lip, 0, 18, {10.5, 1.3 + 0.08 * gap, 0.5, 0.5, 3}, false);
-            l.notches.push_back({lip, gap, 14, 14, std::fabs(less[i]), less[i] < 0 ? -1 : 1, l.line(lip)});
+            l.notches.push_back({lip, gap, 14, 14, std::fabs(less[i]), less[i] < 0 ? -1 : 1});
+            l.notches.back().mid = l.line(lip);
             const double a = lip + 0.35, b = a + gap, c = i + 1 < lips.size() ? lips[i + 1] + 0.35 : to + 30, d = i + 1 < lips.size() ? c + gaps[i + 1] : to + 90;
             const double up = high * (1 + 0.35 * std::sin(2.1 * double(i) + 0.6));
             // The one that moves is the other upside down, key by key, so that the two leave nothing behind.
