@@ -94,54 +94,73 @@ Isa: Last one! Point it! Point it and hang on!
 scene during at=1420
 Pip (worried): Don't stop don't stop don't stop!
 
-# They are down, it lies still, and everybody is all right. Then the light.
+# They are down, it lies still, and one of them is missing. The pictures are set, the few words are only there until the script is.
+# By themselves everybody does what the picture is about (core/Search.h); a `pose` line changes that.
 scene after live=yes
 fade in over=0.7
-shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
-pose Isa is=shades look=self
+shot on=spot around=205 up=14 away=17 fov=48 aim=1.0 y=-0.05
+move over=6 around=190 away=14
 wait in
+wait 3.2
+shot on=Bram around=205 up=4 away=3.6 y=0.05
+Bram (worried): Isa!
+wait 1.6
+shot on=Rook around=215 up=10 away=3.6 aim=0.7 y=0.05
+wait 2.4
+shot on=Pip around=205 up=4 away=3.6 aim=1.0 y=0.05
+wait 1.6
+# A bit of green in the snow.
+act found
+shot on=spot around=170 up=30 away=2.2 fov=40 aim=0.05 y=0
+move over=4 away=1.7
+wait 2.6
+shot on=Pip around=210 up=6 away=3.4 aim=0.9 y=0.05
+Pip (worried): Here! She's here!
+act dig
+shot on=spot around=165 up=24 away=4.6 fov=46 aim=0.5 y=0
+wait 2.4
+shot on=Rook around=205 up=6 away=2.6 aim=0.7 y=0
+wait 1.5
+act bare
+shot on=spot around=172 up=16 away=3.2 fov=42 aim=0.5 y=0
+wait 2.8
+act pull
+shot on=spot around=120 up=6 away=4.4 fov=44 aim=0.9 y=0
+wait 2
+act free
+shot on=spot around=100 up=6 away=4.2 fov=44 aim=0.6 y=0
 wait 3
-shot on=Bram around=8 up=2 away=3.4 y=0.05
-pose Bram is=counts look=rider
-Bram (worried): Pip? Rook? You two? Somebody say something.
-shot on=Pip around=-10 up=2 away=3.4 y=0.05
-pose Pip is=whoops look=Bram
-Pip (happy): Did anybody see how fast I was?
-shot on=Rook around=8 up=2 away=3.4 y=0.05
-pose Rook is=cheers look=rider
-Rook (grin): Good luck digging that up! Ha! Hot chocolate's on me.
-shot on=Isa around=8 up=2 away=3.4 y=0.05
-pose Isa is=laughs look=Pip
-Isa (happy): Okay. I'm never making fun of the bunny hill again.
+shot on=Isa around=118 up=4 away=2.6 aim=0.75 y=0.05
+Isa: I'm okay. I'm... give me a second.
 # Nobody says a word for a moment.
 pose rider is=stands look=self
-shot on=holder around=190 up=5 away=5 fov=42 aim=1 y=0
-move over=7 away=3 around=184
+shot on=holder around=190 up=5 away=5 fov=42 aim=1.15 y=0
+move over=7 away=3.2 around=184
 wait 1.6
 act glow
 wait lit
 wait 3
 # One look at the others. They have seen it too, and that is all there is to say.
-shot on=Bram around=8 up=2 away=3.4 y=0.05
+shot on=Bram around=188 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=rider
 pose Pip is=clasps look=rider
-pose Isa is=stands look=rider
+pose Isa is=sits look=rider
 pose Rook is=stands look=rider
 wait 1.8
 # The hand is in the pocket, and in the next picture there it is.
 pose rider is=stands look=self
 act take
-shot on=holder around=190 up=5 away=2.6 fov=44 aim=1.15 y=0
+shot on=holder around=190 up=5 away=3 fov=44 aim=1.25 y=0
 wait 1.7
 pose rider is=carries look=self
 act show
 wait out
 wait 2.4
-shot on=Rook around=8 up=2 away=3.4 y=0.05
+shot on=Rook around=188 up=2 away=3.4 aim=1.45 y=0.05
 pose Rook is=despairs look=rider
 Rook (annoyed): I threw it. I threw it really far.
-shot on=holder around=190 up=20 away=2.3 fov=38 aim=1.2 y=0
-move over=8 away=1.7 around=187
+shot on=holder around=190 up=20 away=2.8 fov=40 aim=1.3 y=0
+move over=8 away=2.2 around=187
 wait 3.4
 fade black over=2.6
 wait 3.2

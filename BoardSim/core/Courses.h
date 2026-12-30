@@ -628,6 +628,8 @@ public:
     };
     mutable Swell swell;
     mutable Slide slide;  // an avalanche on its way down, while a mission has one. Like the swell, only that mission moves it
+    struct Burial { bool on = false; Vec3 at; double open = 0; };  // somebody lies under what an avalanche left, and how far they have been dug out, 0 to 1
+    mutable Burial burial;
     mutable Gem gem;  // the same goes for this: only a mission sets it
     mutable Cabin cabin;
     mutable double ahead = -1e9;  // how far down whoever is first of a party has come, for what has to be out of their way too. A mission sets it
