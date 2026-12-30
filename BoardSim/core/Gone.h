@@ -41,7 +41,7 @@ public:
         s.rising = false;
         if (kind == Pit) { s.loose = {0, 0, -9.81}; s.vel = {(hole_ - s.pos.x) / 0.45, 0.3 * s.vel.y, std::min(s.vel.z, -2.5)}; s.airborne = s.taken = true; return; }  // it takes them, however fast they came tumbling
         // Nothing holds them to land like that. They come straight off it and away, into the clouds (Life::bank).
-        s.loose = (course.fold.felt(s.pos.x, s.pos.y).lies.back()({0, 0, -1}) * 0.25 + s.up * 0.9) * 9.81;
+        s.loose = (course.fold.felt(s.pos.x, s.pos.y).lies.back()({0, 0, -1}) * 0.25 + s.up * 0.9) * (0.6 * 9.81);  // slow enough to be read, and among the clouds as the ink comes
         s.vel = s.vel * 0.3 + s.up * 2.5;
         falls_ = unit(s.loose);
         s.airborne = true;
@@ -91,6 +91,8 @@ public:
             eye.z = std::max(at.z, course.bare(hole_ - 5, body.y)) + 2.6;
         } else {
             eye = at + out * 4.5 + up * 1.2;
+            const Vec3 gone = body - eye;
+            eye = eye + gone * (0.6 * std::max(0.0, 1 - 6 / std::max(6.0, length(gone))));  // and goes after them, though not as fast
             eye.z = std::max(eye.z, course.height(eye.x, eye.y) + 1.1);  // over any bank there
         }
         const Vec3 from = body + eye_;

@@ -168,6 +168,7 @@ static void stands(const Scene& scene, int skip = 0) {
         rider::Animator me;
         Vec3 eye;
         bool was = goofy;
+        CourseId hill = set.missions.start().course;
         int cut = 0, said = 0;
         const Scene::Beat* now = nullptr;
         for (int i = 0; i < 60 * 200 && (p.on() || p.settling()); ++i) {
@@ -189,7 +190,9 @@ static void stands(const Scene& scene, int skip = 0) {
             const Vec3 before = eye;
             const ScenePlayer::View v = p.through({set.me.s.pos + Vec3{-5, 0, 3}, set.me.s.pos + Vec3{0, 0, 1}}, ui::GameUi::stageOf(set.view()));
             eye = v.eye;
-            if (i > 0 && me.goofy != was) { ++turns; seenTurns += length(eye - before) < 0.5; }
+            const CourseId on = set.missions.start().course;  // `act moved` changes everything in the picture at once
+            if (i > 0 && me.goofy != was) { ++turns; seenTurns += length(eye - before) < 0.5 && on == hill; }
+            hill = on;
             was = me.goofy;
             if (!p.on()) { own += me.goofy != goofy && scene.when == Scene::Before; continue; }
             if (p.cuts() == cut) continue;

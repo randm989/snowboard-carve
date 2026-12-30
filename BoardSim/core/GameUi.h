@@ -1449,7 +1449,8 @@ private:
         written_.clear();
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
         if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
-        const bool carded = !(m && m->gone) && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
+        const bool slides = m && !m->failed && m->deadly > 0.3 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
+        const bool carded = !(m && m->gone) && !slides && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
         if (learning && !carried && !night_ && !opening()) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
@@ -1495,7 +1496,7 @@ private:
         else if (m && m->gone) {}  // the ink has it, see drawBlack
         else if (m && ended_ > 0) drawMissionEnd(*m, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
-        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && m->gone)) drawFall(ride);
+        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && m->gone) && !slides) drawFall(ride);
 
         duet.mine.foot = 700 / 4;
         if (!radio_.saying()) return;

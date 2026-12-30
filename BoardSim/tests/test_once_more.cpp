@@ -116,20 +116,22 @@ int main() {
         const auto run = [&](double seconds) { for (double t = 0; t < seconds; t += DT) { const Ground g = hill->beneath(me.s.pos); me.step(m.plays() ? m.play(me.s, *hill, DT) : Input{}, g, *hill, DT); riders->step(me.s, me.tune, g, snow, DT); m.update(me.s, *riders, *hill, DT); if (m.moves()) put(); } };
         put(); m.act = "on"; run(8);
         const CourseId was = hill->id;
-        const bool down = me.s.pos.x > hill->length && m.view().passed;
+        const bool down = me.s.pos.x > hill->length - (m0.avalanche.lost >= 0 ? 60 : 0) && m.view().passed;  // who looks for somebody stands a little up the hill
         m.act = "moved"; run(DT * 2);
+        double next = 0;
+        for (const Mission& n : missions()) if (!std::strcmp(n.key, m0.top)) next = n.from.at;
         int near_ = 0; double apart = 1e9, fastest = length(me.s.vel);
         const CourseId is = hill->id;
         const bool sharp = m.view().cover < 0.01;
         run(4);
         std::vector<Vec3> all{me.s.pos};
         for (const auto& p : m.view().people) all.push_back(p.pos);
-        for (size_t i = 0; i < all.size(); ++i) { near_ += std::fabs(all[i].x - 14) < 16; for (size_t k = 0; k < i; ++k) apart = std::min(apart, length(all[i] - all[k])); }
+        for (size_t i = 0; i < all.size(); ++i) { near_ += std::fabs(all[i].x - next - 8) < 16; for (size_t k = 0; k < i; ++k) apart = std::min(apart, length(all[i] - all[k])); }
         for (const auto& p : m.view().people) fastest = std::max(fastest, length(p.vel));
         CHECK(down && was == m0.course && is != was && sharp && m.view().passed, "%s: from the bottom of %s to the top of %s in one cut", m0.key, levelOf(was).key, levelOf(is).key);
         CHECK(near_ == 6 && int(all.size()) == 6 && apart > 1 && fastest < 0.4, "%d of 6 stand there, %.1f m apart, and nobody slides (%.2f m/s)", near_, apart, fastest);
         m.stand(Scene::Before); put();
-        CHECK(hill->id == m0.course && me.s.pos.x < 30, "and the ride again is on its own hill");
+        CHECK(hill->id == m0.course && me.s.pos.x < m0.from.at + 24, "and the ride again is on its own hill");
     }
     std::printf("%s\n", failed ? "FAILED" : "All good");
     return failed != 0;

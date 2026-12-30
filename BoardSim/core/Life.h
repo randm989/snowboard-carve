@@ -1612,7 +1612,7 @@ private:
             const double out = 27 * std::sqrt((i + 0.5) / count), turn = 2.399963 * i, luck = chance(i, 1, 97), grown = clamp((bankAge_ - 0.15 - 0.4 * luck) / 0.45, 0, 1);
             if (grown <= 0) continue;
             const double r = (2.6 + 3.2 * chance(i, 2, 97)) * grown * (2 - grown);
-            const Vec3 at = bankFrom_ + bankWay_ * (19 - 4 * chance(i, 3, 97) - 0.12 * out) + a * (out * std::cos(turn)) + b * (out * std::sin(turn));
+            const Vec3 at = bankFrom_ + bankWay_ * (24 - 4 * chance(i, 3, 97) - 0.12 * out) + a * (out * std::cos(turn)) + b * (out * std::sin(turn));
             const auto rim = [&](int k) { const double t = 6.283185307 * k / round; return at + (a * std::cos(t) + b * std::sin(t)) * (r * (1 + 0.05 * std::sin(3 * t + i))); };
             Vec3 mid, edge[round];
             bool fits = course.fold.found(at, mid);
