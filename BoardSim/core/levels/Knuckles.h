@@ -29,11 +29,9 @@ inline Layout knuckles() {
     // The two airs of a competition field, one near the top and one near the bottom, for whoever wants the lift to cheer. Bumps on both sides.
     l.flowJump(488, 0, 5, {8, 1.0, 0.5, 0.56, 2});
     l.flowJump(542, 3.5, 6, {8, 1.0, 0.5, 0.56, 2});
-    // The hill breaks away right above that split, so old firs at the head of the rocks say where it is from the flat above.
-    for (auto [x, y] : {std::pair{689.0, 4.6}, {693, 3.2}, {695, 6.0}}) { l.tree(x, y); l.features.back().grown = true; }
+    // The hill breaks away right above that split, so old firs at the head of the rocks say where it is from the flat above (below, once the side is cleared).
     for (int i = 0; i < 9; ++i) l.boulder(698 + 9.5 * i, 4.4 + 0.5 * std::sin(2.3 * i), 1.3 + 0.35 * std::sin(1.7 * i));
     l.ledges.push_back({704, 6.5, 18, 1.4, 10});
-    for (double x : {684.0, 702.5}) for (double y : {7.6, 16.4}) l.poles.push_back({x, y});  // nobody sees a drop from above, so poles say where the way on the right begins and where its edge is
     l.hem(64, 810, 4.2);
     l.overhead = -46;
     l.sections = {{0, "Under the chair", "The lift runs right over these bumps. Go slow and turn on every one."},
@@ -45,6 +43,10 @@ inline Layout knuckles() {
                   {668, "Last field", "Bumps on the left. On the right a small drop, then it's bare and fast."},
                   {805, "Runout", "Shake your legs out."}};
     l.wander({{0, 0}, {50, -10}, {95, -24}, {160, -28}, {220, -23}, {285, -7}, {355, 12}, {430, 32}, {480, 36}, {530, 32}, {585, 21}, {640, 10}, {700, 3}, {790, 0}, {880, 8}}, 0.9, 0);
+    // The bare side is a way of its own, so that the woods leave it open. Its poles stand where the flat ends, as nobody sees a drop from above.
+    l.crossing("scrape", "The Scrape", "Bare snow and a small drop, then hold on. The bumps are on the left.", 648, 814, {{676, 11.5}, {690, 14}, {704, 14.5}, {740, 13.4}, {776, 11.5}, {794, 7}}, 5.2);
+    for (auto [x, y] : {std::pair{689.0, 6.9}, {692, 5.9}, {695.5, 6.8}}) { l.tree(x, y); l.features.back().grown = true; }
+    for (double x : {686.0, 702.5}) for (double out : {-5.0, 5.0}) l.poles.push_back({x, l.ways.back().line(x) + out});
     return l;
 }
 
