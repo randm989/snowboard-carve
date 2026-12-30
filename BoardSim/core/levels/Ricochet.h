@@ -67,7 +67,7 @@ inline Layout ricochet() {
     for (const auto& [at, turned] : {std::pair{367.0, 1.0}, {1082.0, 1.0}, {1507.0, 0.6}, {1925.0, 1.0}}) {
         const auto lip = std::find_if(l.bits.begin(), l.bits.end(), [where = x(at)](const Bit& b) { return b.kind == Bit::Lip && std::fabs(b.x - where) < 3; });
         if (lip == l.bits.end()) continue;
-        l.jumps.push_back({lip->x, lip->y, lip->half, {10, 1.3, 0.7, 0.20, 5}, 10, turned * lip->yaw});
+        l.jumps.push_back({lip->x, lip->y, lip->half, {10, 1.3, 0.7, 0.20, 5}, 8, turned * lip->yaw});
         l.bits.erase(lip);
     }
     // Planks along the top of each wall, and a gap here and there where they have gone.
