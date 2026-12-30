@@ -1,9 +1,12 @@
-// Hang Time (core/levels/HangTime.h): whether people who can ride get down every way past its holes, whether each can be seen in time, and
+// Hang Time (Levels/hang-time.json): whether people who can ride get down every way past its holes, whether each can be seen in time, and
 // whether the ways differ.
+#include "LevelFile.h"
 #include "Pilot.h"
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <thread>
 using namespace board;
@@ -37,7 +40,13 @@ static Curve laneOf(const Layout& l, Route route) {
 }
 
 int main() {
-    const Layout l = levels_::hangTime();
+    std::ifstream file("Levels/hang-time.json");
+    std::stringstream text;
+    text << file.rdbuf();
+    const CourseId id = LevelFile::give("hang time", text.str());
+    check(ownLevel(id) && ownLevel(id)->good(), "it is read" + (ownLevel(id) && !ownLevel(id)->good() ? ": " + ownLevel(id)->wrong[0] : std::string()));
+    if (failed) return 1;
+    const Layout l = ownLevel(id)->layout;
     constexpr int seeds = 48;  // 16 swing by a quarter
     double most[4] = {};
     for (int route = 0; route < 4; ++route) for (const Skill* skill : {&skills::intermediate, &skills::expert}) {
@@ -48,7 +57,7 @@ int main() {
         std::mutex one;
         std::vector<std::thread> riders;
         for (int seed = 1; seed <= seeds; ++seed) riders.emplace_back([&, seed] {
-            Course c(CourseId::HangTime, l, 1);
+            Course c(id, l, 1);
             for (size_t i = 0; i < c.charges().size(); ++i) c.blow(i);
             const Way* way = route == Over ? nullptr : &l.ways[route == Easy ? 0 : 1];
             const auto on = [&](double x) { return way && x > way->x0 + 45 && x < way->x1 - 15; };
