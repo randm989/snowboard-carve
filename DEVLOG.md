@@ -189,6 +189,8 @@ There are places to find on the mountain. **Please don't show or list them in a 
 
 **The boarder cross wasn't one.** It was a 400 m wiggle with small bumps, tuned until it taught an edge, and nobody had compared it with a real course. Race courses are about 1,000 m long, fall 8 to 12 degrees, take about a minute and hold some twenty features. The new one is 960 m: a straight start over rollers of mixed size, eight turns against walls of snow, and three jumps, the last one square to the finish. Two mistakes on the way. The walls first stood beside the riding line, so good riders carved round on the flat and never touched them; now the line climbs them. And the rollers were steeper than the hill, so anyone who stopped between two was stuck there; the hill is steeper under them now.
 
+**And it still wasn't one.** The designer rode it and called it terrible: the flow, the angle of the turns, jumps without landings for the speed. All three could be measured. The turns were an S that never went straight, while the ski federation asks for turns of about 100 degrees and long straights, and a builders' manual says that every corner should be a whole arc, not a slight bend. And each landing ended after about ten metres, so a rider at normal speed flew past it and came down as from 1 to 1.8 m. The course is now laid out like a road across the hill and back: five whole turns, with rollers and jumps on the straights between them, and landings longer than anybody flies, at 0.3 to 0.9 m. The first shape was so round at the lip that nobody left the snow at all.
+
 ## 12. Riding together
 
 **What.** One player hosts and others join. Everybody ends up with exactly the same tracks in the snow, because finished rides are pressed in the same order on every computer.
@@ -855,6 +857,7 @@ A new run starts as a quiet blue through the woods. Below the trees the snow sta
 - The leans were climbs at first. One side of the run rose, the middle came up with it, and whoever was slow stopped there. Now the run tips about its middle, one side down as far as the other goes up.
 - The steeper leans come where the run bends, so the high side is a bank to turn on.
 - With all of that fixed, every scripted rider who used their edges got down, beginners too. So the second half got steeper and leans more.
+- Then the designer said about other runs that ground rising on one side barely shows, and the pictures agreed: from the board, the first leans looked like any other slope. Leaning harder wasn't the way out. At 13 degrees nearly everybody got down, at 18 only one good rider in four. So each side now curls up into a wall like a quarter pipe, lower at first, with a floor that stays flat. It's far easier to see, and no harder to ride.
 
 ## Moguls under the chairlift (29 December)
 

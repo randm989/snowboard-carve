@@ -31,6 +31,7 @@
   "dynamite": [{"x": 760, "off": -5, "radius": 5.5, "depth": 0.6}],
   "bursts": [{"x": 800, "off": 0, "radius": 5.5, "depth": 0.6, "wave": 0.7}],
   "fallingTrees": [{"x": 830, "off": 13, "shake": 1, "falls": 0.4}],
+  "walls": [{"from": 640, "to": 720, "side": "right"}],
   "leans": [{"from": 850, "to": 940, "degrees": 7}],
   "waves": [{"x": 950, "count": 2, "length": 38, "height": 2}],
   "corkscrews": [{"from": 1050, "to": 1300, "turns": 1}],

@@ -410,6 +410,7 @@ private:
         every(all, "bursts", 12, [&](Part& p) { const double x = p.x(); Charge c{x, mid(x) + p.off(), p.number("radius", 5.5, 2, 12), p.number("depth", 0.6, 0.1, 1.5)}; c.hangs = true; c.ramp = p.number("wave", 0, 0, 1.2); l_.charges.push_back(c); });
         every(all, "fallingTrees", 12, [&](Part& p) { const double x = p.x(), off = p.off("off", none); l_.snaps.push_back({x, mid(x) + off, off > 0 ? -1.0 : 1.0, p.number("shake", 0.9, 0.3, 3), p.number("falls", 0.35, 0.15, 2)}); });
         every(all, "leans", 10, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); if (a < 140) fail(p.j.line, p.name + ": \"from\" has to be at least 140, so that it is seen coming"); else if (b < a + 60) fail(p.j.line, p.name + " has to be at least 60 m long"); else l_.leans(a, b, p.number("degrees", none, -14, 14)); });
+        every(all, "walls", 10, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); const int side = p.pick("side", {"left", "right"}, -1) ? 1 : -1; if (a < 140) fail(p.j.line, p.name + ": \"from\" has to be at least 140, so that it is seen coming"); else if (b < a + 60) fail(p.j.line, p.name + " has to be at least 60 m long"); else l_.walls(a, b, side); });
         every(all, "waves", 10, [&](Part& p) { const double a = p.x(), each = p.number("length", 38, 15, 90); const int count = p.whole("count", 3, 1, 12); if (a < 140) fail(p.j.line, p.name + ": \"x\" has to be at least 140, so that they are seen coming"); else l_.waves(a, count, each, p.number("height", 2, 0.2, each / 10)); });
         every(all, "corkscrews", 3, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); const int turns = p.whole("turns", 1, 1, 2); if (a < 340) fail(p.j.line, p.name + ": \"from\" has to be at least 340, so that it is seen coming"); else if (b < a + 200 * turns) fail(p.j.line, p.name + " needs at least 200 m for each turn"); else l_.corkscrew(a, b, turns); });
         every(all, "folds", 5, [&](Part& p) {
@@ -568,9 +569,9 @@ private:
             for (size_t i = 0; i < list.size(); ++i) for (size_t k = 0; k < i; ++k) if (from(list[i]) < to(list[k]) && from(list[k]) < to(list[i])) fail(line, std::string("two ") + what + " are at work at the same time, between " + say(std::max(from(list[i]), from(list[k]))) + " and " + say(std::min(to(list[i]), to(list[k]))) + " m. Put one after the other");
         };
         apartFrom(l_.folds, "folds or corkscrews", [](const Fold& f) { return f.from; }, [](const Fold& f) { return f.to; });
-        for (size_t i = 0; i < l_.heaves.size(); ++i) for (size_t k = 0; k < i; ++k) for (double x = 0; x < l_.length; x += 2) if (stirs(l_.heaves[i], x) && stirs(l_.heaves[k], x)) { fail(line, "two leans or waves lie at the same place, at about " + say(x) + " m"); break; }
+        for (size_t i = 0; i < l_.heaves.size(); ++i) for (size_t k = 0; k < i; ++k) for (double x = 0; x < l_.length; x += 2) if (stirs(l_.heaves[i], x) && stirs(l_.heaves[k], x)) { fail(line, "two leans, walls or waves lie at the same place, at about " + say(x) + " m"); break; }
     }
-    static bool stirs(const Heave& h, double x) { return std::fabs(h.up(x)) > 1e-6 || std::fabs(h.lean(x)) > 1e-6; }
+    static bool stirs(const Heave& h, double x) { return std::fabs(h.up(x)) > 1e-6 || std::fabs(h.lean(x)) > 1e-6 || std::fabs(h.wall(x)) > 1e-6; }
 };
 
 }  // namespace board

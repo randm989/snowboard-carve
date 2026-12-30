@@ -130,8 +130,19 @@ private:
     }
 };
 
-// Evenly spaced bumps right across the line, starting and ending level.
-struct Rollers { double x0; int count; double spacing, height; };
+// Evenly spaced bumps right across the line, starting and ending level. Where the run goes across the hill they turn with it by `yaw`
+// (rad, dy/dx is its tangent) round their start at x0, y, and reach `half` m to each side. With `half` 0 they go right across the hill.
+struct Rollers {
+    double x0; int count; double spacing, height;
+    double yaw = 0, y = 0, half = 0;
+    double length() const { return count * spacing; }
+    double at(double x, double py) const {
+        const double c = std::cos(yaw), s = std::sin(yaw), u = half > 0 ? (x - x0) * c + (py - y) * s : x - x0;
+        if (u <= 0 || u >= length()) return 0;
+        const double out = half > 0 ? std::max(0.0, std::min(1.0, (std::fabs((py - y) * c - (x - x0) * s) - half) / 6)) : 0;
+        return height * (1 - std::cos(u * 2 * 3.14159265358979 / spacing)) / 2 * (1 - out * out * (3 - 2 * out));
+    }
+};
 // A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
@@ -242,7 +253,12 @@ struct Ledge {
 // `right` above 0 is how far its right side takes to come down, where `side` is then only the left one. A long side is a landing: a hip.
 struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6, right = 0; };
 // A jump with a downhill landing, for a run that flows: see Rise.h. It is part of the hill, `half` its width at the lip. The landing is wider.
-struct FlowJump { double lip, y, half; Rise shape; double side = 3; };
+// Where the run goes across the hill it turns with it by `yaw` (rad) round the middle of its lip.
+struct FlowJump {
+    double lip, y, half; Rise shape; double side = 3, yaw = 0;
+    double past(double x, double py) const { return (x - lip) * std::cos(yaw) + (py - y) * std::sin(yaw); }  // m beyond the lip
+    double off(double x, double py) const { return (py - y) * std::cos(yaw) - (x - lip) * std::sin(yaw); }   // m to the right of its middle
+};
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
@@ -366,7 +382,24 @@ struct Heave {
     Curve lean{0.0};              // degrees, positive falls away to the right. The low side stays where it was and the other comes up
     // How far down the hill it comes from, m. Until it is still it is seen that much further down, rolling up toward the rider. At 0 it rises in place.
     double comes = 0;
+    // One side of the run curls up into a wall: a quarter pipe from the floor of the run, ending in a face that all but stands on end.
+    // 1 is the whole of it on the right, -1 on the left, and between them it is as much lower.
+    Curve wall{0.0};
     static constexpr double side = 14;  // m
+
+    // The shape of the wall, by how far to its side of the line somebody is and Layout::heaveHalf, where its lip stands.
+    static constexpr double wallSteep = 3.0777, wallFace = 1.6, wallDeck = 4, wallBack = 24;  // 72 degrees, how wide the straight face is (narrower, and the ground's mesh draws teeth where the run winds), how wide its top is, and what the hill takes behind it to come down
+    static double wallArc(double half) { return std::min(8.0, 0.5 * half); }                   // how far across the curve goes
+    static double wallFoot(double half) { return half - wallFace - wallArc(half); }
+    static double wallTop(double half) { return 0.72654 * wallArc(half) + wallSteep * wallFace; }
+    static double wallAt(double out, double half) {
+        const double arc = wallArc(half), radius = arc * 1.05146, u = out - wallFoot(half);
+        if (u <= 0) return 0;
+        if (u < arc) return radius - std::sqrt(radius * radius - u * u);
+        if (u < arc + wallFace) return 0.72654 * arc + (u - arc) * wallSteep;
+        const double t = std::max(0.0, std::min(1.0, (u - arc - wallFace - wallDeck) / wallBack));
+        return wallTop(half) * (1 - t * t * (3 - 2 * t));
+    }
 };
 
 // Another way down beside the line: it leaves the line somewhere, runs on its own through the woods and comes back.
@@ -528,6 +561,13 @@ struct Layout {
     void leans(double x0, double x1, double degrees, double ahead = 130, double ease_ = 26) {
         Heave h{x0 - ahead, x0 - 0.25 * ahead};
         h.lean = {{x0, 0}, {x0 + ease_, degrees}, {x1 - ease_, degrees}, {x1, 0}};
+        heaves.push_back(h);
+    }
+    // One side of the run, 1 the right and -1 the left, curls up from x0 to x1 into a wall like a quarter pipe. `heaveHalf` is where its lip stands. The rest of the run stays
+    // as it was, to ride on. This is what the ground does when the rider is meant to see that it did something; `leans` is hardly noticed.
+    void walls(double x0, double x1, double which, double ahead = 130, double ease_ = 26) {
+        Heave h{x0 - ahead, x0 - 0.25 * ahead};
+        h.wall = {{x0, 0}, {x0 + ease_, which}, {x1 - ease_, which}, {x1, 0}};
         heaves.push_back(h);
     }
     // Waves rise across the run, each `long_` m from foot to foot and `high` m tall. Ridden fast, one throws a rider onto the far side of the next.

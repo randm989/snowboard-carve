@@ -449,6 +449,8 @@ int main() {
             if (std::any_of(c.pillows().begin(), c.pillows().end(), [&](const Pillow& p) { return p.at(x - 0.1, y) > 0 || p.at(x + 0.1, y) > 0; })) continue;  // they drop off on purpose; test_pillows rides them
             const auto falls = [&](const Brink& b) { const double out = b.side * (y - c.trackCentre(x)) - c.trackHalf(x) - b.off; return b.share(x) > 0 && out > -1 && (b.lost || out < b.face + 1); };
             if (cliff || std::any_of(c.brinks().begin(), c.brinks().end(), falls)) continue;  // where the run bends, its open edge crosses this line
+            const auto lip = [&](const Heave& h) { const double w = h.wall(x), half = c.fold.half(), out = (y - c.trackCentre(x)) * (w < 0 ? -1 : 1); return w != 0 && out > half - Heave::wallFace - 0.3 && out < half + 0.3; };
+            if (std::any_of(c.heaves().begin(), c.heaves().end(), lip)) continue;  // the straight face of a wall, and its lip
             const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
             step = std::max(step, std::fabs(d - a) / (2 * e) / (wall ? 10 : 1)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
         }
@@ -468,7 +470,7 @@ int main() {
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
             if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784))) continue;  // where the mission stops: the clearing, and the end
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
-            if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { return x > j.lip - j.shape.run - 2 && x < j.lip + 26 && std::fabs(g.point.y - j.y) < j.half + 4; })) continue;  // on the way up a small jump they push
+            if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { const double past = j.past(x, g.point.y); return past > -j.shape.run - 2 && past < 26 && std::fabs(j.off(x, g.point.y)) < j.half + 4; })) continue;  // on the way up a small jump they push
             if (std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(g.point.x, g.point.y); })) continue;  // test_bits looks whether anybody is left standing there
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }
