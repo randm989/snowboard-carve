@@ -1822,7 +1822,8 @@ inline void Mountain::putArrows() {
 // Boulders where a line turns and somebody might cut the corner, some of them with a second one across from it.
 inline void Mountain::layRocks() {
     const auto put = [&](const Trail::Point& p, double fx, double fy, double side, double size, double turn) {
-        const double out = side * (1.95 + 0.75 * size), x = p.x - fy * out, y = p.y + fx * out;
+        const double steep = (bare(p.x - 6 * fx, p.y - 6 * fy) - bare(p.x + 6 * fx, p.y + 6 * fy)) / 12;  // people come faster there and swing wider
+        const double out = side * (1.95 + 0.75 * size + 16 * std::max(0.0, std::min(0.1, steep - 0.08))), x = p.x - fy * out, y = p.y + fx * out;
         if (onRun(x, y) || solidAt(x, y)) return;
         for (const Trail& c : cuts) for (size_t k = 0; k < c.points.size(); k += 2) if (std::hypot(c.points[k].x - x, c.points[k].y - y) < 2.6 + size) return;
         for (const View& v : arrowViews_) {  // nor between an arrow and a rider who comes down to it

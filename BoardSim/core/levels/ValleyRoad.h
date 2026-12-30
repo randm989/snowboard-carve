@@ -15,7 +15,7 @@ inline Layout valleyRoad() {
     l.wild = {9, 0.2, 0, 6.4, false};
     const auto x = [&](double along) { return road.x(along); };
     // Steep pitches with a breather after each, as a ridge falls away in steps. The bends are in the breathers.
-    std::vector<Curve::Key> pitch{{0, 17}, {12, 26}, {45, 24}, {x(90), 17}, {x(150), 17}};
+    std::vector<Curve::Key> pitch{{0, 8}, {16, 10}, {27, 25}, {50, 24}, {x(90), 17}, {x(150), 17}};
     const auto steep = [&](double from, double to, double most, double before = 14) { pitch.push_back({x(from), before}); pitch.push_back({x(from + 26), most}); pitch.push_back({x(to - 26), most}); pitch.push_back({x(to), before}); };
     steep(180, 285, top, 16);
     steep(330, 440, top + 1);

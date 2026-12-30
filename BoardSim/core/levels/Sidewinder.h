@@ -74,19 +74,19 @@ inline Layout sidewinder() {
     l.sights = {{Sight::Glider, 335, 60, 0.7, 1, 52}, {Sight::Glider, 425, 48, -0.5, 1.5, 51}, {Sight::Glider, 890, -72, -0.4, 1.3, 56}};
     l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
     // The first choice of ways: out along the second cliff with the run, or straight on through the woods over a few rolls, and out ahead of it.
-    l.crossing("deer-cut", "Deer Cut", "Straight through the woods while the run goes out to the cliff. Three rolls to pump or hop.", 896, 1172, {{935, 38}, {975, 38}, {1020, 22}, {1068, 33}, {1115, 22}, {1140, 28}}, 5).snow = mix(surfaces::groomed, surfaces::medium, 0.4);
+    l.crossing("deer-cut", "Deer Cut", "Straight through the woods while the run goes out to the cliff. Three rolls to pump or hop.", 896, 1172, {{935, 38}, {980, 35}, {1025, 23}, {1078, 32}, {1125, 25}, {1142, 28}}, 5).snow = mix(surfaces::groomed, surfaces::medium, 0.4);
     l.mouth();
     for (auto [ex, out] : {std::pair{948.0, 13.0}, {957, 16}, {1128, -12}}) l.sights.push_back({Sight::Elk, ex, l.ways.back().line(ex) + out - l.line(ex), 0.4 * out, 1});  // whose cut it is
-    for (double at : {985.0, 1030.0, 1075.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
+    for (double at : {1012.0, 1050.0, 1088.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
     l.tunnel(1205, 9);
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 0.8);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
     // In the coils a bump up against a bank, or a kicker with a hollow before it, makes a pocket that slow riders stop in and can't get out of. So
-    // everything there comes in to the middle, and the one kicker that did it is gone.
+    // everything there comes in to the middle, and the one kicker that did it is gone, and so are rocks.
     for (Bit& b : l.bits) if (const double out = b.y - l.line(b.x); b.x > 1410 && b.x < 2060 && std::fabs(out) > 3) b.y = l.line(b.x) + (out > 0 ? 2.2 : -2.2);
-    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.kind == Bit::Lip && b.x > 1660 && b.x < 1680; }), l.bits.end());
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return (b.kind == Bit::Lip && b.x > 1660 && b.x < 1680) || (b.kind == Bit::Rock && b.x > 1410 && b.x < 2060); }), l.bits.end());
     l.breakUp(2460, l.length - 45, 66, 7, {});
     return l;
 }
