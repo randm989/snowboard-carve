@@ -12,8 +12,8 @@ inline Layout goatPath() {
     l.length = 960;
     l.wild = {5, 0.5, 0.1, 14.2};
     // Steps, as a ridge has them: steep, a breather, steeper.
-    l.pitch = {{0, 11}, {36, 17}, {80, 28}, {148, 29}, {175, 11.5}, {285, 12.5}, {305, 13.5}, {345, 15}, {372, 30}, {440, 31}, {500, 31}, {525, 30}, {555, 12.5},
-               {660, 13}, {690, 15}, {718, 33}, {785, 33}, {812, 24}, {850, 21}, {885, 19}, {925, 14}, {960, 9}};
+    l.pitch = {{0, 19}, {10, 28}, {50, 25}, {80, 28}, {148, 29}, {175, 11.5}, {285, 12.5}, {305, 13.5}, {345, 15}, {372, 30}, {440, 31}, {500, 31}, {525, 30}, {555, 12.5},
+               {660, 13}, {690, 15}, {718, 33}, {775, 33}, {805, 22}, {850, 21}, {885, 19}, {925, 14}, {960, 9}};
     l.line = {{0, 0}, {42, 0}, {86, 6}, {132, -6}, {180, 4}, {222, 0}, {266, 1}, {312, -1}, {360, 2}, {404, -4}, {446, 6}, {492, -5}, {538, 6},
               {584, 0}, {628, 1}, {670, 0.5}, {696, 4}, {714, 5.5}, {740, 5.5}, {796, 7}, {836, 9}, {892, 2}, {930, 0}, {960, 0}};
     l.half = {{0, 12}, {45, 9}, {100, 8}, {135, 9.5}, {190, 7.5}, {240, 7.5}, {310, 10}, {355, 7.5}, {420, 7.5}, {485, 10}, {540, 7.5}, {600, 7}, {660, 7.5}, {716, 9}, {735, 7}, {800, 7}, {850, 8}, {880, 9}, {930, 14}, {960, 14}};
@@ -40,7 +40,9 @@ inline Layout goatPath() {
     l.treeWay("thread", "The Thread", "In and out. Quick feet, eyes up.", 196, 352, {{196, 1}, {224, 9.5}, {248, 16}, {272, 18.5}, {298, 16}, {326, 12}, {352, 6}}, 226, 306, 316, {15, 0.08, 60, 2.6, 9}).half = {{318, 2.4}, {336, 9}};
     l.treeWay("dodge", "Dodge", "Tight in here. Keep it slow.", 556, 682, {{556, 0}, {582, -11}, {604, -16}, {626, -13}, {648, -14}, {682, -4}}, 586, 639, 648, {15, 0.08, 0, 2.6, 5}).half = {{654, 2.4}, {670, 8}};
     // The chute under the biggest cliff, off to the left of the fin.
-    l.ways.push_back({"chute", "The Chute", "Over the edge, then straight. No room to turn.", 676, 935, Curve{{676, 0}, {700, -7}, {718, -12.5}, {800, -13}, {860, -11.5}, {900, -7}, {935, 1}}, 6.6});
+    l.ways.push_back({"chute", "The Chute", "Over the edge, round the fin, then out across the path.", 676, 960, Curve{{676, 0}, {700, -7}, {718, -12.5}, {800, -13}, {850, -13}, {900, -7}, {940, 4}}, 6.6});
+    // It opens out below, as wide as what slides down it has made it.
+    l.ways.back().half = {{805, 6.6}, {835, 18}, {910, 18}, {945, 9}}; l.ways.back().snow = surfaces::chopped;
     l.ways.back().sign = false;  // the firs show it, and between the two there is no room for a post
     // The two walls, on the uphill side where the way goes along under them, with a goat up there here and there.
     std::vector<size_t> perches;

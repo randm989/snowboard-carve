@@ -160,8 +160,13 @@ struct Snap {
 };
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
 // `across` is from one bump to the next in its row, `along` to the next one straight below it, which is two rows down. `height` is
-// from trough to top.
-struct Moguls { double x0, x1, y0, y1, along = 8, across = 4.4, height = 0.45; };
+// from trough to top. The troughs are scraped firm, and `powder` is how deep the snow lies that nobody has scraped off the tops.
+// `lane` is half the width of a strip without bumps that everybody has scraped, or 0. It snakes through the field, `swing` to either side
+// of the field's middle and once from side to side and back in `wave`, all m.
+struct Moguls {
+    double x0, x1, y0, y1, along = 8, across = 4.4, height = 0.45, powder = 0, lane = 0, swing = 0, wave = 80;
+    double middle(double x) const { return (y0 + y1) / 2 + swing * std::sin(2 * 3.14159265358979 * (x - x0) / wave); }  // of the lane
+};
 // A powder pillow: a boulder that stands out of a steep hill, with far more snow on it than lies around. Its top is a deck, a good
 // deal flatter than the hill, that ends in a round brow and drops off. `snow` is how deep the powder on it is, m: that is all that
 // makes it ride as it does. Too deep to keep the nose up without leaning right back, and over in about a second.

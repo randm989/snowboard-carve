@@ -12,7 +12,7 @@ inline Layout sidewinder() {
     l.wild = {14, 0.8, 0.7, 4.3, false, 0.45};
     l.islands = {{235, -1, 80, 15, 10}, {545, -1, 95, 17, 11}, {1195, 1, 70, 13, 10}};
     l.side = 62;
-    l.pitch = {{0, 5}, {50, 7}, {180, 7.5}, {330, 7}, {470, 8}, {630, 7.5}, {760, 7}, {900, 8}, {1080, 7}, {1165, 11}, {1225, 11}, {1255, 8}, {1310, 6.5}, {1360, 5.5}, {1410, 7.5}, {1630, 8.5}, {1880, 8}, {2050, 7.5}, {2110, 6.6}, {2170, 6.6}, {2220, 9},
+    l.pitch = {{0, 9}, {10, 12.5}, {40, 11}, {80, 8}, {180, 7.5}, {330, 7}, {470, 8}, {630, 7.5}, {760, 7}, {900, 8}, {1080, 7}, {1165, 11}, {1225, 11}, {1255, 8}, {1310, 6.5}, {1360, 5.5}, {1410, 7.5}, {1630, 8.5}, {1880, 8}, {2050, 7.5}, {2110, 6.6}, {2170, 6.6}, {2220, 9},
                {2275, 14}, {2640, 14.5}, {2740, 9.5}, {2860, 5}};
     // Long bends along the edges, then the sidewinder's quick ones, then nothing but the face.
     std::vector<Curve::Key> bends{{0, 0}, {60, -6}};
@@ -33,10 +33,10 @@ inline Layout sidewinder() {
     l.besides = 1;
 
     l.ways = {
-        {"marmot", "Marmot Alley", "One board wide. Look two corners ahead.", 1362, 2070,
-         {{1362, -6}, {1428, -41}, {1476, -46}, {1519, -42}, {1561, -46.5}, {1603, -42}, {1645, -46.5}, {1688, -42.5}, {1730, -46}, {1772, -42}, {1815, -46}, {1857, -42}, {1905, -45}, {1953, -42}, {2014, -34}, {2070, -10}}, 3.8, surfaces::groomed, true, 1996},
-        {"attic", "The Attic", "Nobody's been in here. Sit back a little and float.", 1375, 2060,
-         {{1375, 8}, {1446, 44}, {1519, 47}, {1929, 47}, {1990, 40}, {2060, 10}}, 8, mix(surfaces::medium, surfaces::deep, 0.1)},
+        {"marmot", "Marmot Alley", "One board wide. Look two corners ahead.", 1362, 2125,
+         {{1362, -6}, {1428, -41}, {1476, -46}, {1519, -42}, {1561, -46.5}, {1603, -42}, {1645, -46.5}, {1688, -42.5}, {1730, -46}, {1772, -42}, {1815, -46}, {1857, -42}, {1905, -45}, {1953, -42}, {2014, -34}, {2056, -14}, {2092, 8}, {2125, 9}}, 3.8, surfaces::groomed, true, 1996},
+        {"attic", "The Attic", "Nobody's been in here. Sit back a little and float.", 1375, 2130,
+         {{1375, 8}, {1446, 44}, {1500, 52}, {1562, 41}, {1628, 54}, {1694, 42}, {1762, 53}, {1830, 41}, {1896, 52}, {1960, 42}, {2020, 28}, {2070, 2}, {2110, -9}, {2130, -8}}, 8, mix(surfaces::medium, surfaces::deep, 0.1)},
         {"gate", "Wind Gate", "Over the roll and into the soft stuff.", 2100, 2290, {{2100, 8}, {2150, 34}, {2210, 38}, {2290, 24}}, 7, surfaces::medium, false, 0, false},
     };
 
@@ -74,19 +74,20 @@ inline Layout sidewinder() {
     l.sights = {{Sight::Glider, 335, 60, 0.7, 1, 52}, {Sight::Glider, 425, 48, -0.5, 1.5, 51}, {Sight::Glider, 890, -72, -0.4, 1.3, 56}};
     l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
     // The first choice of ways: out along the second cliff with the run, or straight on through the woods over a few rolls, and out ahead of it.
-    l.crossing("deer-cut", "Deer Cut", "Straight through the woods while the run goes out to the cliff. Three rolls to pump or hop.", 896, 1172, {{935, 38}, {975, 35}, {1030, 27}, {1085, 27}, {1130, 32}}, 5).snow = mix(surfaces::groomed, surfaces::medium, 0.4);
+    l.crossing("deer-cut", "Deer Cut", "Straight through the woods while the run goes out to the cliff. Three rolls to pump or hop.", 896, 1172, {{935, 38}, {980, 35}, {1025, 23}, {1078, 32}, {1125, 25}, {1142, 28}}, 5).snow = mix(surfaces::groomed, surfaces::medium, 0.4);
     l.mouth();
     for (auto [ex, out] : {std::pair{948.0, 13.0}, {957, 16}, {1128, -12}}) l.sights.push_back({Sight::Elk, ex, l.ways.back().line(ex) + out - l.line(ex), 0.4 * out, 1});  // whose cut it is
-    for (double at : {985.0, 1030.0, 1075.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
+    for (double at : {1012.0, 1050.0, 1088.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
     l.tunnel(1205, 9);
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 0.8);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
     // In the coils a bump up against a bank, or a kicker with a hollow before it, makes a pocket that slow riders stop in and can't get out of. So
-    // everything there comes in to the middle, and the one kicker that did it is gone.
+    // everything there comes in to the middle, and the one kicker that did it is gone, and so are rocks.
     for (Bit& b : l.bits) if (const double out = b.y - l.line(b.x); b.x > 1410 && b.x < 2060 && std::fabs(out) > 3) b.y = l.line(b.x) + (out > 0 ? 2.2 : -2.2);
-    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.kind == Bit::Lip && b.x > 1660 && b.x < 1680; }), l.bits.end());
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return (b.kind == Bit::Lip && b.x > 1660 && b.x < 1680) || (b.kind == Bit::Rock && b.x > 1410 && b.x < 2060); }), l.bits.end());
+    l.mounds.push_back({1982, l.line(1982), 11, 6, 0.35});  // low enough that nobody stops at it
     l.breakUp(2460, l.length - 45, 66, 7, {});
     return l;
 }

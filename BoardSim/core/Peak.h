@@ -28,7 +28,7 @@ inline double crest(double u) {
     while (i < 11 && u > at[i + 1][0]) ++i;
     return at[i][1] + (at[i + 1][1] - at[i][1]) * (u - at[i][0]) / (at[i + 1][0] - at[i][0]);
 }
-inline double rounded(double u) { double z = 0; for (int k = -4; k <= 4; ++k) z += crest(u + 3 * k) * (5 - std::abs(k)); return z / 25; }
+inline double rounded(double u) { double z = 0; for (int k = -4; k <= 4; ++k) z += crest(u + 3 * k) * (5 - std::abs(k)); return z / 25 - 12.8; }  // everything below the summit lies that much lower since it begins with a drop
 // Narrow at the top, wide at the cornice, wider on the face.
 inline double half(double u) { return 16 + 31 * ease((u - 45) / 75) + 30 * ease((u - 130) / 130); }
 // How far a spot belongs to the face, 0 to 1.

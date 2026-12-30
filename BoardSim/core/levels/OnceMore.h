@@ -26,7 +26,7 @@ inline Layout onceMore() {
         {1510, 3.5, 15, 7.8, true, 1.5, 38}, {1602, 3.7, 16, 8.7, true, 1.5, 38, 10.5}, {1702, 4.2, 17, 10.4, true, 1.6, 48, 10.5},
     };
     // Plain at first. Then a pitch to pick up speed on before each, which goes on under the landing.
-    std::vector<Curve::Key> pitch{{0, 7}, {30, 11}, {250, 12}};
+    std::vector<Curve::Key> pitch{{0, 9.5}, {8, 12}, {60, 11.7}, {250, 12}};
     const auto down = [&](double from, double to, double steep, double rest) { pitch.push_back({from, rest}); pitch.push_back({from + 18, steep}); pitch.push_back({to, steep}); pitch.push_back({to + 22, rest}); };
     down(262, 372, 15, 12); down(404, 592, 15, 12); down(640, 766, 16, 12); down(808, 938, 17, 12); down(982, 1116, 17, 12);
     down(1164, 1384, 17, 12); down(1436, 1766, 17, 12);

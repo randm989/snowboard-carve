@@ -12,7 +12,7 @@ namespace board {
 class TrailMap {
 public:
     static constexpr double width = 1000, height = 720;  // the picture's size on a screen 720 high
-    static constexpr double crest = 176, foot = 694;     // where the top and the bottom lie, before the relief
+    static constexpr double crest = 180, foot = 694;     // where the top and the bottom lie, before the relief
     static constexpr double grid = 20;                   // m
     static constexpr double relief = 0.70;               // of the picture's units for each metre above the average
 
@@ -26,7 +26,7 @@ public:
         rise_.resize(size_t(nx_) * size_t(ny_));
         std::vector<double> mean(size_t(nx_), 0.0), smooth(size_t(nx_), 0.0);
         for (int i = 0; i < nx_; ++i) for (int j = 0; j < ny_; ++j) {
-            const double z = m.bare(i * grid, j * grid - Mountain::halfWidth);
+            const double y = j * grid - Mountain::halfWidth, z = m.bare(i * grid, y) + (y > 0 ? 0.8 * areas::Terraces::deeper(i * grid, y) : 0);  // or the foot of the farms would run off the picture
             rise_[at(i, j)] = float(z);
             mean[size_t(i)] += z / ny_;
         }

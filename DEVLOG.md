@@ -972,6 +972,12 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - The second ones were deep enough but only one board wide, a slot. Riders came down on its walls. Widening the floor softened everything at once.
 - Then somebody looked from the board: the new landings were big, and nobody could see one before the lip. The note had said "I'm still *seeing* a lack of landings", and only the hardness had been measured. Raised snow and thin poles along both sides, and no tree beside them, turned each into a chute that shows on the way up.
 
+## Moguls you can lose somebody in
+
+- Knuckles had moguls half a metre tall, and they felt like gravel. The designer wanted them two and a half times as long and wide, and four times as deep: now they are 20 by 11 m and up to 1.85 m tall, scraped firm in the troughs and loose on top.
+- At that size careful riders didn't get down at all: 2 of 24, every other one was carried out of the side of the field. A bare lane that snakes through the bumps got all 24 down. The hard way stayed hard, because nobody has to take the lane.
+- The farm country on the big mountain got half again as steep without changing one bend, by tilting the ground under the finished trails. Then riders fell twice a run, always at the same two bends, both right below a bank. Banking the bends didn't help. Cutting up the snow just above them, as braking boards do on a real hill, took it from 2.3 falls a ride to under one.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

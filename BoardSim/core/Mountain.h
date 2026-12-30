@@ -386,6 +386,7 @@ public:
                     h = h * (1 - there) + other * there;
                 }
                 if (const double down = lower(x); down > 0) areasAt(x, y, [&](const auto& area, double share) { h += down * share * area.shape(x, y); });
+                if (x > shelf && y > 0) h -= areas::Terraces::deeper(x, y);
                 if (x > shelf) h += 100 * grow::ease((std::fabs(y) - 2620 - 60 * grow::noise(x / 300, y > 0 ? 6 : 4, 26)) / 380) * lower(x);
                 base_[size_t(i) * size_t(ny_) + size_t(j)] = float(h);
             }
@@ -450,7 +451,7 @@ public:
         for (const Nature& n : all) if (run == n.run) return n;
         return any;
     }
-    // Puts small things along the groomed runs, as Layout::breakUp does. Never where a worn line comes in or goes out. About every 450 m four of
+    // Puts small things along the groomed runs, as Layout::breakUp does. Never where a worn line comes in or goes out. About every 330 m four of
     // them stand in a row down one side, each a little bigger than the one before, with the other side left smooth: ride the line or don't.
     void breakUp() {
         bits = {};
@@ -461,7 +462,7 @@ public:
             const Nature& like = natureOf(trails[t].name);
             BitChooser choose(unsigned(t) + 72, like.mix);
             int side = t % 2 ? 1 : -1;
-            size_t row = 190;  // where the next line begins
+            size_t row = 150;  // where the next line begins
             for (size_t i = 70; i + 32 < p.size(); ) {
                 const auto wayAt = [&](size_t k) { return std::atan2(p[k + 4].y - p[k - 4].y, p[k + 4].x - p[k - 4].x); };
                 const auto steepAt = [&](size_t k) { return (bare(p[k - 8].x, p[k - 8].y) - bare(p[k + 8].x, p[k + 8].y)) / 16; };
@@ -485,8 +486,8 @@ public:
                         for (const Bit& b : line) bits.add(b);
                         lines.push_back({trails[t].name, double(i), side});
                         side = -side;
-                        i += size_t(3 * like.apart + 75);  // and then a rest
-                        row = i + 300;
+                        i += size_t(3 * like.apart + 48);  // and then a rest
+                        row = i + 190;
                         continue;
                     }
                     side = -side;
@@ -497,13 +498,14 @@ public:
                 if (steep < 0.05 || (!free(b) && !(choose.nearer(b, x, y, wide, way) && free(b)))) { i += 6; choose.turn(); continue; }
                 bits.add(b);
                 choose.took(b);
-                i += size_t(64 * (0.75 + 0.5 * choose.random()));
+                i += size_t(17 * (0.75 + 0.5 * choose.random()));
             }
         }
         // Nothing to trip over where people stand and choose, or come together.
+        const auto onPeak = [&](const Bit& b) { return std::any_of(trails.begin(), trails.end(), [&](const Trail& t) { return t.name == peak::name && std::any_of(t.points.begin(), t.points.end(), [&](const Trail::Point& p) { return std::hypot(p.x - b.x, p.y - b.y) < 24; }); }); };
         const Bits laid = bits;
         bits = {};
-        for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; })) bits.add(b);
+        for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; }) && !onPeak(b)) bits.add(b);
         // Two bands of rock on the face of the peak: right of the first, left of the second, or off them. Between the two stand the teeth, see PlaceMaker::cornice.
         // Further down three ways: on the left a row of lips that ends over a drop where the hill breaks away for the last time, on the right behind a fin of rock
         // two small steps, and between them nothing but steep snow.
@@ -701,7 +703,7 @@ public:
         Surface loose = surfaces::powder;
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
         const double ice = iceAt(x, y);
-        const Surface snow = mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y));
+        const Surface snow = mix(loose, mix(surfaces::groomed, surfaces::chopped, std::max(cellOf(chopped_, x, y), areas::Terraces::braked(x, y))), packed(x, y));
         return mix(mix(snow, surfaces::firm, std::min(1.0, 2 * ice)), surfaces::ice(), ice);  // half iced over is hard snow, never powder
     }
     Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }  // see Course::beneath
@@ -961,8 +963,11 @@ private:
     // Below the shelf every part of the mountain goes on down at the same pitch, and the areas give it its shape.
     static double lower(double x) { return grow::ease((x - shelf - 40) / 260); }
     static double onward(double x, double upper) {
-        const double p = upper + (3.4 - upper) * grow::ease((x - (shelf - 130)) / 110), low = 8.9 + 1.2 * grow::noise(x / 390, 4.5, 9);
-        return (p + (low - p) * grow::ease((x - shelf - 50) / 150)) * (1 - grow::ease((x - (length - 130)) / 110)) - 6 * grow::ease((x - length - 30) / 80);
+        double p = upper + (3.4 - upper) * grow::ease((x - (shelf - 130)) / 110);
+        const double low = 8.9 + 1.2 * grow::noise(x / 390, 4.5, 9);
+        p += 13 * grow::ease((x - 8) / 14) * (1 - grow::ease((x - 52) / 30));  // the summit is a small round top, and off it goes
+        const double edge = 20 * grow::ease((x - shelf - 4) / 12) * (1 - grow::ease((x - shelf - 44) / 24));  // the shelf breaks away, so that every run below begins with a drop
+        return (p + edge + (low - p) * grow::ease((x - shelf - 50) / 150)) * (1 - grow::ease((x - (length - 130)) / 110)) - 6 * grow::ease((x - length - 30) / 80);
     }
     // Calls use(area, share) for the area or two that a spot below the shelf belongs to. Each is 1500 m wide.
     template <class F> static void areasAt(double x, double y, const F& use) {
@@ -1820,7 +1825,8 @@ inline void Mountain::putArrows() {
 // Boulders where a line turns and somebody might cut the corner, some of them with a second one across from it.
 inline void Mountain::layRocks() {
     const auto put = [&](const Trail::Point& p, double fx, double fy, double side, double size, double turn) {
-        const double out = side * (1.95 + 0.75 * size), x = p.x - fy * out, y = p.y + fx * out;
+        const double steep = (bare(p.x - 6 * fx, p.y - 6 * fy) - bare(p.x + 6 * fx, p.y + 6 * fy)) / 12;  // people come faster there and swing wider
+        const double out = side * (1.95 + 0.75 * size + 16 * std::max(0.0, std::min(0.1, steep - 0.08))), x = p.x - fy * out, y = p.y + fx * out;
         if (onRun(x, y) || solidAt(x, y)) return;
         for (const Trail& c : cuts) for (size_t k = 0; k < c.points.size(); k += 2) if (std::hypot(c.points[k].x - x, c.points[k].y - y) < 2.6 + size) return;
         for (const View& v : arrowViews_) {  // nor between an arrow and a rider who comes down to it

@@ -756,6 +756,14 @@ public:
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
+        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
+        for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
+            const double up = stands(m, x, v) / (m.height * in);
+            s = mix(s, surfaces::firm, in * (1 - ease((up - 0.18) / 0.3)));
+            Surface top = surfaces::untouched;
+            top.depth = m.powder;
+            s = mix(s, top, in * ease((up - 0.42) / 0.33));
+        }
         if (!l_.pillows.empty()) if (const double on = Pillow::all(l_.pillows, x, y).snow; on > s.depth) s.depth = on;
         return s;
     }
@@ -800,12 +808,18 @@ public:
     double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
     // How high the moguls stand there, m.
     double mogulAt(double x, double y) const { double z = 0; for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x)); return z; }
+    // The easiest line down: the middle of the run, or of the lane through a field of moguls. y at x.
+    double easiest(double x) const {
+        for (const Moguls& m : l_.moguls) if (m.lane > 0 && x > m.x0 - 12 && x < m.x1 + 12) return trackCentre(x) + (l_.route(x) + m.middle(x) - trackCentre(x)) * ease(std::min(x - m.x0 + 12, m.x1 + 12 - x) / 14);
+        return trackCentre(x);
+    }
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
     double troughAt(double x, double y) const {
         const double v = y - l_.route(x);
+        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, v); k > 0.5) return 0.7 * k;
         for (const Moguls& m : l_.moguls) if (const double up = stands(m, x, v); up > 0) {
-            const double in = ease(std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (v - m.y0) / 2.5, (m.y1 - v) / 2.5}));
-            return in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
+            const double in = within(m, x, v);
+            return (m.powder > 0 ? 0.7 : 1) * in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
         }
         return 0;
     }
@@ -1145,14 +1159,27 @@ private:
         const double wide = j.half + (past > 0 ? 1.5 * ease(past / 3) : 0);
         return j.shape.at(past) * (1 - ease((std::fabs(j.off(x, y)) - wide) / j.side));
     }
+    // How much of a field of moguls a spot is in, 0..1: less at its edges, none on the lane.
+    static double within(const Moguls& m, double x, double y) {
+        const double ends = std::max(8.0, 0.6 * m.along), sides = std::max(2.5, 0.4 * m.across);
+        double in = std::min({(x - m.x0) / ends, (m.x1 - x) / ends, (y - m.y0) / sides, (m.y1 - y) / sides});
+        if (in > 0 && m.lane > 0) in = std::min(in, (std::fabs(y - m.middle(x)) - m.lane) / (0.8 * sides));
+        return in <= 0 ? 0 : ease(in);
+    }
+    // How much of the lane through a field of moguls a spot is on, 0..1.
+    static double scraped(const Moguls& m, double x, double y) {
+        if (m.lane <= 0 || x <= m.x0 || x >= m.x1) return 0;
+        return ease((m.lane + 0.6 - std::fabs(y - m.middle(x))) / 1.2) * ease(std::min(x - m.x0, m.x1 - x) / 8);
+    }
     static double stands(const Moguls& m, double x, double y) {
-        const double in = std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5});
+        const double in = within(m, x, y);
         if (in <= 0) return 0;
         // Each row stands half a bump to the side of the one above it, so every other row lines up. Skiers cut them one turn at a time, so
         // no row is quite straight, and no two bumps are the same. Their tops are round and the troughs between them narrow.
-        const double u = (x + 0.7 * std::sin(0.37 * y + 0.05 * x) + 0.8 * grow::noise(x / 9, y / 7, 71)) / m.along, v = (y + 0.5 * std::sin(0.21 * x) + 0.6 * grow::noise(x / 8, y / 10, 72)) / m.across;
+        const double a = x * 8 / m.along, b = y * 4.4 / m.across;  // so that large ones are the same shape
+        const double u = (a + 0.7 * std::sin(0.37 * b + 0.05 * a) + 0.8 * grow::noise(a / 9, b / 7, 71)) / 8, v = (b + 0.5 * std::sin(0.21 * a) + 0.6 * grow::noise(a / 8, b / 10, 72)) / 4.4;
         const double low = 0.5 - 0.5 * std::cos(2 * pi * u) * std::cos(2 * pi * v);
-        return m.height * ease(in) * (1 - low * std::sqrt(low)) * (0.84 + 0.26 * grow::noise(x / 5.5, y / 5, 73));
+        return m.height * in * (1 - low * std::sqrt(low)) * (0.84 + 0.26 * grow::noise(a / 5.5, b / 5, 73));
     }
     static double stands(const Ledge& e, double x, double y) {
         if (y <= e.y0 || y >= e.y1 || x < e.x - e.run - 2 || x > e.x + e.face() + 2) return 0;
