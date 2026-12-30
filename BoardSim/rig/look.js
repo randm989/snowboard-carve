@@ -49,7 +49,7 @@ export class Look {
     this.from = SIZE; this.to = -1; // rows waiting to be sent
     this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, high: { value: 0 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
 
-    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 28), 7, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 }; this.sea = { value: new THREE.Vector2() }; this.shared.sea = this.sea;
+    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 28), 7, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 }; this.sea = { value: new THREE.Vector3() }; this.shared.sea = this.sea;
     this.snow = this.snowMaterial(false);
     // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
     this.jumpShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -179,7 +179,7 @@ export class Look {
   // Land that folds: everything drawn is bent by Look/fold.hlsl as the last thing its shader does, so shadows, tracks and
   // the rest are worked out on the hill at rest. Call it once a picture with what is on show.
   fold(scene) {
-    const { sim } = this, at = sim.foldRows(); this.folds.value = at ? 1 : 0; this.foldHalf.value = sim.foldHalf(); this.sea.value.set(sim.seaFrom(), sim.seaTo()); this.lies = at ? new Float64Array(sim.memory.buffer, sim.foldLies(), 4).slice() : null;
+    const { sim } = this, at = sim.foldRows(); this.folds.value = at ? 1 : 0; this.foldHalf.value = sim.foldHalf(); this.sea.value.set(sim.seaFrom(), sim.seaTo(), sim.seaWash()); this.lies = at ? new Float64Array(sim.memory.buffer, sim.foldLies(), 4).slice() : null;
     if (at) { this.foldTable.image.data.set(new Float32Array(sim.memory.buffer, at, this.foldTable.image.data.length)); this.foldTable.needsUpdate = true; }
     if (!at && !this.bends) return;
     this.bends = true; scene.traverse(o => { if (o.material && !o.material.userData.bends) this.bend(o.material); });
@@ -192,8 +192,8 @@ export class Look {
         .replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = viewMatrix * bent(modelMatrix * mvPosition);')
         .replace('transformedNormal = normalMatrix * transformedNormal;', 'transformedNormal = mat3(viewMatrix) * bentWay((modelMatrix * vec4(position, 1.0)).xyz, mat3(modelMatrix) * transformedNormal);')
         .replace('vec4 p = modelViewMatrix * vec4(position, 1.0);', 'vec4 p = viewMatrix * bent(modelMatrix * vec4(position, 1.0));').replace('vec4 p = viewMatrix * at;', 'vec4 p = viewMatrix * bent(at);')
-        .replace('#include <worldpos_vertex>', 'faces = bentWay((modelMatrix * vec4(position, 1.0)).xyz, vec3(0.0, 1.0, 0.0)).y;\n waved = sea.y > 0.0 ? FoldSea(-(modelMatrix * vec4(position, 1.0)).z, -bentWay((modelMatrix * vec4(position, 1.0)).xyz, normalize(mat3(modelMatrix) * objectNormal)).zxy * vec3(1.0, -1.0, -1.0), sea.x, sea.y) : 0.0;\n#include <worldpos_vertex>')
-        .replace('void main() {', `uniform highp sampler2D foldTable; uniform float folds, foldHalf; uniform vec2 sea; varying float faces, waved;
+        .replace('#include <worldpos_vertex>', 'faces = bentWay((modelMatrix * vec4(position, 1.0)).xyz, vec3(0.0, 1.0, 0.0)).y;\n waved = sea.y > 0.0 ? FoldSea(-(modelMatrix * vec4(position, 1.0)).z, -bentWay((modelMatrix * vec4(position, 1.0)).xyz, normalize(mat3(modelMatrix) * objectNormal)).zxy * vec3(1.0, -1.0, -1.0), sea.x, sea.y) * sea.z : 0.0;\n#include <worldpos_vertex>')
+        .replace('void main() {', `uniform highp sampler2D foldTable; uniform float folds, foldHalf; uniform vec3 sea; varying float faces, waved;
           #undef saturate
           ${HLSL}
           #define FOLD(row, k) texelFetch(foldTable, ivec2(k, row), 0)

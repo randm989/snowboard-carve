@@ -257,6 +257,7 @@ EXPORT(foldRows) const float* foldRows() { return course->fold.still() ? nullptr
 EXPORT(foldHalf) double foldHalf() { return course->fold.half(); }
 EXPORT(seaFrom) double seaFrom() { return course->fold.seaFrom; }
 EXPORT(seaTo) double seaTo() { return course->fold.seaTo; }
+EXPORT(seaWash) double seaWash() { return course->fold.seaWash; }
 EXPORT(foldCount) int foldCount() { return Folding::count; }
 EXPORT(foldLies) const double* foldLies() {
     const Turned q = course->fold.felt(sim.s.pos.x, sim.s.pos.y).lies;

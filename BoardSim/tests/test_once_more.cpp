@@ -59,7 +59,7 @@ int main() {
         early = std::min(early, h.up.first() - h.from);
         if (i % 2 == 0) late = std::min(late, foot - h.to);
         c.fold.rows(h.from - 1, 0);
-        for (double x = h.up.first() + 0.3; x < h.up.last(); x += 0.4) {
+        for (double x = h.up.first() + 0.3; x < h.up.last(); x += 0.23) {
             const double all = c.heaved(x, c.trackCentre(x));
             flat_ = std::max(flat_, std::fabs(all + drawn(x)));
         }

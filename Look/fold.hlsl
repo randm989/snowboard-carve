@@ -32,19 +32,21 @@ float FoldShort(float up, float slope, float wall, float out_, float half_)
     return side + (up + abs(slope) * half_ - slope * clamp(out_, -half_, half_)) * (1.0 - smoothstep(0.0, 14.0, abs(out_) - half_)); // Heave::side
 }
 float FoldPick(float4 of, int k) { return k == 0 ? of.x : k == 1 ? of.y : k == 2 ? of.z : of.w; }
-// What has an edge and has yet to rise: how much lower the snow is drawn there, and how fast that changes down the hill. Folding::Strip.
-float2 FoldEdge(float x)
+// What has an edge and has yet to rise, `out_` m from the line: how much lower the snow is drawn there, and how fast that changes down the hill
+// and across it. Folding::Strip.
+float3 FoldEdge(float x, float out_)
 {
-    float2 all = float2(0.0, 0.0);
-    for (int s = 0; s < 8; s++) // Folding::strips
+    float3 all = float3(0.0, 0.0, 0.0);
+    for (int s = 0; s < 16; s++) // Folding::strips
     {
-        float4 head = FOLD(s * 16, 6);
-        float at = head.y > 0.0 ? (x - head.x) / head.y : -1.0;
-        if (at >= 0.0 && at < 59.0) // Folding::points - 1
+        float4 head = FOLD(s * 8, 6);
+        float at = head.y > 0.0 ? (x - head.x) / head.y : -1.0, aside = head.y > 0.0 ? clamp((abs(out_) - head.z) / head.w, 0.0, 1.0) : 1.0;
+        if (at >= 0.0 && at < 27.0 && aside < 1.0) // Folding::points - 1
         {
             int j = int(at), k = j + 1;
-            float a = FoldPick(FOLD(s * 16 + 1 + j / 4, 6), j - (j / 4) * 4), b = FoldPick(FOLD(s * 16 + 1 + k / 4, 6), k - (k / 4) * 4);
-            all += float2(lerp(a, b, at - float(j)), (b - a) / head.y);
+            float a = FoldPick(FOLD(s * 8 + 1 + j / 4, 6), j - (j / 4) * 4), b = FoldPick(FOLD(s * 8 + 1 + k / 4, 6), k - (k / 4) * 4), t = at - float(j), high = lerp(a, b, j == 0 || j == 26 ? t * t * (3.0 - 2.0 * t) : t); // round at the edges, as Curve::through
+            float across = 1.0 - aside * aside * (3.0 - 2.0 * aside); // Heave::across
+            all += float3(high * across, (b - a) / head.y * across, -high * 6.0 * aside * (1.0 - aside) / head.w * (out_ < 0.0 ? -1.0 : 1.0));
         }
     }
     return all;
@@ -73,11 +75,11 @@ float3 Folded(float3 p, float3 n, float way, float half_)
         }
         off.z -= here;
     }
-    float2 edge = FoldEdge(p.x);
-    if (abs(edge.x) + abs(edge.y) > 0.00001)
+    float3 edge = FoldEdge(p.x, off.y);
+    if (abs(edge.x) + abs(edge.y) + abs(edge.z) > 0.00001)
     {
-        if (way > 0.5) { n = normalize(n + float3(FoldShort(edge.y, 0.0, 0.0, off.y, half_), FoldShort(edge.x, 0.0, 0.0, off.y + 0.5, half_) - FoldShort(edge.x, 0.0, 0.0, off.y - 0.5, half_), 0.0) * n.z); }
-        off.z -= FoldShort(edge.x, 0.0, 0.0, off.y, half_);
+        if (way > 0.5) { n = normalize(n + float3(edge.y, edge.z, 0.0) * n.z); }
+        off.z -= edge.x;
     }
     float turned = lerp(FOLD(r, 2).w, FOLD(r + 1, 2).w, in_);
     float2 over_ = float2(sin(turned), cos(turned));

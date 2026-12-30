@@ -213,7 +213,7 @@ if not any(str(one.get_editor_property("parameter_name")) == "Bent0" for one in 
     shared.set_editor_property("vector_parameters", known)
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
-# Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level where any land moves, with how far heaves reach
+# Land that folds (BoardSim/core/Fold.h): Folds is 1 and Layout::seaWash more on a level where any land moves, with how far heaves reach
 # next to it, then come its rows, WIDE each. A material reads them
 # straight out of the collection's memory, which holds four numbers for each vector parameter in their order here, after the single
 # ones. That works only while a material uses no other collection.
@@ -261,7 +261,7 @@ def waved(owner):
     """How much of a wave's near side the snow is, on a hill that turns into a sea."""
     spot = node(owner, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
     across = node(owner, "VertexInterpolator")
-    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.w > 0.0 ? K.FoldSea(Spot.x / 100.0, K.Folded(Spot / 100.0, normalize(Up), 1.0, Folds.y), Folds.z, Folds.w) : 0.0;", F1,
+    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.w > 0.0 ? K.FoldSea(Spot.x / 100.0, K.Folded(Spot / 100.0, normalize(Up), 1.0, Folds.y), Folds.z, Folds.w) * (Folds.x - 1.0) : 0.0;", F1,
                                              Spot=spot, Up=node(owner, "VertexNormalWS"), Folds=(node(owner, "CollectionParameter", collection=shared, parameter_name="Folds"), "")), "", across, "")
     return across
 
