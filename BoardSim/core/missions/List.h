@@ -15,6 +15,8 @@ inline Mission lastChair() {
     m.after = "Cutting it close. Hop on.";
     m.lost = "The chairs stopped. It's a long hike up.";
     m.course = CourseId::MineRoad;
+    m.feel = Mission::Feel::Brisk;
+    m.speed = 5.5;  // already moving: the hill begins gently, and nobody dawdles here
     m.seconds = 175; m.fine = 145;
     return m;
 }
@@ -28,7 +30,9 @@ inline Mission wrongBoard() {
     m.after = "Oh man. This isn't mine, is it? I'm so sorry.";
     m.lost = "They're gone, and so is Mika's board.";
     m.course = CourseId::TopToBottom;
-    m.cast = {{"Mika's board", Cast::Rides, {50}, 0.85, 7.9, 3, 2, false, Manner::Learner, 0}};
+    m.feel = Mission::Feel::Brisk;
+    m.speed = 4;  // already moving: the hill begins gently, and nobody dawdles here
+    m.cast = {{"Mika's board", Cast::Rides, {60}, 0.85, 7.9, 3, 2, false, Manner::Learner, 0}};
     m.to = {1100};
     m.meet = 0;
     m.tie = {0, 110, 0, 5};
@@ -44,6 +48,7 @@ inline Mission hotSoup() {
     m.after = "Still hot! Tell Ana we owe her.";
     m.lost = "The soup's in the snow.";
     m.course = CourseId::Gully;
+    m.feel = Mission::Feel::Calm;
     m.falls = 0; m.fragile = "soup";
     return m;
 }
@@ -57,6 +62,7 @@ inline Mission loserBuys() {
     m.after = "Fine. Marshmallows too?";
     m.lost = "Rook takes it with whipped cream.";
     m.course = CourseId::BoarderCross;
+    m.feel = Mission::Feel::Brisk;
     m.cast = {{"Rook", Cast::Rides, {4, -2.5}, 0.95, 11.2, 0, 1, false, Manner::Keen, 0}, {"Isa", Cast::Rides, {4, 2.5}, 0.85, 10, 0, 3, false, Manner::Showy, 1}, {"Bram", Cast::Rides, {1, 5}, 0.7, 8.5, 0, 4, false, Manner::Worrier, 0}};
     m.first = true;
     return m;
@@ -71,6 +77,7 @@ inline Mission oldLine() {
     m.after = "Now you know it. Keep it quiet.";
     m.lost = "You lost Juno in the trees.";
     m.course = CourseId::Mountain;
+    m.feel = Mission::Feel::Calm;
     m.from = {30, 0, "Old Growth"};
     m.speed = 4;
     m.cast = {{"Juno", Cast::Leads, {64, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
@@ -88,6 +95,7 @@ inline Mission firstDay() {
     m.after = "I did it! Did you see? Let's take another lap!";
     m.lost = "Joey lost sight of you and sat down in the snow.";
     m.course = CourseId::BunnyHill;
+    m.feel = Mission::Feel::Calm;
     m.from = {12};
     m.cast = {{"Joey", Cast::Follows, {4}, 0.55, 5, 0, 6, false, Manner::Learner, 1}};
     m.to = {330};
@@ -104,6 +112,7 @@ inline Mission lastSweep() {
     m.after = "You found me! I ducked into the trees and then couldn't find my way out.";
     m.lost = "It's too dark to see the tracks. Patrol's taking over with headlamps.";
     m.course = CourseId::Mountain;
+    m.feel = Mission::Feel::Calm;
     m.from = {1182, 0, "Last Light"};
     m.speed = 2;
     m.cast = {{"Sam", Cast::Waits, {230, 3, "Lamplighter"}, 0.4, 0, 0, 7, true, Manner::Worrier, 1}};
@@ -125,6 +134,7 @@ inline Mission welcome() {
     m.after = "That's all of it. The rest is just more mountain.";
     m.lost = "No rush. We'll go again.";
     m.course = CourseId::BunnyHill;
+    m.feel = Mission::Feel::Calm;
     m.from = {6};
     m.speed = 2;
     m.school = m.story = true;
@@ -146,6 +156,7 @@ inline Mission sidewinderDay() {
     m.after = "You two okay? You went down like somebody pulled the rug out.";
     m.lost = "No rush. We'll go again.";
     m.course = CourseId::Sidewinder;
+    m.feel = Mission::Feel::Calm;
     m.from = {6};
     m.speed = 2;
     m.outing = m.story = true;
@@ -172,6 +183,7 @@ inline Mission lostWalt() {
     m.after = "Stay where I can see you.";
     m.lost = "No rush. We'll go again.";
     m.course = CourseId::LostLine;
+    m.feel = Mission::Feel::Calm;
     m.from = {6};
     m.speed = 2;
     m.outing = m.story = m.finds = true;
@@ -198,6 +210,7 @@ inline Mission easyMoney() {
     m.after = "Is everybody okay? Okay. Everybody's okay.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::EasyStreet;
+    m.feel = Mission::Feel::Calm;
     m.from = {6};
     m.speed = 2;
     m.outing = m.story = true;
@@ -223,10 +236,11 @@ inline Mission oneMore() {
     m.key = "one-more"; m.title = "Perfect Transitions"; m.kind = "Ride with the group"; m.rating = Rating::Black;
     m.who = "Isa, at the top";
     m.before = "Nobody's built a thing on this one. Wide, plain, straight down.";
-    m.goal = "Get down to the lift. Keep your speed and ride straight at whatever comes up.";
+    m.goal = "Get down to the lift. Keep your speed, ride up whatever rises, and go around the trees.";
     m.after = "That's the bottom. That's the lift.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::OnceMore;
+    m.feel = Mission::Feel::Calm;
     m.from = {6};
     m.speed = 2;
     m.outing = m.story = m.deadly = true;
@@ -256,6 +270,7 @@ inline Mission somebody() {
     m.after = "Leave it. Let's get breakfast.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::OldTracks;
+    m.feel = Mission::Feel::Calm;
     m.from = {6};
     m.speed = 2;
     m.outing = m.story = true;
@@ -282,8 +297,9 @@ inline Mission offTheMountain() {
     m.after = "It never rang. It never even rang.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::ValleyRoad;
+    m.feel = Mission::Feel::Brisk;
+    m.speed = 5;  // already moving: the hill begins gently, and nobody dawdles here
     m.from = {6};
-    m.speed = 2;
     m.outing = m.story = m.deadly = true;
     m.ones = 1;
     m.omens.glows = true;
@@ -309,6 +325,7 @@ inline Mission goodRiddance() {
     m.after = "Everybody's here.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::Runout;
+    m.feel = Mission::Feel::Urgent;
     m.from = {188};  // the clearing's edge: it drops away right in front of them
     m.speed = 0;
     m.ones = 1;

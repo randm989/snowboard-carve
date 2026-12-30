@@ -925,6 +925,18 @@ The moguls under the chairlift also turned out to lift the camera to a different
 - Longer jumps landed softly at once, and then more than half the test riders fell on the lane. The mounds had steep sides, and whoever drifted off one was thrown at the trees. Wide, gentle sides mended it, and on Ricochet more riders get down than before.
 - Three jumps stood just after a steep pitch, on snow too level to help. Two moved to where the hill falls away again. The third has a lower lip.
 
+## A start that fits the story (30 December)
+
+- The mission that should feel the most urgent began on 2 degrees, flatter than the bunny hill. The player noticed at once. Our tests never could: they count who gets down, and scripted riders don't feel hurried.
+- So every mission now says how its first seconds should feel, calm, brisk or urgent, and a test measures the hill from where the ride really starts. A mission that says nothing fails.
+- The same measurement found a chase, a race against the clock and a rush to get off the mountain that set off as slowly as a lesson. They now begin already moving. The chase then ended in 19 seconds instead of 50, so the one being chased got a longer lead.
+
+## Whitebox first (30 December)
+
+- New runs now start as plain structure: slope, width, gaps, branches. No theme and no scenery until it is fun to ride. They are ordinary level files, so they reload while the game runs, and they have their own part of the run list.
+- The first one splits in three, three times. Its first version had a flat above each split, to give time to choose. From the rider's eyes the splits were hidden behind the edge of that flat. Test riders got down all the same and noticed nothing. Now the hill is steep above a split and flat at it, and all three ways lie open from above.
+- The report on a level file now also sends test riders into every side trail. Before, they only ever followed the middle.
+
 ## A fall that ends the run has to look like one
 
 Most falls cost nothing here: get up and ride on. A few places in the missions send you back to the top, and the game never said so. A note from a playtest: teach it, and give it one look that means nothing else.
@@ -932,6 +944,7 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Black ink now creeps in from the edges of the picture about three seconds before such a place, and closes over it if you fall there. The first one is free, so the lesson costs nothing.
 - The first version of the hole looked like a dent. It was 18 m deep, but pale snow lit from above has no depth. Black walls with a small island of snow at the bottom fixed it.
 - Falling off land that hangs upside down should drop you into the sky, and there was no sky: the folded valley filled the view. So clouds close in. The first ones looked like boulders. Flat washes of paper with an ink outline look like clouds.
+- The ink worked so well that it now stands for every way to fail. It creeps in as the avalanche gains on you, as the clock runs out, as you lose sight of whoever you follow. The failure cards are gone.
 
 ## Being worked on
 

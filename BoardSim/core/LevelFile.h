@@ -272,6 +272,7 @@ private:
         own_.note = all.words("note", 110);
         static const Rating ratings[] = {Rating::Green, Rating::Blue, Rating::Black, Rating::DoubleBlack, Rating::Park, Rating::Open};
         own_.level.rating = ratings[all.pick("rating", {"green", "blue", "black", "double black", "park", "freeride"}, 1)];
+        own_.whitebox = all.flag("whitebox", false);
         own_.light = all.has("light") ? all.pick("light", {"morning", "midday", "evening", "snowfall", "low sun"}, 0) : -1;
         own_.people = all.has("people") ? all.whole("people", 5, 0, 12) : -1;
 
@@ -362,6 +363,7 @@ private:
             if (high > run / 4) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m. It has to be at least four times as long as it is high");
             const Rise r{run, high, p.number("crest", 0.4, 0.1, 3), tangent(p.number("landing", 15, 4, 40)), p.number("foot", 2.5, 0.5, 20), p.number("gap", 0, 0, 15), p.number("scoop", 0, 0, 2)};
             l_.flowJump(x, y, wide, r, p.flag("poles", true));
+            l_.jumps.back().side = p.number("sides", 3, 1, 15);
         });
         every(all, "tabletops", 20, [&](Part& p) {
             const double x = p.x(), y = mid(x) + p.off(), run = p.number("runUp", 12, 4, 40), high = p.number("height", 2, 0.4, 5), deck = p.number("deck", 7, 1, 40), landing = p.number("landing", 18, 5, 90), wide = p.number("width", 7, 2, 30);
