@@ -602,6 +602,8 @@ After a fall it goes back to the last moment the rider could still have held it 
 
 ## Missions
 
+Every mission says how its first seconds should feel, `Mission::feel`: calm, brisk or urgent. `tests/test_openings.cpp` measures the hill from where the ride starts and fails when it doesn't match, or when nothing is said.
+
 `core/missions/List.h` holds the missions and `core/missions/Mission.h` says what one is made of: a place, a start, the people in it, what it takes, and the words before and after. There are no kinds of mission in the code. A chase is somebody who rides ahead and has to be met, a delivery is something that spills and a limit on falls, and one mission may ask for both. Whatever is set has to be done:
 
 - `to`, `seconds`, `falls`, `first`, `fragile`: get there, in time, on your feet, ahead of the others, with most of it left.
@@ -626,7 +628,7 @@ It keeps close to whoever it is after: faster while it is far off, slower when i
 
 An outing can also be one that has to be ridden well: with `deadly` a hole across the run that isn't cleared (a `Notch`, or a `Charge` with `across` above 1 and its walls `pit` metres straight down), or a fall while the land stands on end, starts it over.
 
-**Falls that nobody gets up from.** `core/Gone.h` shows them: down a hole while the camera swings round over it, or off the land and away into clouds (`Life::bank`), and then black ink closes over the picture. The same ink creeps in from the edges about 3 s ahead of any place where that can happen (`MissionView::deadly`). It is the sign for this one thing, so use it for nothing else. The first fall of each kind is free, once per player (`gone.1` and `gone.2` in the settings), except with an avalanche behind them. So keep the first such place in the campaign small, in plain view and by itself. The top of `Gone.h` says what a host has to do.
+**Falls that nobody gets up from.** `core/Gone.h` shows them: down a hole while the camera swings round over it, or off the land and away into clouds (`Life::bank`), and then black ink closes over the picture. The same ink creeps in from the edges about 3 s ahead of any place where that can happen (`MissionView::deadly`). Any other way to fail a mission closes in that ink too, and it creeps in as the end comes near: the clock running out, somebody getting away, the tracks getting lost (`Missions::nearing`). Something that chases the player sets `behind_`, how far back it is in meters, and calls `fail(Setback::Caught)` when it arrives. The ink always means that this run is about to end, so use it for nothing else. The first fall of each kind is free, once per player (`gone.1` and `gone.2` in the settings), except with an avalanche behind them. So keep the first such place in the campaign small, in plain view and by itself. The top of `Gone.h` says what a host has to do.
 
  `over`, `overAt` and `overTo` put some of an outing's group on the land overhead of a fold. With `loops` it ends at the top again, above tracks that stop there. `tests/test_valley.cpp` rides all of it.
 
