@@ -836,11 +836,11 @@ private:
     // Settings are screens of their own, because left and right change a setting there.
     struct Tab { const char* name; board::Rating rating; };
     static const std::vector<Tab>& tabsOf(Screen of) {
-        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Freeride", board::Rating::Open}, {"Yours", board::Rating::Yours}};
+        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Freeride", board::Rating::Open}, {"Whitebox", board::Rating::Whitebox}, {"Yours", board::Rating::Yours}};
         static const std::vector<Tab> lessons(levels.begin(), levels.begin() + 3), none;
         return of == Map ? levels : of == Lessons ? lessons : none;
     }
-    static int tabFor(const WayDown& way) { return tabFor(Map, way.item >= ownItem ? board::Rating::Yours : way.rating); }
+    static int tabFor(const WayDown& way) { return tabFor(Map, way.item < ownItem ? way.rating : board::ownLevels()[size_t(way.item - ownItem)]->whitebox ? board::Rating::Whitebox : board::Rating::Yours); }
     static bool tabbed(Screen of) { return of == Map || of == Lessons; }
     static int tabFor(Screen of, board::Rating rating) {
         if (rating == board::Rating::DoubleBlack) rating = board::Rating::Black;
@@ -2734,11 +2734,12 @@ private:
         return out;
     }
 
-    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Yours ? rust : rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
+    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Yours ? rust : rating == board::Rating::Whitebox ? wash : rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
     void ratingSign(board::Rating rating, Point at, double size, double strength = 1, double turn = 0) { ratingSign(rating, at, size, fade(ratingColor(rating), strength), turn); }
     void ratingSign(board::Rating rating, Point at, double size, const Color& color, double turn = 0) {
         if (rating == board::Rating::Park) c_.turned(Dot, at, size * 1.75, size * 1.05, turn, color);  // resorts mark their parks with an orange oval
         else if (rating == board::Rating::Yours) c_.turned(Ring, at, size * 1.2, size * 1.2, turn, color);
+        else if (rating == board::Rating::Whitebox) c_.turned(Solid, at, size * 1.1, size * 1.1, turn, color);
         else if (rating == board::Rating::Open) c_.turned(Tree, at, size, size * 1.5, turn, color);
         else gradeSign(Grade(int(rating)), at, rating == board::Rating::DoubleBlack ? size * 0.85 : size, color, turn);
     }
@@ -2747,6 +2748,9 @@ private:
     void drawTabs(double x = 76, double y = 146) {
         const std::vector<Tab>& tabs = tabsOf(screen_);
         tabs_.clear();
+        double all = 0;
+        for (const Tab& tab : tabs) all += Canvas::textWidth(ui::Title, tab.name, 32) + 38;
+        const double apart = std::min(46.0, (c_.width - 40 - x - all) / double(tabs.size() - 1));  // closer together where they are many
         for (size_t i = 0; i < tabs.size(); ++i) {
             const bool on = int(i) == group_[screen_];
             const double wide = Canvas::textWidth(ui::Title, tabs[i].name, 32);
@@ -2754,7 +2758,7 @@ private:
             c_.text(ui::Title, tabs[i].name, x + 38, y + 11, 32, on ? ink : fade(wash, 0.75));
             if (on) c_.line(StrokeThin, {x, y + 25}, {x + 44 + wide, y + 25}, 15, ink);
             tabs_.push_back({x - 12, y - 22, wide + 62, 52});
-            x += wide + 84;
+            x += wide + 38 + apart;
         }
     }
 

@@ -125,6 +125,40 @@ private:
         return what;
     }
 
+    // Whether those who take a side trail get back from it, and where the others fall.
+    static std::string beside(const Course& c) {
+        std::string s;
+        for (const Way& w : c.ways()) {
+            const auto on = [&](double x) { return x > w.x0 && x < w.x1; };
+            const double from = std::max(0.0, w.x0 - 40), to = std::min(w.x1 + 30, c.length);
+            s += std::string("- ") + w.name + ":";
+            std::map<int, int> fell;
+            for (const auto& [name, skill] : {std::pair<const char*, Skill>{"middling rider", skills::intermediate}, {"expert", skills::expert}}) {
+                int back = 0;
+                double took = 0;
+                for (int seed = 1; seed <= rides; ++seed) {
+                    PilotOptions o;
+                    o.lane = o.middle = [&](double x) { return on(x) ? w.line(x) : c.trackCentre(x); };
+                    o.wide = [&](double x) { return on(x) ? w.half(x) : c.trackHalf(x); };
+                    const double y = c.trackCentre(from) + 0.3 * (seed % 5 - 2);
+                    const Ground at = c.sample(from, y);
+                    BoardSim b;
+                    b.reset(at.point, onPlane({1, 0, 0}, at.normal), 8);
+                    Pilot pilot(c, skill, unsigned(seed), o);
+                    double t = 0;
+                    for (; t < 200 && b.s.fall == Fall::None && b.s.pos.x < to; t += dt) b.step(pilot(b.s, dt), c.beneath(b.s), c, dt);
+                    if (b.s.fall == Fall::None && b.s.pos.x >= to) { ++back; took += t; } else ++fell[int(b.s.pos.x / 25)];
+                }
+                s += std::string(" ") + std::to_string(back) + " of " + std::to_string(rides) + " " + name + "s got back" + (back ? " in about " + whole(took / back) + " s" : "") + ",";
+            }
+            s.back() = '.';
+            const auto most = std::max_element(fell.begin(), fell.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+            if (most != fell.end() && most->second > 2) s += " Most falls were at about x " + whole(most->first * 25 + 12) + ".";
+            s += "\n";
+        }
+        return s;
+    }
+
     // Which of the things that were built got used, and by how many of the riders who came that far.
     static std::string used(const Course& c, const std::vector<Who>& all) {
         std::string s;
@@ -200,6 +234,8 @@ private:
         }
 
         if (const std::string what = used(c, all); !what.empty()) report += "\n## Who used what\n\nThe riders follow the middle of the run and don't go looking for things, so a low number only means that it lies off their way.\n\n" + what;
+
+        if (const std::string what = beside(c); !what.empty()) report += "\n## Down the side trails\n\nOther riders were sent into each of these on purpose, from just above it, and had to be back on the run at its end.\n\n" + what;
 
         if (!own.layout.models.empty()) report += "\n## Pieces from 3D models\n\n" + pieces(own, c, guide, all);
 

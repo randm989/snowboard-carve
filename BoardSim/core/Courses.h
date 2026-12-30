@@ -60,7 +60,7 @@ enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongC
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
-enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours };  // the last is only for the part of a list that holds the player's own
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox };  // the last two are only for parts of a list: the player's own, and OwnLevel::whitebox
 inline constexpr int firstOwn = 1000;  // levels that players made have the numbers from here on, see ownLevels
 
 struct Level {
@@ -141,6 +141,9 @@ struct OwnLevel {
     int light = -1, people = -1;      // of `daylights`, and how many others are on the hill. Below 0 is as the game likes
     std::string verdict;              // what the scripted riders made of it, once they are down
     std::vector<std::string> uses;    // the 3D models it asks for, by the names of their files
+    // Only the structure of a run so far, to be ridden and judged before anybody gives it a theme, scenery or fine tuning. They have a part of the
+    // run list for themselves. They are files, so that one can be changed while somebody rides it.
+    bool whitebox = false;
     bool gone = false;                // its file is
     bool good() const { return wrong.empty() && !gone; }
 };

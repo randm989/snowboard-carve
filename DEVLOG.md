@@ -931,6 +931,12 @@ The moguls under the chairlift also turned out to lift the camera to a different
 - So every mission now says how its first seconds should feel, calm, brisk or urgent, and a test measures the hill from where the ride really starts. A mission that says nothing fails.
 - The same measurement found a chase, a race against the clock and a rush to get off the mountain that set off as slowly as a lesson. They now begin already moving. The chase then ended in 19 seconds instead of 50, so the one being chased got a longer lead.
 
+## Whitebox first (30 December)
+
+- New runs now start as plain structure: slope, width, gaps, branches. No theme and no scenery until it is fun to ride. They are ordinary level files, so they reload while the game runs, and they have their own part of the run list.
+- The first one splits in three, three times. Its first version had a flat above each split, to give time to choose. From the rider's eyes the splits were hidden behind the edge of that flat. Test riders got down all the same and noticed nothing. Now the hill is steep above a split and flat at it, and all three ways lie open from above.
+- The report on a level file now also sends test riders into every side trail. Before, they only ever followed the middle.
+
 ## A fall that ends the run has to look like one
 
 Most falls cost nothing here: get up and ride on. A few places in the missions send you back to the top, and the game never said so. A note from a playtest: teach it, and give it one look that means nothing else.
