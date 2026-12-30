@@ -62,17 +62,36 @@ int main() {
     }
     CHECK(fold.begun(0) == 0 && fold.begun(c.length) == int(moves.size()), "moves begin %d times", fold.begun(c.length));
     // Up a side of the canyon, down is still down.
-    const Ground side = c.sample(2100, 14);
+    const Ground side = c.sample(2300, 14);
     CHECK(side.down.y < -0.3, "the wall of the canyon pulls by %.2f", side.down.y);
     // Before the ride goes up there, the land hangs low over it, upside down and clear of the trees, and nobody on it falls off.
-    fold.rows(1100, 0);
-    for (double x = 1640; x < 1900; x += 20) {
+    fold.rows(1060, 0);
+    for (double x = 1560; x < 1620; x += 10) {
         const Vec3 foot = fold.seen(on(x, 0)), head = fold.seen(on(x, 0) + Vec3{0, 0, 2});
         const double above = foot.z - c.hill(foot.x, 0);
-        CHECK(foot.x < 1100 && above > 14 && above < 24 && head.z < foot.z - 1.9, "the ceiling at %.0f m hangs %.1f m over %.0f m", x, above, foot.x);
+        CHECK(foot.x < 1110 && above > 14 && above < 24 && head.z < foot.z - 1.9, "the ceiling at %.0f m hangs %.1f m over %.0f m", x, above, foot.x);
         CHECK(c.sample(x, 0).down.z < -0.95, "someone at %.0f m would fall off the ceiling", x);
     }
     std::printf("highest %.0f m, moves up to %.1f m for each metre ridden\n", highest, fastest);
+
+    // Wherever the ride has turned over, none of the land it came from or is going to comes near, and in the end it is right side up.
+    for (CourseId id : {CourseId::Folding, CourseId::ValleyRoad}) {
+        const Course over(id);
+        const auto lies = [&](double x, double y) { return Vec3{x, y, over.hill(x, y)}; };
+        for (double x = 300; x < over.length; x += 10) {
+            const double y = over.trackCentre(x);
+            over.fold.rows(x, y);
+            double near = 1e9, at = 0;
+            for (double u = x - 900; u < x + 1000; u += 5) for (double off = -50; off <= 50; off += 10) {
+                if (std::fabs(u - x) < 70) continue;
+                const double away = apart(over.fold.seen(lies(u, over.trackCentre(std::max(0.0, u)) + off)), lies(x, y));
+                if (away < near) { near = away; at = u; }
+            }
+            CHECK(near > 14, "course %d: at %.0f m the land from %.0f m is %.1f m away", int(id), x, at, near);
+        }
+        const Vec3 up = over.fold.felt(over.length - 5, 0).lies({0, 0, 1});
+        CHECK(up.z > 0.99, "course %d ends on its side, %.2f", int(id), up.z);
+    }
 
     // The same start gives the same ride, and stopping stops the world.
     const auto sent = [&] { const float* at = fold.rows(400, 2); return std::vector<float>(at, at + Folding::count * Folding::numbers); };
