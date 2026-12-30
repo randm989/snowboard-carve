@@ -41,7 +41,7 @@ inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall, Across };
     if (const OwnLevel* own = ownLevel(id); own && own->light >= 0) return own->light;
     switch (id) {
-    case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: return Midday;
+    case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: case CourseId::ValleyRoad: return Midday;
     case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: case CourseId::EasyStreet: case CourseId::Groundswell: return Evening;
     case CourseId::Spines: case CourseId::BigParkTwo: return Across;
     case CourseId::Powder: case CourseId::DeepWoods: case CourseId::LostLine: return Snowfall;

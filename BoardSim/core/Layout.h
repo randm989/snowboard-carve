@@ -66,6 +66,8 @@ public:
         if (slopes_.empty()) return eased;
         return eased + (b.x - a.x) * t * (1 - t) * (slopes_[i - 1] * (1 - t) - slopes_[i] * t);
     }
+    double first() const { return keys_.front().x; }
+    double last() const { return keys_.back().x; }
     // Area under the curve from the first key to x.
     double sum(double x) const {
         const size_t i = after(x);
@@ -385,6 +387,12 @@ struct Heave {
     // One side of the run curls up into a wall: a quarter pipe from the floor of the run, ending in a face that all but stands on end.
     // 1 is the whole of it on the right, -1 on the left, and between them it is as much lower.
     Curve wall{0.0};
+    // `up` has an edge, as a kicker's lip, and until it is all there it is drawn from a profile of its own (Folding::Strip), in `cuts` even steps. For
+    // what is short, some 50 m at most. It reaches `half` m to each side of the line instead of Layout::heaveHalf, and comes down over `soft` m.
+    bool sharp = false;
+    double half = 6, soft = 2.5;
+    static constexpr int cuts = 27;
+    double across(double off) const { const double t = std::max(0.0, std::min(1.0, (std::fabs(off) - half) / soft)); return 1 - t * t * (3 - 2 * t); }
     static constexpr double side = 14;  // m
 
     // The shape of the wall, by how far to its side of the line somebody is and Layout::heaveHalf, where its lip stands.
@@ -532,6 +540,7 @@ struct Layout {
     std::vector<Straight> straight;  // in the order they are ridden
     std::vector<Heave> heaves;
     double seaFrom = 0, seaTo = 0;  // between them the near side of every wave is drawn with a wash, as a sea is painted, m down the hill
+    double seaWash = 1;           // how strong that is, 0 to 1
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
@@ -577,6 +586,26 @@ struct Layout {
         for (int i = 0; i < count; ++i) { keys.push_back({x0 + (i + 0.5) * long_, high}); keys.push_back({x0 + (i + 1) * long_, 0}); }
         h.up = keys;
         heaves.push_back(h);
+    }
+    // A kicker rises in the middle of the run and then what to land on, just in time for whoever keeps riding, and carries them over `gap` m. With
+    // `hole` that is a cut right across, which nobody gets round. The lip stands `high` m over the hill after `run` m, the landing begins `lands` m over it
+    // and takes `back` m to come down. `late`: the rider is this many metres from the foot of the kicker when it stands still. It takes `takes` m of
+    // their way to rise, and the landing as long again. They are 2 `wide` m across, and the landing a little more.
+    void carries(double lip, double high, double run, double gap, bool hole, double lands, double back, double wide = 9, double late = 9, double takes = 60) {
+        const int n = Heave::cuts, front = hole ? 1 : 4;  // steps up to where the landing begins: all at once behind a hole, or else so that whoever comes up short rides over it
+        const double foot = lip - run, landing = lip + 0.35 + gap, step = run / (n - 1), long_ = back / (n - front);
+        std::vector<Curve::Key> kick, land;
+        const double soft = 0.55 * run, slope = high / (run - soft / 2);  // curved at first and then straight, so that the lip throws
+        for (int i = 0; i < n; ++i) { const double t = step * i; kick.push_back({foot + t, t < soft ? slope * t * t / (2 * soft) : slope * (t - soft / 2)}); }
+        kick.push_back({lip + step, 0});
+        for (int i = 0; i < front; ++i) land.push_back({landing - (front - i) * long_, lands * i / front});
+        for (int i = 0; i <= n - front; ++i) { const double t = double(i) / (n - front), u = t < 0.15 ? 1 - t * t / 0.255 : t < 0.75 ? 0.9118 - (t - 0.15) * 1.1765 : 0.2059 * (1 - t) * (1 - t) / 0.0625; land.push_back({landing + back * t, lands * u}); }
+        Heave k{foot - late - takes, foot - late}, d{foot - late - 0.6 * takes, foot - 0.2 * late};
+        k.up = Curve::through(kick); d.up = Curve::through(land);
+        k.sharp = d.sharp = true;
+        k.half = wide; k.soft = 3; d.half = wide + 1.5; d.soft = 5;
+        heaves.push_back(k); heaves.push_back(d);
+        if (hole) notches.push_back({lip, gap});
     }
     // The same as waves, but with sharper crests, and they roll up the hill from further down, as a sea does. Far off they are seen at it, a
     // good deal taller than they will be to ride. Each is `tip` degrees lower on one side and the next on the other, so that no two crests run alike.

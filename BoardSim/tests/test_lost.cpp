@@ -57,7 +57,7 @@ int main() {
         }
 
         // The jumps of the long park are for riders with some speed, and a lane leads round every one. Those too slow for one stop on its way up.
-        const bool round = level.id == CourseId::ParkAvenue;
+        const bool round = level.id == CourseId::ParkAvenue || level.id == CourseId::OnceMore;  // on the second nobody gets round, but they can push on over the lip
         // The gaps, let run straight at them from every speed.
         for (const Notch& n : c.notches()) {
             const double flies = level.rating == Rating::DoubleBlack ? 65 : 26;  // fast riders fly far there, and their landing counts too
