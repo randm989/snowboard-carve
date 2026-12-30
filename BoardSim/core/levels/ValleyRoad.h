@@ -59,6 +59,7 @@ inline Layout valleyRoad() {
         c.hangs = true;
         c.ramp = ramp;
         c.across = 2.1;
+        c.pit = 13;
         l.charges.push_back(c);
     };
     // The first is smaller and has 80 m to itself on either side, as this is where the player learns what a miss costs.

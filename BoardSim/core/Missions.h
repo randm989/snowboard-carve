@@ -19,6 +19,7 @@
 #include "Riders.h"
 #include "Scenes.h"
 #include "Stillness.h"
+#include "Gone.h"
 #include "Pilot.h"
 #include "School.h"
 #include "missions/List.h"
@@ -35,6 +36,11 @@ struct MissionView {
     int air = 0;           // over the first gap, when time nearly stops: 1 until they take hold of the board and 2 while they have it
     std::string result;    // afterwards, how it went
     Setback setback = Setback::None;
+    double deadly = 0;     // whoever falls here is gone: black ink at the edges of the picture, 0 to 1
+    int ends = 0;          // and how that would be or is, a Gone::Kind
+    double black = 0;      // how far the ink has closed over somebody who is
+    bool gone = false, spared = false, gonePast = false;  // it is happening; it is the free one; all of it has been seen
+    double since = 1e9;    // s since they were put back after a free one
     int stars = 0;         // 1..3 once passed
     double time = 0;       // s since the start
     double whole = 1;      // what is left of something fragile, 0..1
@@ -79,6 +85,13 @@ public:
     void choose(int i) { play(missions()[size_t(std::max(0, std::min(count() - 1, i)))]); id_ = std::max(0, std::min(count() - 1, i)); }
     void play(const Mission& m) { leave(); mission_ = m; fresh(); }
 
+    // ---------- falls that end it ----------
+    Gone gone;
+    bool taught[3] = {};       // by Gone::Kind, from the host: the free one has been used up
+    Vec3 foldedAt(const State& s) const { return gone.kind == Gone::Sky ? gone.at : s.pos; }
+    // They stand above the place again, after a free one.
+    void putBack() { gone.clear(); view_.gone = view_.spared = view_.gonePast = false; view_.black = view_.deadly = 0; view_.since = 0; down_ = false; }
+
     // ---------- a class ----------
     School school;             // the host tells it who holds what: goofy, device, stick, level and speaking
     // Two people playing it together. Each has their own copy of the game with the whole mission in it, so lessons, slow time and
@@ -103,6 +116,7 @@ public:
     // The same for the player's body, which goes on breathing while they stand and watch.
     double body() const { return holds() ? 1 : slow(); }
     void prepare(Tuning& tune, State& s) {
+        if (wants_ != Gone::Nothing) { gone.begin(wants_, s, *over_what_, !view_.failed, hole_); wants_ = Gone::Nothing; }
         reaches_ = tune.handHolds > 0;
         tune.handTime = Tuning{}.handTime * floats_;  // hands as quick as ever
         if (floats_ < 0.9 && s.fall == Fall::None) s.grace = 1;
@@ -282,6 +296,7 @@ public:
             going_ = -1;
         }
         const double ran = view_.time;
+        gone.clear(); wants_ = Gone::Nothing;
         view_ = {};
         view_.active = true;
         view_.mission = &mission_;
@@ -374,6 +389,7 @@ public:
             view_.people[i].pos = p->sim.s.pos; view_.people[i].vel = p->sim.s.vel;
             if (searching()) view_.people[i].faces = squarely(p->sim.s, p->animator.goofy);
         }
+        warn(s, course, dt);
         if (chased()) { chase(s, riders, course, dt); return; }
         if (stage_ == Found) { discover(riders, course, dt); return; }
         if (plays()) { if (omens()) comeTogether(s, riders, course, dt); else arrive(s, riders, course, dt); }
@@ -731,12 +747,13 @@ private:
             return;
         }
         far_ = std::max(0, int(s.pos.x));
-        if (mission_.deadly && going_ < 0 && !over_) {
+        if (mission_.deadly && going_ < 0 && !over_ && !gone.on()) {
             for (size_t i = 0; i < course.charges().size(); ++i) {
                 const Charge& c = course.charges()[i];
-                if (course.blown(i) && std::fabs(s.pos.x - c.x) < c.radius + 1 && c.covers(s.pos.x, s.pos.y) && (s.fall != Fall::None || (!s.airborne && std::fabs(s.pos.x - c.x) < 0.5 * c.radius))) { fail(Setback::Gap); return; }
+                if (c.across > 1 && (course.inHole(i, s.pos) || (s.fall != Fall::None && course.blown(i) && std::fabs(s.pos.x - c.x) < 0.8 * c.radius && c.covers(s.pos.x, s.pos.y)))) { lose(Gone::Pit, course, c.x); return; }
             }
-            if (s.fall != Fall::None && !course.fold.empty() && turnedAt(course, s.pos.x) > 55) { fail(Setback::Dropped); return; }
+            if (missed(s, course)) { lose(Gone::Pit, course, middleOf(s, course)); return; }
+            if (s.fall != Fall::None && !course.fold.empty() && turnedAt(course, s.pos.x) > standsAt) { lose(Gone::Sky, course); return; }
         }
         if (omens() && stage_ == Hill) unsettle(s, riders, course, dt);
         if (follows() && stage_ == Hill && !keepTo(s, course, dt)) { tell(s, riders); fail(Setback::OffTrack); return; }
@@ -931,7 +948,11 @@ private:
         down_ = fell;
         far_ = std::max(0, int(s.pos.x));
         if (s.pos.x > course.length) over_ = true;
-        if (missed(s, course)) { view_.status.clear(); fail(Setback::Gap); return; }
+        if (missed(s, course)) {
+            view_.status.clear();
+            lose(Gone::Pit, course, middleOf(s, course));
+            return;
+        }
         follow(s, course, dt);
         flee(s, riders, course, dt);
         if (!over_ && s.pos.x < course.slide.at(s.pos.y - course.trackCentre(s.pos.x), course.trackHalf(s.pos.x)) - 3) {
@@ -1094,7 +1115,7 @@ private:
     static Vec3 squarely(const State& s, bool goofy) { return cross(s.up, s.heading) * (goofy ? -1.0 : 1.0); }
     bool loops() const { return mission_.loops > 0; }
     double foot() const { return loops() ? mission_.from.at + 14 : levelOf(mission_.course).layout().length + 14; }  // past the line, where it gets flatter
-    void fresh() { stage_ = Stage(first()); going_ = -1; cover_ = 0; runs_ = falls_ = caught_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }
+    void fresh() { gone.clear(); wants_ = Gone::Nothing; stage_ = Stage(first()); going_ = -1; cover_ = 0; runs_ = falls_ = caught_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }
     // Everybody is put in their places.
     void gather(double ran) {
         if (mission_.outing && stage_ == Hill) school.begin(); else school.again();  // from the top
@@ -1443,9 +1464,43 @@ private:
     }
     // Down in a gap that had to be cleared. Being put back above it, as on other runs (Lost.h), is no use with something behind them,
     // so it is from the top again, and at once (GameUi.h).
-    static bool missed(const State& s, const Course& course) { return course.inNotch(s.pos.x, s.pos.y) && course.under(s.pos.x, s.pos.y, s.pos.z) > 1.8; }
+    static double middleOf(const State& s, const Course& course) {
+        for (const Notch& n : course.notches()) if (s.pos.x > n.x - 2 && s.pos.x < n.x + n.gap + 3) return n.x + 0.35 + n.gap / 2;
+        return s.pos.x;
+    }
+    static bool missed(const State& s, const Course& course) { return course.inNotch(s.pos.x, s.pos.y) && (s.fall != Fall::None || course.under(s.pos.x, s.pos.y, s.pos.z) > 1.8); }  // as Lost.h, which would put them back
+    static constexpr double standsAt = 55;  // degrees that the land has turned, from which a fall is one off it
+    Gone::Kind wants_ = Gone::Nothing;      // begins with the next step, which may change the ride
+    const Course* over_what_ = nullptr;
+    double hole_ = 0;
+    // Somebody is gone. The first time of each kind doesn't cost them the run, unless something is behind them.
+    void lose(Gone::Kind how, const Course& course, double hole = 0) {
+        if (gone.on() || wants_ != Gone::Nothing) return;
+        wants_ = how; over_what_ = &course; hole_ = hole;
+        view_.ends = how; view_.gone = true;
+        view_.spared = !taught[how] && !chased();
+        if (!view_.spared) fail(how == Gone::Pit ? Setback::Gap : Setback::Dropped);
+        view_.warning.clear();
+    }
+    // The ink at the edges: there about 3 s before such a place, and gone right after it.
+    void warn(const State& s, const Course& course, double dt) {
+        gone.step(dt);
+        view_.black = gone.ink(); view_.gonePast = gone.over(); view_.since += dt;
+        double want = 0;
+        int how = view_.ends;
+        if (!view_.failed && !gone.on() && !over_ && stage_ == Hill && (mission_.deadly || chased())) {
+            const double x = s.pos.x, soon = std::max(18.0, 3.2 * length(s.vel));
+            const auto hole = [&](double from, double to) { if (x > from - soon && x < to) { want = std::max(want, part((x - from + soon) / (0.35 * soon))); how = Gone::Pit; } };
+            if (mission_.deadly) for (const Charge& c : course.charges()) if (c.across > 1) hole(c.x - c.radius, c.x + c.radius);
+            for (const Notch& n : course.notches()) hole(n.x, n.x + n.gap + 1.5);
+            if (mission_.deadly && !course.fold.empty()) for (double t : {0.0, 0.33, 0.66, 1.0}) if (turnedAt(course, x + t * soon) > standsAt) { want = 1; how = Gone::Sky; }
+        }
+        if (want > 0) view_.ends = how;
+        if (!view_.gone) view_.deadly += (want - view_.deadly) * (1 - std::exp(-dt / (want > view_.deadly ? 0.45 : 0.3)));
+        else view_.deadly += (1 - view_.deadly) * (1 - std::exp(-dt / 0.2));
+    }
     void fail(Setback why) {
-        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't make it across.", "You fell off the wall.", "You lost the tracks."};
+        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't make it across.", "You fell off the world.", "You lost the tracks."};
         view_.failed = true;
         view_.setback = why;
         view_.result = plain[int(why)];
