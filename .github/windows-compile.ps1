@@ -40,5 +40,12 @@ if ($LASTEXITCODE -ne 0) {
 	Write-Output "::error file=Launch/Heelside.cs::$($said | Select-String 'error' | Select-Object -First 1)"
 }
 
+# And the one that listens, as Talk.bat does it.
+$said = & "$net\csc.exe" /nologo "/lib:$net\WPF" /r:System.Speech.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/out:$env:RUNNER_TEMP\Talk.exe" Launch\Talk.cs 2>&1
+if ($LASTEXITCODE -ne 0) {
+	$bad++
+	Write-Output "::error file=Launch/Talk.cs::$($said | Select-String 'error' | Select-Object -First 1)"
+}
+
 Write-Output "$bad did not compile"
 exit [int]($bad -gt 0)

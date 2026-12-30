@@ -473,7 +473,7 @@ int main() {
         for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.pieces().begin(), c.pieces().end(), [x](const Piece& p) { return x > p.at - 9 && x < p.at + 20; })) for (double across = -0.8; across < 0.9; across += 0.2) {
             if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
-            if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784))) continue;  // where the mission stops: the clearing, and the end
+            if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784)) || (level.id == CourseId::NightTrail && x > 2225)) continue;  // where the mission stops: the clearing, and the end
             if (std::any_of(c.heaves().begin(), c.heaves().end(), [x](const Heave& h) { return h.sharp && x > h.up.first() - 2 && x < h.up.last(); })) continue;  // the same on a kicker that has come up: they push on over it
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { const double past = j.past(x, g.point.y); return past > -j.shape.run - 2 && past < 26 && std::fabs(j.off(x, g.point.y)) < j.half + 4; })) continue;  // on the way up a small jump they push

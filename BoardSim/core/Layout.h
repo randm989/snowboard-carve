@@ -22,6 +22,7 @@ struct Feature {
     int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
     bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
     bool drawn = true;   // or something else is there to be seen, see Sight
+    bool grown = false;  // of a tree: an old fir, half as tall again as the others, to be seen from far off
     // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
     static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
     double metalHalf() const { return kind == Rail ? bar / 2 : (y1 - y0) / 2; }
@@ -154,7 +155,7 @@ struct Snap {
     double x, y;
     double side = 1;       // the way it falls: 1 to the right as the hill is ridden, -1 to the left
     double shake = 0.9;    // s that it shakes before
-    double folds = 0.30;   // s that it takes to go down
+    double folds = 0.30;   // s that it takes to go down. 0 for one that never does and only stands in the way
     double high = 2.2;     // m from the snow to where the trunk gives way
 };
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
@@ -362,6 +363,9 @@ struct Fold {
     // seen on edge, ending in a straight line against the sky. One that goes whole turns round can come up the hill instead.
     double comes = 0;
     Curve curl{0.0};              // rolls the land up from its sides, degrees. 360 closes it to a tube
+    // Its curl is no part of the ride and goes by time instead: a mission moves Folding::shut down the hill, and behind that the sides have met.
+    // Ahead of it they stand open, the further the more. Nobody feels it but by being caught there (Missions::zip).
+    bool zips = false;
     Curve view{0.0};              // how many degrees higher the picture reaches for a rider at x, to take in what hangs overhead
     // Once this has settled, the painted sky turns so that the land stands upright in it where the last fold leaves it. Only where land hides all of it.
     bool rights = false;
@@ -450,10 +454,12 @@ struct Brink {
 // ends up in it is lost, as over a cliff. It closes `past` m beyond the right or left side of the run, where that isn't a cliff.
 struct Notch {
     double x, gap, deep = 14, past = 22;
+    double less = 0;    // m that the gap is shorter by at one side of the run, so that there is a side to choose. `gap` is its longest
+    int side = -1;      // -1 left, 1 right
     static constexpr double wall = 0.5;  // m that each side of it takes
     // Neither side is quite straight.
     double from(double y) const { return x + 0.35 + 0.12 * std::sin(1.1 * y + x); }
-    double to(double y) const { return x + 0.35 + gap + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
+    double to(double y) const { return x + 0.35 + gap - (less > 0 ? less * std::max(0.0, std::min(1.0, 0.5 + side * y / 12)) : 0) + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
 };
 
 // A track in the snow from before anybody came down today. It keeps `off` metres to the right of the middle of the run, whose bends it
@@ -462,6 +468,7 @@ struct Trace {
     Curve off;
     double x0, x1;                    // where it comes in, and where it ends
     bool skis = false;                // two narrow lines instead of a board's one
+    bool glows = false;               // beads of light lie in it (TraceLights in TreeLights.h)
 };
 
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
@@ -795,6 +802,19 @@ struct Layout {
         poles.erase(std::remove_if(poles.begin(), poles.end(), [&](const Pole& p) { return on(p.x, p.y); }), poles.end());
         ways.push_back(w);
         return ways.back();
+    }
+
+    // Makes the last way show from up the run: poles on both sides of its mouth, and tall old firs that split it from the run and stand across from there.
+    void mouth() {
+        const Way& w = ways.back();
+        for (double x = w.x0; x < w.x1; x += 1) {
+            const double apart = w.line(x) - line(x), hand = apart > 0 ? 1 : -1, wide = w.half(x);
+            if (std::fabs(apart) < half(x) + wide + 2.4) continue;
+            for (int i = 0; i < 3; ++i) { tree(x + 5.0 * i, w.line(x + 5.0 * i) - hand * (w.half(x + 5.0 * i) + 1.6)); features.back().grown = true; }
+            for (int i = 0; i < 2; ++i) { tree(x - 3 + 6.0 * i, w.line(x - 3 + 6.0 * i) + hand * (wide + 2.2)); features.back().grown = true; }
+            for (double back : {4.0, 14.0}) for (double side_ : {-1.0, 1.0}) if (std::fabs(w.line(x - back) + side_ * (wide + 0.4) - line(x - back)) > half(x - back) - 1.5) poles.push_back({x - back, w.line(x - back) + side_ * (wide + 0.4)});
+            return;
+        }
     }
 
     // How a tree run winds, see `treeRun` and `treeWay`.

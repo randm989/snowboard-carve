@@ -1,0 +1,202 @@
+# Straight on from the mission before it, at night, by the edge of the trees. The script of 2026-12-29.
+# The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
+# Everything they never said comes out, and then they agree on something, all of them, for the first time.
+
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
+scene before
+fade in over=1.2
+pose Isa is=sits look=self
+pose Joey is=stands look=Isa
+pose Rook is=despairs look=self
+pose Bram is=clasps look=Rook
+shot on=rider around=166 up=7 away=17 fov=48 side=-1.2 ahead=3 y=-0.05
+move over=8 away=15
+title Put It Back
+wait 4.4
+shot on=Rook around=38 up=2 away=3.6 y=0.05
+Rook: I threw it. You all saw me throw it.
+shot on=Bram around=165 up=2 away=3.6 y=0.05
+Bram: I said it wouldn't work.
+shot on=Rook around=38 up=2 away=3.6 y=0.05
+pose Rook is=scolds look=Bram
+Rook (annoyed): You say everything like you're sorry! Who's going to listen to that?
+shot on=Bram around=165 up=2 away=3.6 y=0.05
+pose Bram is=stands look=Rook
+Bram: You could have.
+shot on=Rook around=38 up=2 away=3.6 y=0.05
+pose Rook is=points look=rider
+Rook (annoyed): And you two. You picked it up. Nobody made you.
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=stands look=Rook
+Joey (worried): Isa told them to.
+# Nobody looks at her.
+pose Rook is=stands look=self
+pose Bram is=stands look=self
+pose Joey is=clasps look=self
+shot on=Isa around=135 up=5 away=3.4 aim=0.8 y=0.05
+wait 2.4
+Isa: I did. I wanted to see.
+shot on=Rook around=38 up=2 away=3.6 y=0.05
+pose Rook is=explains look=Bram
+Rook (annoyed): Fine, so it's her, it's them, it's-
+shot on=Bram around=165 up=2 away=3.4 y=0.05
+pose Bram is=scolds look=Rook
+Bram (worried): You wanted to sell it! She was under the snow, Rook! She was under the snow!
+shot on=Rook around=38 up=2 away=3.4 y=0.05
+pose Rook is=despairs look=Bram
+Rook: She told me to throw it!
+shot on=Isa around=135 up=5 away=3.4 aim=0.8 y=0.05
+pose Isa is=sits look=self
+Isa: Stop. Please.
+pose Rook is=sits look=self
+pose Bram is=stands look=self
+pose Joey is=stands look=self
+shot on=rider around=166 up=7 away=16 fov=48 side=-1.2 ahead=3 y=0
+wait 3.2
+shot on=Bram around=165 up=2 away=3.4 y=0.05
+Bram: Put it back.
+shot on=Rook around=38 up=6 away=3.4 aim=0.8 y=0.05
+Rook: Bram, we don't even know if-
+shot on=Bram around=165 up=2 away=3.4 y=0.05
+pose Bram is=counts look=Rook
+Bram: We get down, and there's another run. Every time. Since we took it.
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=thinks look=rider
+Joey: It caught us over the holes. Maybe it just wants to go again.
+shot on=Rook around=38 up=6 away=3.4 aim=0.8 y=0.05
+Rook: You don't know that. It's a rock.
+shot on=Bram around=165 up=2 away=3.4 y=0.05
+pose Bram is=stands look=Rook
+Bram: No. We put it back.
+shot on=Isa around=135 up=5 away=3.4 aim=0.8 y=0.05
+pose Isa is=sits look=Bram
+Isa: What do you think? All of you. I'm asking.
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=clasps look=Isa
+Joey (worried): I think Bram's right. I don't want to go in there, though.
+# The track into the trees. The player sees it before anybody says anything.
+pose Rook is=stands look=self
+pose Bram is=stands look=self
+pose Isa is=stands look=self
+pose Joey is=stands look=self
+shot on=rider around=-6 up=15 away=8 fov=52 ahead=8 side=0 y=-0.15
+move over=7 ahead=16 away=9
+wait 4.6
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=peers look=self
+Joey: Are we following that?
+# She looks at each of them, and each of them nods.
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+pose Isa is=stands look=Rook
+wait 1.3
+pose Isa is=stands look=Bram
+wait 1.3
+pose Isa is=stands look=rider
+wait 1.2
+shot around=150 up=7 away=5 y=0.1
+move over=4 around=135 away=4.4
+pose Rook is=stands look=rider
+pose Bram is=thumbs look=rider
+wait 2
+
+# On the way.
+scene during odd=track
+Bram: Stay on it. Right on it.
+Joey: It turns here!
+
+scene during odd=strayed
+Bram (worried): You're off it! Get back on!
+
+scene during at=196
+Isa: It splits! Either one. Pick!
+
+scene during at=478
+Rook: Straight off the edge! It'll be there!
+
+scene during odd=folds
+Rook: Knees! Bend your knees!
+Isa: Stay together. Please.
+
+scene during odd=over
+Bram (worried): Which way's up?
+Joey (worried): I don't know! Just do the track!
+
+scene during at=1340
+Isa: Joey, can you do this bit?
+Joey (worried): No! I'm doing it, though!
+
+scene during odd=again
+Rook: I'm in front. Stay low. Do what I do.
+
+scene during odd=steep
+Bram: Behind me. Turn when I turn.
+
+scene during odd=closing
+Rook: Straight down! Don't turn!
+Isa: Go! I'm right behind you!
+
+scene during odd=clear
+Isa: Is everybody out? Joey? Rook? Bram? You two?
+
+# When the player goes down.
+scene during fell=1
+Isa: Are you hurt? Can you stand?
+
+# In the cabin again. The snow in the air hangs still. Nobody makes a joke.
+scene amid live=yes
+act in
+pose Rook is=digs look=spot
+pose Isa is=stands look=spot
+pose Bram is=stands look=spot
+pose Joey is=clasps look=spot
+pose Partner is=stands look=spot
+pose rider is=carries look=spot
+fade in over=1.2
+shot on=spot around=-34 up=16 away=3.5 fov=62 aim=0 y=0.02
+move over=6 away=2.9 around=-40
+wait 5
+pose Rook is=kneels look=rider
+shot on=spot around=150 up=12 away=1.6 fov=48 aim=0.2 y=0.05
+move over=5 away=1.4
+wait 1.8
+act put
+pose rider is=reaches look=spot
+wait 1.6
+pose rider is=stands look=spot
+shot on=spot around=52 up=24 away=0.72 fov=34 aim=-0.01 y=0.12
+move over=9 around=84 up=18 away=0.55
+wait lit
+wait 5
+shot on=spot around=-34 up=16 away=3.2 fov=62 aim=0 y=0.02
+pose Bram is=reaches look=spot
+wait 0.5
+act right
+wait 1.2
+shot on=spot around=60 up=22 away=0.7 fov=34 aim=-0.01 y=0.12
+wait 1.8
+shot on=Bram around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
+pose Bram is=stands look=spot
+Bram: There.
+# Her hand goes out to it, stops, and goes into her pocket.
+shot on=Isa around=215 up=2 away=1.7 fov=48 aim=1.35 y=0.05
+pose Isa is=reaches look=spot
+wait 1.8
+pose Isa is=stands look=spot
+wait 1.8
+pose Isa is=stands look=Joey
+Isa: Can we go? Is that okay with everybody?
+wait 0.4
+pose Rook is=stands look=self turn=180
+pose Bram is=stands look=self turn=180
+shot on=Joey around=205 up=2 away=1.8 fov=46 aim=1.4 y=0.08
+pose Joey is=hand look=spot
+wait 1
+Joey: Bye.
+shot on=spot around=52 up=24 away=0.9 fov=38 aim=0 y=0.05
+move over=6 away=1.3
+wait 3.4
+fade out over=1.4
+wait 1.5
+act leave

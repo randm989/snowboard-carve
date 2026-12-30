@@ -25,6 +25,7 @@ struct Cast {
         Teaches,  // a school's teacher: a little ahead, and waits there for whoever is slower
         Learns,   // the player's partner: beside them, taught the same things. With `secret` nobody sees their name
         Joins,    // the rest of a class: down at their own speed, and waits at the bottom
+        Meets,    // nobody sees them until the bottom, where they have been all along
     };
     const char* name = "";
     Does does = Rides;
@@ -85,6 +86,11 @@ struct Mission {
     // An outing that finds the cabin of its course: the ride stops there for its scene amid (AtCabin.h) and goes on from there,
     // without whoever Teaches, who got away from them in the trees and waits at the end.
     bool finds = false;
+    // The same, but what was found there is brought back, and with its scene amid the mission is done. Whoever is with them stays for it.
+    bool returns = false;
+    // Done, it goes right on with the next of the campaign, with no result between.
+    bool flows = false;
+    bool credits = false;         // who made the game is told in the middle of the picture on the way down (Credits.h)
     // An outing on which the hill does odd things, one after another. First the snow heaves up under one of the cast, for a second, and
     // throws them. Later player 1's jacket lights up, and every time it does the run is about to change: where its trees fold, its
     // waves rise and its cavern opens is read from its Layout. At the end everybody stands together, as after an avalanche.
@@ -132,8 +138,7 @@ struct Mission {
     struct Avalanche {
         double head = 0;            // m that it is behind at the start. 0 is no avalanche
         double pace = 10;           // m/s in the ride's own time, for somebody who has all the controls
-        double close = 32;          // m
-        double soft = 0.62, middling = 0.82;  // of that, on Beginner and on Medium
+        double soft = 0.75, middling = 0.92;  // of that, on Beginner and on Medium
         double breaks = 0;          // where the snow comes loose, m down the run, in a scene that shows it
         int thrower = -1;           // who of the cast throws the gem there, with `act throw`
         Vec3 into;                  // and where it goes: m down the run from them, to the right, and up

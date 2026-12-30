@@ -15,5 +15,9 @@ UStaticMesh* MakeShapeMesh(UObject* Outer, const board::Shape& Shape, UMaterialI
  */
 UStaticMesh* MakeBulbMesh(UObject* Outer, int32 TreeKind, UMaterialInterface* Material);
 
+/** Tracks that glow, with the same material, which widens them. Put it at RibbonFoot: its material takes that for the foot of a tree, so it is where none stands. */
+inline const FVector RibbonFoot(-500000.0, 0.0, 0.0);
+UStaticMesh* MakeRibbonMesh(UObject* Outer, const std::vector<std::vector<board::Vec3>>& Lines, UMaterialInterface* Material);
+
 /** Reads the models that are kept out of the repository, the first time. Call it before anything they stand in for is made. */
 void GiveModels();

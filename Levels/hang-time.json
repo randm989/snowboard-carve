@@ -1,0 +1,64 @@
+{
+  // A whitebox: only the structure of a run, to find out if it's fun before anybody dresses it.
+  // The run in one sentence: snow bursts out of the hill ahead of you, hangs there and leaves a hole, and there's always more than one way past.
+  // First each hole on its own: off the wave in front of it and through the snow that hangs, along what's left beside it, or right around.
+  // Then three in a row, where the way past one sets up the next. Then three whole ways down side by side, and at last a hole that's as wide
+  // as it looks. The hill is steeper above the split than at it, so that all three ways show from there. The markers stand beside each hole
+  // before it's there, so that it can be seen coming.
+  "format": 1,
+  "name": "Hang Time",
+  "whitebox": true,
+  "author": "Heelside",
+  "about": "Picking your way past",
+  "note": "The snow bursts, hangs there and leaves a hole. Over it, around it, or along the edge.",
+  "rating": "black",
+  "people": 0,
+
+  "length": 1260,
+  "side": 76,
+  "pitch": [[0, 9], [40, 13], [240, 13.5], [290, 15], [585, 14.5], [620, 14.5], [655, 14.5], [710, 11.5], [770, 13.5], [935, 14.5], [970, 11], [1050, 12.5], [1088, 16.5], [1178, 17], [1222, 8], [1260, 7]],
+  "width": [[0, 32], [60, 26], [280, 26], [400, 28], [590, 28], [640, 36], [672, 34], [708, 13], [925, 13], [965, 30], [1040, 36], [1180, 32], [1260, 36]],
+  "flat": [[0, 14], [672, 14], [708, 8], [925, 8], [960, 16], [1260, 16]],
+  "bankLeft": [[0, 5.71], [60, 14.04], [600, 14.04], [650, 5.71], [708, 19.29], [925, 19.29], [965, 5.71], [1260, 5.71]],
+  "bankRight": [[0, 5.71], [60, 14.04], [600, 14.04], [650, 5.71], [708, 19.29], [925, 19.29], [965, 5.71], [1260, 5.71]],
+  "line": [[0, 0], [60, 0], [150, -16], [250, -10], [360, -10], [450, 6], [600, 6], [700, -4], [950, -4], [1060, 6], [1190, 6], [1260, 0]],
+  "woods": [[0, 0.6], [60, 0.85], [1190, 0.85], [1260, 0.4]],
+  "ground": {"woodsEdge": 0, "across": 0, "along": 0, "clumps": false},
+
+  "sideTrails": [
+    {"name": "The Long Way Around", "hint": "No holes, just a couple of bursts. More turns.", "from": 620, "to": 1060, "path": [[620, -6], [655, -17], [690, -28], [735, -37], [785, -45], [835, -40], [885, -45], [940, -38], [1000, -20], [1060, -5]], "width": [[620, 18], [660, 28], [735, 28], [780, 22], [940, 22], [1060, 22]]},
+    {"name": "The Shelf", "hint": "Narrow. Keep it straight and let it run.", "from": 620, "to": 985, "path": [[620, 6], [655, 16], [690, 23], [735, 26], [780, 25], [840, 20], [900, 25], [945, 18], [985, 8]], "width": [[620, 14], [660, 15], [708, 12], [755, 6.8], [930, 6.8], [985, 14]]}
+  ],
+
+  "bursts": [
+    // Teach: one beside the run, one to ride through, then a hole with room on the left and a ledge on the right.
+    {"x": 140, "off": 9, "radius": 5, "depth": 0.55},
+    {"x": 212, "off": 0, "radius": 5.5, "depth": 0.6},
+    {"x": 330, "off": 3.5, "radius": 4.2, "width": 10.8, "depth": 2.4, "wave": 1.2, "hole": 6},
+    // Build: whoever lands one of these is lined up for the next, and whoever goes around swings from side to side.
+    {"x": 432, "off": -6, "radius": 4.2, "width": 10.8, "depth": 2.4, "wave": 1.2, "hole": 6},
+    {"x": 500, "off": 6, "radius": 4.2, "width": 10.8, "depth": 2.4, "wave": 1.2, "hole": 6},
+    {"x": 568, "off": -5, "radius": 4.4, "width": 10.8, "depth": 2.4, "wave": 1.3, "hole": 6},
+    // Twist: straight on it's three holes from edge to edge.
+    {"x": 772, "off": 0, "radius": 4.3, "width": 27.6, "depth": 2.4, "wave": 1.3, "hole": 6},
+    {"x": 840, "off": 0, "radius": 4.3, "width": 27.6, "depth": 2.4, "wave": 1.3, "hole": 6},
+    {"x": 908, "off": 0, "radius": 4.3, "width": 27.6, "depth": 2.4, "wave": 1.3, "hole": 6},
+    // The Long Way Around only has two soft ones.
+    {"x": 800, "off": -38.92, "radius": 4.5, "depth": 0.5},
+    {"x": 868, "off": -48.66, "radius": 4.5, "depth": 0.5},
+    // The last: as long again, with a way past on the left that has to be chosen early.
+    {"x": 1132, "off": 3, "radius": 6.2, "width": 18, "depth": 2.4, "wave": 1.9, "hole": 6}
+  ],
+  "markers": [[324, -2.8], [330, -2.8], [336, -2.8], [324, 9.8], [330, 9.8], [336, 9.8], [426, -12.3], [432, -12.3], [438, -12.3], [426, 0.3], [432, 0.3], [438, 0.3], [494, -0.3], [500, -0.3], [506, -0.3], [494, 12.3], [500, 12.3], [506, 12.3], [562, -11.3], [568, -11.3], [574, -11.3], [562, 1.3], [568, 1.3], [574, 1.3], [1126, -6.9], [1132, -6.9], [1138, -6.9], [1126, 12.9], [1132, 12.9], [1138, 12.9], [1108, -7.9], [1116, -7.4], [1144, -6.9], [1108, 13.9], [1116, 13.4], [1144, 12.9]],
+  "gates": [300, 405, 612, 1075],
+
+  "hints": [
+    {"x": 0, "name": "Hang Time", "hint": "The snow's jumpy today. When it bursts, it stays up there."},
+    {"x": 180, "name": "Go through it", "hint": "It's only snow. Ride right through."},
+    {"x": 285, "name": "The first hole", "hint": "Up the wave and over. Or around it: there's lots of room on the left."},
+    {"x": 390, "name": "One after the other", "hint": "Over them, around them, or a bit of both."},
+    {"x": 604, "name": "Three ways down", "hint": "Straight on for the holes, right for the shelf, left for the long way around."},
+    {"x": 1045, "name": "The big one", "hint": "It's a long way across. Need speed, or go left."},
+    {"x": 1192, "name": "That's it", "hint": "Let it run."}
+  ]
+}

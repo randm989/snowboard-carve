@@ -63,10 +63,11 @@ struct Surface {
     double hold = 1.0;
     double loose = 1.0;    // how much of it a sideways board can plough up into a pile
     double depth = 0;      // soft snow the board can sink through before something firm carries it, m
+    double flies = 1;      // how much of it a fast board throws up into its own way, which slows it down: see fastWind. 0 is packed too hard for that
 };
 inline Surface mix(const Surface& a, const Surface& b, double t) {
     return {a.glide + (b.glide - a.glide) * t, a.scrape + (b.scrape - a.scrape) * t, a.hold + (b.hold - a.hold) * t,
-            a.loose + (b.loose - a.loose) * t, a.depth + (b.depth - a.depth) * t};
+            a.loose + (b.loose - a.loose) * t, a.depth + (b.depth - a.depth) * t, a.flies + (b.flies - a.flies) * t};
 }
 namespace surfaces {
 inline constexpr Surface groomed{};
@@ -79,6 +80,8 @@ inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
 inline constexpr Surface wood{0.10, 0.12, 0.0, 0.0};  // a log, barked by many boards
 inline constexpr Surface rock{0.35, 0.45, 0.0, 0.0};
 inline constexpr Surface firm{0.04, 0.10, 1.0, 0.25};  // groomed and then packed hard: an edge holds as well, but boards hardly mark it
+// The snow of paths and pieces that may turn over, pressed on by everybody who rides them: a loop needs all of a rider's speed.
+inline Surface pressed(Surface s) { s.flies = 0; return s; }
 // How firm snow is, 0..1, for drawing it: 1 is groomed or cut up, 0 is powder.
 inline double firmness(const Surface& s) {
     const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
@@ -438,7 +441,7 @@ public:
     }
     // How much of what only fast riders feel there is at this speed: 0 up to fastFrom, 1 at fastTo, and 4 twice as far on.
     static double rushing(const Tuning& tune, double speed) { const double t = std::max(0.0, (speed - tune.fastFrom) / (tune.fastTo - tune.fastFrom)); return t * t; }
-    static double windDrag(const Tuning& tune, double speed) { return tune.airDrag + tune.fastWind * rushing(tune, speed); }
+    static double windDrag(const Tuning& tune, double speed, double flies = 1) { return tune.airDrag + tune.fastWind * flies * rushing(tune, speed); }
 
     // Riding away from the natural direction.
     bool ridingSwitch() const { return s.travel < 0; }
@@ -808,9 +811,9 @@ private:
         const double grip = under.scrape + under.hold * bite * stands + heap * (1 - s.lifted);
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double wading = sinkIn(under, load, vLong, dt);
-        const double baseAcc = -((under.glide * (1 + tune.fastSnow * rushing(tune, speed)) + under.hold * tune.edgeDrag * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
+        const double baseAcc = -((under.glide * (1 + tune.fastSnow * under.flies * rushing(tune, speed)) + under.hold * tune.edgeDrag * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
         const double leans = s.handDown * load / (1 + tune.handSinks * under.depth);  // on the hand, as far as the snow bears it
-        const double alongAcc = baseAcc - windDrag(tune, speed) * speed * vLong - tune.handDrag * leans * std::tanh(vLong / 0.1);
+        const double alongAcc = baseAcc - windDrag(tune, speed, under.flies) * speed * vLong - tune.handDrag * leans * std::tanh(vLong / 0.1);
         s.catching = ((leading && grip > 0.6) || heap > 0.15) && std::fabs(vLat) > 0.25;
         s.catchImpulse *= std::exp(-dt / 0.8);
         if (s.catching) s.catchImpulse -= sideAcc * dt;

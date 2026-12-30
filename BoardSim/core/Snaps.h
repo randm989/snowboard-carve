@@ -28,8 +28,8 @@ public:
 
     void reset(const Course& course, bool down) {
         const auto& all = course.snaps();
-        age_.assign(all.size(), down ? 1e3 : -1);
-        for (size_t i = 0; i < all.size(); ++i) course.lay(i, down);
+        age_.assign(all.size(), -1);
+        for (size_t i = 0; i < all.size(); ++i) { const bool lies = down && all[i].folds > 0; if (lies) age_[i] = 1e3; course.lay(i, lies); }
         bent = {};
         crack = thump = 0;
         seed_ = 9;
@@ -43,6 +43,7 @@ public:
         for (size_t i = 0; i < all.size(); ++i) {
             const Snap& t = all[i];
             const double off = t.x - s.pos.x;
+            if (t.folds <= 0) continue;  // that one only stands there
             if (age_[i] < 0) {
                 if (off > std::max(tune.least, speed * (t.shake + t.folds + tune.clear))) continue;
                 age_[i] = off < -2 ? 1e3 : 0;  // put down past it: it fell before

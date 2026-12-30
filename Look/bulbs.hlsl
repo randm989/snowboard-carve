@@ -6,6 +6,7 @@
 // stands. number: which bulb on it.
 float3 BulbColour(float number, float2 foot)
 {
+	if (number > 999.0) { return float3(0.10, 0.50, 1.0); } // a track that glows
 	float tree = frac(sin(dot(floor(foot * 4.0), float2(12.9898, 78.233))) * 43758.5453);
 	float pick = fmod(number + floor(tree * 40.0), 5.0);
 	float3 gold = float3(1.0, 0.77, 0.03);
