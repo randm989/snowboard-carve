@@ -79,7 +79,7 @@ public:
         if (side_.end() && !rolls && speed < 5) goal = side * std::min(goal * side, SideHold::beyond(across, side) + side_.leftOn(side, s, path, down) * side);
 
         // In a carve the edge is the one inside the turn, no deeper than a body can lean against.
-        const double carve = std::min(std::atan(tune.sidecut * 0.6 * g / std::max(speed * speed, 1.0)), mostEdge) * smooth(much / 0.75);
+        const double carve = std::min(std::atan(BoardSim::radius(tune, speed) * 0.6 * g / std::max(speed * speed, 1.0)), mostEdge) * smooth(much / 0.75);
 
         const double front = leans() ? BoardSim::overFoot(s, tune, 1) : 0, rear = leans() ? BoardSim::overFoot(s, tune, -1) : 0;
         if (s.airborne && !leans()) {
@@ -94,7 +94,7 @@ public:
             in.twist = clamp(want / tune.twistRate * 1.3 + 0.3 * (want + bends * brake - s.yawRate / tune.pace) * std::min(1.0, std::fabs(want)), -1, 1);
             // The feet start a carve too, all the more on snow that leans the other way and would never let the edge in.
             // An edge hardly turns a slow board, so there they do most of it.
-            const double bend = side * std::max(speed * std::tan(carve) / tune.sidecut, 1.2 * smooth(much / 0.6) * (1 - smooth((speed - 2) / 5)));
+            const double bend = side * std::max(speed * std::tan(carve) / BoardSim::radius(tune, speed), 1.2 * smooth(much / 0.6) * (1 - smooth((speed - 2) / 5)));
             if (!rolls && much > 0.02 && across * side < 0.3) in.twist = clamp(in.twist + (1 - brake) * clamp(0.5 * turn + 1.5 * (bend - s.yawRate / tune.pace), -1, 1), -1, 1);
             in.twist *= 1 - 0.75 * front * (1 - brake);  // a tail without weight swings at a touch
         }
@@ -112,7 +112,7 @@ public:
             // Too slow for that, a flat board under them is the better footing.
             const double q = std::tan(clamp(body + falls * s.leanRate * way, -1.1, 1.1));
             const auto pushing = [&](double push) {
-                const double size = std::fabs(push), cut = std::atan(tune.sidecut * g * size / std::max(speed * speed, 1.0)), slid = std::asin(clamp((size - 0.1) / 0.77, 0, 0.8));
+                const double size = std::fabs(push), cut = std::atan(BoardSim::radius(tune, speed) * g * size / std::max(speed * speed, 1.0)), slid = std::asin(clamp((size - 0.1) / 0.77, 0, 0.8));
                 return std::copysign(cut + (slid - cut) * sideways, push);
             };
             const double less = pushing(q - 0.2), more = pushing(q + 0.2), most = 0.35;
