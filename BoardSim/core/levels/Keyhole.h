@@ -9,9 +9,9 @@ namespace board::levels_ {
 
 inline Layout keyhole() {
     Layout l;
-    l.length = 870;
+    l.length = 930;
     l.wild = {8, 0.6, 0.4, 3.4};
-    l.pitch = {{0, 11}, {34, 18}, {60, 36}, {150, 38}, {178, 27}, {200, 34}, {272, 40}, {292, 40}, {330, 29}, {372, 17}, {410, 20}, {440, 34}, {545, 35}, {580, 21}, {620, 22}, {650, 29}, {700, 24}, {742, 20}, {751, 37}, {766, 35}, {788, 22}, {838, 13}, {870, 9}};
+    l.pitch = {{0, 11}, {34, 18}, {60, 36}, {150, 38}, {178, 27}, {200, 34}, {272, 40}, {292, 40}, {330, 29}, {372, 17}, {410, 20}, {440, 34}, {545, 35}, {580, 21}, {620, 22}, {650, 29}, {700, 24}, {742, 20}, {750, 36}, {757, 37}, {810, 37}, {858, 25}, {900, 13}, {930, 9}};
     l.line = {{0, 0}, {45, 0}, {95, -5.5}, {134, 2}, {155, 3}, {190, 2}, {215, 0}, {285, 0}, {330, 2.5}, {380, 3}, {430, 2}, {480, -8}, {530, 5}, {575, -5}, {612, 7}, {648, -6}, {684, 5}, {712, 0}, {870, 0}};
     l.half = {{0, 14}, {50, 22}, {150, 22}, {184, 7}, {212, 3.4}, {282, 3.2}, {306, 12}, {370, 17}, {420, 13}, {540, 13}, {590, 7}, {686, 6.5}, {712, 11}, {800, 13}, {870, 15}};
     // The walls of the chute.
@@ -37,7 +37,8 @@ inline Layout keyhole() {
     for (int i = 0; i < 9; ++i) for (int side : {-1, 1}) l.boulder(206 + 9.2 * i + 3 * side, side * (5.0 + 1.1 * std::sin(i * 2.3 + side)), 1.25 + 0.45 * std::sin(i * 1.7 + 2 * side));
     l.hem(575, 702, 4);
     // The split: a crack from wall to wall. Only somebody who lets the board run gets over it.
-    l.flowJump(748, 0, 20, {10.5, 1.8, 0.5, 0.5, 3});
+    // Past it the hill stays steep for 60 m, as fast riders fly far: on the shorter landing it had, legs gave way from 23 m/s at the lip.
+    l.flowJump(748, 0, 20, {10.5, 1.3, 0.5, 0.5, 3});
     l.notches = {{748, 4.5, 14, 60}};
     // Its lip hides it from above. So it breaks out of the snow as rock on both sides, and poles lead to the open middle.
     for (int side : {-1, 1}) {
@@ -53,7 +54,7 @@ inline Layout keyhole() {
                   {436, "Your call", "Cliffs right, then left. Drop them or go around."},
                   {575, "Tight trees", "Slow down. The gaps are small."},
                   {700, "The split", "Big crack, no way around. Point it and jump."},
-                  {790, "Runout", "You made it. Let it run."}};
+                  {835, "Runout", "You made it. Let it run."}};
     l.wander({{0, 0}, {300, 0}, {560, 26}, {700, 6}, {870, 6}}, 0.9, 0);
     return l;
 }
