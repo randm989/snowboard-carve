@@ -349,6 +349,8 @@ public:
     std::vector<Lift> lifts;     // beside the groomed runs, two after each other on each
     std::vector<Shed> sheds;
     // Where groomed runs part or meet: wide and nearly level, with something tall beside it to meet at. Worked out from the runs on loading.
+    struct Line { std::string run; double at; int side; };  // small things in a row down one side of a groomed run, and how far down it they begin
+    std::vector<Line> lines;
     struct Junction { double x, y, fx, fy, wide; };  // its middle, straight down the run there, and how far it is groomed around that
     std::vector<Junction> junctions;
     // The blank sign at each of them: where the words over it float, and the groomed runs that lead on, from left to right.
@@ -423,16 +425,74 @@ public:
         return soft > 0 ? shapes.at(x, y) * grow::ease(soft / 0.16) * (1 - packed) : 0;
     }
 
-    // Puts small things along the groomed runs, as Layout::breakUp does. Never where a worn line comes in or goes out.
+    // What a groomed run is like: what lies along it, and what the lines on it are made of. No two are the same.
+    struct Nature {
+        const char* run;
+        BitMix mix;                          // rock, log, lip, knuckle, hip, hump, rolls, beam, size, ledge, spine, bowl, pillows, stump
+        std::array<Bit::Kind, 4> line;       // one after another down one side
+        std::array<double, 4> high;
+        double apart;                        // m from one to the next
+        bool swings = false;                 // now at one side and now at the other, instead of all at one
+    };
+    static const Nature& natureOf(const std::string& run) {
+        static const Nature all[] = {
+            {"Long Way Home", {0.3, 0.3, 0.9, 0.7, 0.8, 1.6, 1.6, 0, 1, 0, 0.3, 1.4, 0.4, 0}, {Bit::Rolls, Bit::Hump, Bit::Rolls, Bit::Lip}, {0.34, 0.8, 0.36, 1.05}, 36},       // long and round, all of it
+            {"East Ridge", {0.5, 0, 2.0, 0.9, 0.5, 0.3, 0, 0, 1, 1.2, 1.4, 0, 0, 0}, {Bit::Lip, Bit::Spine, Bit::Lip, Bit::Ledge}, {1.1, 0.95, 1.2, 0.9}, 34},                   // what the wind leaves on a ridge
+            {"Slow Sunday", {0.3, 0.2, 0.5, 0.5, 1.8, 1.0, 0.6, 0, 1, 0, 0, 1.6, 0.4, 0}, {Bit::Hip, Bit::Hip, Bit::Hip, Bit::Hip}, {0.9, 1.0, 1.1, 1.2}, 42, true},             // from bank to bank
+            {"The Smuggler", {2.0, 0.6, 0.6, 0.5, 0.5, 0.2, 0, 0, 1, 1.6, 0.4, 0, 1.2, 0}, {Bit::Rock, Bit::Ledge, Bit::Rock, Bit::Ledge}, {0.7, 0.75, 0.85, 1.0}, 32},          // rock under thin snow
+            {"The Long Quiet", {0.2, 0.2, 0.4, 0.5, 0.6, 1.4, 0.5, 0, 1, 0, 1.6, 0.6, 1.8, 0}, {Bit::Pillows, Bit::Spine, Bit::Pillows, Bit::Spine}, {0.65, 0.9, 0.8, 1.0}, 38},  // deep and soft
+            {"Homeward", {0.3, 0.4, 2.2, 1.0, 1.2, 0.4, 0.8, 0, 1, 0.3, 0, 0.6, 0, 0}, {Bit::Lip, Bit::Lip, Bit::Lip, Bit::Lip}, {1.0, 1.1, 1.2, 1.25}, 36},                       // jump after jump
+            {"Every Last Birch", {0.2, 2.4, 0.5, 0.5, 0.5, 0.4, 0.3, 0, 1, 0, 0, 0.4, 0.2, 1.8}, {Bit::Log, Bit::Stump, Bit::Log, Bit::Log}, {0.4, 0.5, 0.45, 0.5}, 30},          // what was felled
+            {"Last Light", {0.4, 0.3, 0.7, 1.4, 0.4, 0.4, 0.8, 0, 1, 2.2, 0, 0.3, 0.3, 0.4}, {Bit::Ledge, Bit::Ledge, Bit::Ledge, Bit::Ledge}, {0.6, 0.75, 0.9, 1.05}, 30},      // steps, as the old fields have them
+            {"The Far Acre", {0.3, 0.9, 0.7, 0.4, 1.4, 1.2, 0.4, 0, 1, 0.4, 0.8, 1.0, 0.3, 1.0}, {Bit::Hump, Bit::Hip, Bit::Hump, Bit::Lip}, {0.8, 1.1, 0.9, 1.1}, 38},          // drifts over whatever a farm left lying
+        };
+        static const Nature any{"", {1, 1.1, 1.3, 0.7, 1.0, 0.6, 0.5, 0}, {Bit::Lip, Bit::Hump, Bit::Lip, Bit::Rolls}, {1.05, 0.8, 1.15, 0.34}, 36};
+        for (const Nature& n : all) if (run == n.run) return n;
+        return any;
+    }
+    // Puts small things along the groomed runs, as Layout::breakUp does. Never where a worn line comes in or goes out. About every 450 m four of
+    // them stand in a row down one side, each a little bigger than the one before, with the other side left smooth: ride the line or don't.
     void breakUp() {
         bits = {};
+        lines.clear();
         for (size_t t = 0; t < trails.size(); ++t) {
             if (!trails[t].groomed) continue;
             const std::vector<Trail::Point>& p = trails[t].points;
-            BitChooser choose(unsigned(t) + 70, {1, 1.1, 1.3, 0.7, 1.0, 0.6, 0.5, 0});
+            const Nature& like = natureOf(trails[t].name);
+            BitChooser choose(unsigned(t) + 72, like.mix);
+            int side = t % 2 ? 1 : -1;
+            size_t row = 190;  // where the next line begins
             for (size_t i = 70; i + 32 < p.size(); ) {
-                const double x = p[i].x, y = p[i].y, wide = std::min(20.0, groomedHalf(x) - 1), way = std::atan2(p[i + 4].y - p[i - 4].y, p[i + 4].x - p[i - 4].x);
-                const double steep = (bare(p[i - 8].x, p[i - 8].y) - bare(p[i + 8].x, p[i + 8].y)) / 16;
+                const auto wayAt = [&](size_t k) { return std::atan2(p[k + 4].y - p[k - 4].y, p[k + 4].x - p[k - 4].x); };
+                const auto steepAt = [&](size_t k) { return (bare(p[k - 8].x, p[k - 8].y) - bare(p[k + 8].x, p[k + 8].y)) / 16; };
+                if (i >= row && i + size_t(5 * like.apart) + 40 < p.size()) {
+                    std::vector<Bit> line;
+                    for (int n = 0, hand = side; n < 4; ++n) {
+                        const size_t at = i + size_t(n * like.apart);
+                        const double wide = std::min(20.0, groomedHalf(p[at].x) - 1), way = wayAt(at);
+                        Bit b{like.line[size_t(n)], 0, 0, like.high[size_t(n)], 2.4, way, hand, 0};
+                        double off = hand * std::min(7.5, 0.52 * wide);
+                        if (b.kind == Bit::Hip) { off = hand * (wide - 0.8); b.yaw -= hand * 0.4; b.half = 2.6; }
+                        if (b.kind == Bit::Ledge) b.half = 3.2;
+                        if (b.kind == Bit::Rolls) b.half = 4;
+                        if (b.kind == Bit::Stump) b.half = 0.5;
+                        if (b.kind == Bit::Log) b.form = n == 3 ? Bit::Stack : Bit::Fallen;
+                        b.x = p[at].x - off * std::sin(way); b.y = p[at].y + off * std::cos(way);
+                        if (steepAt(at) > (b.kind == Bit::Lip ? 0.09 : 0.06) && free(b)) line.push_back(b);
+                        if (like.swings) hand = -hand;
+                    }
+                    if (line.size() >= 3) {
+                        for (const Bit& b : line) bits.add(b);
+                        lines.push_back({trails[t].name, double(i), side});
+                        side = -side;
+                        i += size_t(3 * like.apart + 75);  // and then a rest
+                        row = i + 300;
+                        continue;
+                    }
+                    side = -side;
+                    row = i + 12;
+                }
+                const double x = p[i].x, y = p[i].y, wide = std::min(20.0, groomedHalf(x) - 1), way = wayAt(i), steep = steepAt(i);
                 Bit b = choose.next(x, y, wide, steep, way);
                 if (steep < 0.05 || (!free(b) && !(choose.nearer(b, x, y, wide, way) && free(b)))) { i += 6; choose.turn(); continue; }
                 bits.add(b);
@@ -445,12 +505,20 @@ public:
         bits = {};
         for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; })) bits.add(b);
         // Two bands of rock on the face of the peak: right of the first, left of the second, or off them. Between the two stand the teeth, see PlaceMaker::cornice.
-        if (std::any_of(trails.begin(), trails.end(), [](const Trail& t) { return t.name == peak::name; }))
-            for (auto [u, v, high, half, form] : {std::array{296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
+        // Further down three ways: on the left a row of lips that ends over a drop where the hill breaks away for the last time, on the right behind a fin of rock
+        // two small steps, and between them nothing but steep snow.
+        if (std::any_of(trails.begin(), trails.end(), [](const Trail& t) { return t.name == peak::name; })) {
+            for (auto [u, v, high] : {std::array{578.0, -20.0, 1.05}, {616, -21, 1.15}, {654, -22, 1.25}}) {
+                Bit b{Bit::Lip, peak::xAt(u, v), peak::yAt(u, v)};
+                b.high = high; b.half = 3; b.yaw = peak::way;
+                bits.add(b);
+            }
+            for (auto [u, v, high, half, form] : {std::array{765.0, -23.0, 1.8, 8.0, 0.0}, {764, 31, 0.9, 7, 0}, {794, 32, 1.0, 7, 0}, {296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
                 Bit b{Bit::Ledge, peak::xAt(u, v), peak::yAt(u, v)};
                 b.high = high; b.half = half; b.yaw = peak::way; b.form = int(form);
                 bits.add(b);
             }
+        }
     }
     // Whether nothing else is close to where that would lie.
     bool free(const Bit& b) const {
