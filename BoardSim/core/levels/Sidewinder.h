@@ -70,15 +70,15 @@ inline Layout sidewinder() {
     l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
     // The first choice of ways: out along the second cliff with the run, or straight on through the woods over a few rolls, and out ahead of it.
     l.crossing("deer-cut", "Deer Cut", "Straight through the woods while the run goes out to the cliff. Three rolls to pump or hop.", 896, 1172, {{935, 38}, {975, 35}, {1030, 27}, {1085, 27}, {1130, 32}}, 5).snow = mix(surfaces::groomed, surfaces::medium, 0.4);
-    for (auto [ex, out] : {std::pair{948.0, 13.0}, {957, 16}, {1128, -12}}) l.sights.push_back({Sight::Elk, ex, l.ways.back().line(ex) + out, 0.4 * out, 1});  // whose cut it is
+    for (auto [ex, out] : {std::pair{948.0, 13.0}, {957, 16}, {1128, -12}}) l.sights.push_back({Sight::Elk, ex, l.ways.back().line(ex) + out - l.line(ex), 0.4 * out, 1});  // whose cut it is
     for (double at : {985.0, 1030.0, 1075.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
     l.tunnel(1205, 9);
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 0.8);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
-    // In the coils none lies up against a bank: it makes a pocket there that slow riders stop in and can't get out of.
-    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [&](const Bit& b) { return b.x > 1410 && b.x < 2060 && std::fabs(b.y - l.line(b.x)) > 3.5; }), l.bits.end());
+    // In the coils none lies up against a bank: it makes a pocket there that slow riders stop in and can't get out of. They come in to the middle.
+    for (Bit& b : l.bits) if (const double out = b.y - l.line(b.x); b.x > 1410 && b.x < 2060 && std::fabs(out) > 3) b.y = l.line(b.x) + (out > 0 ? 2.2 : -2.2);
     l.breakUp(2460, l.length - 45, 66, 7, {});
     return l;
 }
