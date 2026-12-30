@@ -340,6 +340,9 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - How to make the join was the open question: a bend, or a break and a strange merge? Both turned up by themselves. The bend is smooth enough to ride, and to the sides the trees of the two mountains grow into each other like the teeth of a zipper.
 - What went wrong: at first nobody could be seen up there. They were there, but 1.8 metres of person at 90 metres is a speck. The ceiling came down in three steps, from 87 to 35 to 27 to 18 metres, the picture reaches higher under it, and everybody up there trails a cloud of snow. They also needed to be invited: people used to appear only close to you along the run, and the ceiling is 800 metres further down it.
 
+- **The way out of a fold.** Ride a ceiling back over the slope you came from for long enough and you go straight through the mountain: the designer clipped through it. The fix was theirs too, half a corkscrew after the flip. It puts the old slope under your own snow, and there it is quietly laid out flat behind you where nobody can see it.
+- What went wrong: the roll alone wasn't enough. A ceiling runs parallel to the ground below it, but once it is right side up its own downhill points into that ground, so it has to bend away as it rolls. And a slope that ends right side up needs its sky the right way up, so the sky turns while the two slopes hide it.
+
 ## 26. Teaching the game to talk
 
 - What: about 460 pieces of text reworded, from the menus to what other riders shout at you, and 58 of the riders' lines recorded again.

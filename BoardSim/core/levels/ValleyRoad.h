@@ -1,6 +1,6 @@
 // The long way off the mountain, steeper than anything before it: down through leaning ground and trees that fold in from the sides,
 // over holes that burst open right across the way and have to be flown, and out to where the road begins. There the valley stands
-// up with everything in it, and comes over the top until the way down is its ceiling. Only ridden in the campaign.
+// up with everything in it, and comes over the top until the way down is its ceiling, and rolls right side up again. Only ridden in the campaign.
 #pragma once
 #include "../Layout.h"
 namespace board::levels_ {
@@ -71,17 +71,23 @@ inline Layout valleyRoad() {
     wall.rise = Curve::through({{a, 0}, {a + 40, 9}, {a + 80, 27}, {a + 160, 72}, {a + 200, 91}, {a + 250, 100}});
     // It folds back over the rider and levels out above the way they came, low enough to know somebody up there.
     Fold ceiling{a + 210, b - 30};
-    ceiling.rise = Curve::through({{b, 0}, {b + 12, 10}, {b + 80, 180}, {b + 96, 200}, {b + 316, 200}, {b + 360, 180}});
-    ceiling.view = {{a + 290, 0}, {a + 430, 16}, {b - 30, 16}, {b + 30, 4}, {b + 84, 4}, {b + 200, 16}, {b + 400, 16}, {b + 480, 0}};
-    l.folds = {wall, ceiling};
-    l.sights = {{Sight::Lot, a + 118, 38, 0, 1, 0, -0.40}, {Sight::Lot, b + 215, -38, 3.14159265358979, 1, 0, 0.24}};
+    ceiling.rise = Curve::through({{b, 0}, {b + 12, 10}, {b + 80, 180}, {b + 96, 200}, {b + 140, 200}, {b + 176, 174}, {b + 290, 146}, {b + 320, 142}});
+    ceiling.view = {{a + 290, 0}, {a + 430, 16}, {b - 30, 16}, {b + 30, 4}, {b + 84, 4}, {b + 140, 14}, {b + 180, 14}, {b + 260, 0}};
+    // Then it rolls right side up. That puts the way they came under their own snow, where it can go.
+    Fold over{b - 25, b + 125};
+    over.bank = Curve::through({{b + 150, 0}, {b + 180, 9}, {b + 290, 171}, {b + 320, 180}});
+    over.rights = true;
+    l.folds = {wall, ceiling, over};
+    l.straight = {{b - 30, a + 255}, {b + 365, b + 320}};
+    l.sights = {{Sight::Lot, a + 118, 38, 0, 1, 0, -0.40}, {Sight::Lot, b + 400, -38, 3.14159265358979, 1, 0, 0.24}};
     l.sections = {{0, "The Valley Road", "The long way off the mountain. It gets steep in a hurry."},
                   {x(180), "Leaning", "Take the side that comes up and ride across it."},
                   {x(660), "Holes", "Straight at the wave, and off the top of it. There's no way around."},
                   {x(900), "Steeper", "Set your edge early and look for the open side."},
                   {a - 320, "The road", "Almost there."},
                   {a, "On end", "It rides like any other slope. Don't fall."},
-                  {b, "Over the top", "Keep going. You'll stick."}};
+                  {b, "Over the top", "Keep going. You'll stick."},
+                  {b + 140, "Right side up", "It rolls over. Go straight and let it carry you."}};
     l.wander(road.line, 0.8, 1, 1);
     return l;
 }
