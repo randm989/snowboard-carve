@@ -219,6 +219,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		CullEach->Set(Course.fold.keepsAway() ? 1 : 0, ECVF_SetByCode);
 	}
 	Sorted.Reset();
+	SortedFar.Reset();
 	AddShapes(Course);
 	if (!Course.mountain) // which brings its own
 	{
@@ -758,7 +759,7 @@ void AScenery::AddTrees(const board::Course& Course)
 	// for a whole group would count from the edge of the group, and both would show for hundreds of metres.) Where a fold can bring
 	// far land close by, it is always the model.
 	constexpr int32 Swap = 30000, Never = 1000000; // cm
-	const bool bPlain = Course.fold.keepsAway() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
+	const bool bPlain = Course.fold.onlyCurls() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
 	TArray<TArray<FTransform>> Places;
 	Places.SetNum(Kinds.Num());
 	for (const board::TreePlace& Tree : Around->trees)
@@ -787,11 +788,16 @@ void AScenery::AddTrees(const board::Course& Course)
 			FSorted& Each = Sorted.AddDefaulted_GetRef();
 			Each.Places = Places[Kind];
 			Each.Size = Mesh->GetBounds().SphereRadius;
-			Each.Level.Init(FSorted::Levels - 1, Each.Places.Num());
-			for (int32 Level = 0; Level < FSorted::Levels; ++Level)
+			Each.Last = bPlain && FarTrees.IsValidIndex(Kind) ? FSorted::Levels - 1 : FSorted::Levels - 2;
+			Each.Level.Init(static_cast<uint8>(Each.Last), Each.Places.Num());
+			for (int32 Level = 0; Level <= Each.Last; ++Level)
 			{
-				Each.Groups[Level] = AddCopies(Mesh, Level == FSorted::Levels - 1 ? Each.Places : TArray<FTransform>());
-				Each.Groups[Level]->SetForcedLodModel(FMath::Min(Level + 1, Mesh->GetNumLODs())); // counts from 1
+				const bool bCones = Level == FSorted::Levels - 1;
+				Each.Groups[Level] = AddCopies(bCones ? FarTrees[Kind].Get() : Mesh, Level == Each.Last ? Each.Places : TArray<FTransform>());
+				if (!bCones)
+				{
+					Each.Groups[Level]->SetForcedLodModel(FMath::Min(Level + 1, Mesh->GetNumLODs())); // counts from 1
+				}
 				Each.Groups[Level]->ComponentTags.Add(TEXT("trees"));
 			}
 			continue;
@@ -828,12 +834,28 @@ void AScenery::SortTrees()
 			Eyes.Emplace(Player->PlayerCameraManager->GetCameraLocation(), FMath::Max(1.0, Aspect) / FMath::Tan(FMath::DegreesToRadians(Player->PlayerCameraManager->GetFOVAngle() / 2.0)));
 		}
 	}
+	// Which trees are far off is only looked at again every few metres, as each time the copies of the nearer ones are laid out anew.
+	constexpr double Swap = 30000.0; // cm, as in AddTrees
+	bool bFar = SortedFar.Num() != Eyes.Num();
+	for (int32 Index = 0; !bFar && Index < Eyes.Num(); ++Index)
+	{
+		bFar = FVector::Dist(SortedFar[Index], Eyes[Index].Key) > 1500.0;
+	}
+	if (bFar)
+	{
+		SortedFar.Reset();
+		for (const TPair<FVector, double>& Eye : Eyes)
+		{
+			SortedFar.Add(Eye.Key);
+		}
+	}
 	for (FSorted& Each : Sorted)
 	{
 		// The material draws the needles in by where a tree stands at rest, down to the next simpler shape. Each tree is swapped just
 		// after that, a little above the shares of the picture in Look/grow.hlsl, so nothing is seen to change.
-		bool bChanged = false;
-		UInstancedStaticMeshComponent* Plainest = Each.Groups[FSorted::Levels - 1].Get();
+		bool bChanged[FSorted::Levels] = {};
+		const uint8 Last = static_cast<uint8>(Each.Last);
+		UInstancedStaticMeshComponent* Plainest = Each.Groups[Last].Get();
 		if (!Plainest)
 		{
 			continue;
@@ -842,30 +864,41 @@ void AScenery::SortTrees()
 		{
 			const FTransform& Place = Each.Places[Index];
 			const double Radius = Each.Size * Place.GetScale3D().X;
-			double Share = 0.0;
+			double Share = 0.0, Away = UE_BIG_NUMBER;
 			for (const TPair<FVector, double>& Eye : Eyes)
 			{
-				Share = FMath::Max(Share, Eye.Value * Radius / FMath::Max(10.0, FVector::Dist(Eye.Key, Place.GetLocation() + FVector(0.0, 0.0, 0.85 * Radius))));
+				const double Dist = FVector::Dist(Eye.Key, Place.GetLocation() + FVector(0.0, 0.0, 0.85 * Radius));
+				Share = FMath::Max(Share, Eye.Value * Radius / FMath::Max(10.0, Dist));
+				Away = FMath::Min(Away, Dist);
 			}
-			const uint8 Level = Share > 0.31 ? 0 : Share > 0.125 ? 1 : 2, Was = Each.Level[Index];
+			const uint8 Was = Each.Level[Index];
+			uint8 Level = Share > 0.31 ? 0 : Share > 0.125 ? 1 : 2;
+			if (Level == 2 && Last == 3 && (bFar ? Away > Swap : Was == 3))
+			{
+				Level = 3;
+			}
 			if (Level == Was)
 			{
 				continue;
 			}
 			Each.Level[Index] = Level;
-			bChanged = true;
-			if ((Level == 2) != (Was == 2)) // the plainest group holds them all, those that are drawn finer too small to see
+			bChanged[Level] = bChanged[Was] = true;
+			if ((Level == Last) != (Was == Last)) // the plainest group holds them all, those that are drawn finer too small to see
 			{
 				FTransform Put = Place;
-				if (Level != 2)
+				if (Level != Last)
 				{
 					Put.SetScale3D(FVector(0.0001));
 				}
 				Plainest->UpdateInstanceTransform(Index, Put, true, true, true);
 			}
 		}
-		for (int32 Level = 0; bChanged && Level < FSorted::Levels - 1; ++Level)
+		for (int32 Level = 0; Level < Each.Last; ++Level)
 		{
+			if (!bChanged[Level])
+			{
+				continue;
+			}
 			TArray<FTransform> Here;
 			for (int32 Index = 0; Index < Each.Places.Num(); ++Index)
 			{

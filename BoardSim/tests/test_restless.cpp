@@ -113,6 +113,8 @@ int main() {
     {   // What is seen where it lies may be left out when it is out of sight, and nothing else may.
         const Course hill(CourseId::Restless), folds(CourseId::Folding);
         CHECK(hill.fold.keepsAway() && !folds.fold.keepsAway(), "only a roll keeps far land far");
+        const Course track(CourseId::NightTrail);
+        CHECK(hill.fold.onlyCurls() && track.fold.onlyCurls() && !track.fold.keepsAway() && !folds.fold.onlyCurls(), "sides that roll up leave it far down the hill");
         int resting = 0;
         for (double x = 0; x < hill.length; x += 25) {
             const double y0 = hill.trackCentre(x);

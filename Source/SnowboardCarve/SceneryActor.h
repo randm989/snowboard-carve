@@ -94,13 +94,15 @@ private:
 	/** The trees of one model on a course whose land folds over, in a group for each of its shapes, from the finest to the plainest. */
 	struct FSorted
 	{
-		static constexpr int32 Levels = 3;
+		static constexpr int32 Levels = 4; // three of the model, and the plain cones for far off
+		int32 Last = Levels - 2; // the plainest in use here. The cones are only used where far land stays far
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Groups[Levels]; // Pieces keeps them
 		TArray<FTransform> Places;
 		TArray<uint8> Level; // of each place
 		double Size = 0.0; // of the model, from its middle, cm
 	};
 	TArray<FSorted> Sorted;
+	TArray<FVector> SortedFar; // where each camera was when it was last seen to which trees are far off
 	TUniquePtr<board::Scenery> Around;
 	board::ShadeMap Map;
 	board::Beckon Beckon;

@@ -46,19 +46,23 @@ inline Layout onceMore() {
     };
     split(936, 1038, 9.5, "quick-side", "The Quick Side");
     split(1113, 1217, -9.5, "other-side", "The Other Side");
+    // Before those two, trees on their own, with nothing else to think about: two stands and three lanes, the middle one the widest, and the outer ones lead
+    // to the edges of the next kicker.
+    for (int side : {-1, 1}) for (int i = 0; i < 4; ++i) { l.tree(803 + 3.4 * i + 6 * (side > 0), side * (i % 2 ? 7.6 : 8.4)); l.features.back().grown = true; }
     way.insert(way.end(), {{1790, 0}, {1960, 0}}); half.insert(half.end(), {{1420, 15}, {1760, 15}, {1840, 17}, {1960, 20}});
     l.line = way;
     l.half = half;
     l.flat = {{0, 14}, {60, 10}, {1770, 7}, {1960, 14}};
     l.bankLeft = l.bankRight = {{0, 0}, {60, 0.06}, {1770, 0.06}, {1860, 0}};
     l.shoulder = 5;
-    l.woods = {{0, 0.2}, {120, 0.6}, {600, 0.8}, {890, 0.8}, {915, 0.08}, {1245, 0.08}, {1290, 0.8}, {1770, 0.9}, {1860, 0.4}, {1960, 0.3}};
+    l.woods = {{0, 0.2}, {120, 0.6}, {600, 0.8}, {765, 0.8}, {785, 0.08}, {1245, 0.08}, {1290, 0.8}, {1770, 0.9}, {1860, 0.4}, {1960, 0.3}};
     l.besides = 1;
     l.seaFrom = 215; l.seaTo = 1800; l.seaWash = 0.4;  // what comes up gets a wash on its near side, or it would be white on white
     for (const Jump& j : jumps) l.carries(j.lip, j.high, j.run, j.gap, j.hole, j.lands, j.back, j.wide);
     l.sections = {{0, "The top", "Nobody's built a thing up here."},
                   {270, "Something's coming up", "Ride straight at it."},
                   {620, "The first hole", "Keep your speed, and go straight."},
+                  {775, "Three lanes", "Two stands of firs. Left, right or between them."},
                   {940, "Trees in the middle", "Wide on one side, quick on the other. Pick early."},
                   {1140, "Two at once", "Land, look up, and go again."},
                   {1410, "Three", "Don't brake now."},
