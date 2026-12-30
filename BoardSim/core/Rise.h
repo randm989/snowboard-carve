@@ -17,18 +17,21 @@ struct Rise {
     double foot = 2.0;    // how long it takes to ease out
     double gap = 0;       // from the lip to the top of the second bump, or 0 for one long one
     double scoop = 0;     // how deep the snow between them is taken out
+    double deck = 0;      // m that the top goes on level, so that the landing stands as tall as the lip and can be seen as one. For small kickers
 
     double soft() const { return 0.5 * run; }  // how much of the run up is curved
     double up() const { return high / (run - soft() / 2); }  // slope at the lip
     double rounded() const { return (up() + steep) / crest; }  // length of the crest
     double lands() const { return high + rounded() * (up() - steep) / 2; }  // height where the landing begins
-    double back() const { return rounded() + std::max(0.0, lands() - steep * foot / 2) / steep + foot; }  // from the lip to its end
+    double back() const { return deck + rounded() + std::max(0.0, lands() - steep * foot / 2) / steep + foot; }  // from the lip to its end
     // Height `past` metres beyond the lip.
     double at(double past) const {
         if (past <= -run || past >= back()) return 0;
         if (past <= 0) { const double t = past + run, s = soft(); return t < s ? up() * t * t / (2 * s) : up() * (t - s / 2); }
         double z;
-        if (const double left = back() - past, r = rounded(); past < r) z = high + up() * past - crest * past * past / 2;
+        const double r = rounded(), level = deck > 0 ? std::min(up() / crest, r) : r, left = back() - past;
+        const double on = past < level ? past : past < level + deck ? level : past - deck;  // the deck is where the crest is level
+        if (on < r) z = high + up() * on - crest * on * on / 2;
         else z = left < foot ? steep * left * left / (2 * foot) : steep * (left - foot / 2);
         if (past < gap) { const double s = std::sin(3.14159265358979 * past / gap); z -= scoop * s * s; }
         return z;

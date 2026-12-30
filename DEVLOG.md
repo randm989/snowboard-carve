@@ -977,6 +977,13 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - At that size careful riders didn't get down at all: 2 of 24, every other one was carried out of the side of the field. A bare lane that snakes through the bumps got all 24 down. The hard way stayed hard, because nobody has to take the lane.
 - The farm country on the big mountain got half again as steep without changing one bend, by tilting the ground under the finished trails. Then riders fell twice a run, always at the same two bends, both right below a bank. Banking the bends didn't help. Cutting up the snow just above them, as braking boards do on a real hill, took it from 2.3 falls a ride to under one.
 
+## Side trails like a rope (30 December)
+
+- The designer rode the runs with side trails and called them what they were: straight lines next to each other. Each had been checked on its own (does a rider get back from it?) and none against the run beside it. A new check measures how much of a side trail only goes along beside the run, how straight it is, and how often it crosses.
+- Now they swing over the run and back, and the run swings out the other way. The first tries were too sharp: test riders slid wide and hit the trees in the wedge between the two. About 120 m or more from one crossing to the next works.
+- A trail that leaves over the wall of a banked bend needs that wall lowered, and then the wall no longer holds whoever stays on the run. Better to leave where the run is straight.
+- Runs start with a steep first 25 m, small kickers have a landing that is higher and longer than they are, and groomed runs have about twice as much to ride. Doubling had to put things side by side: one after another there was no room left to land.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

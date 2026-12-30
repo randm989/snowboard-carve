@@ -13,7 +13,7 @@ inline Layout gully() {
     l.length = 920;
     l.side = 84;
     l.wild = {9, 0.3, 0.2, 7.7};
-    l.pitch = {{0, 7}, {35, 11}, {90, 15.5}, {355, 15.5}, {400, 8.5}, {478, 9}, {515, 15.5}, {745, 16}, {785, 11}, {822, 12}, {862, 8}, {920, 6}};
+    l.pitch = {{0, 24}, {24, 24}, {66, 11}, {100, 11}, {122, 15.5}, {355, 15.5}, {400, 8.5}, {478, 9}, {515, 15.5}, {745, 16}, {785, 11}, {822, 12}, {862, 8}, {920, 6}};
     // Where the ravine goes, and on which bank the run is highest, one after the other: the bridges lie halfway between.
     const Curve floor = {{0, 0}, {50, 0}, {175, 30}, {275, 38}, {380, 10}, {450, -24}, {520, -36}, {620, -22}, {740, 14}, {825, 22}, {920, 10}};
     const double turns[] = {108, 157, 206, 254, 302, 349, 540, 587, 633, 678, 722, 765};
@@ -72,18 +72,26 @@ inline Layout gully() {
                   {370, "Where it opens out", "Take a breath. Easy turns beside the ice."},
                   {508, "High banks", "Higher banks, shorter bridges. Start each turn before the top.", "Higher banks, shorter bridges. Turn just before the top."},
                   {785, "The frozen fall", "Drop off the ledge beside the ice, or go around on the right."}};
-    // A way past the high banks, through an arch in the rock.
-    l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 6}, {545, 7}, {740, 6.5}, {795, 6}}});
-    l.mouth();
-    // And one along the left rim in the first half, for whoever would rather look down on the creek than cross it. It drops back in where the ravine opens.
-    l.ways.push_back({"rim", "The Rim", "Stay up on the left and look down on the creek. No bridges, but it drops back in fast.", 74, 392, {{74, floor(74) - 3}, {118, floor(118) - 25}, {175, floor(175) - 32}, {280, floor(280) - 32}, {335, floor(335) - 25}, {392, floor(392)}}, {{74, 6}, {130, 6.5}, {340, 6.5}, {392, 6}}});
-    l.mouth();
-    l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635), std::atan((l.ways[0].line(637) - l.ways[0].line(633)) / 4), 1.4}, {Sight::Icefall, 848, floor(848) - 21 - l.line(848), 0.95, 1.1}};
+    // The other strand of the rope. Each of these stays up on one rim until the ravine lets it over, crosses the run and the creek on a snow bridge,
+    // and goes on along the other rim. The one lower down goes through an arch in the rock on its way.
+    const auto rim = [&](const char* key, const char* name, const char* hint, std::vector<Curve::Key> off, double wide) {
+        std::vector<Curve::Key> at;
+        for (const auto& k : off) at.push_back({k.x, floor(k.x) + k.value});
+        l.ways.push_back({key, name, hint, off.front().x, off.back().x, Curve::through(at), wide});
+        l.lower(l.ways.back());
+        l.mouth();
+    };
+    rim("gate", "Stone Gate", "Through the rock on the right, then over the creek and along the other side.", {{478, 4}, {535, 24}, {588, 24}, {655.5, 0}, {722, -25}, {795, 0}}, 8);
+    rim("rim", "The Rim", "Up on the left, looking down on the creek. Then over the bridge and along the other side.", {{74, -3}, {125, -26}, {175, -27}, {230, 0}, {285, 27}, {337, 24}, {392, 0}}, 8);
+    l.sights = {{Sight::Arch, 561, l.ways[0].line(561) - l.line(561), std::atan((l.ways[0].line(563) - l.ways[0].line(559)) / 4), 1.4}, {Sight::Icefall, 848, floor(848) - 21 - l.line(848), 0.95, 1.1}};
     l.sights.insert(l.sights.end(), ice.begin(), ice.end());
-    l.arch(Sight::Bent, 52, 0, 1.4);
-    l.sights.push_back({Sight::Bent, 226, l.ways[1].line(226) - l.line(226), 0, 1.75});
+    l.arch(Sight::Bent, 18, 0, 1.9);
+    l.sights.push_back({Sight::Bent, 168, l.ways[1].line(168) - l.line(168), 0, 1.75});
     for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
     l.breakUp(378, 500, 34, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
+    l.strew(105, l.length - 50, 26, 2, {1, 0.8, 1.2, 0, 0.9, 0.9, 0.8, 0}, 1.6);
+    l.strew(l.ways[0], 34, 4);
+    l.strew(l.ways[1], 34, 7);
     return l;
 }
 
