@@ -139,6 +139,10 @@ void ARiderPawn::BeginPlay()
 
 	const FLoadTime Time(TEXT("the rider, the scenes and the settings"));
 	ReadScenes();
+	if (FLiveEdit::IsOn() && !FRideFilm::IsOn() && !FRideMeasure::IsOn())
+	{
+		Live = MakeUnique<FLiveEdit>();
+	}
 	OwnLevels->Read(); // before the settings, which name the level ridden last
 	FString Saved;
 	if (!FRideFilm::IsPlay() && FPaths::FileExists(SettingsFile()) && FFileHelper::LoadFileToString(Saved, *SettingsFile()))
@@ -178,6 +182,7 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 	Clips.Reset(); // finishes writing first
 	Together.Reset(); // says goodbye
 	OwnLevels.Reset(); // waits for its scripted riders
+	Live.Reset();
 	if (Cover)
 	{
 		CoverLeft = 0.0;
@@ -271,9 +276,23 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 			continue;
 		}
 		const bool bGood = board::standing(static_cast<board::CourseId>(Number - 1));
+		if (Live)
+		{
+			std::string Words = bGood ? "ok" : "";
+			for (const std::string& Wrong : board::ownLevels()[static_cast<size_t>(Number - 1 - board::firstOwn)]->wrong)
+			{
+				Words += Wrong + "\n";
+			}
+			Live->Result(Words);
+		}
 		LevelNote = bGood ? std::string("Level reloaded") : "The level file has a mistake. See " + std::string(TCHAR_TO_UTF8(*OwnLevels->ReportFor(Number)));
 		LevelNoteLeft = bGood ? 2.5 : 6.0;
-		if (bGood)
+		if (!IsTogether())
+		{
+			bLevelWaits = bGood;
+			LevelNote = bGood ? std::string("The level has changed. Pause to see it") : LevelNote;
+		}
+		else if (bGood)
 		{
 			CourseNumber = 0; // so that it is built again
 			board::Together& Session = Together->Session;
@@ -289,6 +308,77 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 			}
 		}
 	}
+	// Nobody has the ground changed under them at speed.
+	if (bLevelWaits && !Ui.placing() && (Ui.paused() || Sim.s.fall != board::Fall::None || FinishTime > 0.0))
+	{
+		RebuildHere();
+		LevelNote = "Level reloaded";
+		LevelNoteLeft = 2.5;
+	}
+}
+
+void ARiderPawn::RebuildHere()
+{
+	const board::Standing Stood = LastStretch.leave(Sim.s, *Course->GetCourse());
+	const board::LiveRide Stretch = LastStretch;
+	const double Rode = RideTime;
+	const board::CourseId Id = static_cast<board::CourseId>(CourseNumber - 1);
+	CourseNumber = 0; // so that it is built again
+	Raise(Id, 1.0);
+	const board::Course& Hill = *Course->GetCourse();
+	const bool bPractice = Ui.practicing();
+	const board::State There = Stood.on(Hill);
+	board::LessonStart From;
+	if (bPractice)
+	{
+		From = Ui.practice().start(Hill);
+	}
+	else
+	{
+		From.course = Id;
+		From.x = There.pos.x;
+		From.y = There.pos.y;
+		From.heading = There.heading;
+		From.speed = board::length(There.vel);
+	}
+	bPartWay = true;
+	StartFrom(From);
+	if (!bPractice)
+	{
+		Sim.s = There;
+		RideTime = Rode;
+		LastStretch = Stretch;
+		const board::Vec3 Along = board::length(There.vel) > 1.0 ? board::onPlane(There.vel, There.up) : board::onPlane({1, 0, 0}, There.up);
+		PreviousPosition = ToUnreal(There.pos);
+		Up = ToUnreal(There.up);
+		Watch.restart(Sim.s, Along, Hill);
+		LeanAim.reset(Along);
+		Course->GetSnow()->Restart(Sim.s);
+		Pose(StepSeconds, 1.0);
+	}
+	Spots->plant(GetWholeRide()); // to try the new bit again and again from here
+	const board::Vec3 Place = Spots->place();
+	Course->ShowMarks(Lessons, &Place);
+	bToldWhere = false;
+}
+
+void ARiderPawn::TendTalk(double DeltaSeconds)
+{
+	if (!Live)
+	{
+		return;
+	}
+	const board::OwnLevel* Own = board::ownLevel(static_cast<board::CourseId>(CourseNumber - 1));
+	const bool bCan = Ui.pausing() && Own && !IsTogether();
+	if (bCan && !bToldWhere)
+	{
+		Live->Tell(LastStretch.tell(Sim.s, *Course->GetCourse(), Own->layout, TCHAR_TO_UTF8(*OwnLevels->FileOf(CourseNumber))));
+	}
+	bToldWhere = bCan;
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	const bool bHeld = Player && (Player->IsInputKeyDown(EKeys::T) || (!GetHalf() && Player->IsInputKeyDown(EKeys::Gamepad_FaceButton_Top)) || (DualSense.Get().buttons & dualsense::Triangle) != 0);
+	Live->Hold(bCan && bHeld);
+	Live->Update(DeltaSeconds);
 }
 
 void ARiderPawn::ChooseMission(int32 Index)
@@ -363,6 +453,7 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 	const int32 Number = static_cast<int32>(Id) + 1;
 	if (Number != CourseNumber || NewSteepness != Steepness)
 	{
+		bLevelWaits = false; // whichever it is, it comes from what was read last
 		Lift->cancel(); // before its course goes
 		CourseNumber = Number;
 		Steepness = NewSteepness;
@@ -419,6 +510,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 {
 	Lift->cancel();
 	Lost.clear();
+	LastStretch.clear();
 	Together->Session.placed();
 	Course->PressRide(Together->Session.sharesSnow()); // before anything reads the ground
 	const board::Vec3 Place{From.x, From.y, 0.0};
@@ -825,6 +917,11 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.lifted = Lift->on();
 	View.idle = Missions->idle();
 	View.skip = Lift->hint();
+	if (Live)
+	{
+		View.live = !board::isOwn(static_cast<board::CourseId>(CourseNumber - 1)) ? ui::RideView::BuiltIn : Live->IsHeard() ? ui::RideView::Listens : ui::RideView::Nobody;
+		View.talk = Live->GetLine();
+	}
 	View.cover = FMath::Max(Lift->fade(), Missions->gone.on() ? 0.0 : Lost.fade());
 	return View;
 }
@@ -842,6 +939,10 @@ const std::vector<ui::Vertex>& ARiderPawn::DrawUi(double Aspect)
 		{
 			Friend.seen = Crew->company.spot(static_cast<int>(Friend.id), Friend.head, Friend.there);
 		}
+	}
+	if (Live && Live->IsLooking())
+	{
+		return Nothing;
 	}
 	const bool bWritten = !FRideFilm::IsOn() || (Shoot && (Shoot->Script.play.on || Shoot->Script.hud >= 0));
 	return Course && bWritten ? Ui.draw(GetRideView(), Aspect) : Nothing;
@@ -1371,6 +1472,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	MeetFriends();
 	TendLevels(DeltaSeconds);
 	RunMenus(DeltaSeconds);
+	TendTalk(DeltaSeconds);
 	TendClips(DeltaSeconds);
 	Sound->Share(Together->Split.GetEars(), GetHalf());
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport(); Viewport && GetHalf() == 2)
@@ -1532,6 +1634,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			PutBack();
 		}
+	}
+	if (board::isOwn(static_cast<board::CourseId>(CourseNumber - 1)))
+	{
+		LastStretch.note(Sim.s, *Course->GetCourse(), DeltaSeconds);
 	}
 	if (Lift->on())
 	{

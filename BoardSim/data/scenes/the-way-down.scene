@@ -1,0 +1,74 @@
+# An ordinary morning. The script of 2026-12-29. The credits are up while they ride (core/Credits.h), so nobody says much.
+# The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
+
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
+scene before
+fade in over=1.6
+shot on=rider around=12 up=10 away=10 fov=50 side=1 y=0.05
+move over=7 away=8.5
+wait 4
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+pose Isa is=stands look=Joey
+Isa: Joey, do you want to go first?
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=stands look=Isa
+Joey: Me? In front? What do I do?
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+Isa: Whatever you like.
+shot around=150 up=7 away=5 y=0.1
+move over=4 around=135 away=4.4
+wait 1.5
+
+scene during at=260
+Rook (grin): Race you. Slowly.
+Isa: I'd beat you slowly.
+
+scene during at=640
+Bram: That was eleven turns. I wasn't counting. It was eleven.
+Rook (grin): Twelve.
+Bram: Was it?
+
+scene during at=1000
+Joey: You two never say anything.
+Rook: They're thinking. Let them think.
+
+scene during at=1330
+Joey (happy): I still want a trampoline.
+Rook (grin): I know a guy.
+Isa: Rook.
+
+# The bottom. The talk stops with them. It has to look like the end of every other run, for a moment.
+scene after live=yes
+fade in over=0.8
+shot on=rider around=12 up=9 away=9 fov=50 side=-1.5 y=0.05
+pose Isa is=stands look=self
+pose Rook is=stands look=self
+pose Bram is=stands look=self
+pose Joey is=stands look=self
+pose Walt is=stands look=self
+wait in
+wait 2
+shot on=Joey around=172 up=2 away=3 aim=1.45 y=0.05
+move over=6 away=2.5
+wait 3.6
+shot on=rider around=28 up=13 away=15 fov=54 side=1 ahead=6 y=0.05
+move over=7 away=17
+wait 3.6
+shot on=Walt around=175 up=2 away=3.4 y=0.05
+pose Walt is=points look=self
+Walt: One, two, three, four, five. Six.
+pose Walt is=stands look=rider
+Walt (happy): There you are. I'd only just started counting.
+shot on=Joey around=158 up=2 away=2.5 aim=1.45 y=0.05
+pose Joey is=stands look=Walt
+Joey (happy): Can we go again?
+wait 0.6
+fade out over=0.4
+wait 0.4
+shot on=spot around=152 up=-4 away=17 fov=50 aim=0 y=0.1
+fade in over=0.8
+wait 5
+fade out over=2.5
+wait 2.6

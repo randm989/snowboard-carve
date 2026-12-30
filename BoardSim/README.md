@@ -182,6 +182,17 @@ Players make their own levels as text files in `Levels/`, and `Levels/HOW-TO-MAK
 - `tests/test_own_levels.cpp` rides High Wire from a file and compares it with the built-in one, and breaks files at random. `test_own_levels <file.json>` prints a level's report without the game.
 - Left out so far: ribbons of snow in the air (`Layout::paths`), the cabin, and snow walls to blast through. With friends elsewhere, nobody can ride these levels, because the others don't have the file. The two halves of a split screen can: the hill goes from one to the other by the level's key (`Together::ownRun`), as each half counts its levels itself.
 
+### Changing a level by talking
+
+For development. `Talk.bat -level=sawmill` starts the game with `-live` and, beside it, `Talk.exe`. Pause anywhere on a level that is a file, hold T (Triangle on a controller), say what to change and let go. The hill changes behind the pause menu, and the ride goes on from the same spot. Built-in runs can't be changed that way.
+
+- A saved level is rebuilt where the rider is, with or without `-live`, for whoever rides alone: `Standing` in `core/Live.h` finds the same place on the new hill, and after a fall a spot 4 s ahead of it. That spot is also saved, so going back to it tries the new bit again. It waits until the game is paused, or the rider is down or finished. In a split screen the ride still starts over.
+- `Source/SnowboardCarve/LiveEdit.h` is the game's end, and lists the files in `Saved/Live` that the two share. `LiveRide::tell` puts into words where the rider is and what stands around, in the numbers of the level file.
+- `Launch/Talk.cs` is the other end: it records, has whisper.cpp write down the words on the same PC, and hands them with the picture to one Claude Code that stays open. That one can read the game's folder and write `Levels/*.json`, nothing else. What the game says is wrong with a file goes back to it. `Launch/talk.md` is what it is told; change that to change how it works.
+- The first start fetches whisper.cpp and its model (490 MB) into `Saved/Live/whisper`, and signs Claude Code in if it isn't. `-model=` and `-effort=` of `Talk.exe` trade care for speed.
+- `Saved/Live/before` has every version of a level from before a change, and `log.txt` all that was said. The changed file in `Levels/` still has to be committed.
+- Tests: `test_live`; on GitHub, `.github/workflows/talk.yml` speaks a sentence on Windows and checks what is heard.
+
 ### Pieces from 3D models
 
 Works, but no page for players mentions it yet: it stays hidden until every mechanic works on such a piece. An entry `"models": [{"file": "loop-tunnel.obj", "x": 60}]` in a level stands a model that lies beside it on the hill. It can also have `off`, `up`, `turn`, `tilt`, `size` and `axes` (`"y up"`, the default, with -z ahead, or `"z up"`, with y ahead).
@@ -687,6 +698,14 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 ## Old tracks to follow
 
 `Layout::traces` lists tracks that were there before anybody came down today: how far each keeps to the side of the run's middle, where it comes in from the woods and ends, and whether skis or a board left it. They are real dents, laid when a mission starts, so a board feels them. "First Chair" (`core/levels/OldTracks.h`) has five.
+
+A trace with `glows` is a ribbon of light too (`TreeLights::ribbons`, drawn by `Look/bulbs.hlsl`), and several of them make a track that splits: `Following.h` asks for the nearest. `Notch::less` makes a gap shorter at one side, so that there is a side to choose. `Snap::folds` at 0 is a tree that only stands in the way.
+
+Land that hangs in the air until the rider comes needs two heaves with the same curve, one of them upside down: the first moves, and the second is long done (`from` far behind the start), so that together they leave the hill as it was. `NightTrail.h` has a function for it.
+
+`Fold::zips` is a curl that closes from behind, like an avalanche made of the hill itself. The mission moves its front (`Missions::zip`), and the ink follows how close it is.
+
+A mission with `returns` ends its ride in the cabin (`AtCabin.h`), `flows` goes straight on with the next one, and `credits` shows the cards in `core/Credits.h`, by how far down the run the player is.
 
 `Mission::top` names another mission. When the live scene at the end says `act moved`, everybody stands at the start of that one from one frame to the next, on its hill and in its light. `topHours` sets another time of day. The hosts need nothing for it: it goes through `Missions::moves()` and `start()`. `omens.marks` says how far down each word of `odd` after the light happens.
 

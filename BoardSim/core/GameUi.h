@@ -7,6 +7,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Courses.h"
+#include "Credits.h"
 #include "Duet.h"
 #include "Helper.h"
 #include "Lessons.h"
@@ -114,6 +115,9 @@ struct RideView {
     bool spot = true;                            // there is a saved spot to go back to
     bool lifted = false;                         // the chairlift has the rider (LiftRide.h)
     bool idle = false;                           // the mission has the player only watching (Missions::idle)
+    enum Live { Off, Nobody, BuiltIn, Listens };  // changing the level by talking to Claude, for development only (LiveEdit.h in Source): there is no such thing, nobody listens, this run has no file, or go ahead
+    int live = Off;
+    std::string talk;                            // what is said about that
     double skip = 0, cover = 0;                  // how strongly to offer the way straight to the top, and how much bare paper lies over the ride, 0..1
 };
 
@@ -239,6 +243,7 @@ public:
     std::string choosing() const { const auto all = choices(); return all[size_t(std::max(0, std::min(int(all.size()) - 1, chosen_[screen_])))]; }
 
     // The start of a practice is being placed: the ride waits, but the rider is drawn where the start is.
+    bool pausing() const { return screen_ == Pause && coming_ <= 0; }
     bool placing() const { return screen_ == Spot && coming_ <= 0; }
     // One spot is ridden again and again. Going back to it leads to `practice()`, and the hill is empty.
     bool practicing() const { return practice_.on() && alone() && lesson_ < 0 && mission_ < 0; }
@@ -1244,6 +1249,7 @@ private:
         else if (!(in.held & Cross) && !in.jumping) jump_ = false;
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");
+        if (m && m->passed && m->mission->flows && alone() && onto() >= 0 && ended_ > 0.1 && !due_) { rideMission(onto(), out); return; }
         if (over && ended_ > 0.4 && onward && !due_) {
             if (m && m->passed && alone() && onto() >= 0) { rideMission(onto(), out); return; }
             if (!l && !m && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
@@ -1456,6 +1462,14 @@ private:
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m, down);
+        if (m && m->mission->credits && ride.course && ended_ <= 0 && !spoken_) {
+            const auto now = board::Credits::at(ride.state->pos.x, ride.course->length);
+            if (now.clear > 0) {
+                const board::Credit& one = board::Credits::all()[size_t(now.card)];
+                if (*one.what) c_.text(Body, one.what, w / 2, 168, 24, fade(ink, 0.8 * now.clear), Align::Centre);
+                c_.text(ui::Title, one.who, w / 2, *one.what ? 226 : 210, *one.what ? 54 : 74, fade(ink, now.clear), Align::Centre);
+            }
+        }
         if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
@@ -2089,6 +2103,11 @@ private:
             heading("Paused");
             c_.text(Body, mission_ >= 0 ? missionNow().title : lesson_ >= 0 ? board::Lessons::titleOf(lesson_) : level().name, 72, 142, 20, wash);
             list(words, 100, 222, std::min(58.0, 440.0 / double(words.size())), 40, 420);
+            if (ride.live != RideView::Off) {
+                const double x = std::max(860.0, c_.width - 380);
+                if (ride.live == RideView::Listens && !ride.talk.empty()) strip(ride.talk, x, 560, 23, 520, 1);
+                strip(ride.live == RideView::Listens ? "Hold " + key("triangle", "T") + " and say what to change" : ride.live == RideView::BuiltIn ? "This run is built in. Only levels from files can change here" : "Nobody is listening. Start the game with Talk.bat", x, 650, 19, 560, 0.9);
+            }
             footer(choose + key("circle", "Escape") + " resume" + (canClip && settings.clip > 0 ? "    " + clipKey() + " save the last " + std::to_string(settings.clip) + " seconds" : ""));
             break;
         case Friends: backdrop(0.9); heading("Friends"); drawFriends(words); footer(choose + back); break;

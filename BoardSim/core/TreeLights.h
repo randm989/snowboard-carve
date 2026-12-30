@@ -21,6 +21,23 @@ public:
     static constexpr double woodsShare = 0;   // of all other trees: 1 lights every one
 
     static constexpr int kinds = 5;  // of tree that have branches to hang them on
+    // The tracks of a course that glow (Trace::glows), whatever month it is: a ribbon of light along each, drawn with the same paint. It is spread to
+    // both sides as the eye sees it, which for a track down the hill is across it. One list for each stretch without a gap in the land.
+    static constexpr double ribbonNumber = 1000;  // as BulbColour in Look/bulbs.hlsl knows it
+    static std::vector<std::vector<Vec3>> ribbons(const Course& course) {
+        std::vector<std::vector<Vec3>> all;
+        for (const Trace& t : course.traces()) if (t.glows) {
+            bool open = false;
+            for (double x = t.x0 + 5; x < t.x1; x += 0.7) {
+                const double y = course.trackCentre(x) + t.off(x);
+                if (std::any_of(course.notches().begin(), course.notches().end(), [&](const Notch& n) { return x > n.x - 0.3 && x < n.to(y) + 0.8; })) { open = false; continue; }
+                if (!open) all.emplace_back();
+                open = true;
+                all.back().push_back({x, y, course.height(x, y) + 0.05});
+            }
+        }
+        return all;
+    }
 
     static bool season(int month) { return month == 12; }
 
