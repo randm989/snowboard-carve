@@ -408,9 +408,10 @@ int main(int argc, char** argv) {
         if (idle > 0 && rough) { ++failed; std::printf("FAIL  hands off finishes %s\n", j.level->name); }
         if (rough) continue;
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
-        // The campaign's runs get harder on purpose. On First Chair 77 to 86 of 100 were down clean, 60 rides at a time. One More belongs with those two: 7 of 20 here, while in its mission 56 of 100 are down clean and all of them get there (test_once_more).
+        // The campaign's runs get harder on purpose. On First Chair 77 to 86 of 100 were down clean, 60 rides at a time.
         // The Valley Road and The Runout are the two hardest yet, and here one fall ends the ride. In their missions the player
         // gets up and rides on; test_valley and test_slide ride those. So here they only must not become impossible (7 and 6 of 20).
+        // One More goes with them: 7 of 20 here, while in its mission 56 of 100 are down clean and all of them get there.
         const bool late = j.level->id == CourseId::OnceMore || j.level->id == CourseId::ValleyRoad || j.level->id == CourseId::Runout;
         if (expert < (late ? 0.15 : j.level->id == CourseId::OldTracks ? 0.65 : j.level->id == CourseId::Park ? 0.45 : 0.8) * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
         if (idle > std::max(1, seeds / 20) && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
