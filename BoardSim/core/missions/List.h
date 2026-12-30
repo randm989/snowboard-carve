@@ -347,10 +347,12 @@ inline Mission goodRiddance() {
 // The same night. One track glows, and they follow it back to where all of it began, down everything the mountain has.
 inline Mission putItBack() {
     Mission m;
+    m.feel = Mission::Feel::Calm;
     m.key = "put-it-back"; m.title = "Put It Back"; m.kind = "Follow the track"; m.rating = Rating::DoubleBlack;
     m.who = "Bram, at the edge of the trees";
     m.before = "We put it back.";
     m.goal = "Follow the glowing track. Don't lose it, and don't stop.";
+    m.after = "There.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::NightTrail;
     m.from = {6};
@@ -374,10 +376,12 @@ inline Mission putItBack() {
 // And then a morning like any other. Everybody is as they were on the first day, and it goes all the way to the bottom.
 inline Mission theWayDown() {
     Mission m;
+    m.feel = Mission::Feel::Calm;
     m.key = "the-way-down"; m.title = "The Way Down"; m.kind = "Ride with the group"; m.rating = Rating::Green;
     m.who = "Isa, at the top";
     m.before = "Joey, do you want to go first?";
     m.goal = "Ride down with the group.";
+    m.after = "Can we go again?";
     m.lost = "No rush. We'll go again.";
     m.course = CourseId::HomeRun;
     m.from = {6};

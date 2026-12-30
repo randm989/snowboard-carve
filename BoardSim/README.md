@@ -687,6 +687,14 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 
 `Layout::traces` lists tracks that were there before anybody came down today: how far each keeps to the side of the run's middle, where it comes in from the woods and ends, and whether skis or a board left it. They are real dents, laid when a mission starts, so a board feels them. "First Chair" (`core/levels/OldTracks.h`) has five.
 
+A trace with `glows` is a ribbon of light too (`TreeLights::ribbons`, drawn by `Look/bulbs.hlsl`), and several of them make a track that splits: `Following.h` asks for the nearest. `Notch::less` makes a gap shorter at one side, so that there is a side to choose. `Snap::folds` at 0 is a tree that only stands in the way.
+
+Land that hangs in the air until the rider comes needs two heaves with the same curve, one of them upside down: the first moves, and the second is long done (`from` far behind the start), so that together they leave the hill as it was. `NightTrail.h` has a function for it.
+
+`Fold::zips` is a curl that closes from behind, like an avalanche made of the hill itself. The mission moves its front (`Missions::zip`), and the ink follows how close it is.
+
+A mission with `returns` ends its ride in the cabin (`AtCabin.h`), `flows` goes straight on with the next one, and `credits` shows the cards in `core/Credits.h`, by how far down the run the player is.
+
 `Mission::top` names another mission. When the live scene at the end says `act moved`, everybody stands at the start of that one from one frame to the next, on its hill and in its light. `topHours` sets another time of day. The hosts need nothing for it: it goes through `Missions::moves()` and `start()`. `omens.marks` says how far down each word of `odd` after the light happens.
 
 Set aside: `somebody()` in `missions/List.h` says how to bring it back, and its scene is in `data/scenes/aside`. A mission with `follow.wide` above 0 asks the player to stay that close to one of them (`core/Following.h`). Away from all of them for `calls` seconds somebody says so, and after `loses` it starts again. `follow.around` names a way that is fine to take instead. The group rides behind the player there, so that the only tracks ahead are the old ones. `Gem::hum`, from 0 to 1, is how well the player follows, and the sound bed `hum` goes by it.

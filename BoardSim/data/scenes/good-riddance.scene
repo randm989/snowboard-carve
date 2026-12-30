@@ -199,8 +199,8 @@ pose Isa is=sits look=self
 shot on=Isa around=118 up=4 away=2.6 aim=0.75 y=0.05
 move over=6 away=2
 wait 4
-# Nobody is surprised any more. Uphill nothing, downhill the trees. It is meant to be night: once the last mission has
-# a hill of its own, with a night light, `top` in List.h should name that one.
+# Nobody is surprised any more. Uphill nothing, downhill the trees. It is night, on the hill
+# of the mission after this one (`top` in List.h).
 act moved
 pose Isa is=huddles look=self
 pose Rook is=stands look=self

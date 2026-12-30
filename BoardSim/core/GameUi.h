@@ -7,6 +7,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Courses.h"
+#include "Credits.h"
 #include "Duet.h"
 #include "Helper.h"
 #include "Lessons.h"
@@ -1456,6 +1457,14 @@ private:
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m);
+        if (m && m->mission->credits && ride.course && ended_ <= 0 && !spoken_) {
+            const auto now = board::Credits::at(ride.state->pos.x, ride.course->length);
+            if (now.clear > 0) {
+                const board::Credit& one = board::Credits::all()[size_t(now.card)];
+                if (*one.what) c_.text(Body, one.what, w / 2, 168, 24, fade(ink, 0.8 * now.clear), Align::Centre);
+                c_.text(ui::Title, one.who, w / 2, *one.what ? 226 : 210, *one.what ? 54 : 74, fade(ink, now.clear), Align::Centre);
+            }
+        }
         if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;

@@ -26,7 +26,7 @@
 
 namespace board {
 
-enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught, Gap, Dropped, OffTrack, Shut };
+enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught, Gap, Dropped, OffTrack };
 
 struct MissionView {
     bool active = false, passed = false, failed = false;
@@ -668,6 +668,7 @@ private:
         if (follows()) course.gem.hum = 1;
         view_.spot = holder.pos + holder.up * 1.12;
         if (loops() && !moved_) { const double x = mission_.loops - 3; view_.spot = course.sample(x, course.trackCentre(x)).point; }  // where the tracks stop
+        if (mission_.credits && !course.lifts().empty()) { const Lift& l = course.lifts()[0]; view_.spot = {l.xAt(45, 0), l.yAt(45, 0), l.cableAt(45) - 2.5}; }  // and the last look is at the chairs
         if (view_.cue < 1 && length(s.vel) < 0.4 && (!mate || length(mate->sim.s.vel) < 0.5)) view_.cue = 1;
         view_.time += dt;  // only the light goes by it now
         const bool on = asks("glow");
@@ -865,7 +866,7 @@ private:
     // False once it has them.
     double closes_ = 0;                    // m/s
     bool shuts_ = false;                   // it has begun
-    static constexpr double shutPace = 15.5, shutClose = 34, shutFrom = 74;  // m/s in the ride's own time, m behind them that it keeps, and that it begins
+    static constexpr double shutPace = 18, shutClose = 28, shutFrom = 66;  // m/s in the ride's own time, m behind them that it keeps, and that it begins
     bool zip(const State& s, const Course& course, double dt) {
         for (const Fold& f : course.folds()) if (f.zips) {
             const double from = f.curl.first(), to = f.curl.last();
@@ -873,11 +874,13 @@ private:
             if (!shuts_) { if (s.pos.x < from - 8) return true; shuts_ = true; at = s.pos.x - shutFrom; closes_ = 0.8 * length(s.vel); }
             const double gap = s.pos.x - at, pace = shutPace * ridePace * (school.level == Helper::Beginner ? 0.55 : school.level == Helper::Medium ? 0.82 : 1);
             const double band = std::max(0.7, std::min(1.8, 1 + (gap - shutClose) / 50)), up = s.fall != Fall::None ? 0.5 : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
+            behind_ = s.pos.x > to - 6 ? 1e9 : gap;
             closes_ += (pace * band * up - closes_) * (1 - std::exp(-dt / 0.6));
             at = std::min(at + closes_ * dt, to - 4);  // it ends where the clearing begins
             if (gap > 1.5 || s.pos.x > to - 6) return true;
             trips_ = s.fall == Fall::None;
-            fail(Setback::Shut);
+            fail(Setback::Caught);
+            view_.result = "It closed on you.";
             return false;
         }
         return true;
@@ -1573,7 +1576,7 @@ private:
         else view_.deadly += (1 - view_.deadly) * (1 - std::exp(-dt / 0.2));
     }
     void fail(Setback why) {
-        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't make it across.", "You fell off the world.", "You lost the tracks.", "It closed before you were out."};
+        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't make it across.", "You fell off the world.", "You lost the tracks."};
         view_.failed = true;
         view_.setback = why;
         view_.result = plain[int(why)];
