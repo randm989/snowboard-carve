@@ -1252,7 +1252,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && (gone ? m->gonePast : (m->mission->avalanche.head > 0 || m->mission->follow.any()) && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (gone ? m->gonePast : byItself(*m) && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
@@ -1449,8 +1449,8 @@ private:
         written_.clear();
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
         if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
-        const bool slides = m && !m->failed && m->deadly > 0.3 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
-        const bool carded = !(m && m->gone) && !slides && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
+        const bool slides = m && !m->failed && m->deadly > 0.3 && m->ends > 0 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
+        const bool carded = !(m && (m->gone || m->failed)) && !slides && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
         if (learning && !carried && !night_ && !opening()) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
@@ -1494,9 +1494,9 @@ private:
         if (l && ended_ > 0 && (l->passed || !down || (fallen_ > 0.7 && !ride.state->rising))) drawLessonEnd(*l, ride);
         else if (m && ended_ > 0 && due_) {}  // its last scene comes first
         else if (m && m->gone) {}  // the ink has it, see drawBlack
-        else if (m && ended_ > 0) drawMissionEnd(*m, ride);
+        else if (m && ended_ > 0 && !m->failed) drawMissionEnd(*m, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
-        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && m->gone) && !slides) drawFall(ride);
+        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && (m->gone || m->failed)) && !slides) drawFall(ride);
 
         duet.mine.foot = 700 / 4;
         if (!radio_.saying()) return;
@@ -1664,7 +1664,8 @@ private:
         c_.text(Body, "Back", at.x + 28, at.y + half + 20, 17, wash);
     }
 
-    // Black ink that runs in from all four edges, `much` from 0 to 1: a fall here ends the run (Gone.h). Nothing else in the game is black like that.
+    // Black ink that runs in from all four edges, `much` from 0 to 1: a fall here ends the run (Gone.h), or the mission is about to fail some other way (Missions::nearing).
+    // Nothing else in the game is black like that.
     // Past 1 it goes on until it has closed over everything, at 2.
     void drawEdges(double much) {
         if (much <= 0.01) return;
@@ -1693,16 +1694,21 @@ private:
         }
         if (close > 0.75) c_.sprite(Solid, 0, 0, w, h, fade(dark, rise(close, 0.75, 1)));
     }
-    // The ink closes over somebody who is gone, and says what became of them. Also over whoever an avalanche has.
+    // Failed missions that begin again without being asked, for whoever plays alone.
+    static bool byItself(const board::MissionView& m) { return m.setback == board::Setback::Caught || m.mission->avalanche.head > 0 || m.mission->follow.any(); }
+    // The ink closes over somebody who is gone, or a mission that has failed, and says what became of them. Also over whoever an avalanche has.
     void drawBlack(const board::MissionView& m) {
-        const bool buried = m.failed && m.setback == board::Setback::Caught && alone();
-        const double much = m.gone ? m.black : buried ? rise(ended_, 1.9, 2.5) : 0;
+        // A failed mission ends the same way. A last scene comes first, and a fall or the avalanche is seen for a moment.
+        const double from = spoken_ ? 0.05 : m.setback == board::Setback::Caught ? 1.5 : m.setback == board::Setback::Fell ? 1.2 : 0.4;
+        const double much = m.gone ? m.black : m.failed && !due_ ? rise(ended_, from, from + 0.55) : 0;
         if (much <= 0) return;
         drawEdges(1 + much);
         const double show = rise(much, 0.85, 1), x = c_.width / 2;
         c_.text(ui::Title, m.spared ? "Gone." : m.result.empty() ? "Gone." : m.result, x, 350, 50, fade(paper, show), Align::Centre);
+        const bool soon = alone() && (m.gone || byItself(m));
         const std::string next = m.spared ? "This one's free. You get another go at it." : "Back to the top.";
-        c_.text(Body, alone() || m.spared ? next : key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", x, 400, 24, fade(paper, 0.8 * show), Align::Centre);
+        if (!soon && !m.gone && !spoken_ && *m.mission->lost) c_.text(Body, m.mission->lost, x, 290, 22, fade(paper, 0.8 * show), Align::Centre);
+        c_.text(Body, soon || m.spared ? next : key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", x, 400, 24, fade(paper, 0.8 * show), Align::Centre);
     }
 
     // The body over the board, seen from behind, inside the fan of leans that would hold.
