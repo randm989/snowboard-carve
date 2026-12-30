@@ -240,18 +240,19 @@ function rail(i) {
 }
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
-  const pos = [], ice = [], worn = [], firm = [], idx = [], rim = skirt ? 1 : 0;
+  const pos = [], ice = [], grey = [], worn = [], firm = [], idx = [], rim = skirt ? 1 : 0;
   for (let i = -rim; i <= nx + rim; i++) for (let j = -rim; j <= ny + rim; j++) {
     const ci = Math.max(0, Math.min(nx, i)), cj = Math.max(0, Math.min(ny, j)), side = ci !== i || cj !== j;
     const x = x0 + (x1 - x0) * ci / nx, y = y0 + (y1 - y0) * cj / ny;
     pos.push(...conv(x, y, side ? sim.hill(x, y) - 0.1 : heightAt(x, y)).toArray()); // the rim drops to the snow
-    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); worn.push(material === snowMat ? sim.wornAt(x, y) : 0); firm.push(skirt ? 1 : sim.firmAt(x, y)); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
+    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); grey.push(skirt ? 0 : sim.grey(x, y)); worn.push(material === snowMat ? sim.wornAt(x, y) : 0); firm.push(skirt ? 1 : sim.firmAt(x, y)); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
   }
   const row = ny + 1 + 2 * rim;
   for (let i = 0; i < nx + 2 * rim; i++) for (let j = 0; j < row - 1; j++) { const a = i * row + j; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); }
   let geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('ice', new THREE.Float32BufferAttribute(ice, 1));
+  geo.setAttribute('grey', new THREE.Float32BufferAttribute(grey, 1));
   geo.setAttribute('worn', new THREE.Float32BufferAttribute(worn, 1));
   geo.setAttribute('firm', new THREE.Float32BufferAttribute(firm, 1));
   geo.setIndex(idx);
@@ -329,7 +330,7 @@ function cut(corners, n, indices, count, snow, iced) {
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), tone = new Float32Array(n * 3);
   for (let k = 0; k < n; k++) { const a = k * 7; pos.set([v[a + 1], v[a + 2], -v[a]], k * 3); nor.set([v[a + 4], v[a + 5], -v[a + 3]], k * 3); tone.fill(v[a + 6], k * 3, k * 3 + 3); }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  if (snow) g.setAttribute('ice', new THREE.BufferAttribute(iced ? Float32Array.from({ length: n }, (_, k) => v[k * 7 + 6]) : new Float32Array(n), 1)); else g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  if (snow) for (const [name, sign] of [['ice', 1], ['grey', -1]]) g.setAttribute(name, new THREE.BufferAttribute(iced ? Float32Array.from({ length: n }, (_, k) => Math.max(0, sign * v[k * 7 + 6])) : new Float32Array(n), 1)); else g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(sim.memory.buffer, indices, count).slice(), 1));
   return g;
 }
@@ -349,7 +350,6 @@ function props(shadows) {
     const mesh = new THREE.InstancedMesh(shape(i), propInk, count);
     if (i === CHAIR) chairs = mesh; else stand(mesh, sim.placementList(i), count);
     mesh.frustumCulled = false; mesh.castShadow = shadows; world.add(mesh);
-    if (i === sim.blackIce()) { mesh.userData.blackIce = true; mesh.visible = look.shared.iceLook.value < 0.5; }
   }
   // Ropes, fallen trees, tunnels and the like, made in one piece.
   const made = shape(sim.shapeKinds() + 1); if (!made.index?.count) return;
@@ -730,10 +730,7 @@ const setPad = p => {
   if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
-// Ice drawn in one of the ways of Glaze in Look/snow.hlsl, to compare them: #ice=1, or 6 on the keyboard for the next one.
-const iceLook = n => { look.shared.iceLook.value = n; world.traverse(o => { if (o.userData.blackIce) o.visible = n < 0.5; }); };
-addEventListener('keydown', e => { if (e.code === 'Digit6') iceLook((look.shared.iceLook.value + 1) % 4); });
-if (location.hash.includes('manual')) window.rig = { iceLook, bulbs, cabin, rider,
+if (location.hash.includes('manual')) window.rig = { bulbs, cabin, rider,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },

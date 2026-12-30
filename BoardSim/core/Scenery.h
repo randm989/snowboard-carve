@@ -157,6 +157,7 @@ public:
         putArrows();
         for (const Sight& it : c.sights()) {
             const double y = c.acrossAt(it);
+            if (it.kind == Sight::BlackIce && c.iceAt(it.x, y) > 0.1) continue;  // the ice itself is drawn black there, by Glaze in Look/snow.hlsl
             placements[Seen + it.kind].push_back({it.x, y, land(it.x, y) + it.up, it.yaw, it.scale, it.tilt});
         }
         plantRun();

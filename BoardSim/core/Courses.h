@@ -820,10 +820,14 @@ public:
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
-        // The front of a pillow hangs over, so little light gets under it. It is drawn a little that way, or nobody
-        // would see the drop. As much as real ice has, and it looks like bare ice.
-        for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) ice = std::max(ice, 0.4 * p.hangs(x, y));
         return ice;
+    }
+    // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
+    // drawn a little that way, or nobody would see the drop.
+    double greyAt(double x, double y) const {
+        double grey = 0;
+        for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
+        return grey;
     }
 
     Ground sample(double x, double y) const {
@@ -980,7 +984,7 @@ private:
         Paths::Sheet to;
         const auto put = [&](double x, double y) {
             const double e = 0.05, dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-            to.corners.push_back({float(x), float(y), float(high(x, y)), float(-dx * k), float(-dy * k), float(k), float(std::max(iceAt(x, y), sootAt(x, y)))});
+            to.corners.push_back({float(x), float(y), float(high(x, y)), float(-dx * k), float(-dy * k), float(k), float(iceAt(x, y) - std::max(greyAt(x, y), sootAt(x, y)))});
             return unsigned(to.corners.size() - 1);
         };
         const auto quad = [&](unsigned a, unsigned b, unsigned c, unsigned d) { for (unsigned i : {a, b, c, b, d, c}) to.indices.push_back(i); };

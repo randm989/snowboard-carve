@@ -1,5 +1,5 @@
 // How the snow is drawn, before Ink sees it. Shared like ink.hlsl; the caller defines TEX,
-// WASH(uv) (the noise texture, filtered), GRIT(uv, level) (its blue grain, from the given one of its smaller sizes), BARE(uv) (the same at full size, for use inside a loop), TRACK(uv) (the heights from Snow.h: metres, wear),
+// WASH(uv) (the noise texture, filtered), GRIT(uv, level) (its blue grain, from the given one of its smaller sizes), WASHED(uv, across, up) (the same, with how uv changes from pixel to pixel, for use inside a BRANCH), BARE(uv) (the same at full size, for use inside a loop), TRACK(uv) (the heights from Snow.h: metres, wear),
 // BRISTLES(uv, across, up) (dry brush strokes along u, evenly spread over 0 to 1, with how uv changes from pixel to pixel) and BRANCH
 // (skip what an if leaves out; reading the heights is a good part of the snow's cost).
 
@@ -79,9 +79,7 @@ float Dragged(TEX, float2 xy, float2 across, float cover, float2 dx, float2 dy)
 	return paint;
 }
 
-// How ice is drawn: 0 a grey sheen, 1 black ice, 2 black ice that shines, 3 a mirror. Eye: from the ground here to the camera, in metres, x down the
-// hill. Both are set before SnowValue is called. Glazed: how much of what it returned is bare ice, 0 to 1.
-float IceLook, Glazed;
+// From the ground here to the camera, in metres, x down the hill. Set it before SnowValue is called.
 float3 Eye;
 
 // Cracks in a sheet of ice: straight ones that part it into plates of about 1/size metres. Returns how far the nearest one is, in metres.
@@ -89,92 +87,70 @@ float Cracked(float2 xy, float size)
 {
 	float2 at = xy * size, cell = floor(at), nearest = float2(0.0, 0.0);
 	float first = 9.0, second = 9.0;
-	for (int k = 0; k < 9; k++)
+	for (int i = 0; i < 9; i++)
 	{
-		float2 c = cell + float2(fmod(float(k), 3.0) - 1.0, floor(float(k) / 3.0) - 1.0);
+		float2 c = cell + float2(fmod(float(i), 3.0) - 1.0, floor(float(i) / 3.0) - 1.0);
 		float2 to = c + frac(sin(float2(dot(c, float2(12.99, 78.23)), dot(c, float2(39.35, 11.14)))) * 4375.85) - at;
 		float d = dot(to, to);
 		if (d < first) { first = d; nearest = to; }
 	}
-	for (int k = 0; k < 25; k++)
+	for (int j = 0; j < 25; j++)
 	{
-		float2 c = cell + float2(fmod(float(k), 5.0) - 2.0, floor(float(k) / 5.0) - 2.0);
+		float2 c = cell + float2(fmod(float(j), 5.0) - 2.0, floor(float(j) / 5.0) - 2.0);
 		float2 to = c + frac(sin(float2(dot(c, float2(12.99, 78.23)), dot(c, float2(39.35, 11.14)))) * 4375.85) - at, apart = to - nearest;
 		if (dot(apart, apart) > 0.0001) { second = min(second, dot(0.5 * (nearest + to), normalize(apart))); }
 	}
 	return second / size;
 }
 
-// Bare ice in place of snow. Where the hill is only partly icy it lies in sheets with an edge, more of them the icier it is, so that
-// there is never a vague grey that could as well be shade.
-float Glaze(TEX, float value, float2 xy, float3 up, float ice, float3 toSun, float away)
+// Bare ice in place of snow: black and clear, with white cracks and a rough shine. It is never blue, which belongs to the stone in the story
+// (Josh, 2026-12-30), and never a grey that could as well be shade. Where the hill is only partly icy it lies in sheets with an edge, more of
+// them the icier it is. dx, dy: how xy changes from pixel to pixel; the noise is read with them, because this is called inside a BRANCH.
+float Glaze(TEX, float value, float2 xy, float2 dx, float2 dy, float3 up, float ice, float3 toSun, float away)
 {
-	float patchy = smoothstep(0.32, 0.68, 0.65 * WASH(xy * 0.075).r + 0.35 * WASH(xy * float2(0.16, 0.31) + 0.4).r);
-	float over = ice - 0.06 - 0.48 * patchy, soft = max(fwidth(over), 0.004);
-	Glazed = smoothstep(-soft, soft, over);
-	float pixel = max(length(ddx(xy)), length(ddy(xy))), blot = WASH(xy * 0.19).r;
+	float pixel = max(length(dx), length(dy));
+	float patchy = smoothstep(0.32, 0.68, 0.65 * WASHED(xy * 0.075, dx * 0.075, dy * 0.075).r + 0.35 * WASHED(xy * float2(0.16, 0.31) + 0.4, dx * float2(0.16, 0.31), dy * float2(0.16, 0.31)).r);
+	float over = ice - 0.06 - 0.48 * patchy, soft = clamp(0.12 * pixel, 0.004, 0.05);
+	float glazed = smoothstep(-soft, soft, over);
+	if (glazed <= 0.0) { return value; }
+	float blot = WASHED(xy * 0.19, dx * 0.19, dy * 0.19).r;
 	float rim = smoothstep(0.075, 0.0, over); // 1 at the edge of a sheet, 0 well inside
-	float plates = Cracked(xy, 0.40), small = Cracked(xy * float2(1.0, 0.8) + 7.0, 1.1);
-	float broken = smoothstep(0.42, 0.56, WASH(xy * 0.13 + 0.7).r);
-	float wide = 0.014 + 0.026 * broken;
-	float crack = smoothstep(wide + pixel, wide * 0.3, plates) * smoothstep(55.0, 14.0, away) * lerp(0.6, 1.0, broken);
-	crack = max(crack, 0.7 * broken * smoothstep(0.008 + pixel, 0.002, small) * smoothstep(16.0, 7.0, away));
-	float dust = smoothstep(0.62, 0.80, WASH(float2(xy.y * 0.25, xy.x * 0.06)).g); // snow the wind has left in streaks
-	float sheet = value;
-	// Ice outdoors is not glass: it is bumpy, scuffed and cloudy. The bumps lie on the ground and push what is mirrored about, and where it is cloudy little is.
-	float bumps = (WASH(xy * 0.55).r - 0.5) + 0.7 * (WASH(xy * float2(1.1, 1.7) + 0.3).r - 0.5), scuffs = WASH(xy * 2.3).b - 0.5;
-	float cloudy = smoothstep(0.42, 0.66, 0.7 * WASH(xy * 0.16 + 0.55).r + 0.3 * WASH(float2(xy.y * 0.5, xy.x * 0.11)).g);
-	if (IceLook < 1.5)
+	float broken = smoothstep(0.42, 0.56, WASHED(xy * 0.13 + 0.7, dx * 0.13, dy * 0.13).r), crack = 0.0;
+	if (away < 55.0)
 	{
-		// Clear ice over dark water.
-		sheet = 0.07 + 0.10 * smoothstep(0.45, 0.7, blot);
-		sheet = lerp(sheet, 0.42, 0.55 * dust);
-		sheet = lerp(sheet, 0.95, crack);
-		sheet = lerp(sheet, 0.98, smoothstep(0.35, 0.85, rim) * 0.85); // frost along its edge
+		float wide = 0.014 + 0.026 * broken;
+		crack = smoothstep(wide + pixel, wide * 0.3, Cracked(xy, 0.40)) * smoothstep(55.0, 14.0, away) * lerp(0.6, 1.0, broken);
+		if (away < 16.0) { crack = max(crack, 0.7 * broken * smoothstep(0.008 + pixel, 0.002, Cracked(xy * float2(1.0, 0.8) + 7.0, 1.1)) * smoothstep(16.0, 7.0, away)); }
 	}
-	else if (IceLook < 2.5)
-	{
-		// Black ice that shines: clear and dark, with the bright sky standing in it as tall white streaks. They hang straight up and down in the
-		// picture, which neither rock nor bare ground does.
-		float3 seen = normalize(-Eye), back = seen - 2.0 * dot(seen, up) * up;
-		float turn = atan2(back.y, back.x);
-		float streak = WASH(float2((turn + 0.05 * bumps) * 1.3, 0.31)).r;
-		// Snow is as pale as the shine, so among snow, and far off, there is less of it: there the dark is what says ice.
-		float less = max(smoothstep(0.70, 0.40, ice), smoothstep(12.0, 30.0, away));
-		float gleam = smoothstep(0.50, 0.64, streak - 0.07 * less + 0.07 * bumps + 0.07 * scuffs);
-		gleam = max(gleam, 0.8 * smoothstep(0.93, 1.0, dot(normalize(back.xy), normalize(toSun.xy)) + 0.02 * bumps));
-		gleam *= (0.92 - 0.35 * cloudy) * (1.0 - 0.45 * less);
-		sheet = 0.06 + 0.07 * smoothstep(0.45, 0.7, blot);
-		sheet = lerp(sheet, 0.95, 0.8 * crack);
-		sheet = lerp(sheet, 0.95, gleam);
-		sheet = lerp(sheet, 0.50 + 0.25 * scuffs, 0.15 * cloudy * (1.0 - gleam));
-		sheet = lerp(sheet, 0.98, smoothstep(0.35, 0.85, rim) * 0.85);
-	}
-	else
-	{
-		// A polished sheet. What it mirrors hangs down in it toward the eye, straight up and down in the picture, while everything on snow runs along the hill.
-		float3 seen = normalize(-Eye), back = seen - 2.0 * dot(seen, up) * up;
-		float turn = atan2(back.y, back.x) + 0.05 * bumps, high_ = back.z / max(length(back.xy), 0.001) + 0.10 * bumps + 0.05 * scuffs;
-		float woods = 0.16 + 0.44 * smoothstep(0.35, 0.70, WASH(float2(turn * 1.1, 0.31)).r);
-		float mirrored = smoothstep(woods + 0.20, woods - 0.06, high_);
-		sheet = lerp(0.93 + 0.10 * scuffs, 0.13, mirrored * (1.0 - 0.30 * cloudy));
-		sheet = lerp(sheet, 0.70 + 0.20 * scuffs, 0.25 * cloudy);
-		float2 sun = normalize(toSun.xy);
-		float glare = 0.7 * smoothstep(0.93, 1.0, dot(normalize(back.xy), sun) + 0.02 * bumps);
-		sheet = lerp(sheet, 1.0, glare);
-		sheet = lerp(sheet, sheet > 0.6 ? 0.55 : 0.75, crack * 0.4);
-		sheet = lerp(sheet, 0.10, smoothstep(0.55, 1.0, rim)); // a pen line round it
-	}
-	return lerp(value, sheet, Glazed);
+	// Ice outdoors is not glass: it is bumpy, scuffed and cloudy. The bumps lie on the ground and push what is mirrored about, and where it is
+	// cloudy little is. With much more of this it turns into speckled snow.
+	float bumps = (WASHED(xy * 0.55, dx * 0.55, dy * 0.55).r - 0.5) + 0.7 * (WASHED(xy * float2(1.1, 1.7) + 0.3, dx * float2(1.1, 1.7), dy * float2(1.1, 1.7)).r - 0.5);
+	float scuffs = WASHED(xy * 2.3, dx * 2.3, dy * 2.3).b - 0.5;
+	float cloudy = smoothstep(0.42, 0.66, 0.7 * WASHED(xy * 0.16 + 0.55, dx * 0.16, dy * 0.16).r + 0.3 * WASHED(float2(xy.y * 0.5, xy.x * 0.11), float2(dx.y * 0.5, dx.x * 0.11), float2(dy.y * 0.5, dy.x * 0.11)).g);
+	// The bright sky stands in it as pale streaks that hang straight up and down in the picture, which neither rock nor bare ground has.
+	float3 seen = normalize(-Eye), back = seen - 2.0 * dot(seen, up) * up;
+	float2 flat_ = back.xy / max(length(back.xy), 0.001);
+	float streak = BARE(float2((atan2(flat_.y, flat_.x) + 0.085 * bumps) * 1.3, 0.31)).r;
+	// Snow is as pale as the shine, so among snow, and far off, there is less of it: there the dark is what says ice.
+	float less = max(smoothstep(0.70, 0.40, ice), smoothstep(12.0, 30.0, away));
+	float gleam = smoothstep(0.49, 0.67, streak - 0.07 * less + 0.12 * bumps + 0.12 * scuffs);
+	gleam = max(gleam, 0.8 * smoothstep(0.92, 1.0, dot(flat_, normalize(toSun.xy)) + 0.04 * bumps));
+	gleam *= (0.88 - 0.42 * cloudy) * (1.0 - 0.45 * less);
+	float sheet = 0.06 + 0.07 * smoothstep(0.45, 0.7, blot);
+	sheet = lerp(sheet, 0.95, 0.8 * crack);
+	sheet = lerp(sheet, 0.95, gleam);
+	sheet = lerp(sheet, 0.50 + 0.25 * scuffs, 0.20 * cloudy * (1.0 - gleam));
+	sheet = lerp(sheet, 0.98, smoothstep(0.35, 0.85, rim) * 0.85); // frost along its edge
+	return lerp(value, sheet, glazed);
 }
 
 // seconds: for snow blowing low across the hill. xy: metres, x down the hill. up: the ground's own upward normal. centre: middle of the grid,
-// metres. ice: how icy it is, 0 to 1. firm: 1 on packed snow, 0 in soft powder, which stays smooth. toSun: at the sun, of length 1.
+// metres. ice: how icy it is, 0 to 1. grey: how dim or sooty the snow is, 0 to 1. firm: 1 on packed snow, 0 in soft powder, which stays smooth. toSun: at the sun, of length 1.
 // oldTracks: 1 to draw other riders' faint lines, 0 on the open mountain, where every line is a real one.
 // high: 1 above the trees, where the ribs of the mountain are drawn by their dark and their bright side.
 // board: which way the board points, as long as it is near the snow: 1 on it, 0 well clear of it.
 // Returns how light the snow is: 0.8 is bare paper, 1 is white paint, less is ink.
-float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float firm, float3 toSun, float seconds, float oldTracks, float high, float2 board)
+float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float grey, float firm, float3 toSun, float seconds, float oldTracks, float high, float2 board)
 {
 	const float cell = 0.04, reach = 1024.0 * 0.04;
 	float2 dx = ddx(xy), dy = ddy(xy);
@@ -252,10 +228,8 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float firm,
 	float sheaf = smoothstep(0.40, 0.62, WASH(float2(slid.x * 0.045, slid.y * 0.011) + 0.2).r);
 	value -= high * 0.15 * quiet * sheaf * smoothstep(0.52, 0.76, WASH(float2(slid.x * 0.62, slid.y * 0.016)).g) * smoothstep(220.0, 60.0, away);
 
-	// Ice is a scraped, darker sheen.
-	Glazed = 0.0;
-	BRANCH if (ice > 0.02 && IceLook > 0.5) { value = Glaze(TEXARGS, value, xy, up, ice, toSun, away); }
-	else { value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g); }
+	value -= grey * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
+	BRANCH if (ice > 0.06) { value = Glaze(TEXARGS, value, xy, dx, dy, up, ice, toSun, away); }
 
 	// The track is a dent, and is drawn by the light in it, all of it from the heights: the wall toward the sun throws a
 	// shadow over the floor, the far wall and the outside of the bank catch the light, and the floor itself stays close to
