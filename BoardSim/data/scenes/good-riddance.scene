@@ -199,7 +199,8 @@ pose Isa is=sits look=self
 shot on=Isa around=118 up=4 away=2.6 aim=0.75 y=0.05
 move over=6 away=2
 wait 4
-# Black trees. Nobody is surprised any more.
+# Nobody is surprised any more. Uphill nothing, downhill the trees. It is meant to be night: once the last mission has
+# a hill of its own, with a night light, `top` in List.h should name that one.
 act moved
 pose Isa is=huddles look=self
 pose Rook is=stands look=self
@@ -207,8 +208,11 @@ pose Bram is=clasps look=self
 pose Joey is=stands look=self
 pose rider is=stands look=self
 shot on=rider around=174 up=4 away=17 fov=50 side=1 y=0.05
-move over=8 away=14
-wait 5.5
+move over=8 away=19
+wait 4.5
+shot on=Rook around=10 up=7 away=15 fov=50 side=-1 y=0.05
+move over=6 away=13
+wait 4
 shot on=Joey around=172 up=2 away=3.4 y=0.05
 Joey: This is where we lost Walt.
 wait 2.4

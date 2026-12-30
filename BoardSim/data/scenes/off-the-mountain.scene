@@ -99,7 +99,7 @@ Isa: Where are those two?
 # Down at last, by the road, and only breathing. Then they aren't.
 scene after live=yes
 fade in over=1.4
-shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
+shot on=rider around=12 up=9 away=9 fov=50 side=-1.5 y=0.05
 pose Isa is=stands look=self
 pose Rook is=stands look=self
 pose Bram is=huddles look=self
@@ -110,9 +110,9 @@ shot on=Isa around=8 up=2 away=3.4 y=0.05
 Isa: That's it. We're off it. We're down.
 wait 1.6
 # Nobody cheers. He looks past her.
-shot on=Rook around=8 up=2 away=3.4 y=0.05
+shot on=Rook around=8 up=2 away=3.4 aim=1.45 y=0.05
 pose Rook is=stands look=self
-move over=6 away=2.4
+move over=6 away=2.7
 wait 4.5
 # Dusk, the top of a huge open slope. No road, no van.
 act moved
@@ -124,7 +124,7 @@ shot on=rider around=174 up=4 away=17 fov=50 side=1 y=0.05
 move over=8 away=20
 wait 6.5
 shot on=Joey around=172 up=2 away=3.4 y=0.05
-Joey (worried): Where did the people go?
+Joey (worried): There were cars. I saw cars.
 wait 1.6
 pose Joey is=clasps look=Rook
 pose Bram is=stands look=Rook
