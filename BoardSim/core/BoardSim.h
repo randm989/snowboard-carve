@@ -200,7 +200,7 @@ struct Tuning {
     // and the snow, which has to get out of the way ever quicker, holds a little more too. Nothing below that changes.
     double fastWind = 0.0020;     // how much more air there is to push through, 1/m
     double fastSnow = 0.35;       // how much more the snow holds, as a share of its glide
-    double fastFrom = 21, fastTo = 25;  // none of it up to the first speed, all of that at the second and ever more past it, m/s
+    double fastFrom = 29, fastTo = 33;  // none of it up to the first speed, all of that at the second and ever more past it, m/s
     // An edge can turn the board no harder than the snow holds it. Past the speed where a carve asks for all of that, the
     // same edge draws a wider turn with the same push, so riding gets no harder from there on.
     double steady = 1;            // 0 turns as tight as the sidecut at any speed, and tears the edge loose
