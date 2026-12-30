@@ -1724,6 +1724,7 @@ private:
             const Vec3 off = s.pos - doll_.middle(), miss = s.vel + off * 4 - doll_.speed();
             doll_.push(Vec3{miss.x, miss.y, std::min(0.0, miss.z)} * (1 - std::exp(-dt / 0.12)));
         }
+        if (loose && !s.taken) doll_.push((s.vel + (s.pos - doll_.middle()) * 4 - doll_.speed()) * (1 - std::exp(-dt / 0.12)));  // nor away from the ride, however hard somebody ran into them
         doll_.falls = loose ? s.loose : Vec3{0, 0, -9.81};
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
             if (s.taken && course) { const double z = course->hill(s.pos.x, s.pos.y); return {{p.x, p.y, z}, {0, 0, 1}}; }  // a narrow hole has no room for walls
