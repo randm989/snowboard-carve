@@ -631,6 +631,7 @@ EXPORT(shapeVertices) const float* shapeVertices(int i) { return &shapeOf(i).ver
 EXPORT(shapeVertexCount) int shapeVertexCount(int i) { return int(shapeOf(i).vertices.size()); }
 EXPORT(shapeIndices) const unsigned* shapeIndices(int i) { return shapeOf(i).indices.data(); }
 EXPORT(shapeIndexCount) int shapeIndexCount(int i) { return int(shapeOf(i).indices.size()); }
+EXPORT(blackIce) int blackIce() { return int(Scenery::Seen) + Sight::BlackIce; }  // the dark lozenges that mark ice for now
 EXPORT(placementCount) int placementCount(int i) { return int(scenery->placements[i].size()); }
 EXPORT(placementList) const double* placementList(int i) { return reinterpret_cast<const double*>(scenery->placements[i].data()); }  // x, y, z, yaw, scale, tilt
 EXPORT(treeCount) int treeCount() { return int(scenery->trees.size()); }

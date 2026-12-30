@@ -349,6 +349,7 @@ function props(shadows) {
     const mesh = new THREE.InstancedMesh(shape(i), propInk, count);
     if (i === CHAIR) chairs = mesh; else stand(mesh, sim.placementList(i), count);
     mesh.frustumCulled = false; mesh.castShadow = shadows; world.add(mesh);
+    if (i === sim.blackIce()) { mesh.userData.blackIce = true; mesh.visible = look.shared.iceLook.value < 0.5; }
   }
   // Ropes, fallen trees, tunnels and the like, made in one piece.
   const made = shape(sim.shapeKinds() + 1); if (!made.index?.count) return;
@@ -729,7 +730,10 @@ const setPad = p => {
   if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
-if (location.hash.includes('manual')) window.rig = { bulbs, cabin, rider,
+// Ice drawn in one of the ways of Glaze in Look/snow.hlsl, to compare them: #ice=1, or 6 on the keyboard for the next one.
+const iceLook = n => { look.shared.iceLook.value = n; world.traverse(o => { if (o.userData.blackIce) o.visible = n < 0.5; }); };
+addEventListener('keydown', e => { if (e.code === 'Digit6') iceLook((look.shared.iceLook.value + 1) % 4); });
+if (location.hash.includes('manual')) window.rig = { iceLook, bulbs, cabin, rider,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },

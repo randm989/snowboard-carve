@@ -49,7 +49,7 @@ export class Look {
     this.from = SIZE; this.to = -1; // rows waiting to be sent
     this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, high: { value: 0 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
 
-    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 28), 7, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 }; this.sea = { value: new THREE.Vector3() }; this.shared.sea = this.sea;
+    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 28), 7, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 }; this.sea = { value: new THREE.Vector3() }; this.shared.sea = this.sea; this.shared.iceLook = { value: +(new URLSearchParams(location.hash.slice(1)).get('ice') ?? 0) };
     this.snow = this.snowMaterial(false);
     // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
     this.jumpShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -141,10 +141,10 @@ export class Look {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
-      s.vertexShader = `attribute float ice, worn, firm; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn, vFirm; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vFirm = firm; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
+      s.vertexShader = `attribute float ice, worn, firm; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn, vFirm; varying vec2 vXY; varying vec3 vUp, vEye; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vFirm = firm; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y); vEye = cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz; vEye = vec3(-vEye.z, vEye.x, vEye.y);
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn, vFirm; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn, vFirm; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp, vEye; uniform float iceLook; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).rg
         #define WASH(u) texture2D(noise, u)
         #define GRIT(u, l) textureLod(noise, u, l).b
@@ -163,6 +163,7 @@ export class Look {
             float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
             lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           }
+          IceLook = iceLook; Eye = vEye;
           float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), vFirm, toSun, seconds, oldTracks, high, board);
           if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
           /* waves */
@@ -170,6 +171,7 @@ export class Look {
           float tone = InShade(value, open, high) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
           tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);
           outgoingLight = (tone + max(0.0, value * 1.18 - tone) * lamp) * LampTint(lamp);
+          if (iceLook > 1.5 && iceLook < 2.5) outgoingLight *= mix(vec3(1.0), vec3(0.64, 0.93, 1.0), Glazed);
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
