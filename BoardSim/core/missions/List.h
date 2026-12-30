@@ -279,7 +279,7 @@ inline Mission offTheMountain() {
     m.who = "Rook, at the top";
     m.before = "The guy's parked where the road starts. One black run, straight down, and we're done with this.";
     m.goal = "Get down to the valley road. Clear every hole and stay on the wall.";
-    m.after = "Those are ours.";
+    m.after = "It never rang. It never even rang.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::ValleyRoad;
     m.from = {6};
@@ -288,9 +288,9 @@ inline Mission offTheMountain() {
     m.ones = 1;
     m.omens.glows = true;
     m.overAt = 1790; m.overTo = 2062; m.over = {4, 3};
-    m.loops = 122;
     m.odd = {"light"};
-    m.cues = {"in"};
+    m.acts = {"moved"}; m.cues = {"in"};
+    m.top = "good-riddance";
     m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, 24},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.97, 17, 0.5, 5, true, Manner::Keen, 1},
               {"Isa", Cast::Joins, {14.5, -4.4}, 0.98, 17, 0.5, 3, false, Manner::Showy, 1, 18},
@@ -313,7 +313,8 @@ inline Mission goodRiddance() {
     m.speed = 0;
     m.ones = 1;
     m.story = true;
-    m.acts = {"hold", "throw", "break", "run", "found", "dig", "bare", "pull", "free", "glow", "take", "show"};
+    m.acts = {"hold", "throw", "break", "run", "found", "dig", "bare", "pull", "free", "glow", "take", "show", "moved"};
+    m.top = "clearing";
     m.cues = {"landed", "loose", "in", "lit", "out"};
     m.avalanche.head = 46; m.avalanche.pace = 13.1; m.avalanche.middling = 0.9; m.avalanche.soft = 0.55; m.avalanche.close = 32;
     m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
