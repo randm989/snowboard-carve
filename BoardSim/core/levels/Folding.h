@@ -31,6 +31,12 @@ inline Layout folding() {
     // In the canyon the floor has two gaps in it, and the sides are coming up: the way around is on the wall.
     l.ways.push_back({"the-wall", "The Wall", "Up the side and hold your edge. No gaps.", 2095, 2440, {{2095, -4}, {2145, -14}, {2190, -17}, {2330, -17}, {2385, -13}, {2440, -4}}, {{2095, 8}, {2150, 11.5}, {2370, 11.5}, {2440, 8}}});
 
+    // What parts the three ways up has to show from far below, so at its foot stand a rock and a thick stand of firs on either side of the middle.
+    for (int side : {-1, 1}) {
+        l.boulder(583, side * 13.2, 1.7);
+        for (int i = 0; i < 12; ++i) for (int j = 0; j < 3; ++j) l.tree(588 + 4.2 * i + 1.3 * (j % 2), side * (10.2 + 3 * j) + 0.5 * std::sin(2.1 * i + j));
+    }
+
     // The gaps, each as wide as the run is there.
     const Rise leap{10.5, 1.45, 0.5, 0.45, 3};
     for (auto [x, gap] : {std::pair{756.0, 4.4}, {932.0, 6.2}, {1492.0, 4.8}, {2200.0, 4.8}, {2314.0, 5.6}}) {
@@ -57,19 +63,35 @@ inline Layout folding() {
     canyon.curl = {{2080, 0}, {2210, 165}, {2380, 165}, {2510, 0}};
     l.folds = {wall, ceiling, over, canyon};
 
+    // On the slope that stands on end each way has its own things: a line of lips between the gaps, each bigger than the last with room beside it,
+    // and long humps to carve round on the easy side. After the canyon three jumps in a row on the left, to finish on.
+    for (int k = 0; k < 3; ++k) {
+        l.bits.push_back({Bit::Lip, 826.0 + 21 * k, 3.9, 0.45 + 0.12 * k, 1.5});
+        l.bits.push_back({Bit::Lip, 1000.0 + 21 * k, -3.9, 0.5 + 0.12 * k, 1.5});
+        l.flowJump(2468 + 38 * k, -6.5, 9, {6, 0.5 + 0.18 * k, 0.35, 0.3, 2});
+    }
+    const Curve& easy = l.ways[1].line;
+    for (int k = 0; k < 4; ++k) { const double x = 655 + 74 * k; l.bits.push_back({Bit::Hump, x, easy(x) + (k % 2 ? 4.5 : -4.5), 0.6 + 0.1 * k, 3.2, std::atan((easy(x + 2) - easy(x - 2)) / 4)}); }
+
+    // Balloon day. They stand straight off the snow wherever it goes, sideways on the slope and head down from the ceiling, so the eye knows at once
+    // which way is up over there. Clear of every way, and lower where other land hangs close above.
+    const struct { double x, off, up, size; } balloons[] = {{118, -31, 0.4, 0.62}, {232, 33, 5, 0.7}, {345, -36, 0.4, 0.8}, {612, -56, 2, 0.8}, {668, 74, 6, 0.9}, {742, -60, 9, 0.9}, {815, 72, 1, 0.7}, {905, -58, 3, 0.8}, {985, 78, 8, 0.9},
+                                                            {1190, -34, 0.4, 0.5}, {1330, 36, 0.4, 0.5}, {1462, -30, 0.4, 0.5}, {1590, 34, 0.4, 0.5}, {1880, 37, 5, 0.7}, {1985, -36, 0.4, 0.8}, {2478, 34, 0.4, 0.7}, {2560, -33, 6, 0.8}};
+    for (const auto& b : balloons) l.sights.push_back({Sight::Balloon, b.x, b.off - l.line(b.x), 0.7 * b.x, b.size, b.up});
+
     // Small things to play with where the land lies still: on the way to the first fold, and after the roll, before the canyon.
     l.breakUp(100, 420, 60, 4);
     l.breakUp(1840, 2070, 60, 9);
     for (double x : {80.0, 420.0, 640.0, 1230.0, 1600.0, 1810.0, 2080.0}) l.gate(x);
-    l.sections = {{0, "A quiet mountain", "Nice and mellow up here. Listen for it."},
+    l.sections = {{0, "Balloon day", "Nice and mellow up here. Listen for it."},
                   {80, "It moves", "Keep riding. It'll be done moving by the time you get there."},
                   {420, "On end", "Three ways up ahead. Straight over the gaps, weave on the left, easy on the right."},
-                  {900, "Company", "Look up. Those people are riding too."},
+                  {900, "Company", "Look up. Those people are riding too, and that's the right way up for them."},
                   {1230, "Over the top", "Your turn. Ride it like normal and you'll stick."},
                   {1420, "The other side", "There's a hole in the ceiling. Jump it, or keep right."},
                   {1600, "Right side up", "It rolls over. Go straight and let it carry you."},
                   {2080, "It closes", "Two gaps on the floor. Jump them, or carve up the left wall and around."},
-                  {2510, "Out again", "Easy now, you're through."}};
+                  {2440, "Out again", "You're through. Three more jumps on the left, if you want them."}};
     return l;
 }
 

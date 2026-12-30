@@ -241,6 +241,18 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     riders->reset(sim.s); voices.reset();
     if (pretend) pretend->gather(sim.s);
 }
+// The same on a path in the air, `along` metres down it. No good on the back of a loop.
+EXPORT(lookOn) void lookOn(int number, int path, double along, double speed) {
+    chooseCourse(number);
+    if (size_t(path) >= course->paths.count()) return;
+    Vec3 at, ahead, right, up;
+    course->paths.frameAt(size_t(path), along, at, ahead, right, up);
+    lookAt(number, at.x, speed);
+    sim.reset(at, ahead, speed);
+    sim.s.up = up;
+    facing = ahead;
+    cameraRestart();
+}
 EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); voices.reset(); }
 EXPORT(quietSpot) const double* quietSpot(int i) { return &theMountain().quiet[size_t(i)].x; }  // x, y, z, room
 EXPORT(levelKey) const char* levelKey(int i) { return levels[i].key; }

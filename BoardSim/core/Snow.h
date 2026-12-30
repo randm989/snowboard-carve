@@ -152,8 +152,11 @@ public:
         const double before = climbs_;
         climbs_ = clamp(rise, -tune.steep, tune.steep) * smooth(speed);
         jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / (45 * ride.pace)));
-        g.rut = rides_ / n.z;
-        g.point.z += g.rut;
+        // Straight down on a slope. Where the snow stands upright, as half way up a loop, there is no down to it, and 3 cm would come out as metres.
+        const bool wall = n.z < 0.5;
+        g.rut = wall ? rides_ : rides_ / n.z;
+        if (wall) g.point = g.point + n * rides_;
+        else g.point.z += g.rut;
         // A rut in deep snow is snow that has been pressed already, with less of it left to sink through.
         g.surface.depth = std::max(0.0, g.surface.depth + std::min(0.0, rides_));
         const Vec3 way = speed > 0.01 ? onPlane(s.vel, n) * (1 / speed) : Vec3{}, right = cross(n, s.heading);

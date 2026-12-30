@@ -52,6 +52,10 @@ inline Layout park() {
     }
     // The second yard: a wall on each side to ride up and turn on, then one more box beside one more jump.
     for (auto [x, side] : {std::pair{398.0, -1}, {480.0, 1}}) l.quarters.push_back({x, x + 62, side * 13.0, -side, 2.6, 46 / 57.29577951308232, 2.5, 9, 0, 18, 20});
+    // Across from each wall there is something else to take instead: a small jump off a woodpile of snow, then a long low rail like a garden wall.
+    l.flowJump(436, 6.5, 5, {10, 1.35, 0.6, 0.28, 3});
+    l.rail(496, -7, 12, 0.3, 0.4);
+    for (double s : {-1.0, 1.0}) l.poles.push_back({496, -7 + 1.3 * s});
     l.box(585, -5, 10, 3, 0.18);
     l.tabletop(582, 592, 6.5, 19, 6, 6, 1.7);
     l.tables.back().side = 2;
@@ -66,15 +70,15 @@ inline Layout park() {
     constexpr double pi = 3.14159265358979;
     for (double x : {92.0, 160.0, 240.0, 360.0, 556.0}) for (int side : {-1, 1}) for (int k = 0; k < (x > 300 ? 3 : 4); ++k)
         l.sights.push_back({Sight::Boards, x + 0.8 * std::sin(3.0 * k + x), side * (x > 300 ? l.half(x) + 9 + 5.1 * k : (side < 0 ? 23 : 17) + 5.1 * k) - (x > 300 ? 0 : l.line(x)), pi / 2 + 0.05 * std::sin(5.0 * k + x)});
-    for (auto [x, y] : {std::pair{72.0, -27.0}, {140, 29}, {222, -29}, {338, 27}, {452, -33}, {538, 34}, {628, -25}}) l.sights.push_back({Sight::Cottage, x, y - l.line(x), y < 0 ? pi : 0});
-    for (auto [x, y] : {std::pair{84.0, 19.0}, {351.0, -25.0}, {548.0, 22.0}}) l.sights.push_back({Sight::Snowman, x, y - l.line(x), y > 0 ? -0.9 : -2.2, 1.2});
+    for (auto [x, y] : {std::pair{72.0, -27.0}, {140, 29}, {222, -29}, {338, 27}, {428, -31}, {470, 33}, {522, -29}, {574, 27}, {628, -25}}) l.sights.push_back({Sight::Cottage, x, y - l.line(x), y < 0 ? pi : 0});
+    for (auto [x, y] : {std::pair{84.0, 19.0}, {351.0, -25.0}, {452.0, 25.0}, {548.0, 22.0}, {604.0, -20.0}}) l.sights.push_back({Sight::Snowman, x, y - l.line(x), y > 0 ? -0.9 : -2.2, 1.2});
     for (auto [x, y] : {std::pair{34.0, 15.0}, {342, -28}, {470, 26}}) l.sights.push_back({Sight::Sled, x, y - l.line(x), 1.2, 1.6, 0.2});
     for (double x = 26; x < l.length; x += 66) for (int side : {-1, 1}) l.sights.push_back({Sight::Lamp, x + (side > 0 ? 33 : 0), side * (x > 380 && x < 560 ? 27.0 : side < 0 ? 23.0 : 18.0) - l.line(x)});
     l.sections = {{0, "Boxes left, jumps right", "Stay flat on metal. Any edge will slide out.", "Go straight on metal. You can't turn on it."},
                   {58, "Over the rocks", "Finish your turn early. There's a rail up the middle: hit it dead straight, flat base."},
                   {118, "The hill leans", "Hold a light edge, then let it go before the box.", "Steer against the hill, then straighten out before the box."},
                   {188, "The other way", "Same again, on the other edge. The next box is long and skinny.", "Same again, the other way. The next box is long and skinny."},
-                  {340, "The second yard", "A wall on the left, then one on the right. Ride up, turn, come back down."},
+                  {340, "The second yard", "Wall on the left or jump on the right. Then rail on the left or wall on the right."},
                   {548, "One more of each", "Box on the left, jump on the right. Take the one you skipped."}};
     return l;
 }

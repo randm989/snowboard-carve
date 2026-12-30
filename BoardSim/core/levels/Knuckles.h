@@ -14,7 +14,7 @@ inline Layout knuckles() {
     l.pitch = {{0, 10}, {45, 17}, {78, 27}, {215, 28}, {250, 17}, {290, 19}, {320, 25}, {390, 25}, {420, 16}, {450, 20}, {475, 32}, {575, 32}, {612, 15}, {640, 13}, {672, 16}, {694, 33}, {782, 33}, {815, 17}, {850, 10}, {880, 8}};
     l.line = {{0, 0}, {60, 0}, {130, 5}, {200, -4}, {260, 0}, {294, 4}, {326, -4}, {358, 4}, {390, -3}, {420, 0}, {480, -4}, {540, 4}, {600, 0}, {650, -2}, {690, -6}, {740, -7.5}, {785, -6}, {830, 0}, {880, 0}};
     l.half = {{0, 15}, {60, 12}, {120, 15}, {175, 11}, {215, 14}, {262, 9.5}, {330, 13}, {390, 10}, {430, 14}, {500, 11}, {560, 15}, {620, 15}, {660, 15}, {695, 9.5}, {780, 9.5}, {820, 17}, {880, 20}};
-    l.woods = {{0, 0.5}, {60, 0.9}, {800, 0.9}, {850, 0.3}};
+    l.woods = {{0, 0.5}, {60, 0.9}, {660, 0.9}, {685, 0.35}, {790, 0.35}, {800, 0.9}, {850, 0.3}};
     l.snow = mix(surfaces::groomed, surfaces::medium, 0.35);
     l.besides = 1;
     l.beside = surfaces::medium;
@@ -33,6 +33,7 @@ inline Layout knuckles() {
     for (auto [x, y] : {std::pair{689.0, 4.6}, {693, 3.2}, {695, 6.0}}) { l.tree(x, y); l.features.back().grown = true; }
     for (int i = 0; i < 9; ++i) l.boulder(698 + 9.5 * i, 4.4 + 0.5 * std::sin(2.3 * i), 1.3 + 0.35 * std::sin(1.7 * i));
     l.ledges.push_back({704, 6.5, 18, 1.4, 10});
+    for (double x : {684.0, 702.5}) for (double y : {7.6, 16.4}) l.poles.push_back({x, y});  // nobody sees a drop from above, so poles say where the way on the right begins and where its edge is
     l.hem(64, 810, 4.2);
     l.overhead = -46;
     l.sections = {{0, "Under the chair", "The lift runs right over these bumps. Go slow and turn on every one."},
