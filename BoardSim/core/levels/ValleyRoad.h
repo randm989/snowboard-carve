@@ -20,7 +20,7 @@ inline Layout valleyRoad() {
     steep(180, 285, top, 16);
     steep(330, 440, top + 1);
     steep(470, 580, top + 1);
-    for (auto [s, v] : {std::pair{650.0, 17.0}, {680, 21}, {894, 22}, {926, 14}}) pitch.push_back({x(s), v});
+    for (auto [s, v] : {std::pair{650.0, 17.0}, {680, 21}, {900, 22}, {930, 14}}) pitch.push_back({x(s), v});
     steep(940, 1050, top + 2);
     steep(1090, 1200, top + 2.5);
     for (auto [s, v] : {std::pair{1260.0, 13.0}, {1460, 14}, {1520, 22}, {1660, 23}, {1730, 14}, {2280, 13}, {2330, 21}, {2430, 21}, {2490, 12}, {2560, 9}}) pitch.push_back({x(s), v});
@@ -44,13 +44,12 @@ inline Layout valleyRoad() {
     l.besides = 1;
     l.beside = surfaces::medium;
     l.heaveHalf = 9;
-    l.leans(x(196), x(290), 8, 110, 26);
-    l.leans(x(340), x(436), -11, 45, 22);
+    // One new thing at a time: the first pitch is only steep, the second also leans, and no tree folds while the ground leans or shortly before the first hole.
+    l.leans(x(340), x(436), -8, 45, 24);
     l.leans(x(480), x(576), 11, 42, 22);
     // Trees at the edge of the woods fold in and leave a little more than half of the run.
     const auto tree = [&](double s, double hand, double shake, double folds) { l.snaps.push_back({x(s), hand * (wide(x(s)) + 6.5), -hand, shake, folds}); };
     tree(318, 1, 0.9, 0.3);
-    tree(536, -1, 0.8, 0.28);
     tree(930, 1, 0.75, 0.26);
     tree(1016, -1, 0.7, 0.25);
     tree(1172, 1, 0.65, 0.24);
@@ -63,9 +62,10 @@ inline Layout valleyRoad() {
         c.pit = 13;
         l.charges.push_back(c);
     };
-    hole(712, 4.4, 2.4, 1.38);
-    hole(782, 4.6, 2.6, 1.5);
-    hole(856, 4.8, 2.8, 1.5);
+    // The first is smaller and has 80 m to itself on either side, as this is where the player learns what a miss costs.
+    hole(712, 4.0, 2.2, 1.3);
+    hole(793, 4.4, 2.5, 1.4);
+    hole(864, 4.8, 2.8, 1.5);
     const double a = x(1470), b = x(2010);
     // The rest of the valley stands up on end, with the road and the cars on it.
     Fold wall{a - 320, a};
@@ -77,7 +77,8 @@ inline Layout valleyRoad() {
     l.folds = {wall, ceiling};
     l.sights = {{Sight::Lot, a + 118, 38, 0, 1, 0, -0.40}, {Sight::Lot, b + 215, -38, 3.14159265358979, 1, 0, 0.24}};
     l.sections = {{0, "The Valley Road", "The long way off the mountain. It gets steep in a hurry."},
-                  {x(180), "Leaning", "Take the side that comes up and ride across it."},
+                  {x(180), "Steep", "Set your edge early. It eases off at the bottom."},
+                  {x(330), "Leaning", "Take the side that comes up and ride across it."},
                   {x(660), "Holes", "Straight at the wave, and off the top of it. There's no way around."},
                   {x(900), "Steeper", "Set your edge early and look for the open side."},
                   {a - 320, "The road", "Almost there."},

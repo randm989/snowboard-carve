@@ -51,6 +51,7 @@ struct Input {
     // Also StickLean's: while jump is held, which way over the hill the body winds up for a flip, up to 1 long. The flip goes
     // the other way, like a spin does.
     Vec3 flips{0, 0, 0};
+    double lifts = 0;  // how far they pick the back foot up to carry the tail over the snow, 0 to 1. See TailWhip.h
     int leads = 0;  // the end, 1 the nose and -1 the tail, that they have just brought round to lead on purpose. See SideHold.h
 };
 
@@ -178,6 +179,9 @@ struct Tuning {
     double feetShift = 1;         // how much of the weight pressing with one foot puts on it
     double bodyShift = 0.35;      // how much leaning the body all the way over it does
     double feetSpeed = 10;        // how fast the feet change over, 1 is from even to all the way, 1/s
+    double liftUp = 0.05;         // time to pick the back foot up, s
+    double liftDown = 0.16;       // and to set it down until the tail stands on the snow again, s
+    double liftHolds = 0.5;       // share of the grip that is the front foot's, with the tail off the snow
     double heavyTail = 0.5;       // share of a twist lost with all the weight on the back foot
     double pileLength = 4.0;      // sideways slide that ploughs up a full pile if none spills, m
     double pileSpill = 0.6;       // time for a pile to spill away by itself, s
@@ -324,6 +328,7 @@ struct State {
     double pitchRate = 0;
     double pitchTarget = 0;
     double feet = 0;          // which foot presses down while the other is lifted, 1 is the one toward the nose
+    double lifted = 0;        // how far the tail is off the snow, 0 to 1
     double press = 0;         // where along the board the feet are pressing, m toward the nose
     Vec3 rolling;             // how fast the snow has been turning the rider over, rad/s about each axis
     double upright = 0;       // the pitch at which the rider feels upright, against drag they have got used to
@@ -630,7 +635,7 @@ private:
     // What the ride keeps about edges, balance and snow goes back to rest, so that nothing old is left in it when it takes over.
     void calmDown(const Ground& g, double dt) {
         const double fades = std::exp(-dt / 0.12);
-        for (double* v : {&s.edge, &s.lean, &s.pitch, &s.feet, &s.twist, &s.shifty, &s.wind, &s.coil, &s.low, &s.pile, &s.push, &s.handLeft, &s.handRight, &s.strain, &s.sideForce, &s.balancedLean, &s.upright, &s.press, &s.catchImpulse, &s.skid}) *v *= fades;
+        for (double* v : {&s.edge, &s.lean, &s.pitch, &s.feet, &s.lifted, &s.twist, &s.shifty, &s.wind, &s.coil, &s.low, &s.pile, &s.push, &s.handLeft, &s.handRight, &s.strain, &s.sideForce, &s.balancedLean, &s.upright, &s.press, &s.catchImpulse, &s.skid}) *v *= fades;
         s.leanTarget = s.lean; s.pitchTarget = s.pitch;
         s.leanRate = s.pitchRate = s.leanGoes = s.pitchGoes = s.feetGoes = s.twistGoes = s.shiftyGoes = s.sideUsual = s.spring = s.spin = s.spent = s.tuck = 0;
         s.arms = s.over = s.flip = s.bow = s.swung = {};
@@ -751,7 +756,10 @@ private:
         // Sideways force. A tilted board is supported when it slides away from its buried
         // edge, and trips when it slides toward it.
         const bool leading = vLat * s.edge > 0;
-        s.dug = leading ? std::min(1.0, s.dug + std::fabs(vLat) / tune.catchDigs * dt) : 0;
+        // With the tail off the snow only the front half holds, and it turns on the spot, so no edge of it stays buried long
+        // enough to trip over and nothing heaps up. It all comes back as the foot is set down.
+        const double stands = 1 - (1 - (leading ? 0 : tune.liftHolds)) * s.lifted;
+        s.dug = leading ? std::min(1.0, s.dug + std::fabs(vLat) / tune.catchDigs * dt) * (1 - s.lifted) : 0;
         const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) * (tune.catchLight + (1 - tune.catchLight) * smooth(s.dug)) : edgeHolds(tune, tilt, s.skid, speed);
         // Snow heaps up against the side that leads. It arrives as fast as the board slides and
         // spills away in its own time, so a slow slide carries a small heap for ever and a fast
@@ -767,7 +775,7 @@ private:
         const double shove = tune.pileDrag * under.hold * std::max(0.0, s.pile * vLat) * facing;
         const double heap = tune.catchGrip * (1 - std::exp(-shove / tune.catchGrip));  // it can only trip you so hard
 
-        const double grip = under.scrape + under.hold * bite + heap;
+        const double grip = under.scrape + under.hold * bite * stands + heap * (1 - s.lifted);
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double wading = sinkIn(under, load, vLong, dt);
         const double baseAcc = -((under.glide + under.hold * tune.edgeDrag * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
@@ -880,6 +888,7 @@ private:
         const double weightRight = std::pow(clamp(in.right, 0, 1), tune.triggerCurve);
         const double weightLeft = std::pow(clamp(in.left, 0, 1), tune.triggerCurve);
         const double roll = dt * tune.quickEdge;
+        s.lifted += (clamp(in.lifts, 0, 1) - s.lifted) * (1 - std::exp(-dt * tune.quickTwist / (in.lifts > s.lifted ? tune.liftUp : tune.liftDown)));
         s.edge += clamp(((weightRight - weightLeft) * tune.maxEdge - s.edge) * (1 - std::exp(-roll / tune.edgeTime)), -tune.edgeSpeed * roll, tune.edgeSpeed * roll);
     }
 
@@ -1065,7 +1074,7 @@ private:
         s.spring = s.spin = 0;
         s.pos = s.pos - s.up * s.sink;
         s.plunge = s.lift = 0;
-        s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = s.pile = 0;
+        s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = s.pile = s.lifted = 0;
         s.noseSink = s.tailSink = s.sink = s.trim = s.buried = s.nosePush = s.foreStrain = 0;
         s.catching = false;
     }
