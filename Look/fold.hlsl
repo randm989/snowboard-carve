@@ -18,9 +18,18 @@ float3 FoldedBy(int r, float3 off, float3 on, float2 over_, float3 n, float way)
     return way > 0.5 ? bent : seen.xyz + bent;
 }
 // How much lower than at rest the snow is drawn that has yet to rise, `out_` m to the right of the line. As Folding::Lift::at.
-float FoldShort(float up, float slope, float out_, float half_)
+// `wall`: how much of the wall on one side has yet to rise, as Heave::wallAt.
+float FoldWall(float out_, float half_)
 {
-    return (up + abs(slope) * half_ - slope * clamp(out_, -half_, half_)) * (1.0 - smoothstep(0.0, 14.0, abs(out_) - half_)); // Heave::side
+    float arc = min(8.0, 0.5 * half_), radius = arc * 1.05146, u = out_ - (half_ - 1.6 - arc);
+    if (u <= 0.0) { return 0.0; }
+    if (u < arc) { return radius - sqrt(radius * radius - u * u); }
+    return u < arc + 1.6 ? 0.72654 * arc + (u - arc) * 3.0777 : (0.72654 * arc + 4.9243) * (1.0 - smoothstep(0.0, 24.0, u - arc - 5.6));
+}
+float FoldShort(float up, float slope, float wall, float out_, float half_)
+{
+    float side = wall == 0.0 ? 0.0 : abs(wall) * FoldWall(wall < 0.0 ? -out_ : out_, half_);
+    return side + (up + abs(slope) * half_ - slope * clamp(out_, -half_, half_)) * (1.0 - smoothstep(0.0, 14.0, abs(out_) - half_)); // Heave::side
 }
 float FoldPick(float4 of, int k) { return k == 0 ? of.x : k == 1 ? of.y : k == 2 ? of.z : of.w; }
 float3 Folded(float3 p, float3 n, float way, float half_)
@@ -30,18 +39,19 @@ float3 Folded(float3 p, float3 n, float way, float half_)
     float i = clamp(floor(k), 0.0, last - 1.0), t = smoothstep(0.0, 1.0, k - i);
     int r = int(i);
     float in_ = saturate(k - i), part = min(3.0, floor(in_ * 4.0)), rest = in_ * 4.0 - part; // Folding::lifts
-    float4 ups = FOLD(r, 3), slopes = FOLD(r, 4);
+    float4 ups = FOLD(r, 3), slopes = FOLD(r, 4), walls = FOLD(r, 5);
     int s = int(part);
-    float2 now = float2(FoldPick(ups, s), FoldPick(slopes, s)), next = s < 3 ? float2(FoldPick(ups, s + 1), FoldPick(slopes, s + 1)) : float2(FOLD(r + 1, 3).x, FOLD(r + 1, 4).x);
-    float2 low = lerp(now, next, rest);
+    float3 now = float3(FoldPick(ups, s), FoldPick(slopes, s), FoldPick(walls, s));
+    float3 next = s < 3 ? float3(FoldPick(ups, s + 1), FoldPick(slopes, s + 1), FoldPick(walls, s + 1)) : float3(FOLD(r + 1, 3).x, FOLD(r + 1, 4).x, FOLD(r + 1, 5).x);
+    float3 low = lerp(now, next, rest);
     float3 one = FOLD(r, 2).xyz, two = FOLD(r + 1, 2).xyz, mid = lerp(one, two, k - i), off = p - mid;
-    if (dot(abs(now) + abs(next), float2(1.0, 1.0)) > 0.00001)
+    if (dot(abs(now) + abs(next), float3(1.0, 1.0, 1.0)) > 0.00001)
     {
-        float here = FoldShort(low.x, low.y, off.y, half_);
+        float here = FoldShort(low.x, low.y, low.z, off.y, half_);
         if (way > 0.5) // the snow leans as it is drawn, and not as it will
         {
-            float along = (FoldShort(next.x, next.y, off.y, half_) - FoldShort(now.x, now.y, off.y, half_)) / 3.5; // step / lifts
-            float across = (FoldShort(low.x, low.y, off.y + 0.5, half_) - FoldShort(low.x, low.y, off.y - 0.5, half_));
+            float along = (FoldShort(next.x, next.y, next.z, off.y, half_) - FoldShort(now.x, now.y, now.z, off.y, half_)) / 3.5; // step / lifts
+            float across = (FoldShort(low.x, low.y, low.z, off.y + 0.5, half_) - FoldShort(low.x, low.y, low.z, off.y - 0.5, half_));
             n = normalize(n + float3(along, across, 0.0) * n.z);
         }
         off.z -= here;

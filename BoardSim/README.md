@@ -649,6 +649,7 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 | Call | What it does |
 |---|---|
 | `leans(x0, x1, degrees)` | One side of the run comes up, and the ground leans down to the right, or to the left below 0. 9 to 11 degrees is plenty. The middle comes up too, so a steep one is a climb at first: `tips` in `Lopsided.h` leans about the middle instead |
+| `walls(x0, x1, which)` | One side of the run (1 the right, -1 the left) curls up from a flat floor like a quarter pipe and ends in a face of 72 degrees, 8 to 11 m high. `heaveHalf` is where its lip stands, so about 4 m past the edge of the run leaves room to ride. This is what to use when the rider should see that the ground did something: a lean of 10 degrees was hardly noticed |
 | `waves(x0, count, long, high)` | Waves rise across the run ahead. 38 m long and 2.7 m high throws a fast rider and lets a slow one soak it up. It takes a slope of 15 degrees, or a rider who stops in a trough stays there |
 | `corkscrew(x0, x1, turns)` | The land rolls right over about the way the rider goes. Down stays toward the snow. 300 m for one turn |
 | `charges`, with `hangs` | A burst with no dynamite to see: the snow jumps, then flies up in jets that slow and stop in the air until the rider has gone through. `ramp` builds a wave in front of the hole, to fly over it |
