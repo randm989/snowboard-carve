@@ -624,7 +624,11 @@ It keeps close to whoever it is after: faster while it is far off, slower when i
 
 `tests/test_slide.cpp` rides it with every skill, with a fall, and doing nothing.
 
-An outing can also be one that has to be ridden well: with `deadly` a hole across the run that isn't cleared (`Charge` with `across` above 1), or a fall while the land stands on end, starts it over. `over`, `overAt` and `overTo` put some of the group on the land overhead of a fold. With `loops` it ends at the top again, above tracks that stop there. `tests/test_valley.cpp` rides all of it.
+An outing can also be one that has to be ridden well: with `deadly` a hole across the run that isn't cleared (a `Notch`, or a `Charge` with `across` above 1 and its walls `pit` metres straight down), or a fall while the land stands on end, starts it over.
+
+**Falls that nobody gets up from.** `core/Gone.h` shows them: down a hole while the camera swings round over it, or off the land and away into clouds (`Life::bank`), and then black ink closes over the picture. The same ink creeps in from the edges about 3 s ahead of any place where that can happen (`MissionView::deadly`). It is the sign for this one thing, so use it for nothing else. The first fall of each kind is free, once per player (`gone.1` and `gone.2` in the settings), except with an avalanche behind them. So keep the first such place in the campaign small, in plain view and by itself. The top of `Gone.h` says what a host has to do.
+
+ `over`, `overAt` and `overTo` put some of an outing's group on the land overhead of a fold. With `loops` it ends at the top again, above tracks that stop there. `tests/test_valley.cpp` rides all of it.
 
 `Mission::omens` puts odd things on an outing: `easy-money` on the run Easy Street, also only ridden there. `trips` says where the snow swells up under one of the cast, and it takes whoever of them the player can see. With `glows`, or any trips, a light on player 1 comes on at least 3 s before everything in the level that changes, and `lightUp` in `Missions.h` finds those in the `Layout` by itself. `grabs` slows time over the level's first gap until the player has hold of the board. `tests/test_omens.cpp` rides it at six paces.
 

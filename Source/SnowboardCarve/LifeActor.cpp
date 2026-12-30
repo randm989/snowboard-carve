@@ -53,6 +53,14 @@ void ALife::Calm()
 	}
 }
 
+void ALife::SetBank(const board::Vec3& From, const board::Vec3& Way, double Age)
+{
+	if (Life)
+	{
+		Life->bank(From, Way, Age);
+	}
+}
+
 void ALife::Restored()
 {
 	if (Life)

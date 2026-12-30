@@ -502,6 +502,14 @@ public:
         return to;
     }
 
+    // Whether a spot is down in the hole that a charge has left right across the run, lower than anybody rides out of.
+    bool inHole(size_t i, const Vec3& p) const {
+        const Charge& c = l_.charges[i];
+        if (!blown(i) || std::fabs(p.x - c.x) > 0.7 * c.radius || !c.covers(p.x, p.y)) return false;
+        const double middle = bare(c.x, p.y) + c.depth + c.pit, far = bare(c.x + 1.6 * c.radius, p.y);
+        return p.z < middle + (far - middle) * (p.x - c.x) / (1.6 * c.radius) - 0.6 * c.depth;
+    }
+
     // The hill alone, whatever crosses it.
     double bare(double x, double y) const {
         if (mountain) return mountain->hill(x, y);
@@ -733,6 +741,12 @@ public:
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
         if (!l_.pillows.empty()) if (const double on = Pillow::all(l_.pillows, x, y).snow; on > s.depth) s.depth = on;
         return s;
+    }
+
+    // How far out the edge of a blast is on that side of its middle, against its radius.
+    static double ragged(const Charge& c, double u, double v) {
+        const double turn = std::atan2(v, u), luck = c.x * 0.7 + c.y;
+        return 1 + 0.07 * std::sin(3 * turn + luck) + 0.05 * std::sin(5 * turn + 2.3 * luck) + 0.025 * std::sin(11 * turn + luck);
     }
 
     // How black a blast has left the snow, 0..1, for drawing: burnt in the middle, with streaks thrown out from it.
@@ -976,8 +990,8 @@ private:
     // ---------- dynamite ----------
     // How far off the middle a spot is, against the radius. Snow never breaks in a circle.
     static double brokenAt(const Charge& c, double x, double y) {
-        const double u = x - c.x, v = (y - c.y) / c.across, turn = std::atan2(v, u), luck = c.x * 0.7 + c.y;
-        return std::hypot(u, v) / (c.radius * (1 + 0.07 * std::sin(3 * turn + luck) + 0.05 * std::sin(5 * turn + 2.3 * luck) + 0.025 * std::sin(11 * turn + luck)));
+        const double u = x - c.x, v = (y - c.y) / c.across;
+        return std::hypot(u, v) / (c.radius * ragged(c, u, v));
     }
     // What a charge that has gone off left of ground that was `z` high, of which `heap` was heaped on.
     static double blasted(const Charge& c, double x, double y, double z, double heap) {
@@ -987,6 +1001,7 @@ private:
         }
         const double d = brokenAt(c, x, y);
         if (d < 1) z -= c.depth * (1 - d * d) * (1 - d * d);
+        if (c.pit > 0) z -= c.pit * (1 - ease((d - 0.46) / 0.14));  // straight down, inside of where anybody could still ride out
         // What came out lies round it in a low rim.
         const double t = (d - 1.05) / 0.5;
         if (std::fabs(t) < 1) z += 0.08 * c.depth * (1 - t * t) * (1 - t * t);

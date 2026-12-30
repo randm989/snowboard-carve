@@ -12,9 +12,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   core:
-    name: Core tests
+    name: Core tests ${{ matrix.part }} of 3
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false  # each part says what fails in it
+      matrix: { part: [1, 2, 3] }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
@@ -28,7 +31,7 @@ jobs:
             exit 1
           fi
       - run: bash .github/public-scan.sh
-      - run: bash .github/core-tests.sh
+      - run: bash .github/core-tests.sh ${{ matrix.part }} 3
   windows:
     name: Microsoft's compiler
     runs-on: windows-2025-vs2026
