@@ -1,4 +1,4 @@
-// Ground that won't lie still, one kind of move after another, each to be placed in any other level: a side of the run that rises,
+// Ground that won't lie still, one kind of move after another, each to be placed in any other level: a side of the run that curls up into a wall,
 // waves that come up ahead, snow that bursts and hangs in the air, and at last the whole land rolling right over.
 #pragma once
 #include "../Layout.h"
@@ -15,8 +15,8 @@ inline Layout restless() {
     l.bankLeft = l.bankRight = 0.2;
     l.woods = {{0, 0.7}, {60, 0.85}, {1460, 0.8}, {1560, 0.5}};
 
-    l.leans(170, 280, 9);
-    l.leans(290, 410, -11);
+    l.walls(170, 280, -1);
+    l.walls(290, 410, 1);
     l.waves(480, 3, 38, 2.7);
 
     // The first beside the run, to be looked at. Then through the middle, the last two with a wave to fly off.
@@ -43,8 +43,8 @@ inline Layout restless() {
 
     for (double x : {170.0, 290.0, 480.0, 1030.0, 1330.0}) l.gate(x);
     l.sections = {{0, "Restless ground", "Something's off up here. Keep your eyes ahead."},
-                  {150, "It leans", "One side's coming up. Hold the uphill edge."},
-                  {285, "And back", "Other edge now."},
+                  {150, "A wall", "One side's coming up. Carve up it and back."},
+                  {285, "And another", "Other side now."},
                   {425, "Watch that tree", "It shakes first. Then keep clear of the side it falls to."},
                   {470, "Waves", "Soak them up, or let one throw you."},
                   {600, "It bursts", "Ride straight through the snow. It isn't going anywhere."},
