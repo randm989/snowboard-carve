@@ -40,7 +40,7 @@ inline Layout goatPath() {
     l.treeWay("thread", "The Thread", "In and out. Quick feet, eyes up.", 196, 352, {{196, 1}, {224, 9.5}, {248, 16}, {272, 18.5}, {298, 16}, {326, 12}, {352, 6}}, 226, 306, 316, {15, 0.08, 60, 2.6, 9}).half = {{318, 2.4}, {336, 9}};
     l.treeWay("dodge", "Dodge", "Tight in here. Keep it slow.", 556, 682, {{556, 0}, {582, -11}, {604, -16}, {626, -13}, {648, -14}, {682, -4}}, 586, 639, 648, {15, 0.08, 0, 2.6, 5}).half = {{654, 2.4}, {670, 8}};
     // The chute under the biggest cliff, off to the left of the fin.
-    l.ways.push_back({"chute", "The Chute", "Over the edge, then straight. No room to turn.", 676, 935, Curve{{676, 0}, {700, -7}, {718, -12.5}, {800, -13}, {860, -11.5}, {900, -7}, {935, 1}}, 6.6});
+    l.ways.push_back({"chute", "The Chute", "Over the edge, then straight. No room to turn.", 676, 935, Curve{{676, 0}, {700, -7}, {718, -12.5}, {800, -13}, {860, -11.5}, {900, -7}, {935, 1}}, Curve{{712, 4}, {742, 6.6}}});
     // The two walls, on the uphill side where the way goes along under them, with a goat up there here and there.
     std::vector<size_t> perches;
     const auto crag = [&](double x0, double x1, int side) {
@@ -53,7 +53,7 @@ inline Layout goatPath() {
         }
     };
     crag(214, 336, -1); crag(588, 684, 1);
-    l.cliff(836, -2, 5, 1.3, 12);
+    l.cliff(837, -2, 5, 1.3, 12);
     l.hem(48, 925);
 
     l.sections = {{0, "Never groomed", "Only goats use this one. Pick a line and take your time."},
