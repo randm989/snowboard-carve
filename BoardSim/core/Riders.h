@@ -502,7 +502,7 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: return 0.0;
         case CourseId::FallingLeaf: return 0.15;
-        case CourseId::CatTrack: case CourseId::Sidewinder: case CourseId::MineRoad: return 0.3;
+        case CourseId::CatTrack: case CourseId::Sidewinder: case CourseId::MineRoad: case CourseId::HomeRun: return 0.3;
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
         case CourseId::Impossible: case CourseId::Blasting: case CourseId::Restless: case CourseId::Groundswell: case CourseId::Lopsided: break;
         case CourseId::TopToBottom: case CourseId::LongWay: case CourseId::HighWire: case CourseId::Ricochet: return 0.45;
@@ -511,7 +511,7 @@ private:
         case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: case CourseId::ParkAvenue: return 0.65;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::DeepWoods: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: case CourseId::Spines: return 0.95;
-        case CourseId::TreeRun: case CourseId::LostLine: case CourseId::OldTracks: return 0.85;
+        case CourseId::TreeRun: case CourseId::LostLine: case CourseId::OldTracks: case CourseId::OnceMore: case CourseId::NightTrail: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
         return 0.5;
@@ -524,7 +524,7 @@ private:
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: case CourseId::Groundswell: case CourseId::Lopsided: n = 4; break;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::DeepWoods: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: case CourseId::OldTracks: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
-        case CourseId::HighWire: case CourseId::ParkAvenue: n = 0; break;  // they know nothing of a gap in the snow
+        case CourseId::HighWire: case CourseId::ParkAvenue: case CourseId::OnceMore: case CourseId::NightTrail: n = 0; break;  // they know nothing of a gap in the snow
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove

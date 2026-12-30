@@ -198,7 +198,10 @@ private:
         Spring at;
         // There when it is needed. Back only once it has not been for `wait` seconds, and will not be again soon.
         void follow(double dt, double wait, bool under) {
-            since = coming > held - 0.1 ? 0 : since + dt;
+            // Trees again, and the wait runs back to its start within half a second. A glimpse of them in one picture must not start it all
+            // over, or which pictures a frame rate shows would decide when the view opens. (What `hidden` says is smooth already.)
+            if (wait < 5) since = std::max(0.0, std::min(wait + 0.25, since + (1 - (1 + 2 * wait) * ease((coming - held) / 0.2 + 1)) * dt));
+            else since = coming > held - 0.1 ? 0 : since + dt;
             if (wanted > held) held = wanted;
             else if (since > wait) held = std::max(coming, held - (wait < 5 ? 0.4 : 0.15) * dt);
             if (under) held = std::max(0.0, held - 1.5 * dt);  // under the hill there is no room to stand back

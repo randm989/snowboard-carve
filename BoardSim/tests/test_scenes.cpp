@@ -168,6 +168,7 @@ static void stands(const Scene& scene, int skip = 0) {
         rider::Animator me;
         Vec3 eye;
         bool was = goofy;
+        CourseId hill = set.missions.start().course;
         int cut = 0, said = 0;
         const Scene::Beat* now = nullptr;
         for (int i = 0; i < 60 * 200 && (p.on() || p.settling()); ++i) {
@@ -189,7 +190,9 @@ static void stands(const Scene& scene, int skip = 0) {
             const Vec3 before = eye;
             const ScenePlayer::View v = p.through({set.me.s.pos + Vec3{-5, 0, 3}, set.me.s.pos + Vec3{0, 0, 1}}, ui::GameUi::stageOf(set.view()));
             eye = v.eye;
-            if (i > 0 && me.goofy != was) { ++turns; seenTurns += length(eye - before) < 0.5; }
+            const CourseId on = set.missions.start().course;  // `act moved` changes everything in the picture at once
+            if (i > 0 && me.goofy != was) { ++turns; seenTurns += length(eye - before) < 0.5 && on == hill; }
+            hill = on;
             was = me.goofy;
             if (!p.on()) { own += me.goofy != goofy && scene.when == Scene::Before; continue; }
             if (p.cuts() == cut) continue;
@@ -230,7 +233,7 @@ int main(int argc, char** argv) {
     CHECK(mistake("scene before\nRook (grin): Hi.").empty(), "a short scene is fine");
     for (const auto& [text, says] : std::map<std::string, std::string>{
              {"Rook: Hi.", "line 1: start with"}, {"scene before\nRok: Hi.", "line 2: Rok is not"}, {"scene before\nRook (sad): Hi.", "no face for sad"},
-             {"scene before\nRook: Hi \xe2\x80\x94 you.", "plain ones only"}, {"scene before\nshot on=Pip\nRook: Hi.", "nobody here"}, {"scene before\nshot arround=3\nRook: Hi.", "no arround"},
+             {"scene before\nRook: Hi \xe2\x80\x94 you.", "plain ones only"}, {"scene before\nshot on=Joey\nRook: Hi.", "nobody here"}, {"scene before\nshot arround=3\nRook: Hi.", "no arround"},
              {"scene during\nRook: Hi.", "needs one of them"}, {"scene during after=3\nshot\nRook: Hi.", "has the camera"}, {"scene before\ntitle Hi", "takes any time"},
              {"scene before\nperson Isa ahead=5 side=0\nRook: Hi.", "in the mission already"}, {"scene before\nperson Ana ahead=5 side=0\nRook: Hi.", "run into them"}, {"scene before\nwait soon\nRook: Hi.", "is no number"}, {"scene before\nRook Hi.", "neither somebody"},
              {"scene before\npose Rook is=flying\nRook: Hi.", "no pose flying"}, {"scene before\npose Rok is=hips\nRook: Hi.", "nobody here"}, {"scene before\npeople still\nRook: Hi.", "held or move"}, {"scene during after=3\npose Rook is=hips\nRook: Hi.", "during a ride"}}) {

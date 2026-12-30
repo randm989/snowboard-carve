@@ -19,6 +19,7 @@
 #include "levels/GoatPath.h"
 #include "levels/Gully.h"
 #include "levels/HighWire.h"
+#include "levels/HomeRun.h"
 #include "levels/Impossible.h"
 #include "levels/Keyhole.h"
 #include "levels/Knuckles.h"
@@ -26,7 +27,9 @@
 #include "levels/LongWay.h"
 #include "levels/LostLine.h"
 #include "levels/MineRoad.h"
+#include "levels/NightTrail.h"
 #include "levels/OldTracks.h"
+#include "levels/OnceMore.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
 #include "levels/BigPark.h"
@@ -54,11 +57,11 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38, OnceMore = 39, NightTrail = 40, HomeRun = 41 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
-enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours };  // the last is only for the part of a list that holds the player's own
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox };  // the last two are only for parts of a list: the player's own, and OwnLevel::whitebox
 inline constexpr int firstOwn = 1000;  // levels that players made have the numbers from here on, see ownLevels
 
 struct Level {
@@ -105,8 +108,10 @@ inline constexpr Level levels[] = {
     {CourseId::Groundswell, "groundswell", "Groundswell", "Reading what's coming", "A quiet run through the woods, until the snow starts rolling like the sea.", levels_::groundswell, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
-    {CourseId::OldTracks, "old-tracks", "First Chair", "Reading the snow", "Steep, tight and untouched, but for one track.", levels_::oldTracks, Rating::Black, true},
+    {CourseId::OnceMore, "once-more", "One More", "Letting it run", "A wide, plain run that nobody has built anything on.", levels_::onceMore, Rating::Black, true},
     {CourseId::ValleyRoad, "valley-road", "The Valley Road", "Committing", "The long way off the mountain.", levels_::valleyRoad, Rating::Black, true},
+    {CourseId::NightTrail, "night-trail", "The Track", "Not letting go", "One track, down through the trees in the dark.", levels_::nightTrail, Rating::DoubleBlack, true},
+    {CourseId::HomeRun, "home-run", "The Way Down", "Nothing in particular", "A wide, easy run to the lift.", levels_::homeRun, Rating::Green, true},
 };
 // Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
 // ride them. To bring one back, move its line up into the list, and see test_mountain for how many runs the game may have.
@@ -117,6 +122,7 @@ inline constexpr Level resting[] = {
     {CourseId::Powder, "powder", "Soft Landings", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Blue},
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
     {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, false, 2},
+    {CourseId::OldTracks, "old-tracks", "First Chair", "Reading the snow", "Steep, tight and untouched, but for one track.", levels_::oldTracks, Rating::Black, true},
 };
 // The runs on which the impossible happens for its own sake. They use what the story keeps for itself, so no menu names them before that is
 // over, or before Settings says so.
@@ -137,6 +143,9 @@ struct OwnLevel {
     int light = -1, people = -1;      // of `daylights`, and how many others are on the hill. Below 0 is as the game likes
     std::string verdict;              // what the scripted riders made of it, once they are down
     std::vector<std::string> uses;    // the 3D models it asks for, by the names of their files
+    // Only the structure of a run so far, to be ridden and judged before anybody gives it a theme, scenery or fine tuning. They have a part of the
+    // run list for themselves. They are files, so that one can be changed while somebody rides it.
+    bool whitebox = false;
     bool gone = false;                // its file is
     bool good() const { return wrong.empty() && !gone; }
 };
@@ -201,6 +210,7 @@ inline TrunkLook lookOfTrunk(int i) {
 // One that folds is always a full-grown fir.
 inline TrunkLook lookOfTrunk(int i, const Feature& f) {
     if (f.young) return {0.55 + 0.5 * sameChance(i, 954), 3};
+    if (f.grown) return {1.5 + 0.35 * sameChance(i, 954), 1};
     return f.snap < 0 ? lookOfTrunk(i) : TrunkLook{1.0, f.snap % 3};
 }
 // What lies across the way of it: how long, and how wide at the thick end, m.
@@ -329,7 +339,7 @@ public:
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf, l_.straight);
-        fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo;
+        fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo, fold.seaWash = l_.seaWash;
     }
     double liftTop() const { return l_.overhead != 0 ? l_.overhead : halfWidth + 5; }
     bool remote() const { return l_.remote || l_.treeless; }
@@ -506,8 +516,9 @@ public:
     bool inHole(size_t i, const Vec3& p) const {
         const Charge& c = l_.charges[i];
         if (!blown(i) || std::fabs(p.x - c.x) > 0.7 * c.radius || !c.covers(p.x, p.y)) return false;
-        const double middle = bare(c.x, p.y) + c.depth + c.pit, far = bare(c.x + 1.6 * c.radius, p.y);
-        return p.z < middle + (far - middle) * (p.x - c.x) / (1.6 * c.radius) - 0.6 * c.depth;
+        // The hill as it was, from above the wave to below the hole. The middle won't do, since toward the sides it isn't as deep.
+        const double above = c.radius + Charge::runUp + 1, below = 1.6 * c.radius, from = bare(c.x - above, p.y), to = bare(c.x + below, p.y);
+        return p.z < from + (to - from) * (p.x - c.x + above) / (above + below) - 0.6 * c.depth;
     }
 
     // The hill alone, whatever crosses it.
@@ -582,7 +593,9 @@ public:
     }
     double heaved(double x, double y) const {
         const Folding::Lift h = Folding::lifted(l_.heaves, x);
-        return h.up == 0 && h.lean == 0 && h.wall == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
+        double z = h.up == 0 && h.lean == 0 && h.wall == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
+        for (const Heave& s : l_.heaves) if (s.sharp && x > s.up.first() && x < s.up.last()) z += s.up(x) * s.across(y - l_.line(x));
+        return z;
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
@@ -907,7 +920,7 @@ private:
         Ground g;
         g.normal = n;
         g.point = at;
-        g.surface = surfaces::lying(models.surface(tri), std::fabs(n.z));
+        g.surface = surfaces::pressed(surfaces::lying(models.surface(tri), std::fabs(n.z)));
         g.bends = g.apart = true;
         g.down = hill.down; g.turns = hill.turns; g.curls = hill.curls;
         return g;

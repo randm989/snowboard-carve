@@ -25,6 +25,7 @@ struct Cast {
         Teaches,  // a school's teacher: a little ahead, and waits there for whoever is slower
         Learns,   // the player's partner: beside them, taught the same things. With `secret` nobody sees their name
         Joins,    // the rest of a class: down at their own speed, and waits at the bottom
+        Meets,    // nobody sees them until the bottom, where they have been all along
     };
     const char* name = "";
     Does does = Rides;
@@ -60,6 +61,9 @@ struct Mission {
     CourseId course = CourseId::BunnyHill;
     Spot from;
     double speed = 2;             // m/s at the start, in the ride's own time
+    // How the first seconds should feel, which the hill has to back up from `from` on. Every mission says it, and
+    // tests/test_openings.cpp measures it: with somebody behind you the ground falls away at once, on a calm day it doesn't.
+    enum class Feel { Unsaid, Calm, Brisk, Urgent } feel = Feel::Unsaid;
     bool crowd = false;           // other people about
     double hours = 0, hoursLate = 0;  // the time of day at the start and when `seconds` are up, on the mountain. 0 leaves it alone
     std::vector<Cast> cast;
@@ -82,6 +86,11 @@ struct Mission {
     // An outing that finds the cabin of its course: the ride stops there for its scene amid (AtCabin.h) and goes on from there,
     // without whoever Teaches, who got away from them in the trees and waits at the end.
     bool finds = false;
+    // The same, but what was found there is brought back, and with its scene amid the mission is done. Whoever is with them stays for it.
+    bool returns = false;
+    // Done, it goes right on with the next of the campaign, with no result between.
+    bool flows = false;
+    bool credits = false;         // who made the game is told in the middle of the picture on the way down (Credits.h)
     // An outing on which the hill does odd things, one after another. First the snow heaves up under one of the cast, for a second, and
     // throws them. Later player 1's jacket lights up, and every time it does the run is about to change: where its trees fold, its
     // waves rise and its cavern opens is read from its Layout. At the end everybody stands together, as after an avalanche.
@@ -91,6 +100,7 @@ struct Mission {
         struct Trip { double at; int who; };  // m down the run, and which of the cast
         std::vector<Trip> trips;
         bool glows = false;   // the light in the jacket before everything in the level that changes: see lightUp in Missions.h. With trips it always does
+        std::vector<double> marks;  // m down the run where the words of `odd` after the light happen, in order, in place of the trees, waves and the rest
         bool any() const { return glows || !trips.empty(); }
     } omens;
     // An outing with old tracks to go by: Layout::traces of its course. Whoever is away from all of them for too long has lost them, and
@@ -110,6 +120,10 @@ struct Mission {
     // An outing that ends where it began: everybody stands at the top again in fresh snow, and the tracks they made when they set off
     // go down from there and stop here, m down the run. 0 is an ordinary end at the bottom.
     double loops = 0;
+    // `act moved` in its last scene, which has to be live: from one frame to the next everybody stands at the start of the mission of this key, on its
+    // hill and at its time of day. "moved" has to be the last of `acts`. Best while the picture is on a face, as a big hill takes a moment to load.
+    const char* top = "";
+    double topHours = 0;  // the time of day there, as in DayClock.h, where it isn't that mission's own. Only on the open mountain: any other level keeps its own light
     // What happens there, in order, for `scene during odd=<word>`: a word for each trip, then the first light, the trees, the waves, the way down, and out again.
     // On an outing that follows tracks the last three are the first two times that they stray, and the first time they are back.
     std::vector<const char*> odd;

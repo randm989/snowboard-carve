@@ -413,6 +413,8 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **Too true to life.** The designer liked the new arms and chest but missed the old legs. The better a rider is, the straighter they stand, and in a game that looks like nothing is happening. So the legs now go only half way to the real ones: the knees bend about 12 degrees more in fast turns, and the rest of the body is as it was filmed.
 
+**Everything at once.** A later film showed a big carve in slow motion, and there it was plain that a body doesn't turn all at once. The chest goes in, the legs follow, and the arms come last and are still up when the turn is over. Our rider moved every part in step with the lean, which is part of what makes a figure look like a machine. Now the chest is a little early and the arms a little late, and the back hand swings up on a big toe turn.
+
 No motion from the films is in the game, only what they taught us.
 
 ## 32. People who talk
@@ -916,6 +918,27 @@ The moguls under the chairlift also turned out to lift the camera to a different
 - Now the stick only picks the side. The leg carries the tail there at its own speed, and an edge can't catch while its half of the board is in the air. No timer: the tail takes a moment to come down, and that is the time there is for changing edges.
 - The first version lost all its grip in the air and hardly braked. The front foot is still on the snow, so half the grip stays.
 
+## Landings that last as long as the flight (30 December)
+
+**What.** The small jumps on Ricochet and on the easy lane of Big Park, Crossed got landings that fall away for as long as a rider flies.
+
+**Why.** Every one of the lane's jumps landed on nearly level snow, like a drop of 1.3 to 1.7 m. About 1.5 m is the most legs take.
+
+- Longer jumps landed softly at once, and then more than half the test riders fell on the lane. The mounds had steep sides, and whoever drifted off one was thrown at the trees. Wide, gentle sides mended it, and on Ricochet more riders get down than before.
+- Three jumps stood just after a steep pitch, on snow too level to help. Two moved to where the hill falls away again. The third has a lower lip.
+
+## A start that fits the story (30 December)
+
+- The mission that should feel the most urgent began on 2 degrees, flatter than the bunny hill. The player noticed at once. Our tests never could: they count who gets down, and scripted riders don't feel hurried.
+- So every mission now says how its first seconds should feel, calm, brisk or urgent, and a test measures the hill from where the ride really starts. A mission that says nothing fails.
+- The same measurement found a chase, a race against the clock and a rush to get off the mountain that set off as slowly as a lesson. They now begin already moving. The chase then ended in 19 seconds instead of 50, so the one being chased got a longer lead.
+
+## Whitebox first (30 December)
+
+- New runs now start as plain structure: slope, width, gaps, branches. No theme and no scenery until it is fun to ride. They are ordinary level files, so they reload while the game runs, and they have their own part of the run list.
+- The first one splits in three, three times. Its first version had a flat above each split, to give time to choose. From the rider's eyes the splits were hidden behind the edge of that flat. Test riders got down all the same and noticed nothing. Now the hill is steep above a split and flat at it, and all three ways lie open from above.
+- The report on a level file now also sends test riders into every side trail. Before, they only ever followed the middle.
+
 ## A fall that ends the run has to look like one
 
 Most falls cost nothing here: get up and ride on. A few places in the missions send you back to the top, and the game never said so. A note from a playtest: teach it, and give it one look that means nothing else.
@@ -923,6 +946,15 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Black ink now creeps in from the edges of the picture about three seconds before such a place, and closes over it if you fall there. The first one is free, so the lesson costs nothing.
 - The first version of the hole looked like a dent. It was 18 m deep, but pale snow lit from above has no depth. Black walls with a small island of snow at the bottom fixed it.
 - Falling off land that hangs upside down should drop you into the sky, and there was no sky: the folded valley filled the view. So clouds close in. The first ones looked like boulders. Flat washes of paper with an ink outline look like clouds.
+- The ink worked so well that it now stands for every way to fail. It creeps in as the avalanche gains on you, as the clock runs out, as you lose sight of whoever you follow. The failure cards are gone.
+
+## Structure before looks
+
+- The hardest run of the campaign was built once as one line to follow, with everything on it, and it was dull: the player had nothing to decide. The second time only the plain shape came first. A track glows in the snow, and four times it splits: round a stand of trees, along the short side of a gap beside the drop or straight over its wide part, up a wall or low under a falling tree.
+- Gaps had been the same width from side to side. Making them shorter at one side (`Notch::less`) turned each one into a question.
+- Scripted riders ride any of the ways on request, so each is measured by itself. Crossing from one side to the other between two gaps looked easy on paper. At 80 km/h nobody made it until the ways moved closer to the middle.
+- Pieces of land that hang in the air were first 13 m up, and nobody could see it: the hill falls away, so they were still below the eye. At 56 m they tower. Two heaves that cancel each other, one of them long done, let land sink into place and leave the hill exactly as it was.
+- They must be the same curve upside down, key by key. Sampling one of them every metre left a hidden step of a metre, and every rider fell on it.
 
 ## Being worked on
 

@@ -115,7 +115,7 @@ static Told ride(const Pace& way, int at, bool talk) {
 
 int main(int argc, char**) {
     int at = -1;
-    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].finds) at = i;
+    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].finds && !missions()[size_t(i)].returns) at = i;
     CHECK(at >= 0, "there is a mission that finds something");
     if (at < 0) return 1;
     CHECK(Course(missions()[size_t(at)].course).cabin.there, "and its course has the cabin");

@@ -885,9 +885,10 @@ void AScenery::SortTrees()
 
 void AScenery::HangLights(const board::Course& Course)
 {
-	const bool bUp = board::TreeLights::season(FDateTime::Now().GetMonth()) || FParse::Param(FCommandLine::Get(), TEXT("lights"));
+	const bool bUp = (board::TreeLights::season(FDateTime::Now().GetMonth()) || FParse::Param(FCommandLine::Get(), TEXT("lights"))) && !FParse::Param(FCommandLine::Get(), TEXT("nolights"));
+	const std::vector<std::vector<board::Vec3>> Ribbons = board::TreeLights::ribbons(Course); // tracks that glow, in any month
 	UMaterialInterface* Base = GetDefault<URideLook>()->Bulbs.LoadSynchronous();
-	if (!bUp || !Base || FParse::Param(FCommandLine::Get(), TEXT("nolights")))
+	if ((!bUp && Ribbons.empty()) || !Base)
 	{
 		return;
 	}
@@ -898,7 +899,7 @@ void AScenery::HangLights(const board::Course& Course)
 	}
 	TArray<TArray<FTransform>> Places;
 	Places.SetNum(Strings.Num());
-	for (const board::TreePlace& Tree : board::TreeLights::hang(Course, *Around))
+	for (const board::TreePlace& Tree : bUp ? board::TreeLights::hang(Course, *Around) : std::vector<board::TreePlace>())
 	{
 		Places[Tree.kind].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
 	}
@@ -915,6 +916,11 @@ void AScenery::HangLights(const board::Course& Course)
 		UInstancedStaticMeshComponent* Copies = AddCopies(Strings[Kind], Places[Kind]);
 		Copies->SetCullDistances(30000, 38000); // the material has shrunk them to nothing by then
 		Copies->ComponentTags.Add(TEXT("lights"));
+	}
+	if (!Ribbons.empty())
+	{
+		UInstancedStaticMeshComponent* Glow = AddCopies(MakeRibbonMesh(this, Ribbons, Bulbs), {FTransform(RibbonFoot)});
+		Glow->ComponentTags.Add(TEXT("lights"));
 	}
 }
 
@@ -1028,7 +1034,7 @@ void AScenery::Bend(const board::Folding& Fold, double X, double Y)
 	}
 	bBent = !Fold.still();
 	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
-	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, static_cast<float>(Fold.half()), static_cast<float>(Fold.seaFrom), static_cast<float>(Fold.seaTo)));
+	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f + static_cast<float>(Fold.seaWash) : 0.0f, static_cast<float>(Fold.half()), static_cast<float>(Fold.seaFrom), static_cast<float>(Fold.seaTo)));
 	if (bBent)
 	{
 		static TArray<FName> Names;

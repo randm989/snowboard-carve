@@ -7,6 +7,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Courses.h"
+#include "Credits.h"
 #include "Duet.h"
 #include "Helper.h"
 #include "Lessons.h"
@@ -114,6 +115,9 @@ struct RideView {
     bool spot = true;                            // there is a saved spot to go back to
     bool lifted = false;                         // the chairlift has the rider (LiftRide.h)
     bool idle = false;                           // the mission has the player only watching (Missions::idle)
+    enum Live { Off, Nobody, BuiltIn, Listens };  // changing the level by talking to Claude, for development only (LiveEdit.h in Source): there is no such thing, nobody listens, this run has no file, or go ahead
+    int live = Off;
+    std::string talk;                            // what is said about that
     double skip = 0, cover = 0;                  // how strongly to offer the way straight to the top, and how much bare paper lies over the ride, 0..1
 };
 
@@ -239,6 +243,7 @@ public:
     std::string choosing() const { const auto all = choices(); return all[size_t(std::max(0, std::min(int(all.size()) - 1, chosen_[screen_])))]; }
 
     // The start of a practice is being placed: the ride waits, but the rider is drawn where the start is.
+    bool pausing() const { return screen_ == Pause && coming_ <= 0; }
     bool placing() const { return screen_ == Spot && coming_ <= 0; }
     // One spot is ridden again and again. Going back to it leads to `practice()`, and the hill is empty.
     bool practicing() const { return practice_.on() && alone() && lesson_ < 0 && mission_ < 0; }
@@ -365,7 +370,7 @@ public:
         if (!mission(ride)) night_ = false;  // left for another ride
         if (night_ && (screen_ == Ride || screen_ == Pause)) c_.sprite(Solid, 0, 0, c_.width, 720, dark);
         const board::MissionView* inked = mission(ride);
-        if (inked && screen_ != Telling) drawEdges(rise(inked->deadly, 0, 1));
+        if (inked && screen_ == Ride) drawEdges(rise(inked->deadly, 0, 1));
         if (screen_ == Ride) drawRide(ride);
         else drawMenu(ride);
         if (inked && screen_ == Ride) drawBlack(*inked);
@@ -836,11 +841,11 @@ private:
     // Settings are screens of their own, because left and right change a setting there.
     struct Tab { const char* name; board::Rating rating; };
     static const std::vector<Tab>& tabsOf(Screen of) {
-        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Freeride", board::Rating::Open}, {"Yours", board::Rating::Yours}};
+        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Freeride", board::Rating::Open}, {"Whitebox", board::Rating::Whitebox}, {"Yours", board::Rating::Yours}};
         static const std::vector<Tab> lessons(levels.begin(), levels.begin() + 3), none;
         return of == Map ? levels : of == Lessons ? lessons : none;
     }
-    static int tabFor(const WayDown& way) { return tabFor(Map, way.item >= ownItem ? board::Rating::Yours : way.rating); }
+    static int tabFor(const WayDown& way) { return tabFor(Map, way.item < ownItem ? way.rating : board::ownLevels()[size_t(way.item - ownItem)]->whitebox ? board::Rating::Whitebox : board::Rating::Yours); }
     static bool tabbed(Screen of) { return of == Map || of == Lessons; }
     static int tabFor(Screen of, board::Rating rating) {
         if (rating == board::Rating::DoubleBlack) rating = board::Rating::Black;
@@ -1244,6 +1249,7 @@ private:
         else if (!(in.held & Cross) && !in.jumping) jump_ = false;
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");
+        if (m && m->passed && m->mission->flows && alone() && onto() >= 0 && ended_ > 0.1 && !due_) { rideMission(onto(), out); return; }
         if (over && ended_ > 0.4 && onward && !due_) {
             if (m && m->passed && alone() && onto() >= 0) { rideMission(onto(), out); return; }
             if (!l && !m && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
@@ -1252,7 +1258,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && (gone ? m->gonePast : (m->mission->avalanche.head > 0 || m->mission->follow.any()) && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (gone ? m->gonePast : byItself(*m) && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
@@ -1449,11 +1455,21 @@ private:
         written_.clear();
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
         if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
-        const bool carded = !(m && m->gone) && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
+        const bool slides = m && !m->failed && m->deadly > 0.3 && m->ends > 0 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
+        const bool chased = m && down && m->mission->avalanche.head > 0 && !m->warning.empty();  // the warning says to get up, and with which key
+        const bool carded = !(m && (m->gone || m->failed)) && !slides && !chased && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
         if (learning && !carried && !night_ && !opening()) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
-        if (m && ended_ <= 0) drawMission(*m);
+        if (m && ended_ <= 0) drawMission(*m, down);
+        if (m && m->mission->credits && ride.course && ended_ <= 0 && !spoken_) {
+            const auto now = board::Credits::at(ride.state->pos.x, ride.course->length);
+            if (now.clear > 0) {
+                const board::Credit& one = board::Credits::all()[size_t(now.card)];
+                if (*one.what) c_.text(Body, one.what, w / 2, 168, 24, fade(ink, 0.8 * now.clear), Align::Centre);
+                c_.text(ui::Title, one.who, w / 2, *one.what ? 226 : 210, *one.what ? 54 : 74, fade(ink, now.clear), Align::Centre);
+            }
+        }
         if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
@@ -1493,9 +1509,9 @@ private:
         if (l && ended_ > 0 && (l->passed || !down || (fallen_ > 0.7 && !ride.state->rising))) drawLessonEnd(*l, ride);
         else if (m && ended_ > 0 && due_) {}  // its last scene comes first
         else if (m && m->gone) {}  // the ink has it, see drawBlack
-        else if (m && ended_ > 0) drawMissionEnd(*m, ride);
-        else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
-        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && m->gone)) drawFall(ride);
+        else if (m && ended_ > 0 && m->passed) drawMissionEnd(*m);
+        else if (!l && !m && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
+        else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && (m->gone || m->failed)) && !slides && !chased) drawFall(ride);
 
         duet.mine.foot = 700 / 4;
         if (!radio_.saying()) return;
@@ -1663,7 +1679,8 @@ private:
         c_.text(Body, "Back", at.x + 28, at.y + half + 20, 17, wash);
     }
 
-    // Black ink that runs in from all four edges, `much` from 0 to 1: a fall here ends the run (Gone.h). Nothing else in the game is black like that.
+    // Black ink that runs in from all four edges, `much` from 0 to 1: a fall here ends the run (Gone.h), or the mission is about to fail some other way (Missions::nearing).
+    // Nothing else in the game is black like that.
     // Past 1 it goes on until it has closed over everything, at 2.
     void drawEdges(double much) {
         if (much <= 0.01) return;
@@ -1692,16 +1709,21 @@ private:
         }
         if (close > 0.75) c_.sprite(Solid, 0, 0, w, h, fade(dark, rise(close, 0.75, 1)));
     }
-    // The ink closes over somebody who is gone, and says what became of them. Also over whoever an avalanche has.
+    // Failed missions that begin again without being asked, for whoever plays alone.
+    static bool byItself(const board::MissionView& m) { return m.setback == board::Setback::Caught || m.mission->avalanche.head > 0 || m.mission->follow.any(); }
+    // The ink closes over somebody who is gone, or a mission that has failed, and says what became of them. Also over whoever an avalanche has.
     void drawBlack(const board::MissionView& m) {
-        const bool buried = m.failed && m.setback == board::Setback::Caught && alone();
-        const double much = m.gone ? m.black : buried ? rise(ended_, 1.9, 2.5) : 0;
+        // A failed mission ends the same way. A last scene comes first, and a fall or the avalanche is seen for a moment.
+        const double from = spoken_ ? 0.05 : m.setback == board::Setback::Caught ? 1.5 : m.setback == board::Setback::Fell ? 1.2 : 0.4;
+        const double much = m.gone ? m.black : m.failed && !due_ ? rise(ended_, from, from + 0.55) : 0;
         if (much <= 0) return;
         drawEdges(1 + much);
         const double show = rise(much, 0.85, 1), x = c_.width / 2;
         c_.text(ui::Title, m.spared ? "Gone." : m.result.empty() ? "Gone." : m.result, x, 350, 50, fade(paper, show), Align::Centre);
+        const bool soon = alone() && (m.gone || byItself(m));
         const std::string next = m.spared ? "This one's free. You get another go at it." : "Back to the top.";
-        c_.text(Body, alone() || m.spared ? next : key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", x, 400, 24, fade(paper, 0.8 * show), Align::Centre);
+        if (!soon && !m.gone && !spoken_ && *m.mission->lost) c_.text(Body, m.mission->lost, x, 290, 22, fade(paper, 0.8 * show), Align::Centre);
+        rich(layout(soon || m.spared ? next : key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", 24, c_.width), x, 400, 24, fade(paper, 0.8 * show), Align::Centre);
     }
 
     // The body over the board, seen from behind, inside the fan of leans that would hold.
@@ -1858,7 +1880,7 @@ private:
         card("Made it down", t, ((together_ && friends_.guest()) || planned() ? "" : key("triangle", "Enter") + (afterLevel().lesson >= 0 ? " learn: " : " next: ") + nameOf(afterLevel()) + "    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
     }
     // What it asks for, for as long as that takes to read, then only how it stands.
-    void drawMission(const board::MissionView& m) {
+    void drawMission(const board::MissionView& m, bool down) {
         const double w = c_.width, first = 1 - rise(m.time, 5, 6);
         if (m.mission->school) { drawClass(m); return; }
         if (!m.mission->teaches.empty() && !m.brief.empty()) { drawMove(m); return; }
@@ -1870,7 +1892,7 @@ private:
             return;
         }
         if (!m.status.empty()) strip(m.status, w / 2, 36, 21, w - 80, 1);
-        if (!m.warning.empty()) strip(m.warning, w / 2, 84, 23, w - 80, 1);
+        if (!m.warning.empty()) strip((m.mission->avalanche.head > 0 && down ? getUpKey() + " " : "") + m.warning, w / 2, 84, 23, w - 80, 1);
         else if (first > 0) strip(m.mission->goal, w / 2, m.status.empty() ? 40 : 84, 22, std::min(w - 80, 760.0), first);
     }
     // What to do now with its button, or what is missing, and a dot for every move of the lesson.
@@ -1892,13 +1914,13 @@ private:
         c_.line(StrokeThin, {w / 2 - 120, 112}, {w / 2 + 120, 112}, 10, fade(ink, 0.3));
         c_.line(StrokeFull, {w / 2 - 120, 112}, {w / 2 - 120 + 240 * m.progress, 112}, 12, rust, 0, 0.75);
     }
-    void drawMissionEnd(const board::MissionView& m, const RideView& ride) {
+    // Only for a mission that is passed. A failed one ends in drawBlack.
+    void drawMissionEnd(const board::MissionView& m) {
         const board::Mission& it = *m.mission;
-        const std::string said = spoken_ ? "" : m.passed ? it.after : it.lost, again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
-        const bool down = m.failed && ride.state->fall != board::Fall::None;
-        const std::string words = (said.empty() ? "" : m.passed ? "\"" + said + "\"  " : said + "  ") + m.result;
-        const double top = card(m.passed ? it.outing || it.avalanche.head > 0 ? "That's the run" : "Nailed it" : "Not quite", words, (m.passed && alone() && onto() >= 0 ? key("triangle", "Enter") + leadsOn() + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
-        if (m.passed) for (int i = 0; i < 3; ++i) {
+        const std::string said = spoken_ ? "" : it.after;
+        const double top = card(it.outing || it.avalanche.head > 0 ? "That's the run" : "Nailed it", (said.empty() ? "" : "\"" + said + "\"  ") + m.result,
+            (alone() && onto() >= 0 ? key("triangle", "Enter") + leadsOn() + "    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_, rust);
+        for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
             c_.turned(i < m.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < m.stars ? rust : wash, show));
         }
@@ -2081,6 +2103,11 @@ private:
             heading("Paused");
             c_.text(Body, mission_ >= 0 ? missionNow().title : lesson_ >= 0 ? board::Lessons::titleOf(lesson_) : level().name, 72, 142, 20, wash);
             list(words, 100, 222, std::min(58.0, 440.0 / double(words.size())), 40, 420);
+            if (ride.live != RideView::Off) {
+                const double x = std::max(860.0, c_.width - 380);
+                if (ride.live == RideView::Listens && !ride.talk.empty()) strip(ride.talk, x, 560, 23, 520, 1);
+                strip(ride.live == RideView::Listens ? "Hold " + key("triangle", "T") + " and say what to change" : ride.live == RideView::BuiltIn ? "This run is built in. Only levels from files can change here" : "Nobody is listening. Start the game with Talk.bat", x, 650, 19, 560, 0.9);
+            }
             footer(choose + key("circle", "Escape") + " resume" + (canClip && settings.clip > 0 ? "    " + clipKey() + " save the last " + std::to_string(settings.clip) + " seconds" : ""));
             break;
         case Friends: backdrop(0.9); heading("Friends"); drawFriends(words); footer(choose + back); break;
@@ -2727,11 +2754,12 @@ private:
         return out;
     }
 
-    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Yours ? rust : rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
+    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Yours ? rust : rating == board::Rating::Whitebox ? wash : rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
     void ratingSign(board::Rating rating, Point at, double size, double strength = 1, double turn = 0) { ratingSign(rating, at, size, fade(ratingColor(rating), strength), turn); }
     void ratingSign(board::Rating rating, Point at, double size, const Color& color, double turn = 0) {
         if (rating == board::Rating::Park) c_.turned(Dot, at, size * 1.75, size * 1.05, turn, color);  // resorts mark their parks with an orange oval
         else if (rating == board::Rating::Yours) c_.turned(Ring, at, size * 1.2, size * 1.2, turn, color);
+        else if (rating == board::Rating::Whitebox) c_.turned(Solid, at, size * 1.1, size * 1.1, turn, color);
         else if (rating == board::Rating::Open) c_.turned(Tree, at, size, size * 1.5, turn, color);
         else gradeSign(Grade(int(rating)), at, rating == board::Rating::DoubleBlack ? size * 0.85 : size, color, turn);
     }
@@ -2740,6 +2768,9 @@ private:
     void drawTabs(double x = 76, double y = 146) {
         const std::vector<Tab>& tabs = tabsOf(screen_);
         tabs_.clear();
+        double all = 0;
+        for (const Tab& tab : tabs) all += Canvas::textWidth(ui::Title, tab.name, 32) + 38;
+        const double apart = std::min(46.0, (c_.width - 40 - x - all) / double(tabs.size() - 1));  // closer together where they are many
         for (size_t i = 0; i < tabs.size(); ++i) {
             const bool on = int(i) == group_[screen_];
             const double wide = Canvas::textWidth(ui::Title, tabs[i].name, 32);
@@ -2747,7 +2778,7 @@ private:
             c_.text(ui::Title, tabs[i].name, x + 38, y + 11, 32, on ? ink : fade(wash, 0.75));
             if (on) c_.line(StrokeThin, {x, y + 25}, {x + 44 + wide, y + 25}, 15, ink);
             tabs_.push_back({x - 12, y - 22, wide + 62, 52});
-            x += wide + 84;
+            x += wide + 38 + apart;
         }
     }
 

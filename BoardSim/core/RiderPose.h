@@ -395,6 +395,7 @@ private:
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
     double curled_ = 0;  // how far drawn up in a flip
     double clock_ = 0, swing_ = 0, whip_ = 0, thrown_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1, gentle_ = 0, caught_ = 0, elbowsIn_ = 0;
+    double sweeping_ = 0, toeArms_ = 0, heelArms_ = 0;  // how big a turn the arms swing for, and how far they have come
     double toeing_ = 0, heeling_ = 0, linking_ = 0, leaned_ = 0, rolling_ = 0;  // how much of a toe and a heel turn the body is in, and how quickly turn follows turn
     std::array<double, 2> trail_{}, grab_{};  // how far each hand, left and right, has gone to the snow and to the board
     double leads_ = 1, leans_ = 1;            // 1 when the left foot leads, and when they lean over the toes, else -1
@@ -526,6 +527,13 @@ private:
         leaned_ = s.lean;
         const double hurry = cut * smooth((std::fabs(rolling_) - 0.6) / 1.4);
         linking_ += (hurry - linking_) * (1 - std::exp(-dt / (hurry > linking_ ? 0.12 : 0.9)));
+        // A big turn passes through the body in order (measured from a carve in slow motion): the chest goes in first, the
+        // legs catch up, and the arms swing wide and arrive last, still up as the turn ends.
+        const double late = 1 - std::exp(-dt / 0.16);
+        sweeping_ += (cut * smooth((std::fabs(lean) - 0.22) / 0.26) - sweeping_) * (1 - std::exp(-dt / 0.25));
+        toeArms_ += (toeing_ - toeArms_) * late;
+        heelArms_ += (heeling_ - heelArms_) * late;
+        const double leading = 0.20 * std::tanh(0.9 * rolling_ * face) * cut * (1 - 0.6 * linking_);
         const double shape = toeing_ + heeling_, tall = linking_ * smooth(1 - std::fabs(lean) / 0.45);
         // Slow, nobody bothers to bend: they lean over nearly straight. Fast and deep they sit low, unless they are in a hurry.
         const double sits = 0.02 + low * (0.28 - 0.06 * toeing_ - 0.10 * linking_);
@@ -544,6 +552,8 @@ private:
         f.hips.y += 0.045 * toeing_;
         f.hipsForward += (lean * 0.95 + 0.10 - f.hipsForward) * 0.9 * toeing_;
         f.chestForward += (0.06 - f.chestForward) * 0.8 * toeing_ - 0.14 * heeling_;
+        f.hipsForward += 0.4 * leading;
+        f.chestForward += 0.6 * leading;
         f.hipsSide = 0.05 * ahead * pace;
         f.chestSide = 0.05 * ahead * pace - 0.10 * ahead * scrape;
         f.knees = 0.35 + 0.10 * low + 0.2 * heel - 0.12 * toe;
@@ -638,12 +648,16 @@ private:
             // In linked turns they balance the body like a pole. Heel side the front arm is out behind at the height of the
             // shoulder and the back one reaches over the toes; toe side the front hand comes down across the knees and the
             // back one goes up.
-            const double swings = 0.25 * low + 0.75 * linking_;
-            h = h + ((front ? Vec3{which * 0.58, 0.06, 0.00} : Vec3{which * 0.44, 0.36, -0.20}) - h) * (heeling_ * swings);
-            h = h + ((front ? Vec3{which * 0.30, 0.38, -0.36} : Vec3{which * 0.50, 0.30, 0.16}) - h) * (toeing_ * swings);
+            const double swings = 0.25 * low + 0.75 * std::max(linking_, sweeping_);
+            const double toeSwing = toeing_ + (toeArms_ - toeing_) * sweeping_, heelSwing = heeling_ + (heelArms_ - heeling_) * sweeping_;
+            // With time for a big turn it is calmer and larger: heel side the back arm reaches further out and the front one
+            // hangs by the hip, and toe side the back hand comes up to the height of the face.
+            const double calm = sweeping_ * (1 - linking_);
+            h = h + ((front ? Vec3{which * (0.58 - 0.14 * calm), 0.06 - 0.08 * calm, -0.30 * calm} : Vec3{which * 0.44, 0.36 + 0.12 * calm, -0.20 + 0.14 * calm}) - h) * (heelSwing * swings);
+            h = h + ((front ? Vec3{which * 0.30, 0.38 - 0.12 * calm, -0.36 - 0.02 * calm} : Vec3{which * (0.50 - 0.06 * calm), 0.30 - 0.04 * calm, 0.16 + 0.16 * calm}) - h) * (toeSwing * swings);
             const double phase = swing_ + (i ? 2.7 : 0), circle = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
             h = h + Vec3{which * 0.10, 0.09 * circle, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
-            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * circle, 0.12 + 0.32 * high}
+            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.18 * smooth(lean / 0.4) + 0.24 * circle, 0.12 + 0.32 * high}
                                               : Vec3{which * (0.46 + 0.05 * high), 0.16 + 0.26 * circle, 0.14 + 0.28 * high};
             h = h + (circling - h) * std::fabs(topple_);
             if (front) h = h + Vec3{0, 0.04, 0.16} * sitting;
@@ -683,7 +697,7 @@ private:
         f.hips.y += -0.035 * sway - 0.17 * forward + 0.06 * backward;
         f.hips.z -= (shaped ? 0.09 : 0.04) * forward;  // down as well, or the boots would not let them go back from so tall a stance
         f.hipsForward += 0.35 * forward;
-        f.chestForward += 0.35 * forward + 0.22 * backward + 0.15 * guard;
+        f.chestForward += (0.35 - 0.16 * smooth(lean / 0.4)) * forward + 0.22 * backward + 0.15 * guard;
         f.headForward += topple_ > 0 ? -0.25 * forward : 0.6 * guard;  // eyes up going forward, chin in going back
 
         // Standing still: slow breathing.
@@ -712,7 +726,7 @@ private:
             const double held = lies ? 0 : i ? s.handRight : s.handLeft;
             const double down = s.airborne || i != low ? 0 : held * smooth((std::fabs(lean) - 0.22) / 0.2);
             const double hold = s.airborne ? held * smooth((s.airTime - 0.04) / 0.08) : 0;  // a bump is no jump
-            trail_[size_t(i)] += (down - trail_[size_t(i)]) * (1 - std::exp(-dt / 0.07));
+            trail_[size_t(i)] += (down - trail_[size_t(i)]) * (1 - std::exp(-dt / (0.07 + 0.03 * sweeping_)));  // longer from high up in a big turn
             grab_[size_t(i)] += (hold - grab_[size_t(i)]) * (1 - std::exp(-dt / (hold > grab_[size_t(i)] ? 0.08 : 0.05)));
             const double free = 1 - guarding();
             trail_[size_t(i)] = std::min(trail_[size_t(i)], free);
@@ -1724,6 +1738,7 @@ private:
             const Vec3 off = s.pos - doll_.middle(), miss = s.vel + off * 4 - doll_.speed();
             doll_.push(Vec3{miss.x, miss.y, std::min(0.0, miss.z)} * (1 - std::exp(-dt / 0.12)));
         }
+        if (loose && !s.taken) doll_.push((s.vel + (s.pos - doll_.middle()) * 4 - doll_.speed()) * (1 - std::exp(-dt / 0.12)));  // nor away from the ride, however hard somebody ran into them
         doll_.falls = loose ? s.loose : Vec3{0, 0, -9.81};
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
             if (s.taken && course) { const double z = course->hill(s.pos.x, s.pos.y); return {{p.x, p.y, z}, {0, 0, 1}}; }  // a narrow hole has no room for walls
@@ -2040,7 +2055,11 @@ private:
             const size_t at = size_t(i);
             const Bone foot = i ? FootR : FootL, leg = i ? ThighR : ThighL;
             const Bone shin = i ? CalfR : CalfL;
-            put(foot, bend(leg, shin, foot, hip(leg), ankle(foot), b.knee[at] - hip(leg), {0, 1, 0}, Animator::thigh, calf), b.board.turn * seat(foot, 0, face).turn);
+            // In a leg slammed straight the knee is as good as on the line from hip to ankle, and a hair behind it would draw
+            // the leg folded forward. So it always stays a little on the side the thigh faces.
+            const Vec3 kneeAt = b.knee[at] - hip(leg), down = unit(ankle(foot) - hip(leg)), front = b.thigh[at] * Vec3{0, 1, 0};
+            const Vec3 pole = kneeAt + front * std::max(0.0, 0.02 - dot(kneeAt - down * dot(kneeAt, down), front));
+            put(foot, bend(leg, shin, foot, hip(leg), ankle(foot), pole, {0, 1, 0}, Animator::thigh, calf), b.board.turn * seat(foot, 0, face).turn);
             // Turned about its own length as the body has it, which a nearly straight leg does not show.
             for (const auto& [bone, turn] : {std::pair{leg, b.thigh[at]}, std::pair{shin, b.shin[at]}})
                 pose[size_t(bone)].turn = arc(turn * boneWay(bone), pose[size_t(bone)].turn * boneWay(bone)) * turn;
@@ -2193,12 +2212,14 @@ private:
             const Quat round = about({0, 0, 1}, -toed[i]);  // the hips have turned with a foot that pushes, and not with those of a held pose
             knees[i] = step_.out > 0 ? round * (boardTurn * Vec3{which * 0.35, 1, 0.25}) + hipsTurn * Vec3{0, 0.6, 0} : round * knees[i];
         }
-        const auto boot = [&](Bone foot) {
+        // On one's knees the boot lies back further than an ankle in it would go, and the leg takes no notice of that.
+        static constexpr double boots = 1.35;
+        const auto boot = [&](Bone foot, double most) {
             const size_t at = foot == FootR;
-            const Quat up = step_.out > 0 && at == step_.foot ? about({1, 0, 0}, -step_.heel) : heeled[at] != 0 ? about({1, 0, 0}, -heeled[at]) : Quat{};
+            const Quat up = step_.out > 0 && at == step_.foot ? about({1, 0, 0}, -step_.heel) : heeled[at] != 0 ? about({1, 0, 0}, -std::min(heeled[at], most)) : Quat{};
             return BonePose{ankle(foot), about({0, 0, 1}, -toed[at]) * boardTurn * seat(foot, f.flex, face).turn * up};
         };
-        const std::array<BonePose, 2> feet = {{boot(FootL), boot(FootR)}};
+        std::array<BonePose, 2> feet = {{boot(FootL, boots), boot(FootR, boots)}};
         // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
         const Vec3 asked = f.hips;
         const Quat askedTurn = hipsTurn;
@@ -2220,6 +2241,7 @@ private:
             }
         }
         eased_ = {f.hips - asked, hipsTurn * askedTurn.inverse()};
+        feet = {{boot(FootL, pi), boot(FootR, pi)}};
 
         put(Root, {}, {});
         put(Board, f.board + boardTurn * bones[Board].rest, boardTurn);

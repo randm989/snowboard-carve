@@ -1612,7 +1612,7 @@ private:
             const double out = 27 * std::sqrt((i + 0.5) / count), turn = 2.399963 * i, luck = chance(i, 1, 97), grown = clamp((bankAge_ - 0.15 - 0.4 * luck) / 0.45, 0, 1);
             if (grown <= 0) continue;
             const double r = (2.6 + 3.2 * chance(i, 2, 97)) * grown * (2 - grown);
-            const Vec3 at = bankFrom_ + bankWay_ * (19 - 4 * chance(i, 3, 97) - 0.12 * out) + a * (out * std::cos(turn)) + b * (out * std::sin(turn));
+            const Vec3 at = bankFrom_ + bankWay_ * (24 - 4 * chance(i, 3, 97) - 0.12 * out) + a * (out * std::cos(turn)) + b * (out * std::sin(turn));
             const auto rim = [&](int k) { const double t = 6.283185307 * k / round; return at + (a * std::cos(t) + b * std::sin(t)) * (r * (1 + 0.05 * std::sin(3 * t + i))); };
             Vec3 mid, edge[round];
             bool fits = course.fold.found(at, mid);
@@ -1747,9 +1747,26 @@ private:
             const double x = d.at.x - 13 + 25 * chance(i, 3, 92), y = d.at.y + 30 * (chance(i, 4, 92) - 0.5), off = std::hypot(x - d.at.x, y - d.at.y);
             if (off > 2.8) lump(x, y, (0.07 + 0.34 * std::pow(chance(i, 5, 92), 3)) * std::min(1.0, off / 6), i, 0.25);
         }
-        for (int i = 0; i < 30 && d.open > 0; ++i) {  // round the hole, lowest down the hill, and more of it the further they have got
-            const double a = 6.2832 * chance(i, 6, 93), down = 0.5 + 0.5 * std::cos(a), far = chance(i, 7, 93), out = 0.46 + 0.10 * d.open + 0.55 * far * far;
-            lump(d.at.x + out * std::cos(a), d.at.y + out * std::sin(a), (0.07 + 0.20 * chance(i, 8, 93) * (1 - far)) * (0.5 + 0.5 * d.open) * (1 - 0.35 * down), 200 + i, -0.1);
+        // The snow itself has no hole in it, so what was dug out lies in a bank around, and inside of that it is dark.
+        if (d.open > 0.5) {
+            constexpr int sides = 26, steps = 5;
+            static constexpr double out[steps] = {0.84, 0.70, 0.56, 0.44, 0}, high[steps] = {-0.04, 0.06, 0.13, 0.03, 0.025}, tone[steps] = {0.93, 0.93, 0.42, 0.24, 0};
+            const auto point = [&](int k, int i) {
+                const double turn = 2 * pi * (i % sides) / sides, down = 0.5 + 0.5 * std::cos(turn), wild = chance(i % sides, k, 94);
+                const double r = out[k] * (0.90 + 0.22 * wild), x = d.at.x + r * std::cos(turn), y = d.at.y + r * std::sin(turn);
+                return Vec3{x, y, ground(x, y) + (k == 1 || k == 2 ? high[k] * (0.65 + 0.7 * wild) * (1 - 0.6 * down) : high[k])};
+            };
+            const size_t first = mesh.vertices.size();
+            for (int k = 0; k + 1 < steps; ++k) for (int i = 0; i < sides; ++i) {
+                const Vec3 a = point(k, i), b = point(k, i + 1), c = point(k + 1, i), e = point(k + 1, i + 1), up{0, 0, 1};
+                face(a, b, c, up, tone[k]);
+                if (k + 2 < steps) face(b, e, c, up, tone[k]);
+            }
+            dim(first, d.at);
+        }
+        for (int i = 0; i < (d.open > 0.5 ? 75 : 30) && d.open > 0; ++i) {  // round the hole, lowest down the hill, and more of it the further they have got
+            const double a = 6.2832 * chance(i, 6, 93), down = 0.5 + 0.5 * std::cos(a), far = chance(i, 7, 93), out = 0.46 + 0.16 * d.open + 0.55 * far * far;
+            lump(d.at.x + out * std::cos(a), d.at.y + out * std::sin(a), (0.07 + 0.20 * chance(i, 8, 93) * (1 - far)) * (0.5 + 0.5 * d.open) * (1 - 0.35 * down), 200 + i, d.open > 0.5 ? 0.35 * (1 - far) : -0.1);
         }
     }
 

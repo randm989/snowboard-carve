@@ -22,6 +22,7 @@ struct Feature {
     int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
     bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
     bool drawn = true;   // or something else is there to be seen, see Sight
+    bool grown = false;  // of a tree: an old fir, half as tall again as the others, to be seen from far off
     // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
     static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
     double metalHalf() const { return kind == Rail ? bar / 2 : (y1 - y0) / 2; }
@@ -66,6 +67,8 @@ public:
         if (slopes_.empty()) return eased;
         return eased + (b.x - a.x) * t * (1 - t) * (slopes_[i - 1] * (1 - t) - slopes_[i] * t);
     }
+    double first() const { return keys_.front().x; }
+    double last() const { return keys_.back().x; }
     // Area under the curve from the first key to x.
     double sum(double x) const {
         const size_t i = after(x);
@@ -152,7 +155,7 @@ struct Snap {
     double x, y;
     double side = 1;       // the way it falls: 1 to the right as the hill is ridden, -1 to the left
     double shake = 0.9;    // s that it shakes before
-    double folds = 0.30;   // s that it takes to go down
+    double folds = 0.30;   // s that it takes to go down. 0 for one that never does and only stands in the way
     double high = 2.2;     // m from the snow to where the trunk gives way
 };
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
@@ -360,6 +363,9 @@ struct Fold {
     // seen on edge, ending in a straight line against the sky. One that goes whole turns round can come up the hill instead.
     double comes = 0;
     Curve curl{0.0};              // rolls the land up from its sides, degrees. 360 closes it to a tube
+    // Its curl is no part of the ride and goes by time instead: a mission moves Folding::shut down the hill, and behind that the sides have met.
+    // Ahead of it they stand open, the further the more. Nobody feels it but by being caught there (Missions::zip).
+    bool zips = false;
     Curve view{0.0};              // how many degrees higher the picture reaches for a rider at x, to take in what hangs overhead
     // Once this has settled, the painted sky turns so that the land stands upright in it where the last fold leaves it. Only where land hides all of it.
     bool rights = false;
@@ -385,6 +391,12 @@ struct Heave {
     // One side of the run curls up into a wall: a quarter pipe from the floor of the run, ending in a face that all but stands on end.
     // 1 is the whole of it on the right, -1 on the left, and between them it is as much lower.
     Curve wall{0.0};
+    // `up` has an edge, as a kicker's lip, and until it is all there it is drawn from a profile of its own (Folding::Strip), in `cuts` even steps. For
+    // what is short, some 50 m at most. It reaches `half` m to each side of the line instead of Layout::heaveHalf, and comes down over `soft` m.
+    bool sharp = false;
+    double half = 6, soft = 2.5;
+    static constexpr int cuts = 27;
+    double across(double off) const { const double t = std::max(0.0, std::min(1.0, (std::fabs(off) - half) / soft)); return 1 - t * t * (3 - 2 * t); }
     static constexpr double side = 14;  // m
 
     // The shape of the wall, by how far to its side of the line somebody is and Layout::heaveHalf, where its lip stands.
@@ -442,10 +454,12 @@ struct Brink {
 // ends up in it is lost, as over a cliff. It closes `past` m beyond the right or left side of the run, where that isn't a cliff.
 struct Notch {
     double x, gap, deep = 14, past = 22;
+    double less = 0;    // m that the gap is shorter by at one side of the run, so that there is a side to choose. `gap` is its longest
+    int side = -1;      // -1 left, 1 right
     static constexpr double wall = 0.5;  // m that each side of it takes
     // Neither side is quite straight.
     double from(double y) const { return x + 0.35 + 0.12 * std::sin(1.1 * y + x); }
-    double to(double y) const { return x + 0.35 + gap + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
+    double to(double y) const { return x + 0.35 + gap - (less > 0 ? less * std::max(0.0, std::min(1.0, 0.5 + side * y / 12)) : 0) + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
 };
 
 // A track in the snow from before anybody came down today. It keeps `off` metres to the right of the middle of the run, whose bends it
@@ -454,6 +468,7 @@ struct Trace {
     Curve off;
     double x0, x1;                    // where it comes in, and where it ends
     bool skis = false;                // two narrow lines instead of a board's one
+    bool glows = false;               // beads of light lie in it (TraceLights in TreeLights.h)
 };
 
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
@@ -532,6 +547,7 @@ struct Layout {
     std::vector<Straight> straight;  // in the order they are ridden
     std::vector<Heave> heaves;
     double seaFrom = 0, seaTo = 0;  // between them the near side of every wave is drawn with a wash, as a sea is painted, m down the hill
+    double seaWash = 1;           // how strong that is, 0 to 1
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
@@ -577,6 +593,26 @@ struct Layout {
         for (int i = 0; i < count; ++i) { keys.push_back({x0 + (i + 0.5) * long_, high}); keys.push_back({x0 + (i + 1) * long_, 0}); }
         h.up = keys;
         heaves.push_back(h);
+    }
+    // A kicker rises in the middle of the run and then what to land on, just in time for whoever keeps riding, and carries them over `gap` m. With
+    // `hole` that is a cut right across, which nobody gets round. The lip stands `high` m over the hill after `run` m, the landing begins `lands` m over it
+    // and takes `back` m to come down. `late`: the rider is this many metres from the foot of the kicker when it stands still. It takes `takes` m of
+    // their way to rise, and the landing as long again. They are 2 `wide` m across, and the landing a little more.
+    void carries(double lip, double high, double run, double gap, bool hole, double lands, double back, double wide = 9, double late = 9, double takes = 60) {
+        const int n = Heave::cuts, front = hole ? 1 : 4;  // steps up to where the landing begins: all at once behind a hole, or else so that whoever comes up short rides over it
+        const double foot = lip - run, landing = lip + 0.35 + gap, step = run / (n - 1), long_ = back / (n - front);
+        std::vector<Curve::Key> kick, land;
+        const double soft = 0.55 * run, slope = high / (run - soft / 2);  // curved at first and then straight, so that the lip throws
+        for (int i = 0; i < n; ++i) { const double t = step * i; kick.push_back({foot + t, t < soft ? slope * t * t / (2 * soft) : slope * (t - soft / 2)}); }
+        kick.push_back({lip + step, 0});
+        for (int i = 0; i < front; ++i) land.push_back({landing - (front - i) * long_, lands * i / front});
+        for (int i = 0; i <= n - front; ++i) { const double t = double(i) / (n - front), u = t < 0.15 ? 1 - t * t / 0.255 : t < 0.75 ? 0.9118 - (t - 0.15) * 1.1765 : 0.2059 * (1 - t) * (1 - t) / 0.0625; land.push_back({landing + back * t, lands * u}); }
+        Heave k{foot - late - takes, foot - late}, d{foot - late - 0.6 * takes, foot - 0.2 * late};
+        k.up = Curve::through(kick); d.up = Curve::through(land);
+        k.sharp = d.sharp = true;
+        k.half = wide; k.soft = 3; d.half = wide + 1.5; d.soft = 5;
+        heaves.push_back(k); heaves.push_back(d);
+        if (hole) notches.push_back({lip, gap});
     }
     // The same as waves, but with sharper crests, and they roll up the hill from further down, as a sea does. Far off they are seen at it, a
     // good deal taller than they will be to ride. Each is `tip` degrees lower on one side and the next on the other, so that no two crests run alike.

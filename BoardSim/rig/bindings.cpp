@@ -258,6 +258,7 @@ EXPORT(foldRows) const float* foldRows() { return course->fold.still() ? nullptr
 EXPORT(foldHalf) double foldHalf() { return course->fold.half(); }
 EXPORT(seaFrom) double seaFrom() { return course->fold.seaFrom; }
 EXPORT(seaTo) double seaTo() { return course->fold.seaTo; }
+EXPORT(seaWash) double seaWash() { return course->fold.seaWash; }
 EXPORT(foldCount) int foldCount() { return Folding::count; }
 EXPORT(foldLies) const double* foldLies() {
     const Turned q = course->fold.felt(errands.foldedAt(sim.s).x, errands.foldedAt(sim.s).y).lies;
@@ -902,6 +903,12 @@ EXPORT(litTrees) int litTrees(int month) {
 }
 EXPORT(litList) const double* litList() { return lit.data(); }
 EXPORT(bulbCount) int bulbCount(int kind) { return kind < TreeLights::kinds ? TreeLights::count(kind) : 0; }
+// Tracks that glow: x, y, z and whether it goes on from the one before.
+EXPORT(ribbon) int ribbon() {
+    lit.clear();
+    for (const auto& line : TreeLights::ribbons(*course)) for (const Vec3& p : line) for (double v : {p.x, p.y, p.z, &p == &line[0] ? 0.0 : 1.0}) lit.push_back(v);
+    return int(lit.size() / 4);
+}
 EXPORT(bulbList) const int16_t* bulbList(int kind) { return &TreeLights::spots(kind)->x; }
 
 // ---------- menus and what is drawn over the ride ----------

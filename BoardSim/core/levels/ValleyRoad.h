@@ -58,14 +58,14 @@ inline Layout valleyRoad() {
         Charge c{x(s), 0, wide_, deep};
         c.hangs = true;
         c.ramp = ramp;
-        c.across = 2.1;
+        c.across = 7.6 / (0.55 * wide_);  // the wave at full height from one edge of the run to the other, so that nobody comes to a hole without one
         c.pit = 13;
         l.charges.push_back(c);
     };
     // The first is smaller and has 80 m to itself on either side, as this is where the player learns what a miss costs.
     hole(712, 4.0, 2.2, 1.3);
     hole(793, 4.4, 2.5, 1.4);
-    hole(864, 4.8, 2.8, 1.5);
+    hole(864, 4.8, 2.8, 1.25);
     const double a = x(1470), b = x(2010);
     // The rest of the valley stands up on end, with the road and the cars on it.
     Fold wall{a - 320, a};

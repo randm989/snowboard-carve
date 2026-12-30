@@ -1,6 +1,6 @@
-# Around noon on the fourth day. Every line is a placeholder until there is a script.
+# Straight on from the mission before it, at noon. The script of 2026-12-29.
 # The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
-# They ride for the road, and it doesn't work out. Nobody says why, and at the end nobody says what they are looking at.
+# They can see the road, and it doesn't work out. Nobody says why, and nobody makes a joke once the valley moves.
 
 # Only written while the story still changes. Take the next line out and the recordings are heard again.
 voices off
@@ -11,132 +11,132 @@ shot on=Rook ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
 move over=7 around=140 away=8.5
 title Off the Mountain
 wait 4
-shot on=Bram around=15 up=2 away=3.6 y=0.05
-pose Bram is=holds-back look=Rook
-Bram (worried): I didn't sleep. I'd like to stop now, please.
+shot on=Bram around=165 up=2 away=3.6 y=0.05
+pose Bram is=huddles look=self
+Bram (worried): My legs won't stop. Can we... sorry. One second.
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+pose Isa is=points look=self
+Isa: No sitting. Look. That's the lot.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
 pose Rook is=points look=self
-Rook: So we sell it today. The guy's parked at the bottom, right where the road starts.
-shot on=Bram around=-15 up=2 away=3.6 y=0.05
-pose Bram is=clasps look=Rook
-Bram: That's not stopping. That's the same thing, but faster.
-shot on=Isa around=-15 up=2 away=3.6 y=0.05
-pose Isa is=crossed look=Bram
-Isa (annoyed): I just want it out of our hands. If he's taking it, he's taking it.
-shot on=Pip around=15 up=2 away=3.6 y=0.05
-pose Pip is=huddles look=Isa
-Pip (worried): And then we get lunch?
-shot on=Rook around=15 up=2 away=3.6 y=0.05
-pose Rook is=thumbs look=Pip
-Rook (grin): Then I buy everybody lunch.
+Rook (grin): That's him. That's the van. I told you. Didn't I tell you?
+shot on=Joey around=15 up=2 away=3.6 y=0.05
+pose Joey is=cheers look=self
+Joey (happy): There's people! Hey! Up here!
+wait 2.6
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=stands look=self
+Joey: They didn't wave.
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+pose Isa is=explains look=self
+Isa: Listen. I go first. You two, Bram, Joey, then Rook.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
 pose Isa is=stands look=rider
-Isa: It's steep and it's narrow. Stay close, and don't stop.
+Isa: Turn where I turn. Exactly where I turn.
 
 # On the way, by how far down they are.
 scene during at=70
-Rook: Ten minutes! Ten minutes and it's his problem!
-Bram: It's always ten minutes with you!
+Rook: Don't leave. Don't leave. We're coming.
+Bram (worried): He can't hear you, Rook.
 
 scene during at=280
-Bram (worried): Trees!
-Isa: Go around! Keep your speed!
+Bram (worried): Trees! Again!
+Isa: Around them! Keep your speed!
 
 scene during at=345
-Isa: Edges! The whole slope's leaning!
-Pip (worried): I'm leaning! I'm leaning!
+Isa: Edges! Use your edges!
+Bram (worried): It's not us. It's the hill.
 
 scene during at=590
-Rook (annoyed): Oh, come on. There's a hole. There's a hole in the run!
-Isa: Don't brake! Ride up the wave and go!
+Isa: Hole! Don't brake! Ride up the wave and go!
 
 scene during at=785
-Pip (worried): Another one!
-Isa: Same thing! Straight at it!
+Isa: Another one! Same again, don't brake!
 
 scene during at=880
-Bram (worried): Did everyone make it?
-Rook: Everybody made it! Keep moving!
+Isa: Everybody across? Say it!
+Joey (worried): Here!
+Bram (worried): Here.
 
 scene during at=1010
-Bram: It wasn't this bad higher up.
-Isa (annoyed): I noticed, Bram.
+Joey: Does it stop if we say sorry?
+Isa: Just ride, Joey.
 
 scene during at=1130
-Pip (happy): I see cars! I see the parking lot!
-Rook (grin): That's him! That's his van!
+Joey (happy): Cars! Real cars!
+Rook (grin): He's right there!
 
 # The valley comes up. The player sees that before anybody says anything.
-scene during at=1330
-Rook: No. No, no, no. We're right there.
+scene during at=1345
+Rook: No.
+Joey (worried): Is that everything? Is that the whole world?
 
 scene during at=1440
-Isa: Don't stop! If you stop, you'll slide off! Ride up it!
+Isa: Don't stop! You'll slide off! Ride up it!
+Bram (worried): I can't. I can't, I can't.
 
-# Pip and Bram are on the land overhead by now.
+# Joey and Bram are on the land overhead by now. Each thinks it is the other who is falling.
 scene during at=1800
-Pip (worried): Isa? Why are you up there?
-Isa: I'm not up here! You're up there!
-Bram (worried): Please don't discuss it! Just ride!
+Bram (worried): Rook! Hold on!
+Rook: I'm not- you hold on!
 
 scene during at=1990
-Rook: Where's the road? Does anybody see the road?
+Joey (worried): Hey! HEY! Look up!
+Joey (worried): Why won't they look up?
 
 # When the player goes down.
 scene during fell=1
-Isa: Up! Come on, get up!
+Isa: Get up! Get up, get up!
 
 scene during fell=3
-Bram (worried): Are they okay? Is it okay?
+Bram (worried): Please don't stay there. Please.
 
 # Each time they've pulled over because the two are far behind.
 scene during waiting=1
-Isa: Wait for them. We all go down or nobody does.
+Isa: Where are those two?
 
-# At the top again, where they left from. The tracks say it.
+# Down at last, by the road, and only breathing. Then they aren't.
 scene after live=yes
-fade in over=2
-shot on=rider around=174 up=9 away=18 fov=46 side=1 y=0.05
-pose rider is=stands look=self
-pose Partner is=stands look=self
+fade in over=1.4
+shot on=rider around=12 up=9 away=9 fov=50 side=-1.5 y=0.05
 pose Isa is=stands look=self
-pose Rook is=hips look=self
-pose Bram is=clasps look=self
-pose Pip is=huddles look=self
+pose Rook is=stands look=self
+pose Bram is=huddles look=self
+pose Joey is=huddles look=self
 wait in
-wait 3
-shot on=Rook around=172 up=2 away=3.4 y=0.05
-Rook: Okay. So where's the van?
-shot on=Isa around=-165 up=2 away=3.4 y=0.05
-pose Isa is=shades look=self
-Isa: At the bottom, Rook.
-shot on=Pip around=-165 up=2 away=3.4 y=0.05
-pose Pip is=peers look=spot
-wait 2
-# Over Pip's shoulder, down the hill, where seven tracks go.
-shot on=Pip around=14 up=14 away=5 fov=46 y=-0.25
-move over=6 up=18 away=4.4
-wait 5
-shot on=spot around=0 up=30 away=17 fov=44 aim=0 y=0
-move over=9 up=36 away=13
-wait 8
-shot on=rider around=174 up=9 away=18 fov=46 side=1 y=0.05
-pose Pip is=clasps look=spot
-pose Bram is=stands look=spot
-pose Isa is=stands look=spot
-pose Rook is=stands look=spot
-pose rider is=stands look=spot
-pose Partner is=stands look=spot
-move over=6 away=16.5
 wait 4
-shot on=Pip around=-165 up=2 away=3.4 y=0.05
-pose Pip is=huddles look=Rook
-Pip (worried): Can we go?
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+Isa: That's it. We're off it. We're down.
 wait 1.6
-Pip (worried): Can we just go?
+# Nobody cheers. He looks past her.
+shot on=Rook around=8 up=2 away=3.4 aim=1.45 y=0.05
+pose Rook is=stands look=self
+move over=6 away=2.7
+wait 4.5
+# Dusk, the top of a huge open slope. No road, no van.
+act moved
+pose Rook is=stands look=self
+pose Isa is=stands look=self
+pose Bram is=clasps look=self
+pose Joey is=peers look=self
+shot on=rider around=174 up=4 away=17 fov=50 side=1 y=0.05
+move over=8 away=20
+wait 6.5
+shot on=Joey around=172 up=2 away=3.4 y=0.05
+Joey (worried): There were cars. I saw cars.
+wait 1.6
+pose Joey is=clasps look=Rook
+pose Bram is=stands look=Rook
+pose Isa is=stands look=Rook
+shot on=Isa around=172 up=2 away=3.4 y=0.05
+Isa: Rook. Say something.
 shot on=Rook around=172 up=2 away=3.4 y=0.05
-pose Rook is=stands look=spot
-wait 3
+pose Rook is=hand look=self
+wait 2
+Rook: It never rang. I kept saying he'd pick up. It never even rang.
+wait 1.6
+pose Rook is=stands look=self turn=180
+wait 3.6
 fade black over=2.4
 wait 3

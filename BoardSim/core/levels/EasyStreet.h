@@ -59,7 +59,7 @@ inline Layout easyStreet() {
     l.wander(road.line, 0.8, 1, 1);
     const BitMix of{1, 1.2, 2.2, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4};
     l.breakUp(25, lip - 45, 25, 14, of);
-    l.breakUp(lip + 60, x(730), 25, 10, of);
+    l.breakUp(lip + 60, x(690), 25, 10, of);
     l.breakUp(x(730), x(1090), 48, 3, {0.6, 0.8, 0.8, 0, 0.6, 0.8, 0.8, 0, 0.7, 0.4, 0.4, 0.4, 0.4, 0.4});  // room for the others to come to grief on their own
     l.breakUp(x(1120), x(1455), 34, 8, of);
     l.breakUp(x(1645), x(1800), 30, 5, of);
