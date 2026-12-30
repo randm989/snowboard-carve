@@ -323,7 +323,7 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
-        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf);
+        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf, l_.straight);
         fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo;
     }
     double liftTop() const { return l_.overhead != 0 ? l_.overhead : halfWidth + 5; }
