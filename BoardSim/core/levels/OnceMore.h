@@ -20,10 +20,10 @@ inline Layout onceMore() {
         {330, 2.4, 13, 9.0, false, 0.9, 34},
         {470, 2.6, 13, 9.5, false, 0.9, 34}, {550, 2.6, 13, 9.5, false, 0.9, 34},
         {715, 3.0, 14, 6.0, true, 1.4, 40},
-        {885, 3.4, 15, 8.7, true, 1.4, 42},
-        {1060, 3.5, 16, 9.2, true, 1.4, 44},
-        {1240, 3.3, 15, 8.0, true, 1.4, 38}, {1330, 3.3, 15, 8.0, true, 1.4, 38, 10.5},
-        {1510, 3.5, 15, 9.0, true, 1.5, 38}, {1602, 3.7, 16, 10.0, true, 1.5, 38, 10.5}, {1702, 4.2, 17, 12.0, true, 1.6, 48, 10.5},
+        {885, 3.4, 15, 7.6, true, 1.4, 42},
+        {1060, 3.5, 16, 8.0, true, 1.4, 44},
+        {1240, 3.3, 15, 7.0, true, 1.4, 38}, {1330, 3.3, 15, 7.0, true, 1.4, 38, 10.5},
+        {1510, 3.5, 15, 7.8, true, 1.5, 38}, {1602, 3.7, 16, 8.7, true, 1.5, 38, 10.5}, {1702, 4.2, 17, 10.4, true, 1.6, 48, 10.5},
     };
     // Plain at first. Then a pitch to pick up speed on before each, which goes on under the landing.
     std::vector<Curve::Key> pitch{{0, 7}, {30, 11}, {250, 12}};
@@ -32,8 +32,17 @@ inline Layout onceMore() {
     down(1164, 1384, 17, 12); down(1436, 1766, 17, 12);
     pitch.insert(pitch.end(), {{1840, 8}, {1890, 5}, {1960, 5}});
     l.pitch = pitch;
-    l.line = {{0, 0}, {60, 0}, {120, 4}, {190, -4}, {255, 0}, {380, 0}, {600, 0}, {770, 0}, {940, 0}, {1130, 0}, {1400, 0}, {1790, 0}, {1960, 0}};
-    l.half = {{0, 20}, {60, 17}, {560, 17}, {1100, 16}, {1420, 15}, {1760, 15}, {1840, 17}, {1960, 20}};
+    // Between the later jumps it swings one way and back, narrower, so that speed has a price. Nothing rises there, and it's straight again before the next.
+    std::vector<Curve::Key> way{{0, 0}, {60, 0}, {120, 4}, {190, -4}, {255, 0}, {380, 0}, {600, 0}, {770, 0}}, half{{0, 20}, {60, 17}, {560, 17}, {770, 16}};
+    const auto swing = [&](double from, double to, double out) {
+        const double q = (to - from) / 4;
+        way.insert(way.end(), {{from, 0}, {from + q, out}, {to - q, -out}, {to, 0}});
+        half.insert(half.end(), {{from - 8, 15}, {from + q, 11}, {to - q, 11}, {to, 15}});
+    };
+    swing(938, 1034, 8.5); swing(1116, 1215, -8.5); swing(1386, 1485, 8.5);
+    way.insert(way.end(), {{1790, 0}, {1960, 0}}); half.insert(half.end(), {{1760, 15}, {1840, 17}, {1960, 20}});
+    l.line = way;
+    l.half = half;
     l.flat = {{0, 14}, {60, 10}, {1770, 7}, {1960, 14}};
     l.bankLeft = l.bankRight = {{0, 0}, {60, 0.06}, {1770, 0.06}, {1860, 0}};
     l.shoulder = 5;
@@ -47,7 +56,7 @@ inline Layout onceMore() {
                   {1140, "Two at once", "Land, look up, and go again."},
                   {1410, "Three", "Don't brake now."},
                   {1800, "The bottom", "Let it run out."}};
-    // It bends where nothing comes up: at the top, between the parts, and at the bottom.
+    // The way it heads changes only where nothing comes up, too: at the top, between the parts, and at the bottom.
     l.wander({{0, 0}, {40, 0}, {215, 36}, {600, 36}, {665, 32}, {775, 32}, {820, 26}, {955, 26}, {990, 32}, {1125, 32}, {1175, 24}, {1390, 24}, {1440, 32}, {1770, 32}, {1930, -4}, {1960, -4}});
     return l;
 }
