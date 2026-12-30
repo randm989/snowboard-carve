@@ -456,6 +456,7 @@ struct Notch {
     double x, gap, deep = 14, past = 22;
     double less = 0;    // m that the gap is shorter by at one side of the run, so that there is a side to choose. `gap` is its longest
     int side = -1;      // -1 left, 1 right
+    double bridge = 0, broad = 0;  // a bridge of snow over it: how far right of the middle of the run, and half its width, or 0 without one
     static constexpr double wall = 0.5;  // m that each side of it takes
     // Neither side is quite straight.
     double from(double y) const { return x + 0.35 + 0.12 * std::sin(1.1 * y + x); }

@@ -67,21 +67,34 @@ inline Layout spines() {
             if (i % 2) rock(x + 6 * size, y + 0.6, 0.8 * size);
         }
     }
+    // Wind has built an edge along the left of the ridge. Off it, or round it on the right.
+    l.ledges.push_back({60, -21, -7, 1.6, 12});
     // The crack: the run gets less steep before it and steeper past it, so that whoever is over it lands on a slope like their flight.
     // It stays that steep for 40 m, as fast riders fly far.
     l.flowJump(1008, 0, 26, {10.5, 1.5, 0.5, 0.5, 3});
-    l.notches = {{1008, 5, 14, 60}};
+    // Snow still bridges it in one place, at the left edge of the run past the end of the jump. Whoever would rather not fly has to slow down and find it: poles say where.
+    l.notches = {{1008, 5, 14, 60, 0, -1, -16.5, 1.9}};
+    for (double x : {980.0, 1000.0, 1007.0, 1015.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, -16.5 + s * (x < 990 ? 3.4 : 2.3)});
     // Straight on from the ledge, 20 m outside the run, a wall of rock stands out of the snow. Without it the safest way down was to go
     // straight and miss the ridges altogether. The rocks touch, as test riders went through any gap, and are tall enough to be seen from
     // the ledge in time to turn.
-    for (int i = 0; i < 10; ++i) l.boulder(463 + 0.8 * std::sin(i * 2.1), 43 + 5.6 * i, 4.0 + 0.6 * std::sin(i * 1.7));
+    // It has one break in it, and behind that a chute goes straight down between two more walls: no ridges and no room, and at its foot a way back over the last
+    // of the ridges, for whoever sees it from the ledge and doesn't turn left with everybody else.
+    for (int i = 0; i < 10; ++i) if (i != 3 && i != 4) l.boulder(463 + 0.8 * std::sin(i * 2.1), 43 + 5.6 * i, 4.0 + 0.6 * std::sin(i * 1.7));
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
-                  {62, "First spines", "Up one side, turn on top, drop down the other."},
-                  {350, "The ledge", "Breathe, and follow it left. The big ones are next."},
+                  {62, "First spines", "Off the edge on the left, or roll in on the right. Then up one side and down the other."},
+                  {350, "The ledge", "Breathe. Left to the big ones, or straight on through the gap in the rocks."},
                   {465, "The wall", "Side to side. Go light over the top, sink in between."},
-                  {915, "The big crack", "No way around it. Straight at it, let it run."},
+                  {915, "The big crack", "Straight at it, let it run. Or slow down for the snow bridge on the left."},
                   {1140, "Runout", "Big open turns. Stay back and let it float."}};
     l.wander({{0, 0}, {315, 0}, {490, -66}, {1280, -66}}, 0, 0);
+    // The chute, as it lies on the hill: dead straight, while the run has gone off to the left.
+    const Curve& route = l.route;
+    const double chute = 3.5;
+    l.ribs.erase(std::remove_if(l.ribs.begin(), l.ribs.end(), [&](const Rib& r) { return r.x1 > 455 && r.x0 < 650 && std::fabs(r.crest(std::max(r.x0, 455.0)) + route(550) - chute) < 15; }), l.ribs.end());
+    l.features.erase(std::remove_if(l.features.begin(), l.features.end(), [&](const Feature& f) { return f.x0 > 468 && f.x0 < 660 && std::fabs((f.y0 + f.y1) / 2 - chute) < 12; }), l.features.end());
+    for (int i = 0; i < 11; ++i) for (int s : {-1, 1}) l.boulder(471 + 7.2 * i + 1.5 * std::sin(2.7 * i + s), chute + s * (12 + 0.7 * std::sin(1.3 * i + s)), 2.6 + 0.7 * std::sin(1.9 * i + 2 * s));
+    l.ways.push_back({"couloir", "The Slot", "Straight down between the rocks. No room to change your mind.", 372, 985, Curve{{372, l.line(372)}, {385, -14}, {435, chute}, {560, chute}, {640, chute - 6}, {900, -57}, {985, -66}}, Curve{{550, 5}, {600, 12}}, surfaces::medium});
     return l;
 }
 
