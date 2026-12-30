@@ -35,7 +35,7 @@ inline Layout easyStreet() {
     l.woods = {{0, 0.5}, {x(100), 0.9}, {x(2480), 0.9}, {l.length, 0.35}};
     l.besides = 1;
     l.beside = surfaces::medium;
-    l.sections = {{0, "Easy Street", "One long blue, all the way down."}};
+    l.sections = {{0, "Easy Street", "One long blue, all the way down."}, {112, "First bend", "Around to the left, or straight on through the trees."}, {2010, "Last bend", "Around to the right, or straight down over a drop."}};
 
     const auto tree = [&](double s, double side, double shake, double folds, double back = 0.8) { l.snaps.push_back({x(s), side * (wide(x(s)) + back), -side, shake, folds}); };
     tree(1182, 1, 1.0, 0.32, 3.0);
@@ -57,13 +57,22 @@ inline Layout easyStreet() {
     pillar(2106, 5.6, 0.8);
 
     l.wander(road.line, 0.8, 1, 1);
+    // Twice the run swings out to one side and back, and a narrow way goes straight on instead: shorter, steeper, and trees close on both sides.
+    // The first is a taste of it. The second is down the steepest part, over a drop.
+    l.crossing("straight-on", "Straight On", "Narrow, and quicker than the bend.", 162, 292, {{190, 25}, {230, 24}, {265, 24}}, 4);
+    l.mouth();
+    l.crossing("the-short-end", "The Short End", "Steep and narrow, with a small drop. The run goes around.", 2052, 2236, {{2095, -6.5}, {2140, -9}, {2190, -5}}, 5.5);
+    l.mouth();
+    l.ledges.push_back({2136, -16, -2, 0.8, 9});
     const BitMix of{1, 1.2, 2.2, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4};
     l.breakUp(25, lip - 45, 25, 14, of);
     l.breakUp(lip + 60, x(690), 25, 10, of);
     l.breakUp(x(730), x(1090), 48, 3, {0.6, 0.8, 0.8, 0, 0.6, 0.8, 0.8, 0, 0.7, 0.4, 0.4, 0.4, 0.4, 0.4});  // room for the others to come to grief on their own
     l.breakUp(x(1120), x(1455), 34, 8, of);
-    l.breakUp(x(1645), x(1800), 30, 5, of);
+    l.breakUp(x(1645), x(1790), 30, 5, of);
     l.breakUp(x(2260), l.length - 40, 28, 11, of);
+    // Nothing to hit where the ways part: people look further down there.
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.x > 2070 && b.x < 2100; }), l.bits.end());
     return l;
 }
 
