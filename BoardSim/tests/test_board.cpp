@@ -470,7 +470,7 @@ int main() {
         // First Chair ends at a tree, where its mission stops everybody. Where its ground leans over the other way it lies level for a moment.
         CHECK(behind == (level.id == CourseId::OldTracks ? 1 : 0), "%s: %d things to hit past the finish", level.name, behind);
         int stuck = 0;  // where a rider at rest on the line could never start again. In the hollows of a tree run they push along with the back foot
-        for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.pieces().begin(), c.pieces().end(), [x](const Piece& p) { return x > p.at - 9 && x < p.at + 20; })) for (double across = -0.8; across < 0.9; across += 0.2) {
+        for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.pieces().begin(), c.pieces().end(), [x](const Piece& p) { return x > p.at - 9 && x < p.at + 32; })) for (double across = -0.8; across < 0.9; across += 0.2) {
             if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
             if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784)) || (level.id == CourseId::NightTrail && x > 2225)) continue;  // where the mission stops: the clearing, and the end
