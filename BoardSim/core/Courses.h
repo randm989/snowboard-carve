@@ -1266,6 +1266,7 @@ private:
             for (double y = -halfWidth + 3; y < halfWidth - 3; y += 7) {
                 const double tx = x + random() * 4.5, ty = y + random() * 4.5, kind = random();
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
+                if (ty + 0.3 >= halfWidth) continue;
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
                 for (const Brink& b : l_.brinks) {  // the view is open, and so is the way along below and back up

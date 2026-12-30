@@ -656,6 +656,7 @@ Missions can have people talking before, during and after, in text boxes with th
 
 - A blast is never nearer than 16 m, so the ground does not change under a board (`BlastTuning::lead`, `least`, `most`).
 - Riding with friends, everything has gone off already. The hill has to be the same for everybody. There is no ghost of the best ride here for the same reason.
+- The run gives three ways through its crater field and two past the road that is blown out. A charge with `across` and `pit` takes the road from edge to edge. `seed` is chosen so that no tree stands where people go around a crater: after moving a charge or a way, run `test_blasts`.
 - Craters stay when the rider goes back to a saved spot. A start from the top puts the charges back.
 - Steepness is what throws people, not depth: 5.5 m from middle to rim takes 0.65 m of depth, and 0.8 m in the same width stops scripted experts.
 - A path whose walls both reach 180 degrees has a roof between them, in the ride and in the picture. Under the hill the camera takes no notice of what stands on it, and in the air it looks at where the rider will land.
