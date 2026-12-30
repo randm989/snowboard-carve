@@ -472,7 +472,7 @@ int main() {
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
             if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784))) continue;  // where the mission stops: the clearing, and the end
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
-            if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { return x > j.lip - j.shape.run - 2 && x < j.lip + 26 && std::fabs(g.point.y - j.y) < j.half + 4; })) continue;  // on the way up a small jump they push
+            if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { const double past = j.past(x, g.point.y); return past > -j.shape.run - 2 && past < 26 && std::fabs(j.off(x, g.point.y)) < j.half + 4; })) continue;  // on the way up a small jump they push
             if (std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(g.point.x, g.point.y); })) continue;  // test_bits looks whether anybody is left standing there
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }

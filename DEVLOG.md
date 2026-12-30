@@ -100,6 +100,7 @@ This is the best single story in the project. Each version was ridden within min
 
 - **Triggers.** A PS5 controller pushes back while an edge holds, chatters when it scrubs and goes hard when it catches. Unreal did not see the controller on Windows at first, so the game talks to it directly over USB (`a14d5e5`).
 - **Triggers, second try.** Pushing back harder the harder an edge holds was true to the forces and taught nothing. Now a trigger stays loose for as long as the lean can carry the edge, and turns firm where pressing on would throw the rider over. Mistake: the first version was firm the instant that point was passed, and a flat board is close to it on both sides, so every turn began with stiff triggers. It now waits a tenth of a second and then ramps up. In scripted rides an expert almost never meets it and a beginner does for about a tenth of the time they press.
+- **Triggers, third try.** The place was right and the strength was wrong. Against a strong push the finger presses harder, and when the push ended all at once, the finger went straight through to a full squeeze and the rider fell. A warning had become the cause. In a test with uneven hands, about nine in ten pushes ended suddenly. Now it is never harder than 2 of the controller's 8 steps, the same at every speed, and it fades out over 0.4 seconds.
 - **Snow.** Spray follows the force: off the edge in a carve, wide and low in a skid, both ways from a landing.
 - **Sound.** Gliding, holding and scrubbing each have their own loop. Two warnings start before a fall, one for each kind of mistake.
 
@@ -187,6 +188,8 @@ There are places to find on the mountain. **Please don't show or list them in a 
 - **Then it became the menu.** The designer could not find the new map from the main menu, because it only opened during a ride on the mountain. Their plan replaced the level list too: difficulty across the top, runs down the left, and the rest of the screen for the map, with the chosen run lit up. Every level, though a separate hill, now has a run cut into the same painted forest, so a menu of levels turned into one resort. The two levels that could not be on any mountain hang in the sky.
 
 **The boarder cross wasn't one.** It was a 400 m wiggle with small bumps, tuned until it taught an edge, and nobody had compared it with a real course. Race courses are about 1,000 m long, fall 8 to 12 degrees, take about a minute and hold some twenty features. The new one is 960 m: a straight start over rollers of mixed size, eight turns against walls of snow, and three jumps, the last one square to the finish. Two mistakes on the way. The walls first stood beside the riding line, so good riders carved round on the flat and never touched them; now the line climbs them. And the rollers were steeper than the hill, so anyone who stopped between two was stuck there; the hill is steeper under them now.
+
+**And it still wasn't one.** The designer rode it and called it terrible: the flow, the angle of the turns, jumps without landings for the speed. All three could be measured. The turns were an S that never went straight, while the ski federation asks for turns of about 100 degrees and long straights, and a builders' manual says that every corner should be a whole arc, not a slight bend. And each landing ended after about ten metres, so a rider at normal speed flew past it and came down as from 1 to 1.8 m. The course is now laid out like a road across the hill and back: five whole turns, with rollers and jumps on the straights between them, and landings longer than anybody flies, at 0.3 to 0.9 m. The first shape was so round at the lip that nobody left the snow at all.
 
 ## 12. Riding together
 
@@ -339,6 +342,9 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - The experiment in it: the mountain folds so far that it hangs 18 metres over your head, with other riders on it, upside down to you and perfectly fine with it. Then you ride up round the fold and look up at the slope you just came from.
 - How to make the join was the open question: a bend, or a break and a strange merge? Both turned up by themselves. The bend is smooth enough to ride, and to the sides the trees of the two mountains grow into each other like the teeth of a zipper.
 - What went wrong: at first nobody could be seen up there. They were there, but 1.8 metres of person at 90 metres is a speck. The ceiling came down in three steps, from 87 to 35 to 27 to 18 metres, the picture reaches higher under it, and everybody up there trails a cloud of snow. They also needed to be invited: people used to appear only close to you along the run, and the ceiling is 800 metres further down it.
+
+- **The way out of a fold.** Ride a ceiling back over the slope you came from for long enough and you go straight through the mountain: the designer clipped through it. The fix was theirs too, half a corkscrew after the flip. It puts the old slope under your own snow, and there it is quietly laid out flat behind you where nobody can see it.
+- What went wrong: the roll alone wasn't enough. A ceiling runs parallel to the ground below it, but once it is right side up its own downhill points into that ground, so it has to bend away as it rolls. And a slope that ends right side up needs its sky the right way up, so the sky turns while the two slopes hide it.
 
 ## 26. Teaching the game to talk
 
@@ -898,6 +904,16 @@ The moguls under the chairlift also turned out to lift the camera to a different
 - The first suspect, the many small squares of the ground, turned out to cost next to nothing. That was a guess from reading the code.
 - The far trees first stood in groups that changed over together. Unreal counts a group's distance from its edge, so cones and real trees were drawn on top of each other for hundreds of metres. Now each tree changes by itself.
 - The tool reported 9 frames a second on the big mountain. It had counted its own jumps from spot to spot as riding. The logs of real rides showed nothing of the kind.
+
+## Quick turns on the front foot (30 December)
+
+**What.** Braking with quick s-turns: weight on the front foot, lift the back one and set it down on the other side. Rolling the stick over the top now does that.
+
+**Why.** The tail had always swung faster with weight on the front foot, but the stick set how hard, so a flick threw the board all the way round.
+
+- Scripted hands doing that roll fell on the second turn nearly every time, whatever the timing. The new edge caught while the board was still coming through.
+- Now the stick only picks the side. The leg carries the tail there at its own speed, and an edge can't catch while its half of the board is in the air. No timer: the tail takes a moment to come down, and that is the time there is for changing edges.
+- The first version lost all its grip in the air and hardly braked. The front foot is still on the snow, so half the grip stays.
 
 ## Being worked on
 

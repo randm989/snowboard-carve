@@ -84,7 +84,7 @@ inline constexpr Level levels[] = {
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 1},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 1},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 1},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 1},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 2},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
@@ -323,7 +323,7 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
-        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf);
+        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf, l_.straight);
         fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo;
     }
     double liftTop() const { return l_.overhead != 0 ? l_.overhead : halfWidth + 5; }
@@ -513,10 +513,7 @@ public:
         if (!rolls_.empty()) z += rolled(x, y);
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
-        for (const Rollers& r : l_.rollers) {
-            const double u = x - r.x0;
-            if (u > 0 && u < r.count * r.spacing) z += r.height * (1 - std::cos(u * 2 * pi / r.spacing)) / 2;
-        }
+        for (const Rollers& r : l_.rollers) z += r.at(x, y);
         for (const Mound& m : l_.mounds) {
             if (std::fabs(x - m.x) >= m.length) continue;
             const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, away = u * u + v * v;
@@ -1095,10 +1092,10 @@ private:
         return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / (y > t.y && t.right > 0 ? t.right : t.side)));
     }
     static double stands(const FlowJump& j, double x, double y) {
-        const double past = x - j.lip;
+        const double past = j.past(x, y);
         if (past <= -j.shape.run || past >= j.shape.back()) return 0;
         const double wide = j.half + (past > 0 ? 1.5 * ease(past / 3) : 0);
-        return j.shape.at(past) * (1 - ease((std::fabs(y - j.y) - wide) / j.side));
+        return j.shape.at(past) * (1 - ease((std::fabs(j.off(x, y)) - wide) / j.side));
     }
     static double stands(const Moguls& m, double x, double y) {
         const double in = std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5});

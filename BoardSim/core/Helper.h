@@ -14,6 +14,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "SideHold.h"
+#include "TailWhip.h"
 
 namespace board {
 
@@ -24,6 +25,7 @@ public:
 
     int level = Expert;
     bool holds = true;  // a stick to the side holds the board across, and rolled on brings the other end round; see Trials.h
+    bool whips = true;  // weight on the front foot lifts the tail over from side to side; see Trials.h
     bool leans() const { return level >= Medium; }   // the player does
     bool edges() const { return level >= Expert; }
 
@@ -31,7 +33,7 @@ public:
     // that comes with it is for everybody, so a really bad landing can still go wrong.
     static double assistOf(int level) { static const double all[] = {1.0, 0.8, 0.0}; return all[level]; }
 
-    void reset() { edge_ = lean_ = 0; side_.reset(); }
+    void reset() { edge_ = lean_ = 0; side_.reset(); tail_.reset(); }
 
     // `raw` is what the player's hands ask for and `aimed` the same after StickLean. A beginner has nothing else
     // to do with their hands, so what leans for others turns as well, whichever they try first.
@@ -40,10 +42,13 @@ public:
         double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
         if (holds) side_.follow(turn, clamp(raw.feet + (leans() ? 0 : raw.fore), -1, 1), s, path, down, dt);
         else side_.reset();
+        if (whips && leans() && !raw.jump && !side_.rolling()) tail_.follow(raw.twist, raw.feet, raw.fore, s, path, tune.pace);
+        else tail_.reset();
         Input in = aimed;
         if (!s.airborne) in.leads = side_.leads(turn, s, path);
         if (edges()) {
-            if (side_.end() && !s.airborne && !raw.jump && s.coil <= 0) holdSide(in, s, path, down, tune);
+            if (tail_.on()) tail_.move(in, s, tune);
+            else if (side_.end() && !s.airborne && !raw.jump && s.coil <= 0) holdSide(in, s, path, down, tune);
             return in;
         }
         in.left = in.right = 0;  // nothing of theirs to press an edge with
@@ -99,6 +104,8 @@ public:
             in.twist *= 1 - 0.75 * front * (1 - brake);  // a tail without weight swings at a touch
         }
 
+        if (tail_.on()) tail_.move(in, s, tune);
+
         // With the weight on the tail a flat board won't be turned, so an edge starts it off.
         double edge = side * carve * (1 - brake * (1 - rear * (1 - smooth(across * side / 0.4))));
         // Turned across, it scrapes: lightly while the board comes round, then as hard as they want to brake.
@@ -148,6 +155,7 @@ private:
     static constexpr double mostEdge = 0.5;  // rad
     static constexpr double falls = 0.3;  // how far ahead of the body the edge gets under it, s: what a body on its feet takes to go over
     SideHold side_;
+    TailWhip tail_;
 
     // The twist of a player who does everything themselves. It is all theirs until the board is nearly across, where
     // the legs stop it and keep it there. While the stick is rolled round they turn it to where the stick points.
