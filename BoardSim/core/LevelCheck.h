@@ -25,7 +25,8 @@ public:
             for (const std::string& w : own.wrong) c.report += "- " + w + "\n";
             return c;
         }
-        const Course course(own.level.id, own.layout, 1);
+        Course course(own.level.id, own.layout, 1);
+        for (size_t i = 0; i < own.layout.charges.size(); ++i) if (own.layout.charges[i].pit > 0) course.blow(i);  // a hole is there by the time a player gets to it
         c.ride(own, course, stop);
         return c;
     }
