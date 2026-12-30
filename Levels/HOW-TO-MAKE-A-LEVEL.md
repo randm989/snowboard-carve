@@ -7,7 +7,7 @@ A level is one text file in this folder. The game reads it, shows it on the trai
 **The loop:**
 
 1. Save the level as `Levels/<name>.json`. The name of the file is the level's own, so keep it once you have best times on it.
-2. Start the game, or leave it running. It looks at this folder once a second. If you're riding the level you just saved, it's rebuilt and you start over from the top.
+2. Start the game, or leave it running. It looks at this folder once a second. If you're riding the level you just saved, pause: it's rebuilt around you, and you ride on from where you are. After a fall you're put a few seconds ahead of it.
 3. Scripted riders try it, which takes a few seconds, and the game writes `Levels/<name>.report.md`. That says what's wrong with the file, with line numbers, or who got down, where and how the others fell, and who used what you built.
 4. Read the report, change the file, save it again.
 

@@ -1,0 +1,27 @@
+# Whether a level can be changed by talking (Talk.bat), as far as that goes without a microphone and without Claude:
+# Windows speaks a sentence, and the same program writes down what it hears.
+name: Talk
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['Talk.bat', 'Launch/Talk.cs', '.github/workflows/talk.yml']
+permissions:
+  contents: read
+jobs:
+  talk:
+    name: Speech to words on Windows
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - shell: cmd
+        run: |
+          set TALK_ONLY_SETUP=1
+          call Talk.bat
+          if errorlevel 1 exit /b 1
+      - shell: pwsh
+        run: |
+          $heard = & .\Talk.exe '-try=Make the next kicker a bit higher, and move the landing ten meters further down.' | Out-String
+          Measure-Command { & .\Talk.exe '-try=Move the rail to the left.' } | ForEach-Object { "A short one took $([math]::Round($_.TotalSeconds, 1)) s on $env:NUMBER_OF_PROCESSORS processors" }
+          Write-Output "Heard: $heard"
+          if ($heard -notmatch 'kicker' -or $heard -notmatch 'landing') { Write-Output '::error::That is not what was said'; exit 1 }
