@@ -744,6 +744,7 @@ private:
                 const Charge& c = course.charges()[i];
                 if (c.across > 1 && (course.inHole(i, s.pos) || (s.fall != Fall::None && course.blown(i) && std::fabs(s.pos.x - c.x) < 0.8 * c.radius && c.covers(s.pos.x, s.pos.y)))) { lose(Gone::Pit, course, c.x); return; }
             }
+            if (missed(s, course)) { lose(Gone::Pit, course, middleOf(s, course)); return; }
             if (s.fall != Fall::None && !course.fold.empty() && turnedAt(course, s.pos.x) > standsAt) { lose(Gone::Sky, course); return; }
         }
         if (omens() && stage_ == Hill) unsettle(s, riders, course, dt);
@@ -938,10 +939,8 @@ private:
         far_ = std::max(0, int(s.pos.x));
         if (s.pos.x > course.length) over_ = true;
         if (missed(s, course)) {
-            double hole = s.pos.x;
-            for (const Notch& n : course.notches()) if (s.pos.x > n.x - 2 && s.pos.x < n.x + n.gap + 3) hole = n.x + 0.35 + n.gap / 2;
             view_.status.clear();
-            lose(Gone::Pit, course, hole);
+            lose(Gone::Pit, course, middleOf(s, course));
             return;
         }
         follow(s, course, dt);
@@ -1439,6 +1438,10 @@ private:
     }
     // Down in a gap that had to be cleared. Being put back above it, as on other runs (Lost.h), is no use with something behind them,
     // so it is from the top again, and at once (GameUi.h).
+    static double middleOf(const State& s, const Course& course) {
+        for (const Notch& n : course.notches()) if (s.pos.x > n.x - 2 && s.pos.x < n.x + n.gap + 3) return n.x + 0.35 + n.gap / 2;
+        return s.pos.x;
+    }
     static bool missed(const State& s, const Course& course) { return course.inNotch(s.pos.x, s.pos.y) && course.under(s.pos.x, s.pos.y, s.pos.z) > 1.8; }
     static constexpr double standsAt = 55;  // degrees that the land has turned, from which a fall is one off it
     Gone::Kind wants_ = Gone::Nothing;      // begins with the next step, which may change the ride
@@ -1463,7 +1466,7 @@ private:
             const double x = s.pos.x, soon = std::max(18.0, 3.2 * length(s.vel));
             const auto hole = [&](double from, double to) { if (x > from - soon && x < to) { want = std::max(want, part((x - from + soon) / (0.35 * soon))); how = Gone::Pit; } };
             if (mission_.deadly) for (const Charge& c : course.charges()) if (c.across > 1) hole(c.x - c.radius, c.x + c.radius);
-            if (chased()) for (const Notch& n : course.notches()) hole(n.x, n.x + n.gap + 1.5);
+            for (const Notch& n : course.notches()) hole(n.x, n.x + n.gap + 1.5);
             if (mission_.deadly && !course.fold.empty()) for (double t : {0.0, 0.33, 0.66, 1.0}) if (turnedAt(course, x + t * soon) > standsAt) { want = 1; how = Gone::Sky; }
         }
         if (want > 0) view_.ends = how;

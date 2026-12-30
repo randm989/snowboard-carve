@@ -61,7 +61,10 @@ public:
         if (kind == Pit) {
             to.x = hole_ - runUp;
             // Not into the hole before it.
-            for (int i = 0; i < 4; ++i) for (const Charge& c : course.charges()) if (c.across > 1 && to.x > c.x - 30 && to.x < c.x + c.radius + 14) to.x = c.x - runUp;
+            for (int i = 0; i < 4; ++i) {
+                for (const Charge& c : course.charges()) if (c.across > 1 && to.x > c.x - 30 && to.x < c.x + c.radius + 14) to.x = c.x - runUp;
+                for (const Notch& n : course.notches()) if (to.x > n.x - 30 && to.x < n.x + n.gap + 14) to.x = n.x - runUp;
+            }
         }
         to.x = std::max(2.0, to.x);
         to.y = course.trackCentre(to.x);
