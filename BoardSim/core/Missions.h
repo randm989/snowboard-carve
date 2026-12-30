@@ -36,8 +36,8 @@ struct MissionView {
     int air = 0;           // over the first gap, when time nearly stops: 1 until they take hold of the board and 2 while they have it
     std::string result;    // afterwards, how it went
     Setback setback = Setback::None;
-    double deadly = 0;     // whoever falls here is gone: black ink at the edges of the picture, 0 to 1
-    int ends = 0;          // and how that would be or is, a Gone::Kind
+    double deadly = 0;     // black ink at the edges of the picture, 0 to 1: whoever falls here is gone, or they are about to fail some other way
+    int ends = 0;          // how they would be or are gone, a Gone::Kind. Nothing where it's about failing some other way
     double black = 0;      // how far the ink has closed over somebody who is
     bool gone = false, spared = false, gonePast = false;  // it is happening; it is the free one; all of it has been seen
     double since = 1e9;    // s since they were put back after a free one
@@ -305,7 +305,7 @@ public:
         if (stage_ != Foot) moved_ = false;
         if (moved_) cover_ = 0;
         const double ran = view_.time;
-        gone.clear(); wants_ = Gone::Nothing;
+        gone.clear(); wants_ = Gone::Nothing; behind_ = 1e9;
         view_ = {};
         view_.active = true;
         view_.mission = &mission_;
@@ -401,7 +401,7 @@ public:
             if (searching()) view_.people[i].faces = squarely(p->sim.s, p->animator.goofy);
         }
         if (moved_) { view_.cue = int(mission_.cues.size()); view_.time += dt; view_.spot = s.pos + s.up * 1.12; return; }  // they only stand there
-        warn(s, course, dt);
+        warn(s, riders, course, dt);
         if (chased()) { chase(s, riders, course, dt); return; }
         if (stage_ == Found) { discover(riders, course, dt); return; }
         if (plays()) { if (omens()) comeTogether(s, riders, course, dt); else arrive(s, riders, course, dt); }
@@ -950,6 +950,7 @@ private:
         if (s.fall != Fall::None) trips_ = false;
         course.slide.step(dt);
         gap_ = s.pos.x - course.slide.front;
+        behind_ = stage_ == Hill && !holds() && course.slide.on ? gap_ : 1e9;
         if (stage_ == Foot) { comeIn(s, riders, course, dt); return; }
         if (view_.failed) {  // over them, and on
             course.slide.watched = true;
@@ -1132,7 +1133,7 @@ private:
     bool moved_ = false;                   // the ground was swapped under them, see Mission::top
     const Mission& onto() const { for (const Mission& m : missions()) if (!std::strcmp(m.key, mission_.top)) return m; return mission_; }
     double foot() const { return moved_ ? onto().from.at + 6 : loops() ? mission_.from.at + 14 : levelOf(mission_.course).layout().length + 14; }  // past the line, where it gets flatter
-    void fresh() { gone.clear(); wants_ = Gone::Nothing; stage_ = Stage(first()); going_ = -1; cover_ = 0; moved_ = false; runs_ = falls_ = caught_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }
+    void fresh() { gone.clear(); behind_ = 1e9; wants_ = Gone::Nothing; stage_ = Stage(first()); going_ = -1; cover_ = 0; moved_ = false; runs_ = falls_ = caught_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }
     // Everybody is put in their places.
     void gather(double ran) {
         if (mission_.outing && stage_ == Hill) school.begin(); else school.again();  // from the top
@@ -1500,7 +1501,32 @@ private:
         view_.warning.clear();
     }
     // The ink at the edges: there about 3 s before such a place, and gone right after it.
-    void warn(const State& s, const Course& course, double dt) {
+    // How close somebody is to failing in a way that has nothing to do with the place they are at, 0 to 1.
+    double nearing(const State& s, const Riders& riders, const Course& course) const {
+        if (behind_ < 1e8) return part((nearFrom - behind_) / (nearFrom - 6));
+        if (follows()) return stage_ == Hill ? 0.9 * part((with_.strayed - 0.6 * mission_.follow.calls) / (mission_.follow.loses - 0.6 * mission_.follow.calls)) : 0;
+        if (mission_.outing || mission_.school) return 0;
+        double risk = mission_.seconds > 0 ? 0.9 * part(1 - (mission_.seconds - view_.time) / 9) : 0;
+        if (mission_.tie.who >= 0) risk = std::max(risk, 0.9 * part((loose_ - 0.8) / std::max(1.0, mission_.tie.patience - 0.8)));
+        // Somebody else about to be down first, by the seconds they still need.
+        const auto down = [&](size_t i) {
+            const Riders::Person* p = riders.person(ids_[i]);
+            if (!p || mission_.course == CourseId::Mountain || p->sim.s.pos.x < s.pos.x) return 0.0;
+            return 0.9 * part(1 - (end_.x - p->sim.s.pos.x) / std::max(3.0, length(p->sim.s.vel)) / 6);
+        };
+        if (mission_.meet >= 0) {
+            const size_t i = size_t(mission_.meet);
+            if (mission_.cast[i].does != Cast::Waits) risk = std::max(risk, down(i));
+            else if (const Riders::Person* p = riders.person(ids_[i])) risk = std::max(risk, 0.9 * part((s.pos.x - p->sim.s.pos.x - 8) / 50));
+        }
+        if (mission_.first) for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does != Cast::Waits) risk = std::max(risk, down(i));
+        return risk;
+    }
+    // How far behind the player something is that ends the run when it gets to them, m. A mission with such a thing sets it every step, the
+    // ink follows, and `fail(Setback::Caught)` closes it. 1e9 while there is nothing.
+    double behind_ = 1e9;
+    static constexpr double nearFrom = 34;  // the ink first shows there
+    void warn(const State& s, const Riders& riders, const Course& course, double dt) {
         gone.step(dt);
         view_.black = gone.ink(); view_.gonePast = gone.over(); view_.since += dt;
         double want = 0;
@@ -1512,8 +1538,10 @@ private:
             for (const Notch& n : course.notches()) hole(n.x, n.x + n.gap + 1.5);
             if (mission_.deadly && !course.fold.empty()) for (double t : {0.0, 0.33, 0.66, 1.0}) if (turnedAt(course, x + t * soon) > standsAt) { want = 1; how = Gone::Sky; }
         }
+        // Any other way to fail comes on more slowly, and the ink with it.
+        if (const double risk = running() && !gone.on() && !over_ ? nearing(s, riders, course) : 0; risk > want) { want = risk; how = Gone::Nothing; }
         if (want > 0) view_.ends = how;
-        if (!view_.gone) view_.deadly += (want - view_.deadly) * (1 - std::exp(-dt / (want > view_.deadly ? 0.45 : 0.3)));
+        if (!view_.gone && !view_.failed) view_.deadly += (want - view_.deadly) * (1 - std::exp(-dt / (want > view_.deadly ? 0.45 : 0.3)));
         else view_.deadly += (1 - view_.deadly) * (1 - std::exp(-dt / 0.2));
     }
     void fail(Setback why) {
