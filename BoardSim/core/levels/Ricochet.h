@@ -60,6 +60,16 @@ inline Layout ricochet() {
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
     l.breakUp(25, x(872), 42, 3, of);
     l.breakUp(x(1030), l.length - 30, 42, 3, of);
+    // The Leap, and the four small lips that landed hardest, get snow that falls away for as long as a fast rider flies. Changed only
+    // now, so that everything placed above stays where it was.
+    l.jumps.back().shape = {16, 2.2, 0.6, 0.22, 7};
+    l.jumps.back().side = 9;
+    for (const auto& [at, turned] : {std::pair{367.0, 1.0}, {1082.0, 1.0}, {1507.0, 0.6}, {1925.0, 1.0}}) {
+        const auto lip = std::find_if(l.bits.begin(), l.bits.end(), [where = x(at)](const Bit& b) { return b.kind == Bit::Lip && std::fabs(b.x - where) < 3; });
+        if (lip == l.bits.end()) continue;
+        l.jumps.push_back({lip->x, lip->y, lip->half, {10, 1.3, 0.7, 0.20, 5}, 10, turned * lip->yaw});
+        l.bits.erase(lip);
+    }
     // Planks along the top of each wall, and a gap here and there where they have gone.
     int piece = 0;
     for (const double at : bends) for (double s = at - 24; s < at + 26; s += 5) {
