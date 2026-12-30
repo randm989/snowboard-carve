@@ -49,7 +49,7 @@ inline Layout nightTrail() {
         }
     };
     // Alone at first: the first gap is small and in plain view. From then on each is shorter at one side, right beside the open edge.
-    apart({548, 636, 716}, {2.6, 5.0, 6.0}, {0, -3.0, 3.6}, 486, 772, 56, 16);
+    apart({548, 636, 716}, {2.6, 4.8, 5.8}, {0, -3.4, 4.0}, 486, 772, 56, 16);
 
     // The land folds: a wall comes up beside the bends, and trees lean across them.
     l.walls(868, 945, 1, 60, 24);
@@ -59,7 +59,7 @@ inline Layout nightTrail() {
     l.corkscrew(1056, 1346);
 
     // The same three once more, closer together and on pieces that tilt.
-    apart({1452, 1522, 1592, 1656}, {6.5, 8.0, 9.0, 10.0}, {3.6, -4.6, 5.4, -6.0}, 1396, 1702, 70, 26);
+    apart({1452, 1522, 1592, 1656}, {6.0, 7.0, 8.0, 9.0}, {4.0, -5.0, 5.8, -6.4}, 1396, 1702, 70, 26);
     tree(1770, 1, 0.7, 0.25);
 
     // And then the sides close (Fold::zips).

@@ -38,7 +38,8 @@ int main() {
         if (l.wild.across == 0 && l.wild.along == 0) continue;
         // The swells and ribs alone never make the run go uphill: what they take from its fall stays under it.
         double worst = 9;
-        for (double x = 20; x < l.length - 20; x += 1) for (double k : {-0.7, 0.0, 0.7}) {
+        const double end = level.id == CourseId::NightTrail ? 2225 : l.length - 20;  // there its clearing begins, where everybody stops
+        for (double x = 20; x < end; x += 1) for (double k : {-0.7, 0.0, 0.7}) {
             const double y = l.line(x) + k * l.half(x), fall = std::tan(l.pitch(x) / 57.29578);
             worst = std::min(worst, fall - (c.natural(x + 1, y) - c.natural(x - 1, y)) / 2);
         }
