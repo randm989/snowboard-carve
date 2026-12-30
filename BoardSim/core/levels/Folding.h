@@ -14,8 +14,8 @@ inline Layout folding() {
     l.pitch = {{0, 23}, {32, 24}, {62, 12}, {90, 11}, {440, 11}, {560, 12}, {752, 12}, {764, 22}, {782, 21}, {812, 9.5}, {870, 11.5}, {928, 12}, {940, 23}, {960, 21}, {992, 9}, {1050, 11}, {1435, 11}, {1460, 8}, {1486, 9.5},
                {1500, 20}, {1514, 18}, {1540, 7}, {1585, 7.5}, {1615, 11}, {2130, 11}, {2196, 12}, {2210, 16}, {2226, 15}, {2256, 10}, {2310, 12}, {2324, 16}, {2342, 15}, {2372, 10}, {2430, 11}, {2520, 11}, {2620, 7}};
     // On the slope that stands on end it swings with the ways beside it. Where the land bends or rolls over it lies straight, or that would bend across the turns.
-    l.line = {{0, 0}, {80, 0}, {165, 12}, {255, -12}, {345, 11}, {425, 0}, {590, 0}, {675, -10}, {756, 10}, {845, 0}, {932, -10}, {1022, 9}, {1095, 0}, {1830, 0}, {1900, -13}, {1980, 13}, {2050, -8}, {2110, 0}, {2620, 0}};
-    l.half = {{0, 17}, {110, 13}, {500, 13}, {530, 14}, {565, 13}, {600, 6}, {775, 6}, {800, 10}, {840, 10}, {870, 6}, {948, 6}, {975, 10}, {1010, 9}, {1040, 8}, {1100, 15}, {1420, 14}, {1452, 13}, {1482, 6}, {1530, 6}, {1575, 13}, {1830, 13}, {1890, 11}, {2040, 11}, {2100, 14}, {2140, 13},
+    l.line = {{0, 0}, {80, 0}, {165, 12}, {255, -12}, {345, 11}, {425, 0}, {590, 0}, {675, -10}, {756, 10}, {845, 0}, {932, -10}, {1005, 0}, {1095, 0}, {1830, 0}, {1900, -13}, {1980, 13}, {2050, -8}, {2110, 0}, {2620, 0}};
+    l.half = {{0, 17}, {110, 13}, {500, 13}, {530, 14}, {565, 13}, {600, 6}, {775, 6}, {800, 9}, {832, 9}, {856, 6}, {948, 6}, {975, 9}, {1008, 9}, {1032, 6}, {1070, 7}, {1104, 15}, {1420, 14}, {1452, 13}, {1482, 6}, {1530, 6}, {1575, 13}, {1830, 13}, {1890, 11}, {2040, 11}, {2100, 14}, {2140, 13},
               {2170, 4.5}, {2370, 4.5}, {2430, 14}, {2520, 15}, {2620, 20}};
     l.flat = {{0, 8}, {545, 8}, {600, 4}, {1040, 4}, {1100, 8}, {1452, 8}, {1482, 4}, {1530, 4}, {1575, 8}, {1890, 5}, {2040, 5}, {2100, 8}, {2175, 4}, {2370, 4}, {2430, 8}};
     l.bankLeft = l.bankRight = {{0, 0.18}, {520, 0.18}, {560, 0.08}, {600, 0.2}, {1040, 0.2}, {1100, 0.1}, {1420, 0.15}, {1580, 0.15}, {1640, 0.1}, {1810, 0.1}, {1870, 0.24}, {2070, 0.24}, {2130, 0.05}, {2410, 0.05}, {2490, 0.3}};
@@ -24,8 +24,8 @@ inline Layout folding() {
     // On end: the slope stands up ahead like a map, and all three ways up it can be read from the foot of it. Over two gaps in the middle,
     // or by one of two ways that wind around the middle and each other like the strands of a rope: left of it, across, and back. Where they cross
     // anybody can change their mind.
-    l.ways.push_back({"weave", "The Weave", "Narrow, and all quick turns. No gaps.", 500, 1125, {{500, -5}, {545, -14}, {595, -24}, {660, -29}, {735, -26}, {815, 1}, {890, 23}, {935, 22}, {997, -2}, {1062, -23}, {1125, -7}}, {{500, 7}, {600, 8}, {745, 8}, {785, 14}, {860, 14}, {900, 10}, {940, 10}, {970, 14}, {1020, 14}, {1055, 9}, {1125, 11}}});  // wide where they cross, so that no trees stand in the narrow end between two ways
-    l.ways.push_back({"long-side", "The Long Side", "Wide and easy. Take a look around.", 500, 1125, {{500, 5}, {545, 15}, {595, 28}, {665, 34}, {745, 35}, {825, 3}, {895, -30}, {940, -31}, {1003, 0}, {1066, 25}, {1125, 7}}, {{500, 7}, {600, 11}, {750, 10}, {790, 14}, {855, 14}, {890, 10}, {940, 10}, {970, 15}, {1030, 14}, {1065, 10}, {1125, 11}}});
+    l.ways.push_back({"weave", "The Weave", "Narrow, and all quick turns. No gaps.", 500, 1125, {{500, -5}, {545, -14}, {595, -24}, {660, -29}, {730, -27}, {800, 0}, {868, 24}, {905, 28}, {937, 22}, {985, 0}, {1048, -23}, {1082, -22}, {1125, -7}}, {{500, 7}, {600, 8}, {745, 8}, {772, 13}, {845, 14}, {872, 13.5}, {900, 11}, {940, 10}, {960, 13}, {1020, 14}, {1046, 11}, {1070, 8}, {1080, 8}, {1125, 11}}});  // wide where they cross, so that no trees stand in the narrow end between two ways
+    l.ways.push_back({"long-side", "The Long Side", "Wide and easy. Take a look around.", 500, 1125, {{500, 5}, {545, 15}, {595, 28}, {665, 34}, {735, 35}, {802, 2}, {866, -26}, {900, -31}, {926, -30}, {986, -2}, {1046, 24}, {1085, 22}, {1125, 7}}, {{500, 7}, {600, 11}, {750, 10}, {784, 14}, {845, 14.5}, {876, 13}, {900, 12}, {940, 12}, {958, 14.5}, {1022, 14}, {1052, 11}, {1085, 10}, {1125, 11}}});
     // On the ceiling: a hole in it, with where they came from a long way below. Or around it.
     l.ways.push_back({"past-the-hole", "Past the Hole", "Tight, but there's snow all the way.", 1405, 1605, {{1405, 5}, {1455, 15}, {1500, 19}, {1545, 15}, {1605, 4}}, {{1405, 7}, {1460, 6}, {1500, 4.5}, {1540, 5}, {1605, 8}}});
     // In the canyon the floor has two gaps in it, and the sides are coming up: past the first on the left wall, across, and past the second on the right one.
@@ -35,6 +35,14 @@ inline Layout folding() {
     for (int side : {-1, 1}) {
         l.boulder(583, side * 13.2, 1.7);
         for (int i = 0; i < 12; ++i) for (int j = 0; j < 3; ++j) l.tree(588 + 4.2 * i + 1.3 * (j % 2), side * (10.2 + 3 * j) + 0.5 * std::sin(2.1 * i + j));
+    }
+
+    // Where they cross it is all open snow, so what lies between them after that begins with a wall of tall old firs, and before it
+    // the firs stand close along every lane. The ways cross early, because riders come out of a turn later than the lane does. From the lip above, a crossing shows as three lanes going in and three coming out.
+    for (int k : {0, 1}) {
+        const Way w = l.ways[size_t(k)];
+        for (auto [from, to] : {std::pair{874.0, 916.0}, {1052.0, 1086.0}}) l.part(w, from, to);
+        for (auto [from, to] : {std::pair{735.0, 790.0}, {945.0, 975.0}}) l.part(w, from, to, 0.5);
     }
 
     // The gaps, each as wide as the run is there.

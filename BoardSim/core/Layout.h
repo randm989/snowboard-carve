@@ -160,8 +160,13 @@ struct Snap {
 };
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
 // `across` is from one bump to the next in its row, `along` to the next one straight below it, which is two rows down. `height` is
-// from trough to top.
-struct Moguls { double x0, x1, y0, y1, along = 8, across = 4.4, height = 0.45; };
+// from trough to top. The troughs are scraped firm, and `powder` is how deep the snow lies that nobody has scraped off the tops.
+// `lane` is half the width of a strip without bumps that everybody has scraped, or 0. It snakes through the field, `swing` to either side
+// of the field's middle and once from side to side and back in `wave`, all m.
+struct Moguls {
+    double x0, x1, y0, y1, along = 8, across = 4.4, height = 0.45, powder = 0, lane = 0, swing = 0, wave = 80;
+    double middle(double x) const { return (y0 + y1) / 2 + swing * std::sin(2 * 3.14159265358979 * (x - x0) / wave); }  // of the lane
+};
 // A powder pillow: a boulder that stands out of a steep hill, with far more snow on it than lies around. Its top is a deck, a good
 // deal flatter than the hill, that ends in a round brow and drops off. `snow` is how deep the powder on it is, m: that is all that
 // makes it ride as it does. Too deep to keep the nose up without leaning right back, and over in about a second.
@@ -817,6 +822,18 @@ struct Layout {
             for (int i = 0; i < 2; ++i) { tree(x - 3 + 6.0 * i, w.line(x - 3 + 6.0 * i) + hand * (wide + 2.2)); features.back().grown = true; }
             for (double back : {4.0, 14.0}) for (double side_ : {-1.0, 1.0}) if (std::fabs(w.line(x - back) + side_ * (wide + 0.4) - line(x - back)) > half(x - back) - 1.5) poles.push_back({x - back, w.line(x - back) + side_ * (wide + 0.4)});
             return;
+        }
+    }
+
+    // A wall of tall old firs between a way and the run, wherever from x0 to x1 there are `least` metres for it. After a place where they cross, that
+    // shows as lanes going out of open snow. They keep `clear` m off the way, because riders come out of a turn later than its line does.
+    void part(const Way& w, double x0, double x1, double least = 3, double clear = 4.5) {
+        int row = 0;
+        for (double x = x0; x < x1; x += 3.6, ++row) {
+            const double side_ = w.line(x) > line(x) ? 1 : -1, near_ = line(x) + side_ * (half(x) + 2.2), far_ = w.line(x) - side_ * (w.half(x) + clear), room = side_ * (far_ - near_);
+            if (room < least) continue;
+            const int n = std::min(4, 1 + int(room / 3.2));
+            for (int i = 0; i < n; ++i) { tree(x + 0.8 * std::sin(2.3 * row + i), n == 1 ? (near_ + far_) / 2 : near_ + (far_ - near_) * i / (n - 1)); features.back().grown = true; }
         }
     }
 

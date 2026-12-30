@@ -15,7 +15,7 @@ inline Layout valleyRoad() {
     l.wild = {9, 0.2, 0, 6.4, false};
     const auto x = [&](double along) { return road.x(along); };
     // Steep pitches with a breather after each, as a ridge falls away in steps. The bends are in the breathers.
-    std::vector<Curve::Key> pitch{{0, 9}, {30, 11}, {x(90), 17}, {x(150), 17}};
+    std::vector<Curve::Key> pitch{{0, 8}, {16, 10}, {27, 25}, {50, 24}, {x(90), 17}, {x(150), 17}};
     const auto steep = [&](double from, double to, double most, double before = 14) { pitch.push_back({x(from), before}); pitch.push_back({x(from + 26), most}); pitch.push_back({x(to - 26), most}); pitch.push_back({x(to), before}); };
     steep(180, 285, top, 16);
     steep(330, 440, top + 1);
@@ -96,7 +96,7 @@ inline Layout valleyRoad() {
     // At the head of each of the last two pitches the wind has left an edge across half of the run, on one side and then on the other: off it, or round it.
     l.ledges.push_back({914, l.line(914) - 10, l.line(914) - 0.5, 0.9, 8});
     l.ledges.push_back({1067, l.line(1067) + 0.5, l.line(1067) + 10, 1.1, 8});
-    l.crossing("the-slot", "The Slot", "Straight and narrow. Come in slow or come in brave.", 1216, 1384, {{1250, 13}, {1300, 13}, {1345, 21}}, 4);
+    l.crossing("the-slot", "The Slot", "Straight and narrow. Come in slow or come in brave.", 1216, 1384, {{1246, 13}, {1274, 16.5}, {1308, 11}, {1345, 21}}, 4);
     l.mouth();
     return l;
 }

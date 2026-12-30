@@ -16,7 +16,7 @@ inline Layout easyStreet() {
     l.side = 40;
     const auto x = [&](double along) { return road.x(along); };
     const double lip = x(392);
-    l.pitch = {{0, 8}, {x(60), 9.5}, {x(240), 9}, {lip - 40, 11}, {lip - 9, 13}, {lip + 2, 20}, {lip + 22, 18}, {lip + 62, 10.5}, {x(540), 10}, {x(650), 14}, {x(750), 10.5}, {x(1100), 11}, {x(1190), 9.5}, {x(1430), 9.5}, {x(1495), 12.8}, {x(1625), 12.8}, {x(1700), 8}, {x(1738), 8.5}, {x(1765), 11.8}, {x(1812), 11.5}, {x(1842), 8.5}, {x(1890), 8.5}, {x(1950), 10}, {x(2110), 10.5},
+    l.pitch = {{0, 10}, {8, 12.3}, {38, 11.5}, {x(60), 9.5}, {x(240), 9}, {lip - 40, 11}, {lip - 9, 13}, {lip + 2, 20}, {lip + 22, 18}, {lip + 62, 10.5}, {x(540), 10}, {x(650), 14}, {x(750), 10.5}, {x(1100), 11}, {x(1190), 9.5}, {x(1430), 9.5}, {x(1495), 12.8}, {x(1625), 12.8}, {x(1700), 8}, {x(1738), 8.5}, {x(1765), 11.8}, {x(1812), 11.5}, {x(1842), 8.5}, {x(1890), 8.5}, {x(1950), 10}, {x(2110), 10.5},
                {x(2160), 14.5}, {x(2260), 16}, {x(2360), 14.5}, {x(2430), 10}, {x(2480), 9}, {l.length, 6.5}};
     std::vector<Curve::Key> half, left, right;
     const Curve wide{{x(0), 13}, {x(60), 7.6}, {x(690), 7.6}, {x(750), 9.5}, {x(1090), 9.5}, {x(1150), 10}, {x(1370), 10}, {x(1430), 8}, {x(1495), 11}, {x(1650), 11}, {x(1690), 8}, {x(1770), 8}, {x(1815), 14.5}, {x(1842), 14.5}, {x(1872), 10.5}, {x(1925), 9.6}, {x(2110), 9.2},
@@ -59,7 +59,7 @@ inline Layout easyStreet() {
     l.wander(road.line, 0.8, 1, 1);
     // Twice the run swings out to one side and back, and a narrow way goes straight on instead: shorter, steeper, and trees close on both sides.
     // The first is a taste of it. The second is down the steepest part, over a drop.
-    l.crossing("straight-on", "Straight On", "Narrow, and quicker than the bend.", 162, 292, {{190, 25}, {230, 24}, {265, 24}}, 4);
+    l.crossing("straight-on", "Straight On", "Narrow, and quicker than the bend.", 162, 292, {{186, 22}, {210, 28}, {238, 20}, {266, 27}}, 4);
     l.mouth();
     l.crossing("the-short-end", "The Short End", "Steep and narrow, with a small drop. The run goes around.", 2052, 2236, {{2095, -6.5}, {2140, -9}, {2190, -5}}, 5.5);
     l.mouth();

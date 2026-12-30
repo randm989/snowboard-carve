@@ -79,6 +79,7 @@ static std::vector<double> events(const Course& c, const Layout& l) {
     for (const Brink& b : l.brinks) at.push_back(b.x0);
     for (const Sight& s : l.sights) at.push_back(s.x - 25);  // seen before it is reached
     for (const auto& r : l.rollers) at.push_back(r.x0);
+    for (const auto& m : l.mounds) at.push_back(m.x);
     for (const Snap& s : l.snaps) at.push_back(s.x);
     for (const Feature& f : l.features) if (f.ridden()) at.push_back(f.x0);
     for (const Way& w : l.cuts) at.push_back(w.x1);
