@@ -57,16 +57,17 @@ int main() {
         }
 
         // The jumps of the long park are for riders with some speed, and a lane leads round every one. Those too slow for one stop on its way up.
-        const bool round = level.id == CourseId::ParkAvenue;
+        const bool round = level.id == CourseId::ParkAvenue || level.id == CourseId::OnceMore;  // on the second nobody gets round, but they can push on over the lip
         // The gaps, let run straight at them from every speed.
         for (const Notch& n : c.notches()) {
+            const double flies = level.rating == Rating::DoubleBlack ? 65 : 26;  // fast riders fly far there, and their landing counts too
             double least = 99, most = 0;
             for (double v = 1; v <= 28; v += 0.5) {  // the way up to a lip takes up to 2 m/s off
                 BoardSim s = put(c, onLine(c, n.x - 13, v));
                 Lost lost;
                 double lip = 0;
-                for (double t = 0; t < 12 && !lost.on() && s.s.fall == Fall::None && s.s.pos.x < n.x + 26; t += dt) { s.step({}, c.sample(s.s.pos.x, s.s.pos.y), c, dt); lost.step(s.s, c, dt); if (s.s.pos.x < n.x) lip = length(s.s.vel); }
-                if (s.s.pos.x >= n.x + 26 && s.s.fall == Fall::None) { least = std::min(least, lip); most = std::max(most, lip); }
+                for (double t = 0; t < 12 && !lost.on() && s.s.fall == Fall::None && s.s.pos.x < n.x + flies; t += dt) { s.step({}, c.sample(s.s.pos.x, s.s.pos.y), c, dt); lost.step(s.s, c, dt); if (s.s.pos.x < n.x) lip = length(s.s.vel); }
+                if (s.s.pos.x >= n.x + flies && s.s.fall == Fall::None) { least = std::min(least, lip); most = std::max(most, lip); }
             }
             CHECK(least < (round ? 15.5 : 10.5) && most > (round ? 20 : 24), "%s: the gap at %.0f m is cleared from %.1f to %.1f m/s", level.name, n.x, least, most);
             // Starting again above it, whoever missed it has the speed.

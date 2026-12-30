@@ -12,16 +12,16 @@ namespace board::levels_ {
 
 inline Layout spines() {
     Layout l;
-    l.length = 1230;
+    l.length = 1280;
     l.side = 50;
     l.treeless = true;
-    l.pitch = {{0, 9}, {25, 14}, {70, 33}, {310, 34}, {365, 17}, {430, 15}, {480, 35}, {880, 36}, {925, 24}, {955, 18}, {1002, 18}, {1011, 33}, {1026, 31}, {1048, 21},
-               {1100, 18}, {1180, 13}, {1230, 8}};
-    l.half = {{0, 12}, {70, 19}, {1230, 19}};
+    l.pitch = {{0, 9}, {25, 14}, {70, 33}, {310, 34}, {365, 17}, {430, 15}, {480, 35}, {880, 36}, {925, 24}, {955, 18}, {1002, 18}, {1010, 33}, {1017, 33}, {1050, 33},
+               {1116, 24}, {1160, 16}, {1230, 12}, {1280, 8}};
+    l.half = {{0, 12}, {70, 19}, {1280, 19}};
     // Wind has packed the ridge. Below the wall lies all that has slid off it.
     l.snow = surfaces::medium;
-    l.patches = {{-40, 44, -80, 80, surfaces::groomed, 0.9, 20}, {990, 1075, -80, 80, surfaces::groomed, 0.6, 15}, {1095, 1190, -80, 80, surfaces::deep, 0.6, 30}, {1190, 1450, -90, 90, surfaces::groomed, 0.8, 30}};
-    l.chop = {{0, 0}, {340, 0}, {380, 0.05}, {430, 0}, {1080, 0}, {1110, 0.07}, {1170, 0.07}, {1200, 0}};
+    l.patches = {{-40, 44, -80, 80, surfaces::groomed, 0.9, 20}, {990, 1125, -80, 80, surfaces::groomed, 0.6, 15}, {1145, 1240, -80, 80, surfaces::deep, 0.6, 30}, {1240, 1500, -90, 90, surfaces::groomed, 0.8, 30}};
+    l.chop = {{0, 0}, {340, 0}, {380, 0.05}, {430, 0}, {1130, 0}, {1160, 0.07}, {1220, 0.07}, {1250, 0}};
     // As on a real face, no two are alike: they start and end at different heights, and stand closer here and further apart
     // there. Most lean aside a little and wind, one side is often steeper, and some split in two.
     uint32_t seed = 13;
@@ -68,7 +68,8 @@ inline Layout spines() {
         }
     }
     // The crack: the run gets less steep before it and steeper past it, so that whoever is over it lands on a slope like their flight.
-    l.flowJump(1008, 0, 26, {10.5, 1.8, 0.5, 0.5, 3});
+    // It stays that steep for 40 m, as fast riders fly far.
+    l.flowJump(1008, 0, 26, {10.5, 1.5, 0.5, 0.5, 3});
     l.notches = {{1008, 5, 14, 60}};
     // Straight on from the ledge, 20 m outside the run, a wall of rock stands out of the snow. Without it the safest way down was to go
     // straight and miss the ridges altogether. The rocks touch, as test riders went through any gap, and are tall enough to be seen from
@@ -79,8 +80,8 @@ inline Layout spines() {
                   {350, "The ledge", "Breathe, and follow it left. The big ones are next."},
                   {465, "The wall", "Side to side. Go light over the top, sink in between."},
                   {915, "The big crack", "No way around it. Straight at it, let it run."},
-                  {1090, "Runout", "Big open turns. Stay back and let it float."}};
-    l.wander({{0, 0}, {315, 0}, {490, -66}, {1230, -66}}, 0, 0);
+                  {1140, "Runout", "Big open turns. Stay back and let it float."}};
+    l.wander({{0, 0}, {315, 0}, {490, -66}, {1280, -66}}, 0, 0);
     return l;
 }
 

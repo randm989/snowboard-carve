@@ -447,6 +447,7 @@ int main() {
             const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 4.5; });
             if (std::any_of(c.notches().begin(), c.notches().end(), [x](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 1; })) continue;  // cut out on purpose; test_lost looks at them
             if (std::any_of(c.pillows().begin(), c.pillows().end(), [&](const Pillow& p) { return p.at(x - 0.1, y) > 0 || p.at(x + 0.1, y) > 0; })) continue;  // they drop off on purpose; test_pillows rides them
+            if (std::any_of(c.heaves().begin(), c.heaves().end(), [x](const Heave& h) { return h.sharp && x > h.up.first() - 1 && x < h.up.last() + 1; })) continue;  // a kicker and its landing, which have edges; test_once_more looks at them
             const auto falls = [&](const Brink& b) { const double out = b.side * (y - c.trackCentre(x)) - c.trackHalf(x) - b.off; return b.share(x) > 0 && out > -1 && (b.lost || out < b.face + 1); };
             if (cliff || std::any_of(c.brinks().begin(), c.brinks().end(), falls)) continue;  // where the run bends, its open edge crosses this line
             const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
@@ -467,6 +468,7 @@ int main() {
             if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
             if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784))) continue;  // where the mission stops: the clearing, and the end
+            if (std::any_of(c.heaves().begin(), c.heaves().end(), [x](const Heave& h) { return h.sharp && x > h.up.first() - 2 && x < h.up.last(); })) continue;  // the same on a kicker that has come up: they push on over it
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { return x > j.lip - j.shape.run - 2 && x < j.lip + 26 && std::fabs(g.point.y - j.y) < j.half + 4; })) continue;  // on the way up a small jump they push
             if (std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(g.point.x, g.point.y); })) continue;  // test_bits looks whether anybody is left standing there

@@ -36,7 +36,7 @@ static Run ride(const Course& c, unsigned k, bool trace, double mellow = 8.5) {
     const State& s = b.s;
     for (int i = 0; r.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; r.t += DT, ++i) {
         // Nobody side-slips over a gap: there it lets the board run, and brakes again on the far side.
-        const bool leap = std::any_of(c.notches().begin(), c.notches().end(), [&](const Notch& q) { return s.pos.x > q.x - 26 && s.pos.x < q.x + (runner && length(s.vel) > 6 ? 150 : 45); });
+        const bool leap = std::any_of(c.notches().begin(), c.notches().end(), [&](const Notch& q) { return s.pos.x > q.x - 26 && s.pos.x < q.x + (runner && length(s.vel) > 6 ? 220 : 45); });
         if (leap && !runner) runner = std::make_unique<Pilot>(c, skills::expert, k + 1);
         if (!leap && runner) { runner.reset(); rider.seen.clear(); rider.side = s.heading.y > 0 ? 1 : -1; }
         b.step(runner ? (*runner)(s, DT) : rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
