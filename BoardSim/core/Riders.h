@@ -897,6 +897,11 @@ private:
                 const double beside = to.y - closing.y * when, side = beside < 0 ? -1 : 1;
                 if (std::fabs(beside) < 2.4) p.scoot = 1.5 * side;
             }
+            // And whoever rides there too slowly to steer clear in time gives a hop to the side.
+            else if (p.doing == Doing::Ride && !p.gliding && !p.inWoods && !p.part && !s.airborne && me_.fall == Fall::None && when > 0 && when < 1.6 && fast > 5) {
+                const double beside = to.y - closing.y * when;
+                if (std::fabs(beside) < 1.4) p.scoot = beside < 0 ? -1.6 : 1.6;
+            }
             const double away = flat(to), relative = length(s.vel - me_.vel);
             const double level = s.pos.x - me_.pos.x;
             if (away < 3 && relative > 3.5 && !p.part && me_.fall == Fall::None && p.fright <= 0 && p.doing != Doing::Fallen) {
