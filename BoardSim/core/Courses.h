@@ -313,7 +313,7 @@ public:
         // The lift beside the run, or over it. The snow past the finish leads down to it.
         const auto snow = [this](double x, double y) { return bare(x, y); };
         if (!mountain && !remote()) {
-            const auto stand = [this](double x, double y) { return std::min(1.0, std::fabs(y - l_.line(x)) / 7.5); };
+            const auto stand = [this](double x, double y) { return std::min(1.0, std::min(std::fabs(y - l_.line(x)), std::fabs(y - easiest(x)) + 1.5) / 7.5); };  // off the line, and off the lane through moguls
             if (!l_.paths.empty()) { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
             else if (l_.overhead == 0) lift_.emplace_back(length + 46, halfWidth - 3, -20, liftTop(), 1, 5, 4, snow);
             else {
@@ -821,10 +821,10 @@ public:
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
     double troughAt(double x, double y) const {
         const double v = y - l_.route(x);
-        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, v); k > 0.5) return 0.7 * k;
+        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, v); k > 0.5) return k;
         for (const Moguls& m : l_.moguls) if (const double up = stands(m, x, v); up > 0) {
             const double in = within(m, x, v);
-            return (m.powder > 0 ? 0.7 : 1) * in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
+            return in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
         }
         return 0;
     }
@@ -847,6 +847,7 @@ public:
     double greyAt(double x, double y) const {
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
+        for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
         return grey;
     }
 
@@ -1190,6 +1191,15 @@ private:
         const double u = (a + 0.7 * std::sin(0.37 * b + 0.05 * a) + 0.8 * grow::noise(a / 9, b / 7, 71)) / 8, v = (b + 0.5 * std::sin(0.21 * a) + 0.6 * grow::noise(a / 8, b / 10, 72)) / 4.4;
         const double low = 0.5 - 0.5 * std::cos(2 * pi * u) * std::cos(2 * pi * v);
         return m.height * in * (1 - low * std::sqrt(low)) * (0.84 + 0.26 * grow::noise(a / 5.5, b / 5, 73));
+    }
+    // How dark a big mogul is drawn there, 0..1. Seen from above, on snow with little shadow, even a tall one looks flat. So the side that faces down
+    // the hill gets darker toward its foot, the side turned from the light a little, and the top stays paper.
+    static double shade(const Moguls& m, double x, double y) {
+        const double in = within(m, x, y);
+        if (in <= 0) return 0;
+        const double d = 0.05 * m.across, up = stands(m, x, y) / (m.height * in), steep = 2 * d * m.height * in / (0.25 * m.across);
+        const double down = (stands(m, x - d, y) - stands(m, x + d, y)) / steep, across = (stands(m, x, y - d) - stands(m, x, y + d)) / steep;
+        return in * std::min(0.66, 0.5 * ease((0.8 - up) / 0.7) + 0.95 * ease((down + 0.05) / 0.5) * (1 - 0.85 * ease((up - 0.55) / 0.4)) + 0.45 * ease(across / 0.6) * (1 - ease((up - 0.6) / 0.4)));
     }
     static double stands(const Ledge& e, double x, double y) {
         if (y <= e.y0 || y >= e.y1 || x < e.x - e.run - 2 || x > e.x + e.face() + 2) return 0;
