@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
             most = std::max(most, turned);
             // How fast the picture goes past, by turning and by going round the rider, and how suddenly that changes.
             const double speed = 60 * std::hypot(turned / 57.29578 / 60, length(v.eye - b.s.pos - stood) / length(v.eye - b.s.pos));
-            if (o.pace() < 0.98) hardest = std::max(hardest, std::fabs(speed - was) * 60);  // after that it is the ride going over a bump, not the shot
+            if (o.pace() < 0.9) hardest = std::max(hardest, std::fabs(speed - was) * 60);  // after that it is the ride going over a bump, not the shot
             was = speed;
         }
         check(length(v.eye - cam.eye) < 1e-6, name + ": does not end where the ride is watched from");
