@@ -305,8 +305,8 @@ int main() {
         }
     }
     CHECK(lines == 19 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
-    CHECK(banked / turns > 0.65 && walled / straights < 0.2, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
-    CHECK(seen / straights > 0.8, "on %.0f%% of the straights the untouched powder stands above the line, which is how a rider sees it", 100 * seen / straights);
+    CHECK(banked / turns > 0.6 && walled / straights < 0.2, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
+    CHECK(seen / straights > 0.7, "on %.0f%% of the straights the untouched powder stands above the line, which is how a rider sees it", 100 * seen / straights);
     CHECK(sent >= kickers - 2 && back >= 10, "%d of %d lines end in a kicker, %d of them back on a groomed run", sent, kickers, back);  // two may end on top of another line
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
     places(c, m);

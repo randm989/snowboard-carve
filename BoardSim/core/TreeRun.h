@@ -75,11 +75,11 @@ struct TreeRunShape {
     static Shape shapeOf(Piece::Kind k) {
         switch (k) {
             case Piece::Kick: return {5.5, 1.25, 0.50, 2.0, 0.62};
-            case Piece::Drop: return {4.0, 0.30, 1.05, 2.2, -0.90};
-            case Piece::Gap: return {5.5, 1.15, 1.35, 5.6, 0.85};
-            case Piece::Table: return {5.5, 1.20, 0, 5.0, 1.20};
-            case Piece::Up: return {5.0, 1.00, 0.35, 5.2, 1.55};
-            default: return {4.5, 0.62, 0.15, 1.6, 0.42};
+            case Piece::Drop: return {4.0, 0.35, 0.85, 2.0, -0.55};
+            case Piece::Gap: return {4.8, 1.10, 0.85, 5.2, 0.66};
+            case Piece::Table: return {4.8, 1.22, 0, 4.4, 0.98};
+            case Piece::Up: return {5.5, 1.10, 0.20, 5.0, 1.25};
+            default: return {4.5, 0.95, 0.20, 1.8, 0.66};
         }
     }
     static double runUp(double run, double high, double left) {  // `left` metres before the lip
@@ -87,7 +87,7 @@ struct TreeRunShape {
         return t <= 0 ? 0 : t < soft ? up * t * t / (2 * soft) : up * (t - soft / 2);
     }
     // How far the end of a landing lies below the floor. The snow has to go on down on its way back up to that, or whoever stops there is stuck.
-    static double under(double grade, double back) { return std::max(0.12, std::min(1.3, 0.55 * back * (grade - 0.085))); }
+    static double under(double grade, double back) { return std::max(0.15, std::min(1.3, 0.55 * back * (grade - 0.085))); }
     static double fallsAway(const Shape& j, double past, double ends, double back, double low) {
         if (past >= back) return 0;
         const double slope = (j.top + low) / (ends - j.gap), landing = j.top - slope * (past - j.gap);
@@ -101,7 +101,7 @@ struct TreeRunShape {
 
     // The floor `left` metres before the lip of the kicker at the end, against the snow around. Behind the lip it falls away.
     double floorAt(double left, double grade = 0) const {
-        if (left < 0) return fallsAway({ramp, lip, 0.4, 2.0, lip - 0.45}, -left, lastLands, lastEased, under(std::min(grade, 0.15), lastEased - lastLands));
+        if (left < 0) return fallsAway({ramp, lip, 0.4, 2.0, lip - 0.45}, -left, lastLands, lastEased, 0.12 + under(std::min(grade, 0.15), lastEased - lastLands));
         if (left > ramp) return -dig - dip * ease((ramp + into - left) / into);
         return -dig - dip + runUp(ramp, lip + dig + dip, left);
     }
@@ -119,11 +119,13 @@ struct TreeRunShape {
     // What a piece adds to the floor, `left` metres before its place, on a run that drops `grade` a metre.
     double pieceAt(const Piece& p, double left, double grade) const {
         if (left > before(p) || left < -after(p)) return 0;
-        const double past = -left, big = p.size * std::max(0.75, std::min(1.0, 0.13 / std::max(0.01, grade)));
+        const double past = -left, big = p.size * std::max(0.75, std::min(1.0, 0.13 / std::max(0.01, grade))) * std::max(0.75, std::min(1.0, grade / 0.105));  // lower where a run is steep, and where few come fast
         if (p.jump()) {
             Shape j = shapeOf(p.kind);
-            j.high *= big; j.notch *= big; j.top *= big;
-            return past <= 0 ? runUp(j.run, j.high, left) : fallsAway(j, past, lands, eased, under(grade, eased - lands));
+            if (p.kind == Piece::Up && grade < 0.14) j = {5.0, 0.85, 0.06, 5.0, 1.10};  // nobody has the speed for a higher one there
+            const double by = p.kind == Piece::Drop ? p.size * std::max(0.6, std::min(1.5, grade / 0.125)) : big;  // a steep run can drop away further
+            j.high *= by; j.notch *= by; j.top *= by;
+            return past <= 0 ? runUp(j.run, j.high, left) : fallsAway(j, past, lands, eased, under(grade, eased - lands) + (p.kind == Piece::Drop ? 0.25 * by : 0));
         }
         if (p.kind == Piece::Dip) { const double c = std::cos(3.14159265358979 * past / 12); return -0.46 * p.size * c * c; }
         double z = 0;  // no two humps alike, nor as far apart
@@ -157,7 +159,7 @@ struct Winding {
         w.off.assign(size_t(std::max(0, n)), 0);
         const auto luck = [&] { seed = seed * 1664525u + 1013904223u; return double(seed >> 8) / 16777216.0; };
         double at = 0, slope = 0, way = luck() < 0.5 ? -1 : 1, since = 0;
-        int bends = 0, lately = -1;
+        int bends = 0, lately = -1, earlier = -1;
         double quiet = 0;  // m since anything went up or down
         const double pi = 3.14159265358979, whole = 4 / (3 * pi);  // the mean of sin^3 over a bend
         from = std::max(0, from);
@@ -186,10 +188,11 @@ struct Winding {
             if (last) { for (; i < n; ++i) w.off[size_t(i)] = at; break; }
             if (hopEvery > 0 && since > hopEvery && i + 3.2 * mean + 15 < to) {
                 Piece::Kind kind = Piece::Hop;
-                if (chaos > 0) {  // never the same twice in a row
+                if (chaos > 0) {  // never the same as one of the last two
                     static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Gap, Piece::Table, Piece::Humps, Piece::Up, Piece::Kick};
                     int pick = int(6 * luck());
-                    if (pick == lately) pick = (pick + 1) % 6;
+                    while (pick == lately || pick == earlier) pick = (pick + 1) % 6;
+                    earlier = lately;
                     kind = kinds[lately = pick];
                 }
                 const int straight = kind == Piece::Humps ? 17 : 24;  // room to land

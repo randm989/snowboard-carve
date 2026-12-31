@@ -91,7 +91,7 @@ inline constexpr Level levels[] = {
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: big banked turns that run into each other, jumps, and one steep drop.", levels_::boarderCross, Rating::Blue, false, 5, true},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 1},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 2},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
     {CourseId::Park, "park", "The Backyards", "Flat bases and landings", "Down through the neighbors' backyards. Boxes on the left, jumps on the right, and a wall to ride on each side below.", levels_::park, Rating::Park, false, 4},
     {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Contest day, crowd and all. Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane starts on the left.", levels_::bigParkTwo, Rating::Park, false, 1},
@@ -1494,7 +1494,7 @@ private:
     void openLandings() {
         const auto hides = [&](const Run& r, double lip, const Feature& f) {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-            return x > lip - 5 && x < lip + 24 && std::fabs(y - r.line(x)) < 5.0;
+            return x > lip - 5 && x < lip + 40 && std::fabs(y - r.line(x)) < (x < lip + 24 ? 5.0 : 3.8);
         };
         features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             return f.kind == Feature::Trunk && std::any_of(run_.begin(), run_.end(), [&](const Run& r) {
