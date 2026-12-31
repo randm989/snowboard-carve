@@ -1001,13 +1001,13 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 
 ## The races, once somebody had raced them (31 December)
 
-The four races were built from guides for real courses: long straights, rollers to pump, table tops. Josh rode them, and only the one with tight turns was any good. On the other three one could point it straight down the whole course, arrive at every jump far too fast and land on the flat.
+The four races were built from guides for real courses: long straights, rollers to pump, table tops. The designer rode them, and only the one with tight turns was any good. On the other three one could point it straight down the whole course, arrive at every jump far too fast and land on the flat.
 
 Our test riders hadn't noticed, because they glide off a lip. A player presses jump. So we made two new ones: a racer who carves the course at the limit, and a diver who never brakes, each with and without the jump button. They showed it at once: every jump on every race came down about ten metres past its landing, as hard as a drop of five to ten metres.
 
 - **Turns set the speed.** Every straight that isn't a jump is gone, and so are the rollers, as nobody can pump them. Walls run into each other, and racer and diver now reach most lips within a few km/h of each other.
 - **A landing has to follow the flight.** A hill that falls away right behind the lip is worse than a flat one close to it: one drops onto it from high up. Now the ground stays up for ten to twenty metres and then turns steep, where the board comes down. A small search moves those points about in the game's own physics and keeps what lands softer. Most landings are now like stepping off something one metre high.
-- **A wall that lets go into a steep face** is on every race. Josh had looked for it and not found it.
+- **A wall that lets go into a steep face** is on every race. The designer had looked for it and not found it.
 
 ## Three harder races (31 December)
 
@@ -1041,6 +1041,16 @@ The boardercross runs had rollers, but no way to pump them for speed. The design
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
+
+## No more pointing it straight down (31 December)
+
+The designer rode the seven whitebox runs. The winding ones were fun, but almost every jump sailed past its landing, and three runs could be ridden straight from top to bottom without a single turn.
+
+- **The jumps had one cause.** They were sized for a rider who glides off the lip. The jump button adds six to ten metres, and by then the hill was flat again: a landing like a drop of 6 to 12 m. A jump in a level file can now shape the hill under itself (`drop`): gentle until just before a jumper comes down, then steep for long enough. The same riders now land like a 1 to 4 m drop on nearly all of them, gliding or jumping, at 45 to 90 km/h.
+- **They aren't all rollers now.** Table tops, gaps, step ups and step downs, and a small one beside most of the big ones.
+- **Everything is narrower**, about three quarters of what it was.
+- **Crossroads, Hang Time and No Take-Backs are new from top to bottom.** Bends run into each other the whole way, and the second way down is the first one mirrored: where the run swings right, it swings left, so the two keep crossing. A scripted rider who does nothing used to get down. Now none of twelve does, on any of them.
+- A mistake on the way: the first try at the second ways had corners in them, and hardly any test rider got through. Letting a small script try different swings and widths fixed all sixteen in a few minutes.
 
 ## Adding to these notes
 
