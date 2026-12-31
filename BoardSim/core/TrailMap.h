@@ -112,6 +112,18 @@ public:
         return grades_[size_t(trail)];
     }
 
+    static Grade gradeOf(const Mountain& m, const Trail& t) {
+        const std::vector<Trail::Point>& p = t.points;
+        std::vector<double> steep;
+        for (size_t i = 0; i + 30 < p.size(); i += 10)
+            steep.push_back((m.bare(p[i].x, p[i].y) - m.bare(p[i + 30].x, p[i + 30].y)) / std::max(1.0, std::hypot(p[i + 30].x - p[i].x, p[i + 30].y - p[i].y)));
+        if (steep.empty()) return Grade::Easy;
+        std::sort(steep.begin(), steep.end());
+        const double most = steep[steep.size() * 9 / 10];  // the steepest tenth, rise over run
+        if (t.groomed) return most < 0.196 ? Grade::Easy : Grade::Middling;
+        return most > 0.62 ? Grade::Hardest : most > 0.42 ? Grade::Hard : Grade::Middling;  // 32 and 23 degrees
+    }
+
 private:
     static std::vector<Spot> smoothed(const std::vector<Spot>& p) {  // through every spot given
         std::vector<Spot> out;
@@ -125,17 +137,6 @@ private:
         return out;
     }
     mutable std::vector<Grade> grades_;
-    static Grade gradeOf(const Mountain& m, const Trail& t) {
-        const std::vector<Trail::Point>& p = t.points;
-        std::vector<double> steep;
-        for (size_t i = 0; i + 30 < p.size(); i += 10)
-            steep.push_back((m.bare(p[i].x, p[i].y) - m.bare(p[i + 30].x, p[i + 30].y)) / std::max(1.0, std::hypot(p[i + 30].x - p[i].x, p[i + 30].y - p[i].y)));
-        if (steep.empty()) return Grade::Easy;
-        std::sort(steep.begin(), steep.end());
-        const double most = steep[steep.size() * 9 / 10];  // the steepest tenth, rise over run
-        if (t.groomed) return most < 0.196 ? Grade::Easy : Grade::Middling;
-        return most > 0.62 ? Grade::Hardest : most > 0.42 ? Grade::Hard : Grade::Middling;  // 32 and 23 degrees
-    }
 
     int nx_ = 0, ny_ = 0;
     std::vector<float> rise_;
