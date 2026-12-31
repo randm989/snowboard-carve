@@ -94,7 +94,7 @@ private:
     Vec3 world(const Vec3& p) const { return origin + turned(p); }
     Vec3 carried(Bone b, const Vec3& p) const { return pose[size_t(b)].pos + pose[size_t(b)].turn * (p - bones[b].rest); }
     // The same for a part of the board, which can be longer and wider than the first one.
-    Vec3 laid(Bone b, const Vec3& p, const Vec3& size) const { const Vec3 out = p - bones[b].rest; return pose[size_t(b)].pos + pose[size_t(b)].turn * Vec3{out.x * size.x, out.y * size.y, out.z}; }
+    Vec3 laid(Bone b, const Vec3& p, const Vec3& size) const { const Vec3 out = p - bones[b].rest; return pose[size_t(b)].pos + pose[size_t(b)].turn * Vec3{out.x * size.x, out.y * size.y, out.z * size.z}; }
     static Vec3 normal(const Vec3& v) { return v * (1 / std::sqrt(dot(v, v) + 1e-18)); }
 
     void corner(const Vec3& p, const Vec3& n, double tone) {
@@ -246,7 +246,8 @@ private:
         static constexpr Station half[] = {{0, 0.127, 0.016, 1}, {0.34, 0.134, 0.010, 2}, {0.57, 0.149, 0, 0},
                                            {0.65, 0.146, 0.014, 2}, {0.71, 0.124, 0.044, 1}, {0.755, 0.074, 0.080, 2}, {0.775, 0.022, 0.098, 0}};
         constexpr int all = int(sizeof(half) / sizeof(half[0]));
-        const board::Vec3 size{board::Boards::size(rides).along, board::Boards::size(rides).across, 1};
+        const auto sized = [&](int end) { const auto z = board::Boards::size(rides, end); return Vec3{z.along, z.across, z.up}; };
+        const Vec3 middle = sized(0), ends[] = {sized(1), sized(-1)};
         const double thick = detail == 2 ? 0.014 : 0.02;
         Vec3 left[2 * all], rightSide[2 * all], over[2 * all];
         double out[2 * all];
@@ -257,17 +258,18 @@ private:
             const double x = i < 0 ? -s.x : s.x, bent = std::min(1.0, std::max(0.0, (s.x - 0.32) / 0.2));
             const Bone tip = i < 0 ? BoardTail : BoardNose;
             const double wide = detail == 0 && s.x > 0.6 ? 0.07 : s.wide;
-            const auto at = [&](double y) { const Vec3 p{x, y, s.z}; return world(laid(Board, p, size) * (1 - bent) + laid(tip, p, size) * bent); };
+            const auto at = [&](double y) { const Vec3 p{x, y, s.z}; return world(laid(Board, p, middle) * (1 - bent) + laid(tip, p, ends[i < 0]) * bent); };
             left[n] = at(-wide); rightSide[n] = at(wide);
-            out[n] = s.x;
+            out[n] = x;
             over[n] = turned(pose[size_t(bent > 0.5 ? tip : Board)].turn * Vec3{0, 0, thick});
             ++n;
         }
-        // As Look/decks.hlsl paints them, but broader: soft is pale with dark ends, stiff dark with a stripe, wide dark between pale ends.
+        // As Look/decks.hlsl paints them, but broader: soft is pale with dark ends, stiff dark with a stripe, wide dark between pale ends,
+        // and the race one black with a chequered tail and a pale bar toward the nose.
         constexpr double dark = 0.05, pale = 0.74;
         for (int i = 0; i + 1 < n; ++i) {
             const Vec3 a = left[i], b = rightSide[i], c = left[i + 1], d = rightSide[i + 1], t = over[i], w = over[i + 1], across = b - a + d - c;
-            const double end = std::max(out[i], out[i + 1]);
+            const double end = std::max(std::fabs(out[i]), std::fabs(out[i + 1]));
             const double top = rides == board::Boards::AllMountain ? o.boardTone : dark;
             const double base = against(top, 0.12, 0.42);
             flat(a + t, b + t, c + w, t, top); flat(b + t, d + w, c + w, t, top);
@@ -278,6 +280,16 @@ private:
                 const auto lies = [&](const Vec3& from, const Vec3& to, double share, const Vec3& high) { return from * (1 - share) + to * share + high * 1.15; };
                 const Vec3 e = lies(a, b, 0.5 - bare, t), f = lies(a, b, 0.5 + bare, t), g = lies(c, d, 0.5 - bare, w), h = lies(c, d, 0.5 + bare, w);
                 flat(e, f, g, t, pale); flat(f, h, g, t, pale);
+            }
+            if (rides == board::Boards::Race && detail) {
+                const double at = (out[i] + out[i + 1]) / 2;
+                const auto patch = [&](double from, double to, double x0, double x1) {
+                    const auto spot = [&](double x, double y) { return (a * (1 - y) + b * y) * (1 - x) + (c * (1 - y) + d * y) * x + (t * (1 - x) + w * x) * 1.15; };
+                    const Vec3 e = spot(x0, from), f = spot(x0, to), g = spot(x1, from), h = spot(x1, to);
+                    flat(e, f, g, t, pale); flat(f, h, g, t, pale);
+                };
+                if (at < -0.3) for (int k = 0; k < 4; ++k) patch(0.08 + 0.21 * k, 0.29 + 0.21 * k, (k + i) % 2 * 0.5, (k + i) % 2 * 0.5 + 0.5);
+                if (at > 0.55 && at < 0.7) patch(0.08, 0.92, 0, 1);
             }
             if (detail < 2) continue;
             flat(a, c, a + t, across * -1, top); flat(c, c + w, a + t, across * -1, top);

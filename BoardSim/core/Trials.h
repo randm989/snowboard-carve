@@ -6,7 +6,7 @@
 // approved, take those three lines out again, along with whatever only the old way needed.
 //
 // The menu (Settings, "New features", also when paused) and the tests find them by themselves.
-// They are not saved, and in company they are as they start, so that everybody rides the same.
+// They are not saved, except for Pump (GameUi.h), and in company they are as they start, so that everybody rides the same.
 #pragma once
 #include "BoardSim.h"
 #include "Boards.h"
@@ -42,20 +42,20 @@ struct Trials {
             {"ends", "Balance on your tail or nose", "Land on your tail and you can ride it out. Hold it with the left stick, or lean the other way to set the board down. Right stick down lifts the nose from flat snow.", "Too far over your tail or nose and you just go down."},
             {"level", "Level the board before you land", "In the air, push your front foot down until the board matches the slope. A board that lands level hits a lot softer.", "Your feet can tip the board in the air, but it won't change how you land."},
             {"saves", "Catch yourself with a hand", "Tipping over? Hold L1 or R1 on that side, or either one if you're going over your tail or nose, to push off the snow. It costs speed and your arm tires.", "A hand on the snow only helps a little in a carve."},
-            {"pump", "Tap jump to pump", "Tap jump as you come over a bump and your legs push you down the back of it, for speed. Tap right as you land to stomp it. Hold a bit longer to jump.", "A tap is a small hop."},
+            {"pump", "Pump, hop, or ollie", "Tap jump at the top of a bump to pump it for speed, or right as you land to stomp it. Hold for a small hop, half a second for a full one, and a second to pop off your tail.", "No pump and no ollie. A tap is a small hop."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
     // so whoever plays TriggerFeel sets its pastLean, and whoever has a Helper sets its holds.
     template <class SnowT, class AnimatorT> void apply(BoardSim& sim, StickLean& stick, SnowT& snow, AnimatorT& animator, int board = Boards::AllMountain) const {
         ride(sim.tune);
-        Boards::fit(sim.tune, board);
+        Boards::fit(sim.tune, board, sim.s.travel);
         sim.s.board = board;
         stick.keepsFront = on[Weight];
         stick.feetApart = on[Feet];

@@ -13,7 +13,7 @@ using namespace board;
 static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 static const double DT = 1.0 / 120;
-enum { All = Boards::AllMountain, Soft = Boards::Soft, Stiff = Boards::Stiff, Wide = Boards::Wide, N = Boards::Count };
+enum { All = Boards::AllMountain, Soft = Boards::Soft, Stiff = Boards::Stiff, Wide = Boards::Wide, Race = Boards::Race, N = Boards::Count };
 
 static Tuning on(int board) { Tuning t; Trials().ride(t); Boards::fit(t, board); return t; }
 static Ground flat(const Surface& s = surfaces::groomed) { Ground g; g.surface = s; return g; }
@@ -47,11 +47,12 @@ static double radius(int board, double trigger, double speed) {
     return went / turned;
 }
 // The fastest sideways drift, in a glide at 6 m/s, that a wrong edge can catch for a quarter of a second without putting the rider down, m/s.
-static double trips(int board) {
+static double trips(int board, int way = 1) {
     double held = 0;
     for (double drift = 0.5; drift < 6; drift += 0.1) {
-        BoardSim b = going(board, 6);
-        b.s.vel = {6, drift, 0};  // the right-hand edge leads
+        BoardSim b = going(board, 6, {double(way), 0, 0});
+        Trials().ride(b.tune); Boards::fit(b.tune, board, way);
+        b.s.vel = {6, drift * way, 0};  // the right-hand edge leads
         for (int i = 0; i < 240 && b.s.fall == Fall::None; ++i) b.step(i < 30 ? Input{0, 0, 0.3} : Input{0.02, 0, 0}, flat(), DT);
         if (b.s.fall != Fall::None) break;
         held = drift;
@@ -69,6 +70,22 @@ static double swings(int board) {
     BoardSim b = going(board, 4);
     for (int i = 0; i < 18; ++i) { b.s.lean = b.s.balancedLean; b.s.leanRate = 0; b.step({0.1, 0, 0.2, 1}, flat(), DT); }
     return b.s.yawRate;
+}
+
+// How fast it ends up going straight down a groomed slope of 12 degrees, m/s.
+static double runs(int board, int way = 1) {
+    const double steep = 12 / 57.2958;
+    BoardSim b;
+    Trials().ride(b.tune); Boards::fit(b.tune, board, way);
+    Ground g;
+    g.normal = {std::sin(steep), 0, std::cos(steep)};
+    b.reset({}, {way * std::cos(steep), 0, -way * std::sin(steep)}, 10 * way);
+    for (int i = 0; i < 120 * 60; ++i) {
+        g.point = {b.s.pos.x, b.s.pos.y, -std::tan(steep) * b.s.pos.x};
+        b.s.lean = b.s.balancedLean; b.s.leanRate = 0;
+        b.step({}, g, DT);
+    }
+    return length(b.s.vel);
 }
 
 struct Down { int falls = 0, finished = 0; };
@@ -104,13 +121,13 @@ static void drawn() {
     for (int i = 0; i < N; ++i) {
         const Deck& d = Boards::at(i), &first = Boards::at(All);
         const Boards::Size z = Boards::size(i);
-        fits = fits && std::fabs(z.across * first.halfWidth - d.halfWidth) < 1e-9 && std::fabs(z.along * z.across - d.base) < 1e-9;
+        fits = fits && std::fabs(z.across * first.halfWidth - d.halfWidth) < 1e-9 && std::fabs(z.along * z.across - d.base) < 1e-9 && std::fabs(Boards::size(i, 1).along + Boards::size(i, -1).along - 2 * z.along) < 1e-9;
         State s;
         s.board = i;
         a.reset();
         for (int k = 0; k < 60; ++k) a.update(s, {}, on(i), 1.0 / 60);
         const Vec3 between = a.pose[size_t(rider::BoardNose)].pos - a.pose[size_t(rider::BoardTail)].pos, rest = rider::bones[rider::BoardNose].rest - rider::bones[rider::BoardTail].rest;
-        fits = fits && std::fabs(length(between) / length(rest) - z.along) < 0.02 && a.stretch(rider::BoardNose).y == z.across && a.stretch(rider::FootL).y == 1;
+        fits = fits && std::fabs(length(between) / length(rest) - z.along) < 0.02 && a.stretch(rider::Board).y == z.across && a.stretch(rider::FootL).y == 1;
     }
     CHECK(fits && Boards::size(All).along == 1 && Boards::size(All).across == 1, "each board is drawn at its own size, and the first as it was (wide: %.2f longer, %.2f wider)", Boards::size(Wide).along, Boards::size(Wide).across);
 }
@@ -145,6 +162,14 @@ int main() {
     CHECK(fast[Stiff] / slow[Stiff] > 1.05 && fast[Soft] / slow[Soft] < 0.95 && fast[All] == slow[All], "at speed the stiff one holds better and the soft one worse");
     CHECK(roll[Wide] > 1.3 * roll[All] && roll[Soft] == roll[All], "the wide one takes longer from edge to edge");
     CHECK(deep[Wide] < 0.92 * deep[All], "and rides higher in powder");
+
+    // ---------- the race board ----------
+    const double top = runs(Race), usual = runs(All);
+    std::printf("race: %.1f m/s down 12 degrees where the first does %.1f, %.1f backwards; a wrong edge at %.1f m/s, %.1f backwards\n", top, usual, runs(Race, -1), trip[Race], trips(Race, -1));
+    CHECK(top > 1.04 * usual && top < 1.12 * usual, "the race board is faster, but not so much that every jump is overshot");
+    CHECK(tight[Race] > tight[Stiff] && fast[Race] > fast[Stiff] && trip[Race] < trip[All], "turns wider than the stiff one, holds better at speed and forgives less");
+    CHECK(runs(Race, -1) < 0.97 * top && trips(Race, -1) < trip[Race], "and backwards it is slower and trips sooner");
+    for (int i = 0; i < Race; ++i) CHECK(runs(i, -1) == runs(i) || std::fabs(runs(i, -1) - runs(i)) < 1e-6, "%s rides the same both ways", Boards::at(i).name);
 
     // ---------- landings ----------
     const auto most = [](int board, double steep, double falls) {  // the fastest that it can come down at `falls` rad below level onto a slope of `steep` rad

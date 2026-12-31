@@ -13,7 +13,7 @@ namespace board {
 struct Moment {
     static constexpr size_t size = 36;    // bytes
     static constexpr int perSecond = 120; // ticks, the steps of the simulation
-    static constexpr uint32_t longest = 0xffffff;  // ticks that fit, nearly 39 hours
+    static constexpr uint32_t longest = 0x7fffff;  // ticks that fit, 19 hours
 
     static constexpr int onLift = 7;  // in the place of a fall: in a chair, or on the way into one, which is then told instead of the strain
 
@@ -29,7 +29,7 @@ struct Moment {
     Bytes pack() const {
         Bytes b{};
         uint8_t* p = b.data();
-        put(p, tick, 3);
+        put(p, (tick & longest) | uint32_t(s.board >> 2 & 1) << 23, 3);  // no ride takes 19 hours, so its highest bit is free for the boards past the fourth
         const bool lift = s.chair >= 0 && s.fall == Fall::None;  // seven is no fall, and says so
         const bool walks = !lift && s.fall == Fall::None && s.walks();  // then there is no skid and no strain, and the foot is told in their place
         *p++ = uint8_t((lift ? onLift : int(s.fall)) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6 | (lift ? s.seated : s.rising || walks) << 7);  // rising without a fall is somebody pushing along
@@ -50,7 +50,8 @@ struct Moment {
     static Moment unpack(const uint8_t* p) {
         Moment m;
         State& s = m.s;
-        m.tick = uint32_t(take(p, 3)) & longest;
+        const uint32_t first = uint32_t(take(p, 3));
+        m.tick = first & longest;
         const int flags = *p++;
         const bool lift = (flags & 7) == onLift;
         s.fall = lift ? Fall::None : Fall(std::min(flags & 7, int(Fall::OverNose)));
@@ -67,7 +68,7 @@ struct Moment {
         s.handRight = out >> 1;
         const int y = take(p, 3), side = y & 0x3fffff;
         s.pos.y = (side >= 0x200000 ? side - 0x400000 : side) / 100.0;
-        s.board = (y >> 22 & 3) ^ (side >= 0x200000 ? 3 : 0);
+        s.board = (y >> 22 & 3) ^ (side >= 0x200000 ? 3 : 0) | int(first >> 23 & 1) << 2;
         const int up = take(p, 3), low = up & 0x3ffff;
         s.pos.z = (low >= 0x20000 ? low - 0x40000 : low) / 100.0;
         const int high = (up - low) / 0x40000;

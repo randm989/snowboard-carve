@@ -63,6 +63,11 @@ int main() {
         const double plain = rollers(true, speed, high, each, 0, false).kmh, good = rollers(true, speed, high, each, 1, true).kmh, bad = rollers(true, speed, high, each, each / 2, true).kmh;
         CHECK(good > plain + 2 && bad < plain - 1.5, "three rollers of %.2f m, %.0f m apart: %.1f km/h rolling over them, %.1f tapped near each top, %.1f tapped in each dip", high, each, plain, good, bad);
     }
+    // At race speed, on the rollers that suit it.
+    for (const auto& [high, each] : {std::pair{0.5, 13.0}, {0.6, 16.0}, {0.7, 14.0}}) for (double speed : {16.0, 19.0, 22.0}) {
+        const Ride plain = rollers(true, speed, high, each, 0, false), good = rollers(true, speed, high, each, 2), bad = rollers(true, speed, high, each, each / 2);
+        CHECK(good.air == 0 && good.kmh > plain.kmh + 1.2 && bad.kmh < plain.kmh, "%.1f m by %.0f m at %.0f m/s: pumped %.1f km/h and never in the air, without %.1f and %.2f s, in the dips %.1f", high, each, speed, good.kmh, plain.kmh, plain.air, bad.kmh);
+    }
     {
         BoardSim a = rider(true, 11, 0.12), b = a;
         double air = 0;
@@ -73,13 +78,20 @@ int main() {
         CHECK(air == 0 && std::fabs(length(a.s.vel) - length(b.s.vel)) < 0.02, "on an even slope a tap does not leave the snow and is worth %.3f m/s", length(a.s.vel) - length(b.s.vel));
     }
     {
-        double high[2];
-        for (int on = 0; on < 2; ++on) {
-            BoardSim b = rider(on, 11, 0); double top = 0;
-            for (int i = 0; i < 300; ++i) { Input in; in.jump = i >= 30 && i < 90; Ground g; g.point = {b.s.pos.x, b.s.pos.y, 0}; b.step(in, g, DT); top = std::max(top, b.s.pos.z); }
-            high[on] = top;
-        }
-        CHECK(high[0] > 0.3 && std::fabs(high[0] - high[1]) < 0.005, "held for half a second it is the same jump with the switch: %.2f m, %.2f without", high[1], high[0]);
+        // How long it is held says which jump it is.
+        const auto jump = [](double held, int board, bool on) {
+            BoardSim b = rider(on, 11, 0); Boards::fit(b.tune, board); double top = 0;
+            for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) { Input in; in.jump = i >= 30 && i < 30 + int(std::lround(held / DT)); Ground g; g.point = {b.s.pos.x, b.s.pos.y, 0}; b.step(in, g, DT); top = std::max(top, b.s.pos.z); }
+            return b.s.fall == Fall::None ? top : -1;
+        };
+        const double tap = jump(0.15, 0, true), hop = jump(0.3, 0, true), late = jump(0.48, 0, true), full = jump(0.55, 0, true), most = jump(0.95, 0, true), ollie = jump(1.4, 0, true), before = jump(0.95, 0, false);
+        CHECK(tap < 0.01 && hop > 0.15 && late < 0.75 * full && full > 0.93 * most, "tapped %.2f m, held 0.3 s %.2f, 0.48 s %.2f, 0.55 s %.2f, 0.95 s %.2f", tap, hop, late, full, most);
+        CHECK(std::fabs(most - before) < 0.005, "the full one is as high as it always was, %.2f m, %.2f without the switch", most, before);
+        CHECK(ollie > 1.25 * most && ollie < 1.7 * most, "off the bent tail %.2f m", ollie);
+        double least = 9; for (double held = 1; held < 1.5; held += 0.02) for (int board : {0, 1, 2}) least = std::min(least, jump(held, board, true) - jump(0.95, board, true));
+        CHECK(least > -0.005, "and while it is still bending never lower than the full one, %.3f m at the least", least);
+        const double soft = jump(1.7, Boards::Soft, true), stiff = jump(1.7, Boards::Stiff, true);
+        CHECK(soft > most && stiff > ollie && soft < ollie && jump(1.18, Boards::Stiff, true) < jump(1.18, Boards::Soft, true) + 0.03, "a soft tail gives %.2f m, a stiff one %.2f, but it takes longer to bend", soft, stiff);
     }
     {
         const double none = most(9), right = most(0.02), early = most(0.12), far = most(0.6);
