@@ -78,26 +78,51 @@ template <class Hill> std::vector<Vec3> railShape(const Feature& f, Hill hill) {
     return all;
 }
 
-// A painted line as it lies on the hill, just above it: three corners after three. A brush leaves no straight edge, so its width wavers a little.
+// Where the snow is seen: the hill as its mesh is drawn, flat triangles between corners `dx` and `dy` apart from x0, y0 on, or the hill itself where
+// that is higher, as the fine snow around the rider follows it. In a hollow, such as the foot of a wall, the mesh lies higher than the hill, by enough
+// to hide what lies just above that. Triangles as in TestCourse.cpp and rig/main.js.
+template <class Hill> auto snowAsDrawn(Hill hill, double x0, double y0, double dx, double dy) {
+    return [=](double x, double y) {
+        const double i = std::floor((x - x0) / dx), j = std::floor((y - y0) / dy), u = (x - x0) / dx - i, v = (y - y0) / dy - j;
+        const double xa = x0 + i * dx, ya = y0 + j * dy, down = hill(xa + dx, ya), over = hill(xa, ya + dy), itself = hill(x, y);
+        if (u + v <= 1) { const double a = hill(xa, ya); return std::max(itself, a + u * (down - a) + v * (over - a)); }
+        const double b = hill(xa + dx, ya + dy);
+        return std::max(itself, b + (1 - u) * (over - b) + (1 - v) * (down - b));
+    };
+}
+
+// A painted line as it lies on the snow, just above it: three corners after three. A brush leaves no straight edge, so its width wavers a little.
 template <class Hill> std::vector<Vec3> dyeShape(const Dye& d, Hill hill) {
     std::vector<Vec3> at, out;
     for (size_t i = 0; i + 1 < d.through.size(); ++i) {
         const Vec3 &a = d.through[i], &b = d.through[i + 1];
-        const int n = std::max(1, int(std::ceil(std::hypot(b.x - a.x, b.y - a.y) / 0.5)));
+        const int n = std::max(1, int(std::ceil(std::hypot(b.x - a.x, b.y - a.y) / 0.25)));
         for (int k = i ? 1 : 0; k <= n; ++k) at.push_back({a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n, 0});
     }
     constexpr double above = 0.04;
-    const int across = std::max(1, int(std::ceil(d.wide / 0.4)));
-    std::vector<Vec3> row, last;
+    const int across = std::max(1, int(std::ceil(d.wide / 0.2)));
+    std::vector<std::vector<Vec3>> rows;
     for (size_t i = 0; i < at.size(); ++i) {
         const Vec3 &a = at[i ? i - 1 : 0], &b = at[std::min(i + 1, at.size() - 1)];
         const double l = std::max(1e-6, std::hypot(b.x - a.x, b.y - a.y)), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
         const auto waver = [&](double side) { return d.wide / 2 * (d.wide < 0.9 ? 1 + 0.12 * std::sin(1.9 * at[i].x + 2.3 * at[i].y + 2 * side) + 0.08 * std::sin(4.7 * at[i].x - 3.1 * at[i].y + side) : 1); };
         const double left = -waver(-1), right = waver(1);
-        row.clear();
-        for (int k = 0; k <= across; ++k) { const double o = left + (right - left) * k / across, x = at[i].x + nx * o, y = at[i].y + ny * o; row.push_back({x, y, hill(x, y) + above}); }
-        if (i) for (int k = 0; k < across; ++k) for (const Vec3& p : {last[size_t(k)], last[size_t(k) + 1], row[size_t(k)], last[size_t(k) + 1], row[size_t(k) + 1], row[size_t(k)]}) out.push_back(p);
-        last = row;
+        rows.emplace_back();
+        for (int k = 0; k <= across; ++k) { const double o = left + (right - left) * k / across, x = at[i].x + nx * o, y = at[i].y + ny * o; rows.back().push_back({x, y, hill(x, y) + above}); }
+    }
+    // Over a sharp edge a piece would cut through the snow between its corners: they are lifted until it clears it.
+    const auto clears = [&](Vec3& a, Vec3& b) {
+        const double more = hill((a.x + b.x) / 2, (a.y + b.y) / 2) + above * 0.75 - (a.z + b.z) / 2;
+        if (more > 0) { a.z += more; b.z += more; }
+    };
+    for (size_t i = 0; i < rows.size(); ++i) for (size_t k = 0; k < rows[i].size(); ++k) {
+        if (i + 1 < rows.size()) clears(rows[i][k], rows[i + 1][k]);
+        if (k + 1 < rows[i].size()) clears(rows[i][k], rows[i][k + 1]);
+        if (i + 1 < rows.size() && k + 1 < rows[i].size()) clears(rows[i][k + 1], rows[i + 1][k]);
+    }
+    for (size_t i = 0; i + 1 < rows.size(); ++i) for (size_t k = 0; k < size_t(across); ++k) {
+        const std::vector<Vec3> &last = rows[i], &row = rows[i + 1];
+        for (const Vec3& p : {last[k], last[k + 1], row[k], last[k + 1], row[k + 1], row[k]}) out.push_back(p);
     }
     return out;
 }

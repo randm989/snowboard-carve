@@ -687,9 +687,12 @@ void ATestCourse::BuildPoles()
 
 	// The lines painted on the snow, in pieces along the hill so that those out of view are skipped.
 	TMap<int32, FSheet> Lines;
+	const auto Hill = [this](double X, double Y) { return Course->hill(X, Y); };
+	const auto Drawn = board::snowAsDrawn(Hill, -Behind, -Course->halfWidth - 17.0, 1.0, 1.0); // the corners of BuildHill
+	const bool bHill = Course->paths.empty();
 	for (const board::Dye& Line : Course->dyes)
 	{
-		const std::vector<board::Vec3> Shape = board::dyeShape(Line, [this](double X, double Y) { return Course->hill(X, Y); });
+		const std::vector<board::Vec3> Shape = bHill ? board::dyeShape(Line, Drawn) : board::dyeShape(Line, Hill);
 		for (size_t I = 0; I + 2 < Shape.size(); I += 3)
 		{
 			const auto At = [&](size_t K) { return ToWorld(Shape[I + K].x, Shape[I + K].y, Shape[I + K].z); };

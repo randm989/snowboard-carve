@@ -57,11 +57,11 @@
   ],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Let it run. You need the speed."},
-    {"x": 76, "name": "A small one", "hint": "Straight off it. Do not brake."},
+    {"x": 76, "name": "A small one", "hint": "Straight off it. Don't brake."},
     {"x": 150, "name": "That was the small one", "hint": "Soak these up."},
     {"x": 430, "name": "Wider", "hint": "Point it. Flat base over the lip."},
     {"x": 520, "name": "Walls", "hint": "Whatever you lose here, you miss at the next one."},
     {"x": 766, "name": "Two in a row", "hint": "Land the first and stand still for the second."},
-    {"x": 1130, "name": "The last one", "hint": "Nearly twelve metres. Do not touch your edges."}
+    {"x": 1130, "name": "The last one", "hint": "Nearly twelve metres. Keep off your edges."}
   ]
 }
