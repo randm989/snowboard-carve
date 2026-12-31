@@ -1045,3 +1045,13 @@ The boardercross runs had rollers, but no way to pump them for speed. The design
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
+
+## No more pointing it straight down (31 December)
+
+Josh rode the seven whitebox runs. The winding ones were fun, but almost every jump threw him past its landing, and three runs could be ridden straight from top to bottom without a single turn.
+
+- **The jumps had one cause.** They were sized for a rider who glides off the lip. The jump button adds six to ten metres, and by then the hill was flat again: a landing like a drop of 6 to 12 m. A jump in a level file can now shape the hill under itself (`drop`): gentle until just before a jumper comes down, then steep for long enough. The same riders now land like a 1 to 4 m drop on nearly all of them, gliding or jumping, at 45 to 90 km/h.
+- **They aren't all rollers now.** Table tops, gaps, step ups and step downs, and a small one beside most of the big ones.
+- **Everything is narrower**, about three quarters of what it was.
+- **Crossroads, Hang Time and No Take-Backs are new from top to bottom.** Bends run into each other the whole way, and the second way down is the first one mirrored: where the run swings right, it swings left, so the two keep crossing. A scripted rider who does nothing used to get down. Now none of twelve does, on any of them.
+- A mistake on the way: the first try at the second ways had corners in them, and hardly any test rider got through. Letting a small script try different swings and widths fixed all sixteen in a few minutes.

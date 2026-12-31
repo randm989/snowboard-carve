@@ -318,7 +318,7 @@ private:
                 last = at + over / 2;
                 legs.push_back({at, to, over});
             }
-            for (const char* no : {"winding", "treeRun", "treeTrails", "crossings", "islands", "pillows", "spines", "drops", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "bursts", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
+            for (const char* no : {"winding", "treeRun", "treeTrails", "crossings", "islands", "pillows", "spines", "drops", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
             if (fine()) road_ = std::make_unique<Road>(legs, end_);
         });
         // The hill.
@@ -403,6 +403,11 @@ private:
             if (r.second > 0 && r.gap < 4) fail(p.j.line, p.name + ": \"second\" is how high the far side stands, so \"gap\" has to say how far away that is, 4 m or more");
             l_.flowJump(x, y, wide, r, p.flag("poles", true));
             l_.jumps.back().side = p.number("sides", 3, 1, 15);
+            one(p, "drop", [&](Part& q) {
+                const Layout::Drop d{q.number("from", 11, 0, 40), q.number("full", 22, 2, 60), q.number("steep", 32, 10, 42), q.number("to", 40, 5, 90), q.number("base", 8, 0, 20), run + 5, q.number("after", 0, 0, 80)};
+                if (d.full < d.from + 2 || d.to < d.full + 2) fail(q.j.line, p.name + ": in \"drop\", \"from\", \"full\" and \"to\" are m past the lip, each at least 2 more than the one before");
+                else l_.fallAway(x, d);
+            });
         });
         every(all, "tabletops", 20, [&](Part& p) {
             const double x = p.x(), y = mid(x) + p.off(), run = p.number("runUp", 12, 4, 40), high = p.number("height", 2, 0.4, 5), deck = p.number("deck", 7, 1, 40), landing = p.number("landing", 18, 5, 90), wide = p.number("width", 7, 2, 30);
@@ -464,7 +469,7 @@ private:
 
         // Ground that moves.
         every(all, "dynamite", 12, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), r = p.number("radius", 5.5, 2, 12); l_.charges.push_back({x, y, r, p.number("depth", 0.6, 0.1, 1.5)}); });
-        every(all, "bursts", 12, [&](Part& p) { const double x = p.x(); Charge c{x, mid(x) + p.off(), p.number("radius", 5.5, 2, 12), p.number("depth", 0.6, 0.1, 3)}; c.hangs = true; c.ramp = p.number("wave", 0, 0, 2); c.across = std::max(1.0, p.number("width", 2 * c.radius, 4, 40) / (2 * c.radius)); c.pit = p.number("hole", 0, 0, 10); l_.charges.push_back(c); });
+        every(all, "bursts", 12, [&](Part& p) { const double at = p.x(), off = p.off(); if (road_) straight(p, at); const Layout::Spot on = road_ ? Layout::spotOn(*road_, at, off) : Layout::Spot{at, mid(at) + off}; Charge c{on.x, on.y, p.number("radius", 5.5, 2, 12), p.number("depth", 0.6, 0.1, 3)}; c.hangs = true; c.ramp = p.number("wave", 0, 0, 2); c.across = std::max(1.0, p.number("width", 2 * c.radius, 4, 40) / (2 * c.radius)); c.pit = p.number("hole", 0, 0, 10); l_.charges.push_back(c); });
         every(all, "fallingTrees", 12, [&](Part& p) { const double x = p.x(), off = p.off("off", none); l_.snaps.push_back({x, mid(x) + off, off > 0 ? -1.0 : 1.0, p.number("shake", 0.9, 0.3, 3), p.number("falls", 0.35, 0.15, 2)}); });
         every(all, "leans", 10, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); if (a < 140) fail(p.j.line, p.name + ": \"from\" has to be at least 140, so that it is seen coming"); else if (b < a + 60) fail(p.j.line, p.name + " has to be at least 60 m long"); else l_.leans(a, b, p.number("degrees", none, -14, 14)); });
         every(all, "walls", 10, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); const int side = p.pick("side", {"left", "right"}, -1) ? 1 : -1; if (a < 140) fail(p.j.line, p.name + ": \"from\" has to be at least 140, so that it is seen coming"); else if (b < a + 60) fail(p.j.line, p.name + " has to be at least 60 m long"); else l_.walls(a, b, side); });
