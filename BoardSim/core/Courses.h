@@ -1425,18 +1425,6 @@ private:
                 for (double side : {-1.0, 1.0}) poles.push_back({x, l_.line(x) + side * (l_.half(x) - 1.5), Pole::Edge});
         for (const Brink& b : l_.brinks) if (b.cliff())
             for (double x = b.x0; x < b.x1; x += 9) if (b.share(x) > 0.15) poles.push_back({x, l_.line(x) + b.side * (l_.half(x) + b.off - 1.6), Pole::Edge});
-        // Down both sides of every landing between trees, so that it is seen before the lip.
-        const auto land = [&](const Run& r, double lip) {
-            for (double past : TreeRunShape::flagged) {
-                const double heads = (r.line(lip + past + 1) - r.line(lip + past - 1)) / 2, flat = 1 / std::sqrt(1 + heads * heads), x = lip + past * flat;
-                for (double out : {-TreeRunShape::flaggedOut, TreeRunShape::flaggedOut}) poles.push_back({x - out * heads * flat, r.line(x) + out * flat, Pole::Edge});
-            }
-        };
-        for (const Run& r : run_) {
-            for (const Piece& p : r.pieces) if (p.shows()) land(r, p.at);
-            if (r.kicker > 0) land(r, r.kicker);
-        }
-        if (mountain) for (const auto& at : mountain->landings) poles.push_back({at.x, at.y, Pole::Edge});
         const double half = std::min(10.0, l_.half(length));
         for (int i = -5; i <= 5; ++i) poles.push_back({length, l_.line(length) + i * half / 5, Pole::Finish});
     }
