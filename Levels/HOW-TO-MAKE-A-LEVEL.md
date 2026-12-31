@@ -70,7 +70,7 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 | `note` | One or two sentences for the trail map, up to 110 letters |
 | `rating` | `green`, `blue`, `black`, `double black`, `park` or `freeride`. Without it: blue |
 | `light` | `morning`, `midday`, `evening`, `snowfall` or `low sun`. Without it the game picks |
-| `people` | Other riders on the hill (0 to 12). Without it: 5 |
+| `people` | Other riders on the hill (0 to 40). Without it: 30 on a green, 11 on a blue, 8 in a park, 2 or 3 on a black, 1 on a double black, 5 on freeride |
 | `whitebox` | `true` for a run that is only its structure so far, to find out if it's fun before it gets a theme. It's then under **Whitebox** in the list, not under **Yours** |
 | `race` | A timed race: `{"start": 5}`. The clock waits at 0 until the rider crosses a line painted that many metres below the top, 1 to 60, and stops at the finish, even if they fall in between. Make the drop-in begin at that line. A race with `whitebox` is listed under **Boarder cross** |
 | `luck` | A whole number. Another one puts the trees in other places |
