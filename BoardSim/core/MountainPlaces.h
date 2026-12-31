@@ -219,7 +219,7 @@ public:
     void fork(const char* run, const char* leaving) {
         const Trail *a = nullptr, *b = nullptr;
         for (const Trail& t : m_.trails) { if (t.name == run) a = &t; if (t.name == leaving) b = &t; }
-        if (!a || !b) return;
+        if (!a || !b || !b->groomed) return;  // nobody puts one up for a line that riders made
         for (const Trail::Point& p : b->points) {
             const Trail::Point* near_ = &a->points[0];
             for (const Trail::Point& q : a->points) if (std::hypot(q.x - p.x, q.y - p.y) < std::hypot(near_->x - p.x, near_->y - p.y)) near_ = &q;
