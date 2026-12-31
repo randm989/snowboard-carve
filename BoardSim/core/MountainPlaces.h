@@ -195,7 +195,7 @@ public:
             std::vector<double> z(p.size()), smooth(p.size());
             for (int i = 0; i < n; ++i) z[size_t(i)] = m_.bare(p[size_t(i)].x, p[size_t(i)].y);
             for (int i = 0; i < n; ++i) {
-                const int r = std::min({22, i, n - 1 - i});
+                const int r = std::min({l.from == l.to ? 30 : 22, i, n - 1 - i});
                 double sum = 0, weight = 0;
                 for (int k = -r; k <= r; ++k) { const double w = 1 - std::abs(k) / (r + 1.0); sum += w * z[size_t(i + k)]; weight += w; }
                 smooth[size_t(i)] = sum / weight;
@@ -214,7 +214,13 @@ public:
                 const Trail::Point &a = p[size_t(std::max(0, k - 3))], &b = p[size_t(std::min(n - 1, k + 3))];
                 const double long_ = std::hypot(b.x - a.x, b.y - a.y), u = ((x - p[size_t(k)].x) * (b.x - a.x) + (y - p[size_t(k)].y) * (b.y - a.y)) / long_;  // past that point
                 const double fall = (smooth[size_t(std::min(n - 1, k + 3))] - smooth[size_t(std::max(0, k - 3))]) / long_;
-                const double share = (1 - grow::ease((best.first - Mountain::linkHalf + 1) / (reach - Mountain::linkHalf + 1))) * grow::ease((std::min(k, n - 1 - k) - 14) / 50.0), was = plain(x, y, i, j);
+                double apart = 1;  // a strand leaves the run beside it as it is
+                if (l.from == l.to) {
+                    double off = 1e9, half = 0;
+                    for (const Trail::Point& q : m_.trails[size_t(l.from)].points) if (std::fabs(q.x - x) < 40) if (const double d = std::hypot(q.x - x, q.y - y); d < off) { off = d; half = Mountain::groomedHalf(q.x); }
+                    apart = grow::ease((off - half + 1) / 8);
+                }
+                const double share = apart * (1 - grow::ease((best.first - Mountain::linkHalf + 1) / (reach - Mountain::linkHalf + 1))) * grow::ease((std::min(k, n - 1 - k) - 14) / 50.0), was = plain(x, y, i, j);
                 if (share > 0) set(i, j, share * (smooth[size_t(k)] + fall * u - was), 0);
             }
             // The fork: the first place where the snow of the two has parted.
@@ -226,7 +232,7 @@ public:
                 const double gap = std::hypot(a.x - b.x, a.y - b.y), wide = Mountain::groomedHalf(b.x);
                 if (gap < wide + Mountain::linkHalf + 3) continue;
                 Spot s;
-                double most = 1.5;  // room to the snow of both, where there is most of it between them
+                double most = 2.6;  // room to the snow of both, where there is most of it between them
                 for (double t = wide / gap; t < 1; t += 0.5 / gap) {
                     const double x = b.x + (a.x - b.x) * t, y = b.y + (a.y - b.y) * t;
                     double room = 1e9;
@@ -239,17 +245,18 @@ public:
                 const Trail::Point &q = p[0], &up = run[from - 12], &down = run[from + 80], &off = p[size_t(std::min(n - 1, 80))];
                 const auto way = [&](int trail, const Trail::Point& to) { const double d = std::hypot(to.x - q.x, to.y - q.y); return Mountain::Onward{trail, (to.x - q.x) / d, (to.y - q.y) / d}; };
                 const double d = std::hypot(q.x - up.x, q.y - up.y);
-                sign({q.x, q.y, (q.x - up.x) / d, (q.y - up.y) / d, 0}, s, {way(l.from, down), way(l.to, off)});
+                const bool strand = l.from == l.to;  // no sign where both ways are the same run
+                if (!strand) sign({q.x, q.y, (q.x - up.x) / d, (q.y - up.y) / d, 0}, s, {way(l.from, down), way(l.to, off)});
                 // Snow parts from snow unseen, so a tight stand of old firs behind the sign splits the two from afar.
                 int firs = 0;
-                for (int k = i + 8; k < std::min(n, i + 60) && firs < 9; k += 3) {
+                for (int k = i + (strand ? 0 : 8); k < std::min(n, i + (strand ? 130 : 60)) && firs < (strand ? 26 : 9); k += strand ? 4 : 3) {
                     const Trail::Point &c = p[size_t(k)], &e = run[beside(c)];
                     const double apart = std::hypot(c.x - e.x, c.y - e.y), in = Mountain::groomedHalf(e.x) + 4, out = apart - Mountain::linkHalf - 5;
                     if (out < in) continue;
-                    for (double v = in; v <= std::min(out, in + 9) && firs < 9; v += 3.2, ++firs) {
+                    for (double v = in; v <= std::min(out, in + 9) && firs < (strand ? 26 : 9); v += 3.2, ++firs) {
                         Tree t;
                         t.x = float(e.x + (c.x - e.x) * v / apart + 0.5 * std::sin(2.1 * k)); t.y = float(e.y + (c.y - e.y) * v / apart + 0.5 * std::cos(1.7 * k));
-                        if ((t.x - s.x) * s.fx + (t.y - s.y) * s.fy < 3 && std::hypot(t.x - s.x, t.y - s.y) < 9) { --firs; continue; }  // not in front of the sign
+                        if (!strand && (t.x - s.x) * s.fx + (t.y - s.y) * s.fy < 3 && std::hypot(t.x - s.x, t.y - s.y) < 9) { --firs; continue; }  // not in front of the sign
                         t.size = float(1.5 + 0.22 * ((k + firs) % 4)); t.turn = float(0.37 * firs - std::floor(0.37 * firs)); t.kind = uint8_t(firs % 3);
                         m_.planted_.push_back(t);
                     }
