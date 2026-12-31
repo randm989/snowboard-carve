@@ -61,7 +61,7 @@ static Air pipe(double from, double climb, double along, double letGo, double wa
     const Vec3 along1 = onPlane({1, 0, 0}, g.normal), ax = along1 * (1 / length(along1)), ay = cross(g.normal, ax) * wall;
     const Vec3 v = ax * along + ay * climb;
     b.reset(g.point, v, length(v) * ridePace);
-    b.s.up = g.normal; b.s.heading = v * (1 / length(v)); b.s.load = b.tune.gravity; b.s.coil = 1;
+    b.s.up = g.normal; b.s.heading = v * (1 / length(v)); b.s.load = b.tune.gravity; b.s.coil = 1; b.s.held = 0.6;
     const double lip = park.hill(672, 9) - park.hill(672, 0);
     Air a;
     for (double t = 0; t < 4 && a.after < 1 && b.s.fall == Fall::None; t += DT) {

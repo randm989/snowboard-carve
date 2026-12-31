@@ -576,6 +576,11 @@ private:
         f.hips.y -= 0.05 * bowedOver;
         f.hipsForward += 0.25 * bowedOver;
         f.chestForward += 0.30 * bowedOver;
+        // Sat back over the tail to bend it for an ollie, front leg long and back one folded.
+        f.hips.x -= 0.26 * ahead * s.tail;
+        f.hips.z -= 0.05 * s.tail;
+        f.hipsSide -= 0.10 * ahead * s.tail;
+        f.chestSide -= 0.24 * ahead * s.tail;
         // The nose going under is a fall forward along the board, and is fought the same way.
         const double diving = board::noseWarning(s) * smooth((s.foreStrain - 0.2) / 0.6);
         f.hips.x -= 0.12 * ahead * diving;
