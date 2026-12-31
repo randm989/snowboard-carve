@@ -534,7 +534,8 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
 	const bool bMission = Missions->chosen();
-	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether() || Ui.practicing() || (bMission && !Missions->crowd()), Lessons.current() < 0 && !bPartWay && !bMission && Course->GetCourse()->charges().empty()); // a ghost would ride another ground
+	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether() || Ui.practicing() || (bMission && !Missions->crowd()), Lessons.current() < 0 && !bPartWay && !bMission && Course->GetCourse()->charges().empty(), // a ghost would ride another ground
+		Ui.settings.rivals && !bMission);
 	if (bMission && Course->GetRiders()->GetPeople())
 	{
 		Missions->begin(*Course->GetRiders()->GetPeople(), *Course->GetCourse(), Sim.s);
@@ -911,6 +912,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	}
 	View.returns = Spots->returns() + (bPartWay ? 1 : 0);
 	View.friends = Crew ? &CrewView : Together ? &Together->GetView() : nullptr;
+	View.riders = Course->GetRiders() ? Course->GetRiders()->GetPeople() : nullptr;
 	View.camera = &Watch;
 	View.trees = &Course->GetScenery()->GetAround().trees;
 	View.spot = Spots->any();
@@ -1184,7 +1186,7 @@ void ARiderPawn::PutBack()
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restored();
-	Course->GetRiders()->Moved(Sim.s);
+	Course->GetRiders()->Moved(Sim.s, true);
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();

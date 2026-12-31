@@ -44,6 +44,7 @@ struct RidersTuning {
     double firm = 5.5 * ridePace, firmEasy = 8 * ridePace;  // and the player, who keeps their feet more easily, most of all on the easy runs
     double wobble = 0.5;              // rad/s that a brush tips the player by, at most
     double shove = 0.2;               // and somebody who runs into the player from behind: their fault, so it only gives a start
+    double rough = 9 * ridePace;      // m/s squarely into somebody who races the player that knocks both over
     double room = 5;                  // m that people try to leave beside the player's way
     double live = 30;                 // m from the camera within which shadows are cast and not laid flat
     double crowd = 1;                 // times as many people
@@ -84,7 +85,32 @@ struct Part {
     double pace = 1;
     enum Learns { Nothing, Edge, Lean, Twist } learns = Nothing;
     Regular self;          // who they are, from Regulars::named
+    double rubbed = -1;    // s into the race when they last touched the player
+    const Skill* hands = nullptr;  // rides just like this, in a race, and finds their own line
+    bool bridges = false;  // and goes over a gap by the bridge, where there is one
 };
+
+// The three who race the player down a boarder cross (Level::race), one of each kind. They start beside the player at the
+// same speed, ride the same physics, and nothing holds them back or hurries them on, wherever the player is.
+struct Rival {
+    int id = 0;              // in Riders, while they are on the hill
+    const char* name = "";
+    int scarf = 0;           // from Scarves.h: never red, which is the player's, nor blue, which is the gem's
+    double time = 0;         // on the clock of the race as they crossed the finish, or 0
+    double x = 0;            // m down the run
+    bool out = false;        // fell into a gap that ends the run
+    double held = 0;         // s until they go on above a gap they fell into
+    double gap = 0;          // and where that is
+    int falls = 0;           // into gaps
+};
+namespace racers {
+inline constexpr Skill beginner{"beginner", 0.20, 0.035, 3.8, 0.60, 0.50, 7.6, 1.25, 1.5, 0};
+inline constexpr Skill medium{"medium", 0.15, 0.02, 5, 0.78, 0.80, 11, 1.2, 1.9, 0};
+inline constexpr Skill expert{"expert", 0.10, 0.006, 6, 0.95, 1.15, 99, 1.1, 2.0, 0};
+// Whoever signs up for a race with gaps in it has done them before: calmer hands, and hardly slower into them.
+inline constexpr Skill beginnerOverGaps{"beginner", 0.15, 0.014, 5, 0.72, 0.70, 9.5, 1.15, 1.8, 0};
+inline constexpr Skill mediumOverGaps{"medium", 0.13, 0.011, 5.5, 0.85, 0.90, 12, 1.1, 2, 0};
+}  // namespace racers
 
 class Riders {
 public:
@@ -108,6 +134,7 @@ public:
     // The snowcats of the open mountain, which work at dusk. The host sets `hours`, as in Groomer.h, once a frame before draw().
     std::unique_ptr<Groomer> groomer;
     double hours = 12;
+    bool rivals = true;   // three people race the player where there is a race. The host sets it before reset(), from GameUi::settings, and to false in a mission
     bool ones = false;    // people move on ones, smoothly, and not on twos like a drawn film. The host sets it, from GameUi::ones
     double nudge = 0;     // or was brushed: how fast that tips them to the right, rad/s. The host adds it to State::leanRate and clears it
     static constexpr int player = 0;  // in trails
@@ -207,7 +234,10 @@ public:
         up_ = nullptr;
         fading_ = false;
         if (!course.fold.empty()) { tune.ahead = 1000; tune.behind = 1150; tune.farther = 900; }  // far down the run is right overhead
+        race_.clear();
+        raced_ = 0;
         if (alone) return;
+        if (rivals && course.startLine() > 0 && s.pos.x < course.startLine()) { lineUp(s); return; }
         const int count = wanted();
         thick_ = thick(count);
         const bool top = s.pos.x < 25;
@@ -217,6 +247,15 @@ public:
             else arrive(s.pos.x + 12 + (course.fold.empty() ? mix(230, 190, thick_) : 500) * std::pow((i + random()) / count, course.fold.empty() ? 1.7 : 1.1), false);  // closest together near the player
         }
     }
+    // Those who race the player, or nobody: there is no race, or the player went back to a spot in the middle of it.
+    const std::vector<Rival>& race() const { return race_; }
+    // The player's place in it, from 1. `finish` is their time once they are down, else 0.
+    int place(double finish) const {
+        int first = 1;
+        for (const Rival& r : race_) first += !r.out && (finish > 0 ? r.time > 0 && r.time < finish : r.time > 0 || r.x > me_.pos.x);
+        return first;
+    }
+
     // Somebody with a part to play, at x, y. Returns their id. Call it after reset, which sends them away again.
     int bring(double x, double y, const Part& part) {
         auto made = somebody(part.self);
@@ -295,14 +334,18 @@ public:
     Part* partOf(int id) { Person* p = find(id); return p ? p->part.get() : nullptr; }
 
     // Back at a saved spot: the snow is as it was, and people make room.
-    void restored(const State& s) {
+    // `falls`: they went down in a gap and are put back above it. A race goes on then, or starts again with them at the top.
+    void restored(const State& s, bool falls = false) {
         endHelp();
+        const bool again = falls && !race_.empty() && s.pos.x < course.startLine();
+        if (!falls || again) { for (const Rival& r : race_) dismiss(r.id); race_.clear(); }
         me_ = s;
         trails.relay();
         struck = false;
         nudge = 0;
         for (size_t i = 0; i < people_.size();) if (people_[i]->part) ++i; else if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) { const int who = people_[i]->who; drop(i); seen_.erase(who); } else ++i;  // and those who had to go are the first to come back
         leaving_.clear();
+        if (again) { raced_ = 0; lineUp(s); }
     }
 
     // The player lies there and wants to get up: somebody friendly who is near turns up from just out of the picture, comes to a
@@ -368,6 +411,7 @@ public:
             move(*p, snow, dt * own.pace);
         }
         touch();
+        if (!race_.empty()) runRace(dt);
     }
 
     // Once a frame, after the snow has moved. `blend` is how far the picture is between the last two steps.
@@ -484,6 +528,8 @@ private:
     double ridden_ = 0, lets_ = -1, square_ = 0;  // m of it, s since they let go, and how far their shoulders are round toward the player
     static constexpr double between = 0.77, every = 0.25;  // m between the two boards, and between points
     static constexpr double rushes = 10.5, brakes = 12;   // m/s and m/s2
+    std::vector<Rival> race_;
+    double raced_ = 0;  // s since the player crossed the start line
     int next_ = 1, above_ = 0;  // above_: how many are on land that hangs over the player
     std::map<int, double> seen_;  // when each of the regulars was last here, in turns
     double turn_ = 0, thick_ = 0;    // thick_: how packed the run is, 0 to 1
@@ -547,6 +593,7 @@ private:
         return signs_[size_t(trail)];
     }
     int wanted() const {
+        if (!race_.empty()) return 0;  // the course is closed for the race
         double n = busyAt(levelOf(course.id).rating);
         if (const OwnLevel* own = ownLevel(course.id)) { if (own->people >= 0) n = own->people; }
         else switch (course.id) {
@@ -770,7 +817,13 @@ private:
             return;
         }
         PilotOptions o;
-        o.lane = [this, self](double x) { return lane(*self, x); };
+        const bool races = p.part && p.part->hands;
+        if (!races) o.lane = [this, self](double x) { return lane(*self, x); };
+        else if (p.part->bridges) o.lane = [this](double x) {
+            double y = course.trackCentre(x);
+            for (const Notch& n : course.notches()) if (n.broad > 0) y += n.bridge * smooth((x - n.x + 60) / 38) * smooth((n.x + n.gap + 45 - x) / 35);
+            return y;
+        };
         o.middle = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->line(x) : middle(*self, x); };
         o.wide = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->half(x) : half(x); };
         p.pilot = std::make_unique<Pilot>(course, skillOf(p), unsigned(p.id), std::move(o));
@@ -794,6 +847,12 @@ private:
         return clamp(v, 3.2, 17);
     }
     Skill skillOf(const Person& p) const {
+        if (p.part && p.part->hands) {
+            Skill k = *p.part->hands;
+            // Nobody brakes ahead of a gap that they mean to jump.
+            for (const Notch& n : course.notches()) if (const double to = n.x - p.sim.s.pos.x; to > -4 && to < 62 && !(p.part->bridges && n.broad > 0)) k.speed = 99;
+            return k;
+        }
         const double k = p.nature.skill, worn = part(0.55 - p.energy) * 1.4, upset = part(p.fright);
         Skill s{"somebody", mix(0.27, 0.12, k), mix(0.055, 0.010, k) * (1 + worn + 2.5 * upset * (1.1 - k)) * mix(0.9, 1.25, p.nature.nerve), mix(3, 6, k), mix(0.5, 0.85, k),
                 mix(0.34, 0.8, k) * mix(0.85, 1.1, p.nature.nerve), speedOf(p), mix(1.35, 1.1, k), mix(1.1, 2, k), 0};
@@ -807,6 +866,53 @@ private:
         const Vec3 to = p.sim.s.pos - me_.pos;
         return to.x > 0 && to.x < 45 && std::fabs(to.y - me_.vel.y / std::max(3.0, me_.vel.x) * to.x) < 5;
     }
+    // ---------- a race ----------
+    void lineUp(const State& s) {
+        struct Entry { const char* name; Manner manner; int voice, scarf; double aside; const Skill* hands; };
+        static const Entry all[] = {{"Dot", Manner::Panicked, 1, 2, -1.9, &racers::beginner}, {"Cal", Manner::Impatient, 0, 3, 1.9, &racers::medium}, {"Vee", Manner::Showy, 1, 4, 3.8, &racers::expert}};
+        for (const Entry& e : all) {
+            Part part;
+            part.self = Regulars::named(e.name, e.manner, e.voice);
+            part.hands = course.notches().empty() || e.hands == &racers::expert ? e.hands : e.hands == &racers::beginner ? &racers::beginnerOverGaps : &racers::mediumOverGaps;
+            part.bridges = e.hands == &racers::beginner;
+            part.speed = e.hands->speed;
+            part.skill = 0.5;
+            part.weave = 0;
+            part.scarf = e.scarf;
+            Rival r;
+            r.name = e.name;
+            r.scarf = e.scarf;
+            r.x = s.pos.x;
+            r.id = bring(s.pos.x, s.pos.y + e.aside, part);
+            if (Person* p = find(r.id)) {  // straight down, not across the player's way
+                const Vec3 at = p->sim.s.pos, up = p->sim.s.up;
+                p->sim.reset(at, onPlane({1, 0, 0}, up), std::max(2.0, length(s.vel)));
+                p->sim.s.up = up;
+                steerWith(*p);
+            }
+            race_.push_back(r);
+        }
+    }
+    void runRace(double dt) {
+        raced_ = me_.pos.x <= course.startLine() ? 0 : raced_ + dt;  // as RideClock has it
+        for (Rival& r : race_) {
+            const Person* p = person(r.id);
+            if (!p || r.out) continue;
+            const State& s = p->sim.s;
+            if (r.time <= 0) r.x = s.pos.x;
+            if (r.time <= 0 && s.pos.x > course.length) r.time = std::max(0.01, raced_);
+            if (r.held > 0) { if ((r.held -= dt) <= 0) catchUp(r.id, r.gap, 7 * ridePace); continue; }
+            if (!course.inNotch(s.pos.x, s.pos.y) || (s.fall == Fall::None && course.under(s.pos.x, s.pos.y, s.pos.z) < 1.8)) continue;
+            if (course.fatal()) { r.out = true; dismiss(r.id); continue; }  // as for the player
+            // Above it again, as the player would be, and that costs them.
+            r.held = 2.5;
+            if (Part* part = partOf(r.id)) part->bridges = true;  // not again
+            r.gap = s.pos.x;
+            for (const Notch& n : course.notches()) if (s.pos.x > n.x - 2 && s.pos.x < n.x + n.gap + 2) r.gap = n.x;
+            r.gap = std::max(2.0, r.gap - 70 - 6 * (++r.falls % 4));  // never twice in quite the same way
+        }
+    }
+
     // How often somebody goes down all by themselves, 1/s.
     static double clumsy(Manner m) { return m == Manner::Frustrated ? 1 / 26.0 : m == Manner::Panicked ? 1 / 30.0 : m == Manner::Drunk ? 1 / 45.0 : 0; }
 
@@ -979,16 +1085,17 @@ private:
             if (int(p.since * 4) != int((p.since - dt) * 4)) { k = skillOf(p); if (p.pupil) k.speed = keepUp(p); }
             // The unsure turn the board across and slide until it feels slow again.
             p.scrub = v < 2.6 ? 0 : p.scrub - dt;
-            if (v > 13 * ridePace && v > 1.35 * ridePace * speedOf(p)) p.scrub = std::max(p.scrub, 0.4);  // nobody means to go that fast
+            if (!(p.part && p.part->hands) && v > 13 * ridePace && v > 1.35 * ridePace * speedOf(p)) p.scrub = std::max(p.scrub, 0.4);  // nobody means to go that fast
             p.pilot->halt = p.wantsStop || p.scrub > 0 || (p.part && p.part->halt);
             p.hands = (*p.pilot)(s, dt);
         }
         jump(p, dt);
         if (!p.part && !p.inWoods && p.since > 9 && !s.airborne && v > 3 && s.fall == Fall::None && !inTheWay(p) && p.random() < dt * clumsy(p.manner)) { s.fall = Fall::WashedOut; s.vel = s.vel * 0.8; }
 
-        const Ground g = course.under(s.pos);
+        const bool races = p.part && p.part->hands;  // over gaps, where the others never go, it takes all that the player's ride has
+        const Ground g = races ? course.beneath(s.pos) : course.under(s.pos);
         const bool flew = s.airborne;
-        p.sim.step(p.hands, g, dt);
+        if (races) p.sim.step(p.hands, g, course, dt); else p.sim.step(p.hands, g, dt);
         if (flew && !s.airborne && p.flying) { p.flying = false; tell(Event::Landed, p); }
         const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
         if ((p.tick ^= 1) != 0) {  // every other step is enough: the snow fills in the way between
@@ -1450,7 +1557,8 @@ private:
                 if (j == i || b.doing == Doing::Help || (j < i && !b.gliding)) continue;  // each pair once, and none that both glide
                 const Vec3 to = b.sim.s.pos - a.sim.s.pos;
                 if (std::fabs(to.x) > tune.bump || std::fabs(to.y) > tune.bump || length(to) > tune.bump) continue;
-                if (length(a.sim.s.vel - b.sim.s.vel) > tune.hard) { knock(a, b.sim.s); knock(b, a.sim.s); } else part_(a, to * -1);
+                const bool rub = a.part && b.part && a.part->hands && b.part->hands;  // elbows are part of a race
+                if (!rub && length(a.sim.s.vel - b.sim.s.vel) > tune.hard) { knock(a, b.sim.s); knock(b, a.sim.s); } else part_(a, to * -1);
             }
             const Vec3 to = a.sim.s.pos - me_.pos;
             if (std::fabs(to.x) > 1 || std::fabs(to.y) > 1 || length(to) > tune.bump) continue;
@@ -1459,6 +1567,11 @@ private:
             const double square = std::max(0.0, dot(me_.vel - a.sim.s.vel, to)) / std::max(0.05, length(to));
             // Whoever comes from above is to blame. Somebody running into the player from behind goes down alone.
             const bool mine = me_.fall == Fall::None && length(me_.vel) > 3 && dot(to, me_.vel) > 0 && dot(me_.vel - a.sim.s.vel, me_.vel) > 0;
+            if (a.part && a.part->hands && a.doing == Doing::Ride && me_.fall == Fall::None && square < tune.rough) {  // shoulder to shoulder in a race: both wobble and ride on
+                part_(a, to);
+                if (fast > 1 && raced_ - a.part->rubbed > 0.6) { a.part->rubbed = raced_; tell(Event::Bumped, a); nudge += (dot(to, cross(me_.up, me_.heading)) > 0 ? -1 : 1) * std::min(tune.shove, 0.06 * fast); }
+                continue;
+            }
             if (fast > tune.hard) {
                 const bool easy = hardness() < 0.5;
                 if (a.doing != Doing::Fallen) { knock(a, me_); tell(Event::Bumped, a); if (mine && !spares && square > (easy ? tune.firmEasy : tune.firm)) struck = true;

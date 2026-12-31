@@ -78,10 +78,11 @@ void ARiders::Clear()
 	Cast->SetCastShadow(false);
 }
 
-void ARiders::Restart(const board::State& State, bool bEmpty, bool bFree)
+void ARiders::Restart(const board::State& State, bool bEmpty, bool bFree, bool bRivals)
 {
 	if (Riders)
 	{
+		Riders->rivals = bRivals;
 		Riders->reset(State, bEmpty);
 		Voices.reset();
 		KeepLines();
@@ -194,11 +195,11 @@ void ARiders::StepFriends(board::Company& Friends, board::Snow& Snow, double Now
 	}
 }
 
-void ARiders::Moved(const board::State& State)
+void ARiders::Moved(const board::State& State, bool bFell)
 {
 	if (Riders)
 	{
-		Riders->restored(State);
+		Riders->restored(State, bFell);
 	}
 }
 

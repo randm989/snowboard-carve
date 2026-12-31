@@ -596,6 +596,8 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
 
 With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
 
+**Rivals.** On a course with a start line three people line up beside the player, and nobody else is about (`Riders::lineUp`): Dot the beginner, Cal in between, Vee the expert. Each rides with one `Skill` from `racers`, on the player's physics from top to bottom. Nothing speeds them up or holds them back for the player's sake. On a course with gaps Dot and Cal have calmer hands, and Dot takes the bridge where there is one; so does anybody who has fallen in. A gap treats them as it treats the player: back above it, or out of the race where it is fatal. Bumping shoulders in a race makes both wobble, and only a square hit above `RidersTuning::rough` is a fall. `race()` has their times on the player's clock, `place()` the player's place. `restored(s, true)` is for a player put back after a gap, so the race goes on; back to a saved spot ends it. The host sets `rivals` before `reset`, from Settings, Riding. After a change to them or to a race course, run `tests/test_rivals.cpp` and send test riders among them.
+
 ## Snowcats
 
 `core/Groomer.h` combs the mountain's groomed runs every evening. Between about 17:05 and 18:50, thirty snowcats climb them in teams of three, side by side, each team its own stretch of about 1,450 m. Whatever lay on the run is gone behind them: old tracks, the lines the player has worn in the fine snow, everybody's marks. Trees, lines between them and open snow are left alone.
