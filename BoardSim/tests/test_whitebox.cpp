@@ -56,8 +56,8 @@ int main(int count, char** words) {
         const int run = down(c, nullptr, skills::expert, 24);
         check(run >= 8, std::string(own->title) + ": " + std::to_string(run) + " of 24 experts get down");
         for (const Way& w : c.ways()) {
-            const int good = down(c, &w, skills::expert, 12);
-            check(good >= 6, std::string(own->title) + ", " + w.name + ": " + std::to_string(good) + " of 12 experts get down");
+            const int good = down(c, &w, skills::expert, 48);
+            check(good >= 24, std::string(own->title) + ", " + w.name + ": " + std::to_string(good) + " of 48 experts get down");
         }
     }
     std::printf(failed ? "%d FAILED\n" : "all good\n", failed);
