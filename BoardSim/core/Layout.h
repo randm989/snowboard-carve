@@ -331,7 +331,7 @@ private:
 };
 // A black line painted on the snow through these places, m, as the crews of real courses do with dye, so that a lip, the edge of a bank or the side
 // of a run can be read on white. It is only drawn. Nobody feels it.
-struct Dye { std::vector<Vec3> through; double wide = 0.3; };
+struct Dye { std::vector<Vec3> through; double wide = 0.3, clear = 0; };
 
 // A thin pole in the snow, which riders pass straight through. Josh wants none of them (2026-12-30): paint a line instead.
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
@@ -800,7 +800,8 @@ struct Layout {
     // Paint. x and y are places on the hill, and every line is black. One across the way has to be about twice as wide as one along it, as
     // riders see it almost edge on.
     // From place to place, for the edge of a cliff or anything else.
-    void paint(std::vector<Vec3> through, double wide = 0.3) { if (through.size() > 1) dyes.push_back({std::move(through), wide}); }
+    // No tree stands within `clear` m of it, as beside a race.
+    void paint(std::vector<Vec3> through, double wide = 0.3, double clear = 0) { if (through.size() > 1) dyes.push_back({std::move(through), wide, clear}); }
     // Across the way at a lip: `out` m to each side of y. `yaw` is which way the run goes there, rad.
     void paintAcross(double x, double y, double out, double yaw = 0, double wide = 0.6) {
         const double a = out * std::sin(yaw), b = out * std::cos(yaw);
