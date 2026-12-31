@@ -20,7 +20,7 @@ inline Layout boarderCross() {
     l.wild = {9, 0, 0, 8.1};
     const auto x = [&](double along) { return road.x(along); };
     // Degrees along the run: steep out of the gate, eased off into each turn, where the pull is, and steeper again out of it.
-    const Curve steep{{0, 24}, {24, 24}, {48, 12}, {76, 11.5}, {92, 12}, {107, 12}, {113, 17}, {134, 18}, {150, 12}, {178, 9}, {206, 10}, {228, 12.5}, {269, 12}, {275, 17}, {294, 17.5}, {310, 9.5}, {324, 7.5}, {342, 8}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 13}, {643, 12}, {649, 18}, {672, 18.5}, {690, 11}, {710, 8.5}, {786, 8.5}, {808, 12.5}, {846, 12.5}, {870, 9.5}, {910, 9.5}, {930, 13.5}, {1001, 13}, {1007, 19}, {1028, 17}, {1054, 10}, {1074, 8}};
+    const Curve steep{{0, 24}, {24, 24}, {48, 12}, {76, 11.5}, {92, 12}, {107, 12}, {113, 17}, {134, 18}, {150, 12}, {178, 9}, {206, 10}, {228, 12.5}, {269, 12}, {275, 17}, {294, 17.5}, {310, 9.5}, {324, 7.5}, {342, 8}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 13}, {643, 12}, {649, 18}, {677, 18.5}, {694, 11}, {710, 8.5}, {786, 8.5}, {808, 12.5}, {846, 12.5}, {870, 9.5}, {910, 9.5}, {930, 13.5}, {1001, 13}, {1007, 19}, {1028, 17}, {1054, 10}, {1074, 8}};
     std::vector<Curve::Key> pitch, half, flat, left, right, wall;
     for (double s = 0; s <= road.length(); s += 4) {
         if (!pitch.empty() && x(s) < pitch.back().x + 0.5) continue;
@@ -53,8 +53,8 @@ inline Layout boarderCross() {
     // Heights and spacings vary, as on real courses, so there is no one rhythm to settle into.
     // Three jumps out of Canada Snowboard's guide for builders, and the last one bigger. Each lip points a little uphill, about as steep against the
     // run as its landing, and the landing is long, wider than the lip and has no hollow at its foot.
-    Rise table{12, 2.8, 0.40, 0.26, 14, 6}, over{10, 2.3, 0.40, 0.26, 14, 6}, down{12, 2.1, 0.40, 0.25, 14, 5}, last{13, 3.3, 0.40, 0.27, 14, 6};
-    table.second = 2.8; over.second = 2.6; over.notch = 0.4; down.second = 2.0; last.second = 3.6; last.notch = 0.4;
+    Rise table{12, 2.8, 0.40, 0.26, 14, 6}, over{10, 2.41, 0.40, 0.26, 14, 6}, down{12, 2.1, 0.40, 0.25, 14, 5}, last{13, 3.3, 0.40, 0.27, 14, 6};
+    table.second = 2.8; over.second = 2.7; over.notch = 0.4; down.second = 2.0; last.second = 3.6; last.notch = 0.4;
     rollers(44, 1, 12, 0.4); rollers(57, 3, 9, 0.32);
     jump(106, table);
     rollers(228, 1, 13, 0.55);
