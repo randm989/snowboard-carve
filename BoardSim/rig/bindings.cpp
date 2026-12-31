@@ -595,6 +595,14 @@ EXPORT(pole) double* pole(int i) {
     out[0] = p.x; out[1] = p.y; out[2] = p.kind;
     return out;
 }
+EXPORT(dyeCount) int dyeCount() { return int(course->dyes.size()); }
+EXPORT(dyeShape) const double* shapeOfDye(int i) {  // how many numbers, then they, three to a corner
+    static std::vector<double> all;
+    all.assign(1, 0);
+    for (const Vec3& p : dyeShape(course->dyes[size_t(i)], [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    all[0] = double(all.size() - 1);
+    return all.data();
+}
 EXPORT(courseSide) double courseSide() { return course->halfWidth; }
 EXPORT(courseLength) double courseLength() { return course->length; }
 EXPORT(featureCount) int featureCount() { return int(course->features.size()); }

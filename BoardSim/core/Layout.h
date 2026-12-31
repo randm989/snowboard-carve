@@ -329,6 +329,11 @@ struct Cavern {
 private:
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
 };
+// A black line painted on the snow through these places, m, as the crews of real courses do with dye, so that a lip, the edge of a bank or the side
+// of a run can be read on white. It is only drawn. Nobody feels it.
+struct Dye { std::vector<Vec3> through; double wide = 0.3; };
+
+// A thin pole in the snow, which riders pass straight through. Josh wants none of them (2026-12-30): paint a line instead.
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
 
 // A path of snow through space, for what a hill can't be: it may hang in the air, cross over itself, lean past
@@ -531,7 +536,7 @@ struct Layout {
     unsigned seed = 11;
     double besides = 0;           // how much of the snow off the line and the ways is `beside` and not `snow`
     Surface beside = surfaces::powder;
-    bool marked = false;          // poles down both sides of the line
+    bool marked = false;          // a painted line down both sides of the run
     Surface snow = surfaces::groomed;
     std::vector<Rollers> rollers;
     std::vector<Patch> patches;
@@ -557,7 +562,8 @@ struct Layout {
     double seaWash = 1;           // how strong that is, 0 to 1
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Snap> snaps;      // trees that fold in front of the rider
-    std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
+    std::vector<Pole> poles;      // none, please: use `dyes`
+    std::vector<Dye> dyes;        // lines painted on the snow, see `paint`, `paintAcross` and `paintAlong`. `wander` takes them along
     std::vector<Brink> brinks;
     std::vector<Notch> notches;
     std::vector<Sight> sights;
@@ -783,9 +789,31 @@ struct Layout {
         return true;
     }
 
-    // A pair of poles either side of the line at x.
+    // Whether a crew looks after this run and may paint on it. Josh, 2026-12-30: painted lines are for courses that are officially marked. Lines between
+    // trees are made by boarders, and wild ground shows its edges by itself, so nothing is painted there, whatever `dyes` holds.
+    bool official() const {
+        for (const Curve::Key& k : carved.keys()) if (k.value > 0) return false;
+        return !remote && !treeless && snow.depth < 0.1;  // at least mostly packed, as moguls under a lift are
+    }
+    // Paint. x and y are places on the hill, and every line is black. One across the way has to be about twice as wide as one along it, as
+    // riders see it almost edge on.
+    // From place to place, for the edge of a cliff or anything else.
+    void paint(std::vector<Vec3> through, double wide = 0.3) { if (through.size() > 1) dyes.push_back({std::move(through), wide}); }
+    // Across the way at a lip: `out` m to each side of y. `yaw` is which way the run goes there, rad.
+    void paintAcross(double x, double y, double out, double yaw = 0, double wide = 0.6) {
+        const double a = out * std::sin(yaw), b = out * std::cos(yaw);
+        paint({{x + a, y - b, 0}, {x, y, 0}, {x - a, y + b, 0}}, wide);
+    }
+    // Down the hill from x0 to x1, where `at` says how far across it lies: paintAlong(x0, x1, [&](double x) { return line(x) + half(x); }).
+    template <class At> void paintAlong(double x0, double x1, const At& at, double wide = 0.3) {
+        std::vector<Vec3> through;
+        const int n = std::max(1, int(std::ceil((x1 - x0) / 2)));
+        for (int i = 0; i <= n; ++i) { const double x = x0 + (x1 - x0) * i / n; through.push_back({x, at(x), 0}); }
+        paint(std::move(through), wide);
+    }
+    // A short line on both edges of the run at x.
     void gate(double x) {
-        for (double way : {-1.0, 1.0}) poles.push_back({x, line(x) + way * half(x), Pole::Edge});
+        for (double way : {-1.0, 1.0}) paintAlong(x - 3, x + 3, [&](double at) { return line(at) + way * half(at); });
     }
     // One solid tree, for places where the woods must have one.
     void tree(double x, double y) { features.push_back({Feature::Trunk, x - 0.3, x + 0.3, y - 0.3, y + 0.3, 6, surfaces::rock}); }
@@ -844,13 +872,14 @@ struct Layout {
         for (Snap& t : snaps) t.y = moved(t.x, t.y);
         for (Bit& b : bits) { b.y = moved(b.x, b.y); b.yaw += std::atan(lean(b.x)); }
         for (Pole& p : poles) p.y = moved(p.x, p.y);
+        for (Dye& d : dyes) for (Vec3& p : d.through) p.y = moved(p.x, p.y);
         double most = 0;
         for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));
         side += most;
     }
 
     // Another trail that parts from the run, crosses it between two of its bends and joins it again. `through` are the places
-    // it passes, as they lie on the hill, so call this after `wander`. No tree or pole stands on it.
+    // it passes, as they lie on the hill, so call this after `wander`. No tree, pole or painted line stands on it.
     Way& crossing(const char* key, const char* name, const char* hint, double x0, double x1, std::vector<Curve::Key> through, double wide = 7) {
         through.insert(through.begin(), {x0, line(x0)});
         through.push_back({x1, line(x1)});
@@ -858,6 +887,14 @@ struct Layout {
         const auto on = [&](double x, double y) { return x > x0 && x < x1 && std::fabs(y - w.line(x)) < wide + 1.5; };
         features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && on((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); }), features.end());
         poles.erase(std::remove_if(poles.begin(), poles.end(), [&](const Pole& p) { return on(p.x, p.y); }), poles.end());
+        std::vector<Dye> kept;  // a line is cut where the trail goes over it
+        for (const Dye& d : dyes) {
+            Dye piece{{}, d.wide};
+            const auto done = [&] { if (piece.through.size() > 1) kept.push_back(piece); piece.through.clear(); };
+            for (const Vec3& p : d.through) if (on(p.x, p.y)) done(); else piece.through.push_back(p);
+            done();
+        }
+        dyes = std::move(kept);
         ways.push_back(w);
         return ways.back();
     }
@@ -908,7 +945,7 @@ struct Layout {
     }
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
 
-    // Makes the last way show from up the run: poles on both sides of its mouth, and tall old firs that split it from the run and stand across from there.
+    // Makes the last way show from up the run: tall old firs that split it from the run and stand across from there. No crew marks a way through the woods, so nothing is painted.
     void mouth() { mouth(ways.back()); }
     void mouth(const Way& w) {
         for (double x = w.x0; x < w.x1; x += 1) {
@@ -916,7 +953,6 @@ struct Layout {
             if (std::fabs(apart) < half(x) + wide + 2.4) continue;
             for (int i = 0; i < 3; ++i) { tree(x + 5.0 * i, w.line(x + 5.0 * i) - hand * (w.half(x + 5.0 * i) + 1.6)); features.back().grown = true; }
             for (int i = 0; i < 2; ++i) { tree(x - 3 + 6.0 * i, w.line(x - 3 + 6.0 * i) + hand * (wide + 2.2)); features.back().grown = true; }
-            for (double back : {4.0, 14.0}) for (double side_ : {-1.0, 1.0}) if (std::fabs(w.line(x - back) + side_ * (wide + 0.4) - line(x - back)) > half(x - back) - 1.5) poles.push_back({x - back, w.line(x - back) + side_ * (wide + 0.4)});
             return;
         }
     }
@@ -1033,11 +1069,12 @@ struct Layout {
             }
     }
 
-    // A jump that lands downhill, with poles at its lip and where the landing begins. Its run up has to climb less than the hill
+    // A jump that lands downhill, with a line painted along its lip, and one where the landing begins if there is a gap before it. Its run up has to climb less than the hill
     // falls, or whoever stops on it is stuck: tests/test_landings.cpp looks for that.
-    void flowJump(double lip, double y, double width, const Rise& shape, bool poled = true) {
+    void flowJump(double lip, double y, double width, const Rise& shape, bool painted = true) {
         jumps.push_back({lip, y, width / 2, shape});
-        if (poled) for (double x : {lip, lip + std::max(shape.gap, 0.35 * shape.back())}) for (double s : {-1.0, 1.0}) poles.push_back({x, y + s * (width / 2 + 0.7)});
+        if (painted) paintAcross(lip - 0.3, y, width / 2);
+        if (painted && shape.gap > 0) paintAcross(lip + shape.gap + 0.3, y, width / 2);
     }
 
     // Park pieces. x is the lip of a jump or the near end of a box.

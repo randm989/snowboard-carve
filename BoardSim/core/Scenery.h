@@ -1753,7 +1753,7 @@ public:
     // A post where another way parts from the line, in the wedge between the two.
     void putSigns() {
         for (const Way& w : course.ways()) {
-            if (!w.sign) continue;
+            if (!w.sign || w.carved) continue;  // the resort puts none up for a line that riders made
             const double x = course.parts(w) + 4, side = w.line(x) < course.trackCentre(x) ? -1 : 1;
             place(Signpost, x, course.trackCentre(x) + side * (course.trackHalf(x) + 1.2), 0, 1, 0, 0.05);
         }

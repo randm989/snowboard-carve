@@ -430,6 +430,9 @@ function buildCourse() {
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
   forest(trees); beside();
   for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
+  const dyed = [];
+  for (let i = 0; i < sim.dyeCount(); i++) { const at = sim.dyeShape(i), all = doubles(at, 1 + doubles(at, 1)[0]); for (let k = 1; k < all.length; k += 3) dyed.push(...conv(all[k], all[k + 1], all[k + 2]).toArray()); }
+  if (dyed.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(dyed, 3)); g.computeVertexNormals(); world.add(new THREE.Mesh(g, dyeMat)); }
 }
 
 // What a lesson marks on the snow, in the red that the ink pass keeps.

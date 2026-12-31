@@ -39,7 +39,7 @@ That's 10 degrees steep, 26 m wide, groomed, with woods on both sides.
 
 - **Say what the level is about in one sentence**, and let everything serve it. One idea, shown gently first, then again, then harder, beats ten ideas.
 - **Something every ten seconds.** Riders do 10 to 19 m/s, so about every 100 to 150 m there should be a change: a feature, a bend, a steeper bit, a view.
-- **Let people see it coming**, from about 40 m away. Straight-down steepness hardly shows. Trees, banks, poles, a lip with poles and the shadows of trees do.
+- **Let people see it coming**, from about 40 m away. Straight-down steepness hardly shows. Trees, banks, a black line painted along a lip and the shadows of trees do.
 - **Make it wind.** Real runs rarely go straight. Swing `winding` by 15 to 40 m, hold a direction for 60 to 150 m, then turn. No two swings alike. **On steep, narrow runs swing far less**: at 18 degrees and more, and under 18 m wide, move at most about 20 m across in 120 m down, or nobody makes the turns.
 - **Straighten out for jumps, boxes, rails, gaps and arches.** Give `winding` two places with the same value, from 50 m before the lip to 40 m after the landing.
 - **Land on a slope.** Put the landing where the hill is steep, at least 12 degrees: raise `pitch` just after the lip and ease it off 30 m later.
@@ -108,11 +108,12 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 | `rocks` | Boulders beside the run (0 to 0.3). *Changes down the hill.* |
 | `treeless` | `true` for a place above the trees |
 | `remote` | `true` for no lift, no huts and nobody's fences |
-| `poles` | `true` for poles along the edges of the run |
+| `poles` | `true` for a black line painted on the snow along both edges of the run |
 | `trees` | Single trees: `[[x, off], ...]` |
 | `boulders` | `[{"x": 200, "off": 12, "size": 1.2}]` (0.4 to 5) |
-| `markers` | Single poles: `[[x, off], ...]` |
-| `gates` | Pairs of poles at the run's edges: `[x, x, ...]` |
+| `lines` | Black lines painted on the snow, as the crews of real courses do, to show a lip or an edge: `[{"points": [[x, off], [x, off]], "width": 0.3}]`. Between its points a line follows the bends of the run. One across the run needs a `width` of about 0.6 to be seen. Nobody feels it |
+| `markers` | Short dabs of black paint on the snow, to show where something is: `[[x, off], ...]` |
+| `gates` | Short painted lines at both edges of the run: `[x, x, ...]` |
 | `islands` | A stand of trees that splits the run: `[{"x": 170, "side": "left", "length": 60, "width": 14, "gap": 9}]`. `gap` is the way left open on its far side |
 | `hedges` | Rows of trees right along both edges: `[{"from": 100, "to": 200, "apart": 3.6}]` |
 
@@ -136,7 +137,7 @@ For all of them `x` is the lip, or where the box or rail begins. The run up is a
 
 | Name | What it is |
 |---|---|
-| `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` takes them away), `sides` (how many metres its sides take to come down, 1 to 15. Without it 3; a tall jump needs 7 or more) |
+| `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` leaves out the black line along the lip), `sides` (how many metres its sides take to come down, 1 to 15. Without it 3; a tall jump needs 7 or more) |
 | `tabletops` | A park jump with a flat deck: `[{"x": 300, "off": 0, "runUp": 12, "height": 2, "deck": 7, "landing": 18, "width": 7}]`. Here `landing` is its length in metres. `sideLeft` and `sideRight` (2 to 25, without them 6) are how far its sides take to come down: make one 12 or so and you have a hip, to land on sideways |
 | `kickers` | A small ramp with nothing behind it: `[{"x": 200, "off": 0, "runUp": 5, "height": 0.6, "width": 4}]` |
 | `boxes` | Metal, so ride it flat: `[{"x": 200, "off": 0, "length": 9, "width": 3, "height": 0.2}]`. With `"jumpGap": 2` there is a kicker that far in front of it |
