@@ -51,16 +51,16 @@
   "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 3, "clumps": false},
 
   "jumps": [
-    {"x": 51, "off": 0, "width": 20, "runUp": 11, "height": 1.75, "crest": 0.4, "landing": 11, "foot": 5, "sides": 8, "gap": 5, "second": 1.6},
-    {"x": 419, "off": 0, "width": 20, "runUp": 11, "height": 1.95, "crest": 0.4, "landing": 7, "foot": 5, "sides": 8, "gap": 7, "second": 1.5},
-    {"x": 818, "off": 0, "width": 20, "runUp": 11, "height": 1.95, "crest": 0.4, "landing": 13, "foot": 5, "sides": 8, "gap": 7.5, "second": 1.9},
-    {"x": 1033, "off": 0, "width": 20, "runUp": 11, "height": 2.05, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 6, "second": 1.7},
-    {"x": 1398, "off": 0, "width": 20, "runUp": 13, "height": 2.35, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 10, "second": 1.5}
+    {"x": 51, "off": 0, "width": 20, "runUp": 11, "height": 1.75, "crest": 0.4, "landing": 11, "foot": 5, "sides": 8, "gap": 5, "second": 1.6, "poles": false},
+    {"x": 419, "off": 0, "width": 20, "runUp": 11, "height": 1.95, "crest": 0.4, "landing": 7, "foot": 5, "sides": 8, "gap": 7, "second": 1.5, "poles": false},
+    {"x": 818, "off": 0, "width": 20, "runUp": 11, "height": 1.95, "crest": 0.4, "landing": 13, "foot": 5, "sides": 8, "gap": 7.5, "second": 1.9, "poles": false},
+    {"x": 1033, "off": 0, "width": 20, "runUp": 11, "height": 2.05, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 6, "second": 1.7, "poles": false},
+    {"x": 1398, "off": 0, "width": 20, "runUp": 13, "height": 2.35, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 10, "second": 1.5, "poles": false}
   ],
   "rollers": [{"x": 721, "count": 4, "spacing": 13, "height": 0.5}],
   "gaps": [{"x": 51, "gap": 4, "depth": 14, "past": 14}, {"x": 419, "gap": 6, "depth": 14, "past": 14}, {"x": 818, "gap": 6.5, "depth": 14, "past": 14}, {"x": 1033, "gap": 5, "depth": 14, "past": 14}, {"x": 1398, "gap": 9, "depth": 14, "past": 14}],
   // Where to tap jump on the rollers.
-  "lines": [{"points": [[726, -8.0], [726, 8.0]], "width": 0.3}, {"points": [[739, -8.0], [739, 8.0]], "width": 0.3}, {"points": [[752, -8.0], [752, 8.0]], "width": 0.3}, {"points": [[765, -8.0], [765, 8.0]], "width": 0.3}],
+  "lines": [{"points": [[50.3, -10.0], [50.3, 10.0]], "width": 0.6}, {"points": [[56.9, -10.0], [56.9, 10.0]], "width": 0.6}, {"points": [[418.3, -10.0], [418.3, 10.0]], "width": 0.6}, {"points": [[426.9, -10.0], [426.9, 10.0]], "width": 0.6}, {"points": [[817.3, -10.0], [817.3, 10.0]], "width": 0.6}, {"points": [[826.4, -10.0], [826.4, 10.0]], "width": 0.6}, {"points": [[1032.3, -10.0], [1032.3, 10.0]], "width": 0.6}, {"points": [[1039.9, -10.0], [1039.9, 10.0]], "width": 0.6}, {"points": [[1397.3, -10.0], [1397.3, 10.0]], "width": 0.6}, {"points": [[1408.9, -10.0], [1408.9, 10.0]], "width": 0.6}, {"points": [[726, -2.5], [726, 2.5]], "width": 0.3}, {"points": [[739, -2.5], [739, 2.5]], "width": 0.3}, {"points": [[752, -2.5], [752, 2.5]], "width": 0.3}, {"points": [[765, -2.5], [765, 2.5]], "width": 0.3}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "A small one first. Jump at the lip."},
     {"x": 96, "name": "That was the small one", "hint": "Five walls. You need the speed after them."},

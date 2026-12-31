@@ -55,7 +55,7 @@
   ],
   "rollers": [{"x": 724, "count": 4, "spacing": 13, "height": 0.5}],
   // Where to tap jump on the rollers.
-  "lines": [{"points": [[729, -8.0], [729, 8.0]], "width": 0.3}, {"points": [[742, -8.0], [742, 8.0]], "width": 0.3}, {"points": [[755, -8.0], [755, 8.0]], "width": 0.3}, {"points": [[768, -8.0], [768, 8.0]], "width": 0.3}],
+  "lines": [{"points": [[729, -2.5], [729, 2.5]], "width": 0.3}, {"points": [[742, -2.5], [742, 2.5]], "width": 0.3}, {"points": [[755, -2.5], [755, 2.5]], "width": 0.3}, {"points": [[768, -2.5], [768, 2.5]], "width": 0.3}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Jump at the lip. The slope behind it is steep."},
     {"x": 96, "name": "Five in a row", "hint": "The whole turn is a wall. Watch for the shelf."},
