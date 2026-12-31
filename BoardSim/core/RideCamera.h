@@ -222,12 +222,12 @@ private:
         void follow(double dt, double wait, bool under) {
             // Trees again, and the wait runs back to its start within half a second. A glimpse of them in one picture must not start it all
             // over, or which pictures a frame rate shows would decide when the view opens. (What `hidden` says is smooth already.)
-            if (wait < 5) since = std::max(0.0, std::min(wait + 0.25, since + (1 - (1 + 2 * wait) * ease((coming - held) / 0.2 + 1)) * dt));
+            if (wait < 6) since = std::max(0.0, std::min(wait + 0.25, since + (1 - (1 + 2 * wait) * ease((coming - held) / 0.2 + 1)) * dt));
             else since = coming > held - 0.1 ? 0 : since + dt;
             if (wanted > held) held = std::min(wanted, held + 2.5 * dt);  // over a moment, or one picture would decide how far it goes
-            else if (since > wait) held = std::min(held, std::max(coming, held - (wait < 5 ? 0.4 : 0.15) * dt));  // what is coming keeps it there, and never brings it back early
+            else if (since > wait) held = std::min(held, std::max(coming, held - (wait < 6 ? 0.4 : 0.15) * dt));  // what is coming keeps it there, and never brings it back early
             if (under) held = std::max(0.0, held - 1.5 * dt);  // under the hill there is no room to stand back
-            at.to(held, under ? 0.6 : held > at.at ? 1.4 : wait < 5 ? 1.5 : 2.6, dt);
+            at.to(held, under ? 0.6 : held > at.at ? 1.4 : wait < 6 ? 1.5 : 2.6, dt);
         }
     } woods_, over_way_;
     int style_ = DownHill;
@@ -307,7 +307,7 @@ private:
         const double v = length(s.vel), flat = std::hypot(s.vel.x, s.vel.y);
         blend_ = std::min(1.0, blend_ + dt / 0.9);
 
-        woods_.follow(dt, 4, under_);  // out in the open again it opens up soon
+        woods_.follow(dt, 5, under_);  // out in the open again it opens up soon, but not in the clearing round a jump
         over_way_.follow(dt, 8, under_);
 
         // Bumps are over before it stirs.
