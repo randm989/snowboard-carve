@@ -44,7 +44,7 @@ struct Host {
         return std::isfinite(length(sim.s.pos) + length(sim.s.vel) + sim.s.lean);
     }
 };
-static Trials mixed(int bits) { Trials t; for (int i = 0; i < Trials::Count; ++i) t.on[i] = !(bits >> i & 1); return t; }
+static Trials mixed(int bits) { Trials t; for (int i = 0; i < Trials::Count; ++i) if (bits >> i & 1) t.on[i] = !t.on[i]; return t; }
 
 int main() {
     // ---------- the feet ----------
@@ -87,6 +87,7 @@ int main() {
         if (bits >> Trials::Hands & 1 && bits != 1 << Trials::Hands) continue;  // nobody here puts one down, tested in test_hands
         if (bits >> Trials::Push & 1 && bits != 1 << Trials::Push) continue;  // nobody here stops, tested in test_push
         if (bits >> Trials::Fast & 1 && bits != 1 << Trials::Fast) continue;  // nobody here gets that fast
+        if (const int tries = 1 << Trials::Ends | 1 << Trials::Level | 1 << Trials::Saves; bits & tries && bits != (bits & tries)) continue;  // off to begin with, tested in test_tryouts
         mixes.push_back(bits);
     }
     struct Found { int up = 0, tries = 0; bool sound = true; };
@@ -121,8 +122,8 @@ int main() {
         const Trials t = mixed(mixes[m]);
         const auto [up, tries, sound] = found[m];
         std::string name;
-        for (int i = 0; i < Trials::Count; ++i) if (!t.on[i]) name += std::string(name.empty() ? "without " : " or ") + Trials::about(i).key;
-        CHECK(up == tries && sound, "%s: %d of %d fell and got up again", name.empty() ? "everything on" : name.c_str(), up, tries);
+        for (int i = 0; i < Trials::Count; ++i) if (mixes[m] >> i & 1) name += std::string(name.empty() ? "" : ", ") + (t.on[i] ? "with " : "without ") + Trials::about(i).key;
+        CHECK(up == tries && sound, "%s: %d of %d fell and got up again", name.empty() ? "as the game starts" : name.c_str(), up, tries);
     }
     {
         Host h;
@@ -151,7 +152,11 @@ int main() {
     step(ui::Options);
     step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Cross);  // round to Main menu, How to ride, the board, and Settings above them
     step(ui::Up); step(ui::Up); step(ui::Cross);                // Back, and New features above it
-    step(ui::Down); step(ui::Cross);
+    step(ui::Cross);
+    CHECK(menu.trials().on[Trials::Ends] && menu.trials().off() == out - 1, "it opens on what is being tried out, and switches that on");
+    step(ui::Cross);
+    for (int i = Trials::Ends; i > Trials::Falls; --i) step(ui::Up);
+    step(ui::Cross);
     CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "Settings switches the second, from the pause menu");
     menu.draw(view, 16.0 / 9);
     friends.stage = ui::FriendsView::Hosting;

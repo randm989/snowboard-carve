@@ -1161,6 +1161,7 @@ private:
             if (glades::has(t.name)) for (int i = 0; i < lip; i += 2) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 2.3});  // dug by hand, not worn in, so its trees are cut
         }
         for (const Trail& t : cuts) for (size_t i = 0; i < t.points.size(); i += 2) openings_.push_back({t.points[i].x, t.points[i].y, 2.6 + 3.5 * std::min(1.0, double(i) / 20)});  // wider and wider, so that the run is seen from the woods
+        openings_.push_back({3791, 2688.6, 4.5});  // firs on the outside of a bend that hid the lane beyond it
         sortSolids();
         plantTrees();
         findQuiet();

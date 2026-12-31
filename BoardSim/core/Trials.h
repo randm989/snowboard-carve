@@ -15,7 +15,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Fast, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Fast, Ends, Level, Saves, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -39,12 +39,15 @@ struct Trials {
             {"flips", "Wind up your flips", "Hold jump and push the left stick all the way up for a backflip, or down for a front flip.", "Up is a front flip and down is a backflip."},
             {"whips", "Lift your back foot in quick turns", "Weight on your front foot, then roll the right stick over the top. Your back foot lifts and sets the tail down on the other side.", "The tail swings as hard as you flick the stick, and never leaves the snow."},
             {"fast", "Steady at speed", "Wind and snow top out your speed on any slope, and past about 55 km/h it stops getting harder to stay up.", "You keep picking up speed, and the edges get twitchier the faster you go."},
+            {"ends", "Balance on your tail or nose", "Land on your tail and you can ride it out. Hold it with the left stick, or lean the other way to set the board down. Right stick down lifts the nose from flat snow.", "Too far over your tail or nose and you just go down."},
+            {"level", "Level the board before you land", "In the air, push your front foot down until the board matches the slope. A board that lands level hits a lot softer.", "Your feet can tip the board in the air, but it won't change how you land."},
+            {"saves", "Catch yourself with a hand", "Tipping over? Hold L1 or R1 on that side, or either one if you're going over your tail or nose, to push off the snow. It costs speed and your arm tires.", "A hand on the snow only helps a little in a carve."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
@@ -99,6 +102,9 @@ struct Trials {
         t.fastWind = on[Fast] ? now.fastWind : 0;
         t.fastSnow = on[Fast] ? now.fastSnow : 0;
         t.steady = on[Fast] ? now.steady : 0;
+        t.rears = on[Ends] ? 1 : 0;
+        t.levels = on[Level] ? 0.5 : 0;
+        t.handSaves = on[Saves] ? 0.8 : 0;
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
         t.flipBack = on[Flips] ? now.flipBack : -now.flipBack;
     }

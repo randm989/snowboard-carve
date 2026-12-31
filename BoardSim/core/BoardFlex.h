@@ -54,6 +54,7 @@ public:
             const double firm = std::max(0.0, 1 - s.sink / 0.04);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press) * firm;
             toRock = (tune.rocking * press + tune.lift * s.feet) * firm;
+            (s.reared > 0 ? toTail : toNose) += 0.10 * std::sin(std::min(1.2, std::fabs(s.reared)));
             // Snow over the tip that leads pushes it back along the board, which bends it up.
             (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);
