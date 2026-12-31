@@ -409,7 +409,7 @@ private:
                 else l_.fallAway(x, d);
             });
         });
-        every(all, "tabletops", 20, [&](Part& p) {
+        every(all, "tabletops", 60, [&](Part& p) {
             const double x = p.x(), y = mid(x) + p.off(), run = p.number("runUp", 12, 4, 40), high = p.number("height", 2, 0.4, 5), deck = p.number("deck", 7, 1, 40), landing = p.number("landing", 18, 5, 90), wide = p.number("width", 7, 2, 30);
             straight(p, x); straight(p, x + deck + landing);
             if (x < run + 5) { fail(p.j.line, p.name + " stands too close to the start for its run up"); return; }

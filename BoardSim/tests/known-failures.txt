@@ -6,9 +6,7 @@
 #   test | what it says
 
 # There when this list was made, 2026-12-30. Nobody has looked into the causes yet.
-camera | big-park-two, Into the turn: too much snow already ridden
 camera | top-to-bottom, Centered on rider: keeps going up and down
-first_look | mountain: The Gorge: speeds up or slows down too abruptly
 groomer | 54 cats at six, every one on a groomed run
 omens | steady too: the snow comes up under 4 of them, and is flat again with 5 m to go
 trials | without the quick weight shift, the low stance and the faster ride, 5 of 10 old reference rides end where they used to
