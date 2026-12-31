@@ -1,5 +1,7 @@
 # Tests every branch as it would be once merged into claude/next-clean, so that the one PC that builds the game only
-# gets versions that already pass.
+# gets versions that already pass. A thread's branch gets only the tests that touch its change (Josh, 2026-12-28: not every
+# change needs every test). The combined version, claude/next-clean, gets all of them, slow ones included; so does any
+# branch whose last commit message says [all tests]. Nobody has to wait for this: go on, and look when it is done.
 name: Checks
 on:
   push:
@@ -9,15 +11,14 @@ permissions:
   contents: read
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  # All the tests take longer than the time between two merges. If each merge stopped them, they would never finish.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/claude/next-clean' }}
 jobs:
-  core:
-    name: Core tests ${{ matrix.part }} of 3
+  touched:
+    name: Tests that touch this change
+    if: github.ref != 'refs/heads/claude/next-clean' && github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, '[all tests]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false  # each part says what fails in it
-      matrix: { part: [1, 2, 3] }
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
@@ -31,7 +32,50 @@ jobs:
             exit 1
           fi
       - run: bash .github/public-scan.sh
-      - run: bash .github/core-tests.sh ${{ matrix.part }} 3
+      - run: bash .github/core-tests.sh touched origin/claude/next-clean
+  core:
+    name: All core tests, ${{ matrix.part }} of 6
+    if: github.ref == 'refs/heads/claude/next-clean' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[all tests]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false  # each part says what fails in it
+      matrix: { part: [1, 2, 3, 4, 5, 6] }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - *merge
+      - run: bash .github/public-scan.sh
+      - run: RESULTS="$RUNNER_TEMP/results" bash .github/core-tests.sh part ${{ matrix.part }} 6
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'tests-${{ matrix.part }}', path: '${{ runner.temp }}/results', retention-days: 7 }
+  verdict:
+    name: Nothing new broke
+    needs: core
+    if: ${{ !cancelled() && needs.core.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs: { known: '${{ steps.tell.outputs.known }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'tests-*', path: results }
+      - id: tell
+        shell: bash {0}
+        run: |
+          python3 BoardSim/tests/which.py verdict results; result=$?
+          echo "known=$result" >> "$GITHUB_OUTPUT"
+          [ "${{ needs.core.result }}" = success ] || { echo "::error::Something new failed, or a machine didn't finish its share"; exit 1; }
+          [ $result != 1 ]
+  known:
+    name: No known failures left
+    needs: verdict
+    if: ${{ !cancelled() && needs.verdict.outputs.known != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: '[ "${{ needs.verdict.outputs.known }}" != 2 ] || { echo "::error::Only failures that were already known. The list is in Nothing new broke."; exit 1; }'
   windows:
     name: Microsoft's compiler
     runs-on: windows-2025-vs2026

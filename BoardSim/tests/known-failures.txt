@@ -1,0 +1,5 @@
+# Failures that somebody already knows about, so that a new one stands out. They still count as failures: the check
+# "Known failures" stays red until this list is empty. Numbers in a line are ignored when it is compared.
+# Add a line only when its cause is known and somebody is on it; `which.py verdict` prints them ready to paste.
+# Take a line out with the change that mends it. Tests of a player's saves can't be listed: they always stop a version.
+#   test | what it says

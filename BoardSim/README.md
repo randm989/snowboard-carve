@@ -403,8 +403,15 @@ Rock that pitches you forward when the board stops dead on it, board flex, the l
 
 ## Tests
 
-    BoardSim/check.sh              # every test at once; skips those that passed before with exactly the same code
-    BoardSim/check.sh board pose   # only these
+    BoardSim/check.sh              # the few that touch your change: run this, then hand over
+    BoardSim/check.sh board pose   # only these; levels:gully is that one run
+    BoardSim/check.sh --must       # a player's saves, best times and settings
+    BoardSim/check.sh --all        # every one, about 40 minutes on four cores
+
+- **A thread runs only the first.** GitHub runs every test, the slow ones too, on each combined version (`claude/next-clean`), and doesn't stop half way when the next merge comes. Don't wait for it, and don't run `--all` before handing over. To have all of them for a branch, put `[all tests]` in the message of the last commit.
+- **How the few are picked:** `tests/which.py`, by what includes what, the closest and quickest first, up to about two minutes. It names what it leaves for the combined version. `tests/seconds.txt` says how long each takes.
+- **What stops a version:** it doesn't compile or start, or a `--must` test fails. Anything else goes on the list and is mended after.
+- **Known failures** are in `tests/known-failures.txt`. The check "Nothing new broke" is red only for new ones, and "No known failures left" stays red until the list is empty, so nothing is hidden. Add a line only once the cause is known and somebody is on it, and take it out with the change that mends it.
 
 Or one by one:
 

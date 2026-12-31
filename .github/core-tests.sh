@@ -1,37 +1,45 @@
 #!/usr/bin/env bash
-# Compiles and runs every test in BoardSim/tests, from the repository root. A test that fails is run once more
-# on its own, because a few of them measure time and a busy machine can spoil that.
-# Given two numbers, as in `core-tests.sh 2 3`, it runs only the second third of them, for machines that share the work.
-# The first time has more minutes, as the longest one shares the machine with three others and would else be stopped and start over.
+# Compiles and runs tests of BoardSim/tests, from the repository root, and tells new failures from known ones.
+#   core-tests.sh                    all of them
+#   core-tests.sh part 2 6           the second of six shares, for machines that share the work
+#   core-tests.sh touched <commit>   those that touch what changed since then
+# Ends badly only if something new failed, or something that stops a version. BoardSim/tests/which.py decides that.
+# A test that fails is run once more on its own, because a few of them measure time and a busy machine can spoil that.
+# The first time has more minutes, as it shares the machine with three others and would else be stopped and start over.
+# With RESULTS set, what each test said is left in that folder.
 set -u
-part=${1:-1} parts=${2:-1}
+which=BoardSim/tests/which.py
 out=$(mktemp -d)
-export out
+export out RESULTS=${RESULTS:-$out/results}
+mkdir -p "$RESULTS"
+[ $# = 0 ] && set -- part 1 1
+names=$(python3 $which "$@") || exit 1
+[ -n "$names" ] || { echo "No test touches this change."; exit 0; }
+echo "Running:" $names
 one() {
-	name=$(basename "$1" .cpp)
-	if ! g++ -std=c++20 -O2 -pthread -IBoardSim/core -IBoardSim/tests "$1" -o "$out/$name" 2>"$out/$name.build"; then
-		echo "::error file=$1::does not compile"
-		cat "$out/$name.build"
-		touch "$out/$name.bad"
-	elif timeout 1500 "$out/$name" >"$out/$name.log" 2>&1; then
-		echo "pass  $name"
+	t=${1%%:*} f=${1/:/+} arg=
+	[ "$1" = "$t" ] || arg=${1#*:}
+	began=$SECONDS
+	if ! g++ -std=c++20 -O2 -pthread -IBoardSim/core -IBoardSim/tests "BoardSim/tests/test_$t.cpp" -o "$out/$f" 2>"$out/$f.build"; then
+		{ echo "does not compile"; cat "$out/$f.build"; } | tee "$RESULTS/$f.failed"
+	elif timeout 1500 "$out/$f" $arg >"$out/$f.log" 2>&1; then
+		echo "pass  $1  $((SECONDS - began)) s" | tee "$RESULTS/$f.ok"
 	else
-		touch "$out/$name.again"
+		echo "$1" >"$out/$f.again"
 	fi
 }
 export -f one
-# The slowest go first, so that none of them is left running alone at the end.
-slow='test_(together|handover|camera|joints|friends|pose|riders)'
-{ ls BoardSim/tests/test_*.cpp | grep -E "$slow"; ls BoardSim/tests/test_*.cpp | grep -vE "$slow"; } | awk -v part="$part" -v parts="$parts" 'NR % parts == part % parts' | xargs -P"$(nproc)" -I{} bash -c 'one {}'
+printf '%s\n' "$names" | xargs -P"$(nproc)" -I{} bash -c 'one {}'
 for again in "$out"/*.again; do
 	[ -e "$again" ] || continue
-	name=$(basename "$again" .again)
-	if timeout 900 "$out/$name" >"$out/$name.log" 2>&1; then
-		echo "pass  $name (the second time, on its own)"
+	f=$(basename "$again" .again) name=$(cat "$again") arg=
+	case $name in *:*) arg=${name#*:} ;; esac
+	if timeout 900 "$out/$f" $arg >"$out/$f.log" 2>&1; then
+		echo "pass  $name (the second time, on its own)" | tee "$RESULTS/$f.ok"
 	else
-		echo "::error file=BoardSim/tests/$name.cpp::$(grep -m1 FAIL "$out/$name.log" || echo "stopped early")"
-		tail -40 "$out/$name.log"
-		touch "$out/$name.bad"
+		{ echo "stopped early (exit $?)"; cat "$out/$f.log"; } >"$RESULTS/$f.failed"
+		tail -40 "$out/$f.log"
 	fi
 done
-! ls "$out"/*.bad >/dev/null 2>&1
+python3 $which verdict "$RESULTS"
+[ $? != 1 ]
