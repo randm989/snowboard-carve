@@ -1564,6 +1564,17 @@ private:
                 if (!rub && length(a.sim.s.vel - b.sim.s.vel) > tune.hard) { knock(a, b.sim.s); knock(b, a.sim.s); } else part_(a, to * -1);
             }
             const Vec3 to = a.sim.s.pos - me_.pos;
+            if (a.part && a.part->hands && a.doing == Doing::Ride && me_.fall == Fall::None && length(to) < tune.elbows) {
+                // They go round the player, never through: aside sooner than ahead or behind, and no faster into them than they can give way.
+                const Vec3 way = flat(me_.vel) > 1 ? Vec3{me_.vel.x, me_.vel.y, 0} * (1 / flat(me_.vel)) : Vec3{1, 0, 0}, right{-way.y, way.x, 0};
+                const double along = dot(to, way), off = dot(to, right), side = off < 0 ? -1 : 1;
+                Vec3 out = way * (0.4 * along) + right * (side * std::max(0.3, std::fabs(off)));
+                out = out * (1 / flat(out));
+                part_(a, out);
+                part_(a, out);
+                const double into = dot(me_.vel - a.sim.s.vel, to) / std::max(0.05, length(to));
+                if (into > 0) a.sim.s.vel = a.sim.s.vel + onPlane(out, a.sim.s.up) * (0.02 * into);
+            }
             if (std::fabs(to.x) > 1 || std::fabs(to.y) > 1 || length(to) > tune.bump) continue;
             const double fast = length(a.sim.s.vel - me_.vel);
             // How squarely they meet. A glancing blow is only a brush.
