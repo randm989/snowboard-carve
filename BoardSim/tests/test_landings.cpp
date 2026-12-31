@@ -12,7 +12,7 @@ static int failed = 0;
 struct Landing { double air = 0, drop = 0, steeper = 0; bool up = true; };  // drop: onto level snow, that would be as hard, m. steeper: than the 30 m around, degrees
 
 // Straight over it without touching the controls, and no further than a moment past the landing.
-static Landing over(const Course& c, double from, double lip, double y, double along, double speed) {
+static Landing over(const Course& c, double from, double lip, double y, double along, double speed, bool hop = false) {
     BoardSim b;
     const double k = std::sqrt(1 + along * along), x0 = lip - from / k;
     const Ground at = c.sample(x0, y - along * from / k);
@@ -21,7 +21,9 @@ static Landing over(const Course& c, double from, double lip, double y, double a
     Vec3 falling;
     double landed = 0;
     for (int i = 0; i < 120 * 6 && landed < 0.4 && b.s.fall == Fall::None && b.s.pos.x < lip + 30; ++i) {
-        b.step({}, c.sample(b.s.pos.x, b.s.pos.y), c, 1.0 / 120);
+        Input in;
+        if (const double left = (lip - b.s.pos.x) * k / (speed * ridePace); hop && left > 0.10) in.jump = left < 0.7;  // let go just before the lip
+        b.step(in, c.sample(b.s.pos.x, b.s.pos.y), c, 1.0 / 120);
         const State& s = b.s;
         if (s.airborne) { if (landed == 0) l.air += 1.0 / 120; falling = s.vel; continue; }
         if (l.air < 0.1) { l.air = 0; continue; }
@@ -51,15 +53,16 @@ int main() {
             for (double u = -j.shape.run; u < j.shape.back(); u += 0.25) { const double x = j.lip + u * std::cos(j.yaw), y = j.y + u * std::sin(j.yaw); if (!c.inRiver(x, y) && !c.inNotch(x, y)) { const Ground g = c.sample(x, y); least = std::min(least, (g.normal.x * std::cos(j.yaw) + g.normal.y * std::sin(j.yaw)) / g.normal.z - 1.25 * g.surface.glide); } }
             CHECK(least > -0.16, "%s, the jump at %.0f m: whoever stops on it can push over it (%.3f to spare)", level.name, j.lip, least);
         }
-        const auto look = [&](const char* kind, double from, double lip, double y, double along, double least, std::initializer_list<double> speeds) {
+        const auto look = [&](const char* kind, double from, double lip, double y, double along, double least, std::initializer_list<double> speeds, bool hop = false) {
             double drop = 0, air = 0, steeper = 0;
             bool up = true;
-            for (double v : speeds) { const Landing l = over(c, from, lip, y, along, v); drop += l.drop / double(speeds.size()); air = std::max(air, l.air); steeper = std::max(steeper, l.steeper); up = up && l.up; }
+            for (double v : speeds) { const Landing l = over(c, from, lip, y, along, v, hop); drop += l.drop / double(speeds.size()); air = std::max(air, l.air); steeper = std::max(steeper, l.steeper); up = up && l.up; }
             ++count;
             const bool stays = up || from < 7;  // the smallest lie across the hill now and then, where nobody stays up without hands
             CHECK(stays && air > least && air < 1.5 && drop < 2.2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
-        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, std::tan(j.yaw), c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5, {11.0, 12.5, 14.0});
+        // The jumps of a race are shaped for a rider who jumps off them. Whoever only glides comes down on top of them.
+        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, std::tan(j.yaw), c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5, {11.0, 12.5, 14.0}, level.race);
         const auto carved = [&](const Curve& line, const std::vector<Piece>& pieces, double kicker) {
             const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
             // How high the way up is and how high the way down, against the slope around it, and how long.

@@ -1,43 +1,45 @@
 {
-  // A whitebox: only the structure. The last and hardest Boarder Cross.
-  // The run in one sentence: five breaks right across the course, from 5 m to nearly 12, and no way round any of them.
-  // What clears a gap is the speed out of the wall above it, so every turn counts. The first one is small and lies in plain view. Whoever falls in starts again at the gate.
-  // The fourth is narrower than the third, because there are only 45 m between them: whoever stops there can still make it.
+  // A whitebox: only the structure. Rebuilt on 31 December after Josh rode it: walls that run into each other hold the speed down, so that
+  // whoever jumps off a lip comes down on its slope. No rollers, because nobody can pump them. Every straight is a jump or a steep drop.
+  // The run in one sentence: five breaks right across the course, each wider than the one before but the fourth, and no way round any of them.
+  // What clears a gap is the speed out of the wall above it, and the jump button. The first one is small and lies in plain view. Whoever falls in starts again at the gate.
+  // The last one comes at the foot of a steep drop straight out of a wall.
   "format": 1,
   "name": "Mind the Gap",
   "whitebox": true,
   "author": "Heelside",
   "about": "Clear them or start over",
-  "note": "Five gaps, up to nearly twelve metres, and no way round. Miss one and it is back to the gate.",
+  "note": "Five gaps and no way round. Jump at the lip. Miss one and it is back to the gate.",
   "rating": "double black",
   "light": "midday",
   "people": 0,
   "fatal": true,
   "race": {"start": 4.5},
 
-  "length": 1335,
+  "length": 1370,
   "side": 60,
   "route": {
     // [where along the run, degrees off straight down after it, metres it takes]
     "legs": [
-      [236, 48, 70], [322, -46, 76], [402, 0, 60], [560, -50, 70], [650, 48, 78], [738, 0, 62],
-      [979, 46, 68], [1061, -46, 74], [1141, 0, 62]
+      [127, 50, 46], [180, -52, 60], [240, 50, 60], [293, 0, 46], [450, -50, 46], [504, 52, 62],
+      [565, -50, 60], [618, 0, 46], [767, -50, 48], [815, 0, 48], [954, 50, 48], [1008, -52, 60],
+      [1068, 50, 60], [1121, 0, 46], [1300, 26, 72]
     ],
-    "banks": 42
+    "banks": 43
   },
   "pitch": [
-    [0, 8], [3.5, 8], [7, 30], [26, 30], [48, 15.5], [117, 15.5], [123, 21.5], [132, 25.5],
-    [158, 25.5], [170, 10.5], [203, 15.5], [222, 12], [253.5, 12], [275, 15.5], [286, 15.5], [306.8, 12],
-    [341, 12], [364, 15.5], [374, 15.5], [390, 12], [417, 12], [436, 15.5], [473, 15.5], [479, 21.5],
-    [488, 24], [514, 24], [526, 13], [546, 10], [577.5, 10], [599, 15.5], [613, 15.5], [634.4, 10],
-    [669.5, 10], [693, 15.5], [709, 15.5], [725.6, 12], [753.5, 12], [773, 15.5], [807, 15.5], [813, 21.5],
-    [822, 22.5], [844, 22.5], [856, 10.5], [873, 15.5], [879, 21.5], [888, 23.5], [914, 23.5], [926, 10.5],
-    [947, 15.5], [965.4, 10], [996, 10], [1017, 15.5], [1026, 15.5], [1046.2, 10], [1079.5, 10], [1102, 15.5],
-    [1112, 15.5], [1128.6, 12], [1156.5, 12], [1176, 15.5], [1222, 15.5], [1228, 21.5], [1237, 25.5], [1263, 25.5],
-    [1275, 10.5], [1290, 12.5], [1320, 7], [1335, 6]
+    [0, 8], [3.5, 8], [7, 30], [26, 30], [36, 8], [52, 8], [67, 8], [72, 38],
+    [96, 38], [108, 10], [144, 10], [154, 10], [204, 10], [214, 10], [264, 10], [274, 10],
+    [310, 10], [321, 31], [335, 31], [342, 8], [358, 8], [374, 8], [391, 32], [419, 32],
+    [431, 10], [467, 10], [477, 9], [529, 9], [539, 10], [589, 10], [599, 10], [635, 10],
+    [646, 28], [660, 28], [667, 8], [683, 8], [703, 8], [710, 30], [735, 30], [747, 9],
+    [785, 9], [795, 9], [833, 9], [844, 24], [852, 24], [859, 8], [875, 8], [892, 8],
+    [899, 30], [922, 30], [934, 9], [972, 9], [982, 10], [1032, 10], [1042, 10], [1092, 10],
+    [1102, 10], [1138, 10], [1149, 34], [1165, 34], [1172, 8], [1194, 8], [1212, 8], [1227, 40],
+    [1256, 40], [1268, 8], [1330, 8], [1342, 9], [1370, 6]
   ],
-  "width": [[0, 26], [50, 18], [1275, 18], [1335, 28]],
-  "flat": [[0, 8], [1335, 8]],
+  "width": [[0, 26], [40, 18], [1330, 18], [1370, 26]],
+  "flat": [[0, 8], [1370, 8]],
   "bankLeft": 7, "bankRight": 7,
   "shoulder": 3,
   "poles": true,
@@ -46,23 +48,21 @@
   "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 3, "clumps": false},
 
   "jumps": [
-    {"x": 116, "off": 0, "width": 20, "runUp": 12, "height": 2.6, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 10, "second": 2.2},
-    {"x": 472, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12, "second": 2.3},
-    {"x": 806, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12.5, "second": 2.3},
-    {"x": 872, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 11, "second": 2.3},
-    {"x": 1221, "off": 0, "width": 20, "runUp": 14, "height": 3.3, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 16, "second": 2.8}
+    {"x": 51, "off": 0, "width": 20, "runUp": 11, "height": 2, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 8, "second": 2.3},
+    {"x": 357, "off": 0, "width": 20, "runUp": 11, "height": 2.2, "crest": 0.4, "landing": 5, "foot": 5, "sides": 8, "gap": 7, "second": 2.5},
+    {"x": 682, "off": 0, "width": 20, "runUp": 11, "height": 2.2, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 13, "second": 2.5},
+    {"x": 874, "off": 0, "width": 20, "runUp": 11, "height": 2.1, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 9, "second": 2.1},
+    {"x": 1193, "off": 0, "width": 20, "runUp": 13, "height": 2.6, "crest": 0.4, "landing": 11, "foot": 5, "sides": 8, "gap": 13.5, "second": 2.1}
   ],
-  "gaps": [{"x": 116, "gap": 5, "depth": 14, "past": 14}, {"x": 472, "gap": 7, "depth": 14, "past": 14}, {"x": 806, "gap": 8, "depth": 14, "past": 14}, {"x": 872, "gap": 6, "depth": 14, "past": 14}, {"x": 1221, "gap": 11.5, "depth": 14, "past": 14}],
-  "rollers": [
-    {"x": 44, "count": 2, "spacing": 11, "height": 0.45}
-  ],
+  "gaps": [{"x": 51, "gap": 5, "depth": 14, "past": 14}, {"x": 357, "gap": 6, "depth": 14, "past": 14}, {"x": 682, "gap": 6.5, "depth": 14, "past": 14}, {"x": 874, "gap": 5, "depth": 14, "past": 14}, {"x": 1193, "gap": 9, "depth": 14, "past": 14}],
   "hints": [
-    {"x": 0, "name": "Out of the gate", "hint": "Let it run. You need the speed."},
-    {"x": 76, "name": "A small one", "hint": "Straight off it. Don't brake."},
-    {"x": 150, "name": "That was the small one", "hint": "Soak these up."},
-    {"x": 430, "name": "Wider", "hint": "Point it. Flat base over the lip."},
-    {"x": 520, "name": "Walls", "hint": "Whatever you lose here, you miss at the next one."},
-    {"x": 766, "name": "Two in a row", "hint": "Land the first and stand still for the second."},
-    {"x": 1175, "name": "The last one", "hint": "Nearly twelve metres. Keep off your edges."}
+    {"x": 0, "name": "Out of the gate", "hint": "A small one first. Jump at the lip."},
+    {"x": 98, "name": "That was the small one", "hint": "Four walls. You need the speed after them."},
+    {"x": 290, "name": "Wider", "hint": "Point it. Flat base, then jump."},
+    {"x": 334, "name": "Walls again", "hint": "Three this time, then it drops away."},
+    {"x": 615, "name": "Wider still", "hint": "Speed first, then jump."},
+    {"x": 659, "name": "Quick now", "hint": "Two walls, and the next gap is right behind them."},
+    {"x": 924, "name": "Four walls", "hint": "Whatever you lose here, you miss at the end."},
+    {"x": 1118, "name": "The last one", "hint": "Out of the wall, straight down, and jump."}
   ]
 }

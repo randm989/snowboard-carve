@@ -999,6 +999,16 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Trying riding together between two real computers.
 - The last dark blots on shaded snow.
 
+## The races, once somebody had raced them (31 December)
+
+The four races were built from guides for real courses: long straights, rollers to pump, table tops. Josh rode them, and only the one with tight turns was any good. On the other three one could point it straight down the whole course, arrive at every jump far too fast and land on the flat.
+
+Our test riders hadn't noticed, because they glide off a lip. A player presses jump. So we made two new ones: a racer who carves the course at the limit, and a diver who never brakes, each with and without the jump button. They showed it at once: every jump on every race came down about ten metres past its landing, as hard as a drop of five to ten metres.
+
+- **Turns set the speed.** Every straight that isn't a jump is gone, and so are the rollers, as nobody can pump them. Walls run into each other, and racer and diver now reach most lips within a few km/h of each other.
+- **A landing has to follow the flight.** A hill that falls away right behind the lip is worse than a flat one close to it: one drops onto it from high up. Now the ground stays up for ten to twenty metres and then turns steep, where the board comes down. A small search moves those points about in the game's own physics and keeps what lands softer. Most landings are now like stepping off something one metre high.
+- **A wall that lets go into a steep face** is on every race. Josh had looked for it and not found it.
+
 ## Three harder races (31 December)
 
 The boarder cross that follows the real guides got three harder ones after it, each with one idea. *Elbow Room* is nine tight walls that run into each other. *Double or Nothing* is cut right across three times: jump the gap, or pump over a bridge of soft snow beside it and lose half a second to a second. *Mind the Gap* has five gaps, up to 11.5 m, with no way round, and whoever falls in starts the race again. They are whiteboxes, only structure so far.
