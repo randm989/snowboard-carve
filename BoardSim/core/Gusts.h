@@ -106,7 +106,8 @@ public:
 
 private:
     static constexpr double length_ = 13;  // m, from its front to where the air is still again
-    struct Float { double high, up, spin; Vec3 vel; };  // beside each haze grain: height over the snow, how fast it rises, and its flight
+    // Beside each haze grain: height over the snow, how fast it rises, its flight, the ground under it, how fast that climbs, and when to look again.
+    struct Float { double high, up, spin; Vec3 vel; double ground, climb = 0, look = 0; };
     struct Swing { double x = 0, y = 0, power = 0, since = 1e9, reach = 0; Vec3 way; };
     std::vector<Float> floats_;
     std::array<Swing, shakes> swings_{};
@@ -247,12 +248,13 @@ private:
     void add(const Vec3& at, const Vec3& vel, double high, double up, double wide, double life, bool shines, const Course& course) {
         if (haze.size() >= size_t(mostHaze)) return;
         Grain h;
-        h.pos = {at.x, at.y, course.hill(at.x, at.y) + high};
+        const double ground = course.hill(at.x, at.y);
+        h.pos = {at.x, at.y, ground + high};
         h.vel = h.thrown = vel * -1;  // painted from its front backwards, so that it trails
         h.volume = -wide;
         h.id = nextId_ = (nextId_ + (shines == (nextId_ % 2 == 1) ? 2 : 1)) % 4094;  // odd ones are the glints
         haze.push_back(h);
-        floats_.push_back({high, up, 1 / life, vel});
+        floats_.push_back({high, up, 1 / life, vel, ground});
     }
     void puff(const Vec3& at, const Vec3& vel, double high, double up, double wide, double life, const Course& course) { add(at, vel, high, up, wide, life, false, course); }
     void glint(const Vec3& at, const Vec3& vel, double high, double up, const Course& course) { add(at, vel, high, up, random(0.05, 0.11), random(0.9, 2.2), true, course); }
@@ -283,9 +285,12 @@ private:
             f.up = f.up * settling - 0.12 * dt;
             f.high = std::max(0.03, f.high + f.up * dt);
             // Snow stays up where the ground falls away under it, and only slowly sinks back to it.
-            const double was = h.pos.z - f.high;
+            if ((f.look -= dt) <= 0) {  // asking for the ground is what costs, so only about nine times a second, a little ahead
+                f.look = std::max(dt, 0.09 + 0.005 * (h.id % 8));
+                f.climb = (course.hill(h.pos.x + f.vel.x * f.look, h.pos.y + f.vel.y * f.look) - f.ground) / f.look;
+            }
+            const double was = f.ground, now = f.ground += f.climb * dt;
             h.pos = h.pos + f.vel * dt;
-            const double now = course.hill(h.pos.x, h.pos.y);
             f.high += std::max(0.0, was - now - 0.6 * std::hypot(f.vel.x, f.vel.y) * dt) * 0.85 - std::max(0.0, f.high - 2.5) * 0.3 * dt;
             h.pos.z = now + f.high;
             ++i;
