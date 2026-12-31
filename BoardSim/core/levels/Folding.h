@@ -50,7 +50,9 @@ inline Layout folding() {
     const Rise leap{10.5, 1.45, 0.5, 0.45, 3};
     for (auto [x, gap] : {std::pair{740.0, 4.4}, {932.0, 6.2}, {1492.0, 4.8}, {2200.0, 4.8}, {2314.0, 5.6}}) {
         l.flowJump(x, l.line(x), x > 2000 ? 9 : 12, leap);
-        for (double back : {32.0, 24.0, 16.0, 8.0}) for (double side : {-1.0, 1.0}) l.poles.push_back({x - back, l.line(x - back) + side * (6.4 + 0.06 * back)});  // a lip is one thin line from here, so poles lead up to it
+        // A lip is one thin line from here, so paint leads up to it from both sides and lies along it.
+        for (double side : {-1.0, 1.0}) l.paintAlong(x - 34, x - 1, [&](double at) { return l.line(at) + side * (6.4 + 0.06 * (x - at)); }, 0.35);
+        l.paintAcross(x - 1, l.line(x - 1), 6.4);
         l.notches.push_back({x, gap, 14, x > 2000 ? 1.0 : 2.5});
     }
 

@@ -924,13 +924,13 @@ private:
     void findCuts();
     void findJunctions();
     void scourPeak();
-    void putArrows();
+    void openForks();
     std::vector<std::vector<Piece>> pieces_;  // of each trail
     void layRocks();
     void openLandings();
     std::vector<Opening> openings_;
     struct View { Trail::Point from, to; };
-    std::vector<View> arrowViews_;  // from the line above each arrow to it
+    std::vector<View> forkViews_;  // from the line above each way out into its mouth
     std::vector<int> solidsIn_;                       // for each square of trees, the first of its solids in the list below, or -1
     std::vector<std::pair<int, int>> solidList_;      // a solid, and where the next in the same square is
     void sortSolids() {
@@ -1139,7 +1139,7 @@ private:
         scourPeak();
         solidsIn_.clear();
         layPlaces();
-        putArrows();
+        openForks();
         layRocks();
         openLandings();
         layLifts();
@@ -1793,9 +1793,9 @@ inline void Mountain::findCuts() {
         }
     }
 }
-// An arrow in the wedge where a way out parts from its tree run, and a clear view of it from up the line.
-inline void Mountain::putArrows() {
-    arrowViews_.clear();
+// Where a way out parts from its tree run the wood between them is thin, so that the opening shows from up the line. Nothing marks it.
+inline void Mountain::openForks() {
+    forkViews_.clear();
     for (const Trail& c : cuts) {
         const Trail* t = nullptr;
         for (const Trail& all : trails) if (all.name == c.name) t = &all;
@@ -1812,10 +1812,7 @@ inline void Mountain::putArrows() {
             const Trail::Point s{(p.x + q.x) / 2, (p.y + q.y) / 2};
             if (std::hypot(p.x - q.x, p.y - q.y) < 6.2) continue;
             if (solidAt(s.x, s.y)) break;
-            const Trail::Point &up = t->points[fork > 12 ? fork - 12 : 0], &at = t->points[fork];
-            const double fx = at.x - up.x, fy = at.y - up.y;
-            things.push_back({fx * (p.y - q.y) - fy * (p.x - q.x) < 0 ? Thing::OutLeft : Thing::OutRight, s.x, s.y, bare(s.x, s.y) - 0.05, std::atan2(s.y - up.y, s.x - up.x), 1.35, 0});
-            for (const size_t back : {30, 26, 22, 18, 14, 10, 6}) arrowViews_.push_back({t->points[fork > back ? fork - back : 0], s});
+            for (const size_t back : {30, 26, 22, 18, 14, 10, 6}) forkViews_.push_back({t->points[fork > back ? fork - back : 0], s});
             // Branches reach out 2 m, so trees keep further off the view than their trunks would need.
             for (const size_t back : {26, 22, 18, 12}) { const Trail::Point& eye = t->points[fork > back ? fork - back : 0]; for (int k = 0; k <= 26; ++k) openings_.push_back({eye.x + (s.x - eye.x) * k / 26, eye.y + (s.y - eye.y) * k / 26, 2.6}); }
             break;
@@ -1829,7 +1826,7 @@ inline void Mountain::layRocks() {
         const double out = side * (1.95 + 0.75 * size + 16 * std::max(0.0, std::min(0.1, steep - 0.08))), x = p.x - fy * out, y = p.y + fx * out;
         if (onRun(x, y) || solidAt(x, y)) return;
         for (const Trail& c : cuts) for (size_t k = 0; k < c.points.size(); k += 2) if (std::hypot(c.points[k].x - x, c.points[k].y - y) < 2.6 + size) return;
-        for (const View& v : arrowViews_) {  // nor between an arrow and a rider who comes down to it
+        for (const View& v : forkViews_) {  // nor between a way out and a rider who comes down to it
             const double dx = v.to.x - v.from.x, dy = v.to.y - v.from.y, l = std::hypot(dx, dy), along = ((x - v.from.x) * dx + (y - v.from.y) * dy) / l, off = std::fabs((x - v.from.x) * dy - (y - v.from.y) * dx) / l;
             if (along > 0 && along < l + 3 && off < 1.5 + size) return;
         }
@@ -1857,7 +1854,7 @@ inline void Mountain::layRocks() {
     }
 }
 
-// No trunk beside a landing between trees: its branches would hide it from the way up.
+// No trunk beside a landing between trees. The gap in the wood is all that tells of one.
 inline void Mountain::openLandings() {
     for (size_t n = 0; n < trails.size(); ++n) {
         const Trail& t = trails[n];
@@ -1937,16 +1934,15 @@ inline void Mountain::carveRuns() {
                     const double speed = runSpeed * std::sqrt(std::max(0.5, std::min(1.5, grade / 0.14)));
                     const double slope = shape.bank(k, speed) * (1 - kick);
                     double high = shape.floorAt(left, lasts) + (leaves ? 0 : shape.startAt(i + along - ends.in));
-                    double wide = shape.widens(left) + mouth(i + along), beside = leaves ? 0 : shape.shoulder(-left);
+                    double wide = shape.widens(left) + mouth(i + along);
                     for (const Piece& piece : pieces) if (const double to = piece.at - i - along; to < shape.before(piece) + 1 && to > -shape.after(piece) - 1) {
                         const int lip = int(piece.at);
                         high += shape.pieceAt(piece, to, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
                         wide += shape.widens(piece, to);
-                        if (piece.shows()) beside = std::max(beside, shape.shoulder(-to));
                     }
                     const double stands = shape.hold(side) * share[size_t(i)], hold = stands * shape.fades(left), outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
-                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * (shape.across(outward, slope, high, wide) + beside * shape.shoulderAt(side)) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
+                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * shape.across(outward, slope, high, wide) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
                 }
         }
         // Of the points that reach a cell, the nearest decides it.
