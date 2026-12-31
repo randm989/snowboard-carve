@@ -1873,7 +1873,7 @@ inline void Mountain::flagLandings() {
                 for (double out : {-TreeRunShape::flaggedOut, TreeRunShape::flaggedOut}) if (const Trail::Point q{p.x - fy * out, p.y + fx * out}; !onRun(q.x, q.y) && !solidAt(q.x, q.y)) landings.push_back(q);
             }
         };
-        for (const Piece& p : pieces_[n]) if (p.jump()) land(int(p.at));
+        for (const Piece& p : pieces_[n]) if (p.shows()) land(int(p.at));
         land(endsOf(t.points).lip);
     }
 }
@@ -1950,7 +1950,7 @@ inline void Mountain::carveRuns() {
                         const int lip = int(piece.at);
                         high += shape.pieceAt(piece, to, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
                         wide += shape.widens(piece, to);
-                        if (piece.jump()) beside = std::max(beside, shape.shoulder(-to));
+                        if (piece.shows()) beside = std::max(beside, shape.shoulder(-to));
                     }
                     const double stands = shape.hold(side) * share[size_t(i)], hold = stands * shape.fades(left), outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);

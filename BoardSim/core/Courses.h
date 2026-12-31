@@ -1126,7 +1126,7 @@ private:
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left, r.kicker > 0 ? fallAt(r.kicker) : 0);
         double wide = dig_.widens(left), beside = dig_.shoulder(-left);
-        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); if (p.jump()) beside = std::max(beside, dig_.shoulder((x - p.at) / flat)); }
+        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); if (p.shows()) beside = std::max(beside, dig_.shoulder((x - p.at) / flat)); }
         d.height = dig_.across(out, slope, floor, wide) + beside * dig_.shoulderAt(out);
         d.hold = share * dig_.hold(out);
         d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);
@@ -1406,11 +1406,11 @@ private:
     void openLandings() {
         const auto hides = [&](const Run& r, double lip, const Feature& f) {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-            return x > lip - 5 && x < lip + 13 && std::fabs(y - r.line(x)) < 4.8;
+            return x > lip - 5 && x < lip + 17 && std::fabs(y - r.line(x)) < 5.0;
         };
         features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             return f.kind == Feature::Trunk && std::any_of(run_.begin(), run_.end(), [&](const Run& r) {
-                return (r.kicker > 0 && hides(r, r.kicker, f)) || std::any_of(r.pieces.begin(), r.pieces.end(), [&](const Piece& p) { return p.jump() && hides(r, p.at, f); });
+                return (r.kicker > 0 && hides(r, r.kicker, f)) || std::any_of(r.pieces.begin(), r.pieces.end(), [&](const Piece& p) { return p.shows() && hides(r, p.at, f); });
             });
         }), features.end());
     }
@@ -1429,7 +1429,7 @@ private:
             }
         };
         for (const Run& r : run_) {
-            for (const Piece& p : r.pieces) if (p.jump()) land(r, p.at);
+            for (const Piece& p : r.pieces) if (p.shows()) land(r, p.at);
             if (r.kicker > 0) land(r, r.kicker);
         }
         if (mountain) for (const auto& at : mountain->landings) poles.push_back({at.x, at.y, Pole::Edge});
