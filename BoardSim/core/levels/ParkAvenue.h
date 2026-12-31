@@ -22,11 +22,11 @@ inline Layout parkAvenue() {
     const Curve way = {{0, 105}, {400, 105}, {760, -105}, {1230, -105}, {1310, -86}, {1390, -84}, {1480, -22}, {1560, -18}, {1650, 46}, {1730, 50}, {1820, 100}, {2595, 100},
                        {2690, 40}, {2770, 34}, {2920, -65}, {3280, -65}, {3490, 45}, {4420, 45}};
     l.half = {{0, 14}, {40, 14}, {90, 19}, {340, 19}, {430, 8.5}, {740, 8.5}, {800, 20}, {940, 20}, {1010, 14}, {1200, 14}, {1250, 8.5}, {1810, 8.5}, {1850, 11}, {1965, 11}, {1990, 20}, {2100, 20},
-              {2150, 11}, {2215, 11}, {2240, 20}, {2350, 20}, {2400, 11}, {2465, 11}, {2490, 21}, {2590, 21}, {2650, 8.5}, {2910, 8.5}, {2960, 16}, {3260, 16},
-              {3320, 8.5}, {3470, 8.5}, {3550, 23}, {3830, 23}, {3880, 11}, {4030, 11}, {4060, 20}, {4120, 30}, {4420, 24}};
+              {2150, 11}, {2215, 11}, {2240, 20}, {2350, 20}, {2400, 11}, {2465, 11}, {2490, 21}, {2590, 21}, {2660, 13}, {2710, 8.5}, {2910, 8.5}, {2960, 16}, {3260, 16},
+              {3320, 8.5}, {3470, 8.5}, {3550, 23}, {3830, 23}, {3880, 11}, {4030, 11}, {4060, 20}, {4120, 34}, {4210, 33}, {4420, 24}};
     l.flat = {{0, 12}, {40, 12}, {90, 17}, {340, 17}, {430, 3}, {740, 3}, {800, 18}, {940, 18}, {1010, 12}, {1200, 12}, {1250, 3}, {1810, 3}, {1850, 10}, {1965, 10}, {1990, 18}, {2100, 18},
               {2150, 10}, {2215, 10}, {2240, 18}, {2350, 18}, {2400, 10}, {2465, 10}, {2490, 19}, {2590, 19}, {2650, 3}, {2910, 3}, {2960, 14}, {3260, 14},
-              {3320, 3}, {3470, 3}, {3550, 21}, {3830, 21}, {3880, 10}, {4030, 10}, {4060, 16}, {4130, 25}, {4420, 21}};
+              {3320, 3}, {3470, 3}, {3550, 21}, {3830, 21}, {3880, 10}, {4030, 10}, {4060, 16}, {4130, 29}, {4210, 28}, {4420, 21}};
     // A wall on the outside of every turn, the steeper the tighter it is.
     std::vector<Curve::Key> left, right;
     for (double x = 0; x <= l.length; x += 12) {
@@ -128,7 +128,7 @@ inline Layout parkAvenue() {
     for (double y : {-19.5, 0.0, 19.5}) l.paintAlong(3600, 3782, [&](double) { return y; });
     l.wander(way, 0.8, 1);
     // Where the street crosses the hill it takes a block at a time, and an alley cuts the corners: straight on where the street turns, and back over it at the next one.
-    l.crossing("first-alley", "The Alley", "Straight on where the street turns. Over the street and down its other side.", 418, 750, {{462, 97}, {520, 68}, {585, 0}, {640, -62}, {690, -97}}, 6.5);
+    l.crossing("first-alley", "The Alley", "Straight on where the street turns. Over the street and down its other side.", 418, 750, {{462, 95}, {520, 59}, {585, 0}, {640, -62}, {690, -97}}, 8);
     l.mouth();
     l.crossing("back-alleys", "The Back Alleys", "Cuts every corner. Look uphill where it crosses the street.", 1275, 1835, {{1330, -58}, {1390, -32}, {1480, -22}, {1520, 14}, {1570, 38}, {1650, 46}, {1690, 78}, {1740, 98}}, 5);
     l.mouth();
@@ -143,7 +143,7 @@ inline Layout parkAvenue() {
     };
     // Handrails, kerbs and ledges along the uphill side of the crossings, to be ridden onto from the snow.
     int nth = 0;
-    for (double x : {468.0, 692.0, 1330.0, 1425.0, 1510.0, 1595.0, 1680.0, 1765.0, 2640.0, 2722.0, 2810.0}) {
+    for (double x : {468.0, 692.0, 1330.0, 1425.0, 1510.0, 1595.0, 1680.0, 2640.0, 2722.0}) {
         const double heads = (l.line(x + 2) - l.line(x - 2)) / 4, up = (heads < 0) != (x == 692) ? -1 : 1, y = up * 5.4 * std::sqrt(1 + heads * heads);
         switch (nth++ % 4) {
         case 0: metal(Box, x, y, 16, 2, {}, {0.03, 0.17, 0.17, 0.17}, -1); break;                    // a kerb
@@ -202,7 +202,7 @@ inline Layout parkAvenue() {
     };
     for (auto [from, to] : {std::pair{12.0, 390.0}, {792.0, 1215.0}, {1845.0, 2600.0}, {2950.0, 3290.0}, {3545.0, 3840.0}, {3875.0, 4400.0}})
         for (double x = from; x < to; x += 42) for (int side : {-1, 1}) kerb(Sight::Lamp, x + (side > 0 ? 21 : 0), side, 2.6);
-    for (double x : {1902.0, 2158.0, 2408.0, 3926.0}) l.sights.push_back({Sight::Signal, x, 0, heads(x)});
+    for (double x : {1902.0, 2158.0, 2420.0, 3926.0}) l.sights.push_back({Sight::Signal, x, 0, heads(x)});
     for (auto [x, side] : {std::pair{58.0, 1}, {276.0, -1}, {1000.0, 1}, {3066.0, -1}, {4236.0, 1},
               // Blocks on both sides wherever the street goes straight, so that each stretch of the park reads as a street from its top.
               {120.0, -1}, {180.0, 1}, {226.0, -1}, {806.0, -1}, {850.0, 1}, {936.0, -1}, {1050.0, -1}, {1100.0, 1}, {1150.0, -1}, {2000.0, -1}, {2060.0, -1}, {2250.0, -1}, {2310.0, -1}, {2500.0, -1}, {2550.0, -1}, {2966.0, 1}, {3010.0, -1}, {3120.0, 1}, {3190.0, -1}, {3240.0, 1},

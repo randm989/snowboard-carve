@@ -1386,6 +1386,7 @@ private:
                 const double tx = 28 + Thicket::step * (i + sameChance(i, j + 4000)), ty = 3 - halfWidth + Thicket::step * (j + sameChance(i, j + 14000));
                 if (std::fabs(ty) + 0.4 >= halfWidth || past(tx, ty) || std::fabs(ty - l_.line(tx)) < l_.half(tx) + 2) continue;
                 const double back = offRuns(tx, ty), near = Thicket::near(back);
+                if (!l_.tables.empty() && back < 4) continue;  // beside a park they are kept back a little, as riders come off jumps and metal off their line
                 bool young = false;
                 if (near <= 0 || sameChance(i, j + 24000) >= near * Thicket::share * Thicket::clump(tx, ty) * treesAt(tx, ty, young) * (byTreeRun(tx, ty) ? Thicket::inTreeRuns : 1)) continue;
                 if (inView(tx, ty) || atBoulder(tx, ty) || !stand.room(tx, ty)) continue;
