@@ -1,0 +1,73 @@
+{
+  // A whitebox: only the structure. The third Boarder Cross, and the one that teaches gaps.
+  // The run in one sentence: three times the course is cut right across, and you fly it on one side or pump over a bridge of snow on the other.
+  // The jump is faster. Falling in costs about eight seconds, because you are put back above it and the clock runs on. The bridge costs a second or two and is safe.
+  // The jump is right, left and right again, and each gap is wider than the one before.
+  "format": 1,
+  "name": "Double or Nothing",
+  "whitebox": true,
+  "author": "Heelside",
+  "about": "Over the gap, or round it",
+  "note": "Three gaps. Fly them on one side, or pump over the bridge on the other. The clock runs on.",
+  "rating": "black",
+  "light": "midday",
+  "people": 0,
+
+  "length": 1262,
+  "side": 60,
+  "route": {
+    // [where along the run, degrees off straight down after it, metres it takes]
+    "legs": [
+      [236, 50, 72], [328, -50, 78], [416, 0, 60], [632, -48, 72], [722, 50, 78], [812, 0, 60],
+      [1028, 46, 72], [1112, 0, 64]
+    ],
+    "banks": 40
+  },
+  "pitch": [
+    [0, 8], [3.5, 8], [7, 28], [26, 28], [48, 14.5], [135, 14.5], [141, 21], [160, 21],
+    [172, 13], [202, 14.5], [221.6, 11], [254, 11], [276, 14.5], [291, 14.5], [312.4, 11], [347.5, 11],
+    [371, 14.5], [388, 14.5], [404, 11], [431, 11], [450, 14.5], [521, 14.5], [527, 21], [546, 21],
+    [558, 13], [598, 14.5], [617.6, 11], [650, 11], [672, 14.5], [685, 14.5], [706.4, 11], [741.5, 11],
+    [765, 14.5], [784, 14.5], [800, 11], [827, 11], [846, 14.5], [917, 14.5], [923, 21], [942, 21],
+    [954, 13], [994, 14.5], [1013.6, 11], [1046, 11], [1068, 14.5], [1082, 14.5], [1099.2, 11], [1128, 11],
+    [1148, 14.5], [1185, 14.5], [1191, 21], [1210, 21], [1217, 11.5], [1222, 13], [1247, 7], [1262, 6]
+  ],
+  "width": [[0, 26], [60, 29], [178, 29], [206, 19], [440, 19], [470, 29], [565, 29], [596, 19], [836, 19], [866, 29], [960, 29], [992, 19], [1202, 19], [1262, 28]],
+  "flat": [[0, 8], [1262, 8]],
+  "bankLeft": 7, "bankRight": 7,
+  "shoulder": 3,
+  "poles": true,
+  "woods": [[0, 0], [60, 0], [110, 0.7]],
+  "snow": "groomed",
+  "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 3, "clumps": false},
+
+  "jumps": [
+    {"x": 134, "off": 4, "width": 14, "runUp": 12, "height": 2.6, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 4, "gap": 10, "second": 2.3},
+    {"x": 520, "off": -4, "width": 14, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 4, "gap": 12.5, "second": 2.4},
+    {"x": 916, "off": 4, "width": 14, "runUp": 13, "height": 3.0, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 4, "gap": 14.5, "second": 2.6},
+    {"x": 1184, "off": 0, "width": 20, "runUp": 13, "height": 3.1, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 14, "second": 3.2, "notch": 0.4}
+  ],
+  "gaps": [{"x": 134, "gap": 5, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 8}, {"x": 520, "gap": 7, "depth": 14, "past": 14, "bridge": 10.5, "bridgeWidth": 6}, {"x": 916, "gap": 9, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 6}],
+  "rollers": [
+    {"x": 44, "count": 2, "spacing": 12, "height": 0.5}, {"x": 454, "count": 2, "spacing": 11, "height": 0.6},
+    {"x": 850, "count": 3, "spacing": 11, "height": 0.6}, {"x": 1150, "count": 1, "spacing": 12, "height": 0.4}
+  ],
+  "mounds": [
+    {"x": 119, "off": -10.5, "length": 9, "width": 8, "height": 0.45}, {"x": 129, "off": -10.5, "length": 9, "width": 8, "height": 0.45}, {"x": 139, "off": -10.5, "length": 9, "width": 8, "height": 0.45}, {"x": 149, "off": -10.5, "length": 9, "width": 8, "height": 0.45}, {"x": 159, "off": -10.5, "length": 9, "width": 8, "height": 0.45},
+    {"x": 505, "off": 10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 515, "off": 10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 525, "off": 10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 535, "off": 10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 545, "off": 10.5, "length": 9, "width": 8, "height": 0.75},
+    {"x": 901, "off": -10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 911, "off": -10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 921, "off": -10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 931, "off": -10.5, "length": 9, "width": 8, "height": 0.75}, {"x": 941, "off": -10.5, "length": 9, "width": 8, "height": 0.75}
+  ],
+  // Nobody combs the bridge, so it is slow.
+  "snowPatches": [{"from": 100, "to": 168, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}, {"from": 486, "to": 554, "left": 7, "right": 15, "snow": "medium", "amount": 1, "blend": 3}, {"from": 882, "to": 950, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}],
+  // Where the two ways part.
+  "lines": [{"points": [[86, -5.5], [133, -7]], "width": 0.35}, {"points": [[472, 5.5], [519, 7]], "width": 0.35}, {"points": [[868, -5.5], [915, -7]], "width": 0.35}],
+  "hints": [
+    {"x": 0, "name": "Out of the gate", "hint": "Pick a side while there is time."},
+    {"x": 76, "name": "Jump or bridge", "hint": "Fly it on the right. The bridge is on the left."},
+    {"x": 190, "name": "Walls", "hint": "Ride them high."},
+    {"x": 450, "name": "Other way round", "hint": "Jump on the left, bridge on the right. It is wider now."},
+    {"x": 590, "name": "Walls", "hint": "Speed out of these is what you jump with."},
+    {"x": 846, "name": "The wide one", "hint": "Nine metres on the right. Bridge on the left."},
+    {"x": 1145, "name": "Last one", "hint": "No gap this time. Land it and go."}
+  ]
+}

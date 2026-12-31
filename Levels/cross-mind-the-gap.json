@@ -1,0 +1,65 @@
+{
+  // A whitebox: only the structure. The last and hardest Boarder Cross.
+  // The run in one sentence: five breaks right across the course, each wider than the one before, and no way round any of them.
+  // What clears a gap is the speed out of the wall above it, so every turn counts. The first one is small and lies in plain view. Whoever falls in starts again at the gate.
+  "format": 1,
+  "name": "Mind the Gap",
+  "whitebox": true,
+  "author": "Heelside",
+  "about": "Clear them or start over",
+  "note": "Five gaps, each wider than the last, and no way round. Miss one and it is back to the gate.",
+  "rating": "double black",
+  "light": "midday",
+  "people": 0,
+  "fatal": true,
+
+  "length": 1290,
+  "side": 60,
+  "route": {
+    // [where along the run, degrees off straight down after it, metres it takes]
+    "legs": [
+      [236, 48, 70], [322, -46, 76], [402, 0, 60], [560, -50, 70], [650, 48, 78], [738, 0, 62],
+      [934, 46, 68], [1016, -46, 74], [1096, 0, 62]
+    ],
+    "banks": 42
+  },
+  "pitch": [
+    [0, 8], [3.5, 8], [7, 30], [26, 30], [48, 15.5], [117, 15.5], [123, 22], [142, 22],
+    [154, 14], [203, 15.5], [222, 12], [253.5, 12], [275, 15.5], [286, 15.5], [306.8, 12], [341, 12],
+    [364, 15.5], [374, 15.5], [390, 12], [417, 12], [436, 15.5], [473, 15.5], [479, 22], [498, 22],
+    [510, 14], [527, 15.5], [546, 12], [577.5, 12], [599, 15.5], [613, 15.5], [634.4, 12], [669.5, 12],
+    [693, 15.5], [709, 15.5], [725.6, 12], [753.5, 12], [773, 15.5], [807, 15.5], [813, 22], [832, 22],
+    [844, 14], [873, 15.5], [879, 22], [898, 22], [902, 15.5], [910, 14], [920.4, 12], [951, 12],
+    [972, 15.5], [981, 15.5], [1001.2, 12], [1034.5, 12], [1057, 15.5], [1067, 15.5], [1083.6, 12], [1111.5, 12],
+    [1131, 15.5], [1177, 15.5], [1183, 22], [1202, 22], [1214, 14], [1245, 12.5], [1275, 7], [1290, 6]
+  ],
+  "width": [[0, 26], [50, 18], [1230, 18], [1290, 28]],
+  "flat": [[0, 8], [1290, 8]],
+  "bankLeft": 7, "bankRight": 7,
+  "shoulder": 3,
+  "poles": true,
+  "woods": [[0, 0], [60, 0], [110, 0.7]],
+  "snow": "groomed",
+  "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 3, "clumps": false},
+
+  "jumps": [
+    {"x": 116, "off": 0, "width": 20, "runUp": 12, "height": 2.6, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 10, "second": 2.2},
+    {"x": 472, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12, "second": 2.3},
+    {"x": 806, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12.5, "second": 2.3},
+    {"x": 872, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12.5, "second": 2.3},
+    {"x": 1176, "off": 0, "width": 20, "runUp": 14, "height": 3.3, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 16, "second": 2.8}
+  ],
+  "gaps": [{"x": 116, "gap": 5, "depth": 14, "past": 14}, {"x": 472, "gap": 7, "depth": 14, "past": 14}, {"x": 806, "gap": 8, "depth": 14, "past": 14}, {"x": 872, "gap": 8, "depth": 14, "past": 14}, {"x": 1176, "gap": 11.5, "depth": 14, "past": 14}],
+  "rollers": [
+    {"x": 44, "count": 2, "spacing": 11, "height": 0.45}, {"x": 166, "count": 2, "spacing": 12, "height": 0.45}
+  ],
+  "hints": [
+    {"x": 0, "name": "Out of the gate", "hint": "Let it run. You need the speed."},
+    {"x": 76, "name": "A small one", "hint": "Straight off it. Do not brake."},
+    {"x": 150, "name": "That was the small one", "hint": "Soak these up."},
+    {"x": 430, "name": "Wider", "hint": "Point it. Flat base over the lip."},
+    {"x": 520, "name": "Walls", "hint": "Whatever you lose here, you miss at the next one."},
+    {"x": 766, "name": "Two in a row", "hint": "Land the first and stand still for the second."},
+    {"x": 1130, "name": "The last one", "hint": "Nearly twelve metres. Do not touch your edges."}
+  ]
+}

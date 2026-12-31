@@ -583,6 +583,7 @@ struct Layout {
 
     std::vector<Trace> traces;    // tracks from before anybody came down today
     std::vector<PlacedModel> models;   // pieces from 3D model files
+    bool fatal = false;             // whoever falls into one of its `notches` starts again at the top (Gone.h)
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.

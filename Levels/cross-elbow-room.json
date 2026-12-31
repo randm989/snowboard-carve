@@ -1,0 +1,64 @@
+{
+  // A whitebox: only the structure. The second Boarder Cross, one step harder than the one built to the real guides.
+  // The run in one sentence: nine tight walls, most of them with no straight between, so how you leave one is how you enter the next.
+  // It is harder by its turns, not by its jumps: they are half as wide round as on the first course, and three times two or more of them hang together.
+  "format": 1,
+  "name": "Elbow Room",
+  "whitebox": true,
+  "author": "Heelside",
+  "about": "Tight, linked turns",
+  "note": "Nine tight walls that run into each other. Leave one badly and you pay for it in the next.",
+  "rating": "black",
+  "light": "midday",
+  "people": 0,
+
+  "length": 1190,
+  "side": 60,
+  "route": {
+    // [where along the run, degrees off straight down after it, metres it takes]
+    "legs": [
+      [166, 52, 58], [262, -54, 64], [332, 54, 66], [404, -56, 68], [574, 52, 66], [646, -52, 66],
+      [812, 56, 70], [886, -54, 68], [1002, 24, 60]
+    ],
+    "banks": 42
+  },
+  "pitch": [
+    [0, 8], [3.5, 8], [7, 26], [26, 26], [48, 13], [105, 13], [111, 19.5], [130, 19.5],
+    [139, 13], [142, 11.5], [154.4, 9.5], [180.5, 9.5], [199, 13], [232, 13], [249.2, 9.5], [278, 9.5],
+    [298, 13], [301, 13], [318.8, 9.5], [348.5, 9.5], [369, 13], [372, 13], [390.4, 9.5], [421, 9.5],
+    [442, 13], [493, 13], [499, 19.5], [518, 19.5], [530, 11.5], [543, 13], [560.8, 9.5], [590.5, 9.5],
+    [611, 13], [615, 13], [632.8, 9.5], [662.5, 9.5], [683, 13], [731, 13], [737, 19.5], [756, 19.5],
+    [768, 11.5], [779, 13], [798, 9.5], [829.5, 9.5], [851, 13], [854, 13], [872.4, 9.5], [903, 9.5],
+    [924, 13], [974, 13], [990, 9.5], [1017, 9.5], [1036, 13], [1079, 13], [1085, 19.5], [1104, 19.5],
+    [1116, 11.5], [1145, 10], [1175, 7], [1190, 6]
+  ],
+  "width": [[0, 26], [50, 18], [1130, 18], [1190, 26]],
+  "flat": [[0, 8], [1190, 8]],
+  "bankLeft": 7, "bankRight": 7,
+  "shoulder": 3,
+  "poles": true,
+  "woods": [[0, 0], [60, 0], [110, 0.7]],
+  "snow": "groomed",
+  "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 3, "clumps": false},
+
+  "jumps": [
+    {"x": 104, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 13, "second": 2.7},
+    {"x": 492, "off": 0, "width": 20, "runUp": 12, "height": 2.3, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 14, "second": 2.1},
+    {"x": 730, "off": 0, "width": 20, "runUp": 11, "height": 2.4, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 13, "second": 2.7, "notch": 0.4},
+    {"x": 1078, "off": 0, "width": 20, "runUp": 13, "height": 3.0, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 14, "second": 3.3, "notch": 0.4}
+  ],
+  "rollers": [
+    {"x": 44, "count": 1, "spacing": 12, "height": 0.45}, {"x": 58, "count": 3, "spacing": 9, "height": 0.35},
+    {"x": 206, "count": 2, "spacing": 10, "height": 0.45}, {"x": 455, "count": 2, "spacing": 9, "height": 0.4},
+    {"x": 938, "count": 3, "spacing": 9, "height": 0.45}
+  ],
+  "hints": [
+    {"x": 0, "name": "Out of the gate", "hint": "Stay low over the rollers."},
+    {"x": 130, "name": "First wall", "hint": "They get tighter from here."},
+    {"x": 225, "name": "Three in a row", "hint": "No straight between them. Look for the next wall."},
+    {"x": 425, "name": "Down a step", "hint": "It drops away. The next wall is close."},
+    {"x": 690, "name": "Up a step", "hint": "Go off it straight, then right."},
+    {"x": 780, "name": "Two more", "hint": "High in, low out."},
+    {"x": 1035, "name": "Last one", "hint": "Land it. The line is right there."}
+  ]
+}

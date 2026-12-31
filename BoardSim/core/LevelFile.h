@@ -294,6 +294,8 @@ private:
         if (!all.has("length")) return;  // nearly everything else is measured against it
         end_ = l_.length;
         lay(all);
+        l_.fatal = all.flag("fatal", false);
+        if (l_.fatal && l_.notches.empty() && fine()) fail(file.line, "\"fatal\" is for a run with \"gaps\": whoever falls into one starts again at the top");
         all.done();
         if (fine()) lookOver(file.line);
     }
@@ -389,13 +391,15 @@ private:
             if (b.deep > 6 && b.cliff() && !b.lost) fail(p.j.line, p.name + ": nobody gets back up from " + say(b.deep) + " m down a cliff, so \"lost\" has to be true. Or make \"face\" wider");
             l_.brinks.push_back(b);
         });
-        every(all, "gaps", 10, [&](Part& p) { const double x = p.x(); straight(p, x); const double gap = p.number("gap", 2.5, 0.5, 8), deep = p.number("depth", 14, 3, 40); l_.notches.push_back({x, gap, deep, p.number("past", 22, 4, 60)}); });
+        every(all, "gaps", 10, [&](Part& p) { const double x = p.x(); straight(p, x); const double gap = p.number("gap", 2.5, 0.5, 14), deep = p.number("depth", 14, 3, 40); Notch n{x, gap, deep, p.number("past", 22, 4, 60)}; if (p.has("bridge")) { n.bridge = p.off("bridge", none); n.broad = p.number("bridgeWidth", 5, 2, 30) / 2; } l_.notches.push_back(n); });
 
         // What is ridden on purpose.
         every(all, "jumps", 40, [&](Part& p) {
-            const double x = p.x(), y = mid(x) + p.off(), wide = p.number("width", 8, 2, 60), run = p.number("runUp", 8, 3, 40), high = p.number("height", 0.8, 0.1, 3);
+            const double x = p.x(), y = mid(x) + p.off(), wide = p.number("width", 8, 2, 60), run = p.number("runUp", 8, 3, 40), high = p.number("height", 0.8, 0.1, 4);
             if (high > run / 4) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m. It has to be at least four times as long as it is high");
-            const Rise r{run, high, p.number("crest", 0.4, 0.1, 3), tangent(p.number("landing", 15, 4, 40)), p.number("foot", 2.5, 0.5, 20), p.number("gap", 0, 0, 15), p.number("scoop", 0, 0, 2)};
+            Rise r{run, high, p.number("crest", 0.4, 0.1, 3), tangent(p.number("landing", 15, 4, 40)), p.number("foot", 2.5, 0.5, 20), p.number("gap", 0, 0, 20), p.number("scoop", 0, 0, 2)};
+            r.second = p.number("second", 0, 0, 5); r.notch = p.number("notch", 0, 0, 1);
+            if (r.second > 0 && r.gap < 4) fail(p.j.line, p.name + ": \"second\" is how high the far side stands, so \"gap\" has to say how far away that is, 4 m or more");
             l_.flowJump(x, y, wide, r, p.flag("poles", true));
             l_.jumps.back().side = p.number("sides", 3, 1, 15);
         });
