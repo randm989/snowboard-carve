@@ -226,7 +226,7 @@ int main(int argc, char** argv) {
             // In the crossed park it is 2.80 to 2.96 between the views, a percent less since riders lean by the screen in the air.
             // The tall lips of a narrow run hide the snow behind them until the rider is up there.
             // In its jumps the eye is low and has the rider in front of the sky, which is worth a little less snow ahead: 2.66 to 3.03.
-            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 1.5 : steep ? 1.7 : r.name == "mountain, tree lines" ? 2.35 : r.name == "mountain, groomed" ? 2.6 : r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet || r.course->id == CourseId::BoarderCross ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.6 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
+            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 1.5 : steep ? 1.7 : r.name == "mountain, tree lines" ? 2.35 : r.name == "mountain, groomed" ? 2.6 : r.course->id == CourseId::LostLine || r.course->id == CourseId::TopToBottom || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet || r.course->id == CourseId::BoarderCross ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.6 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");

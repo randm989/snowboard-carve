@@ -1,7 +1,7 @@
 // RideCamera: where the ride is watched from. Standard C++17, no engine dependency. It reads the
 // ride and the course and never changes them; the host only copies `eye`, `target`, `fov` and `roll`.
 //
-// In open country it sits close behind the rider and looks over their head down the hill, with the
+// In open country it sits low and close behind the rider and looks past them down the hill, with the
 // board near the bottom of the picture: what is ahead matters more than snow already ridden. Among
 // trees it drops low and close, so that they stand up on both sides and rush past, and stands a little to
 // the side the rider's chest faces, to see past them. Where the ground hides
@@ -41,9 +41,9 @@ public:
     struct Views { Shot open, over, woods; };
     int style = DownHill;
     Views shots[Steady] = {
-        {{3.0, 2.10, 0.71, 0.50, 60, 0.55, 0.30}, {4.5, 3.6, 0.75, 0.50, 60, 0.60, 0.35}, {2.60, 1.40, 0.81, 0.60, 66, 0.40, 0.22, 0.90}},
+        {{2.70, 1.45, 0.79, 0.55, 64, 0.48, 0.26, 0.60}, {3.7, 2.6, 0.77, 0.50, 62, 0.56, 0.32}, {2.60, 1.40, 0.81, 0.60, 66, 0.40, 0.22, 0.90}},
         {{2.6, 1.55, 0.73, 0.50, 62, 0.55, 0.30}, {3.9, 2.9, 0.77, 0.50, 62, 0.60, 0.35}, {2.30, 1.20, 0.82, 0.60, 68, 0.40, 0.22, 0.80}},
-        {{3.1, 2.10, 0.70, 1.00, 62, 1.00, 0.20}, {4.5, 3.6, 0.74, 1.00, 62, 0.90, 0.22}, {2.65, 1.40, 0.83, 1.00, 66, 0.60, 0.16, 0.90}},
+        {{2.75, 1.45, 0.79, 1.00, 65, 0.90, 0.18, 0.60}, {3.7, 2.6, 0.76, 1.00, 63, 0.85, 0.20}, {2.65, 1.40, 0.83, 1.00, 66, 0.60, 0.16, 0.90}},
         {{3.9, 3.90, 0.70, 0.50, 60, 0.60, 0.35}, {4.8, 5.0, 0.70, 0.50, 60, 0.60, 0.35}, {3.1, 2.90, 0.70, 0.55, 64, 0.45, 0.25, 0.40}},
         {{3.6, 1.25, 0.43, 0.49, 60, 0.55, 0.30}, {6.6, 3.7, 0.49, 0.51, 60, 0.60, 0.35}, {2.8, 1.05, 0.43, 0.55, 64, 0.40, 0.22}},
     };
@@ -287,7 +287,7 @@ private:
         // Beside a drop that nobody comes back from, the edge and the run along it must stay in sight.
         exposed = 0;
         for (const Brink& b : course.brinks()) if (b.lost) exposed = std::max(exposed, b.share(s.pos.x) * ease((24 - std::fabs(b.side * (s.pos.y - course.trackCentre(s.pos.x)) - course.trackHalf(s.pos.x) - b.off)) / 6));
-        over_way_.wanted = over_way_.coming = std::max(ease((hidden - 0.12) / 0.4), exposed);
+        over_way_.wanted = over_way_.coming = std::max(ease((hidden - 0.2) / 0.45), exposed);
         woods_.wanted = ease((crowd - 0.6) / 2.0);
         woods_.coming = std::max(woods_.wanted, ease((2 * std::min(later[0], later[1]) - 0.6) / 2.0));
     }
@@ -307,7 +307,7 @@ private:
         aloft_.to(jumps, jumps > aloft_.at ? 0.22 : 0.6, dt);
 
         const double part = flight_ > 0 ? s.airTime / flight_ : 1, down = 1 - ease((part - 0.45) / 0.6);
-        const double over = ease((flight_ - longIs) / (hugeIs - longIs)) * ease((part - 0.2) / 0.25) * down;
+        const double over = ease((flight_ - longIs) / (hugeIs - longIs)) * ease((part - 0.32) / 0.3) * down;
         const double under = style == Above ? 0 : ease((flight_ - hopIs) / (jumpIs - hopIs)) * down * (1 - over);
         low_.to(soar * under, under > low_.at ? 0.32 : 0.90, dt);
         high_.to(soar * over, over > high_.at ? 0.50 : 0.55, dt);
