@@ -820,9 +820,9 @@ private:
         PilotOptions o;
         const bool races = p.part && p.part->hands;
         if (!races) o.lane = [this, self](double x) { return lane(*self, x); };
-        else if (p.part->bridges) o.lane = [this](double x) {
-            double y = course.trackCentre(x);
-            for (const Notch& n : course.notches()) if (n.broad > 0) y += n.bridge * smooth((x - n.x + 60) / 38) * smooth((n.x + n.gap + 45 - x) / 35);
+        else o.lane = [this, bridges = p.part->bridges, aside = p.part->aside, until = ownLanes()](double x) {
+            double y = course.trackCentre(x) + aside * smooth((until + 70 - x) / 70);
+            if (bridges) for (const Notch& n : course.notches()) if (n.broad > 0) y += n.bridge * smooth((x - n.x + 60) / 38) * smooth((n.x + n.gap + 45 - x) / 35);
             return y;
         };
         o.middle = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->line(x) : middle(*self, x); };
@@ -868,12 +868,18 @@ private:
         return to.x > 0 && to.x < 45 && std::fabs(to.y - me_.vel.y / std::max(3.0, me_.vel.x) * to.x) < 5;
     }
     // ---------- a race ----------
+    // How far down everybody in a race keeps their own lane: past the first jump, where that comes soon.
+    double ownLanes() const {
+        for (const FlowJump& j : course.jumps()) if (j.lip < 120) return j.lip + 34;
+        return 45;
+    }
     void lineUp(const State& s) {
         struct Entry { const char* name; Manner manner; int voice, scarf; double aside; const Skill* hands; };
-        static const Entry all[] = {{"Dot", Manner::Panicked, 1, 2, -1.9, &racers::beginner}, {"Cal", Manner::Impatient, 0, 3, 1.9, &racers::medium}, {"Vee", Manner::Showy, 1, 4, 3.8, &racers::expert}};
+        static const Entry all[] = {{"Dot", Manner::Panicked, 1, 2, -3, &racers::beginner}, {"Cal", Manner::Impatient, 0, 3, 3, &racers::medium}, {"Vee", Manner::Showy, 1, 4, 6, &racers::expert}};
         for (const Entry& e : all) {
             Part part;
             part.self = Regulars::named(e.name, e.manner, e.voice);
+            part.aside = e.aside;
             part.hands = course.notches().empty() || e.hands == &racers::expert ? e.hands : e.hands == &racers::beginner ? &racers::beginnerOverGaps : &racers::mediumOverGaps;
             part.bridges = e.hands == &racers::beginner;
             part.speed = e.hands->speed;
@@ -971,8 +977,10 @@ private:
                 list.clear();
                 const Vec3 way = length(s.vel) > 1 ? s.vel * (1 / length(s.vel)) : s.heading * double(s.travel);
                 const double reach = mix(16, 38, p.nature.skill) * mix(1.1, 0.75, p.nature.nerve);  // reckless riders look late
+                const bool own = p.part && p.part->hands && s.pos.x < ownLanes();
                 const auto see = [&](const State& o, double room) {
                     const Vec3 to = o.pos - s.pos;
+                    if (own && std::fabs(to.y) > tune.elbows && o.fall == Fall::None) return;  // next to each other at the start, each in their lane
                     const double ahead = dot(to, way), d = flat(to);
                     if (d < 0.01 || d > reach + 1.5 * length(s.vel) * 0.5 || ahead < -1.5) return;  // nobody has eyes behind
                     list.push_back({o.pos.x, o.pos.y, o.fall == Fall::None ? o.vel.x : 0, o.fall == Fall::None ? o.vel.y : 0, room});
