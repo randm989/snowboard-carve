@@ -52,7 +52,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, OutLeft, OutRight, MapBoard, Clock, StoneMan, BigBoard, Mast, BlankSign, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, MapBoard, Clock, StoneMan, BigBoard, Mast, BlankSign, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
     // What lies beside a run. Each side goes from one to the next every couple of hundred metres.
     enum Country { Woods, Cliffs, Valley, Slide, Meadow, Birchwood, CountryCount };
 
@@ -154,7 +154,6 @@ public:
         buildBits();
         buildFences();
         putSigns();
-        putArrows();
         for (const Sight& it : c.sights()) {
             const double y = c.acrossAt(it);
             if (it.kind == Sight::BlackIce && c.iceAt(it.x, y) > 0.1) continue;  // the ice itself is drawn black there, by Glaze in Look/snow.hlsl
@@ -1418,17 +1417,6 @@ public:
             bar(sign, {x, -0.25 * side, z + 0.27}, {x, 0.65 * side, z + 0.27}, 0.03, 0.03, 0.8, 4);
         }
 
-        // A dark board on two posts with a wide pale arrow, for a way out of a tree run: read from 25 m before it, over the banks.
-        for (const double side : {-1.0, 1.0}) {
-            Shape& out = shapes[side < 0 ? OutLeft : OutRight];
-            for (double y : {-0.62, 0.62}) bar(out, {0, y, -0.6}, {0, y, 2.35}, 0.05, 0.045, 0.10, 5);
-            slab(out, {-0.06, -0.85, 1.35}, {-0.06, 0.85, 1.35}, {-0.06, 0.85, 2.2}, {-0.06, -0.85, 2.2}, 0.05, 0.12);
-            bar(out, {-0.05, -0.85, 2.23}, {-0.05, 0.85, 2.23}, 0.05, 0.05, 0.8, 4);  // snow on its edge
-            const double x = -0.08, z = 1.775;
-            slab(out, {x, -0.65 * side, z - 0.09}, {x, 0.2 * side, z - 0.09}, {x, 0.2 * side, z + 0.09}, {x, -0.65 * side, z + 0.09}, 0.8, 0.8);
-            slab(out, {x, 0.12 * side, z - 0.32}, {x, 0.70 * side, z}, {x, 0.70 * side, z}, {x, 0.12 * side, z + 0.32}, 0.8, 0.8);
-        }
-
         // What people meet at where groomed runs part or join. Each is to be told from the others at 100 m. Their fronts face up the hill, along -x.
         Shape& board_ = shapes[MapBoard];  // the big map of the hill, under a roof with snow on it
         for (double y : {-1.9, 1.9}) bar(board_, {0, y, -0.8}, {0, y, 3.9}, 0.13, 0.12, 0.10, 6);
@@ -1771,9 +1759,6 @@ public:
         }
     }
 
-    void putArrows() {
-        for (const Layout::Arrow& a : course.arrows()) place(a.side < 0 ? OutLeft : OutRight, a.x, a.y, std::atan(a.heads), 1.35, 0, 0.05);
-    }
 
     // A tree for every trunk the course has the rider steer round.
     void plantRun() {
