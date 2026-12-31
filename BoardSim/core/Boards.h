@@ -79,6 +79,9 @@ struct Boards {
         t.noseGive *= std::pow(b.bend, -0.5);
         t.noseSoaks *= std::pow(b.bend, -0.5);
         t.stance = now.stance * std::pow(b.bend, 0.4);
+        // For an ollie a stiff tail takes longer to bend, and gives more back.
+        t.tailHard = now.tailHard * b.bend;
+        t.tailTime = now.tailTime * b.bend;
         t.calm = now.calm + 0.25 * std::log(b.bend);
 
         // The edge of a wide one is further out past the foot, which has to lift the rider over it. Boots only reach so

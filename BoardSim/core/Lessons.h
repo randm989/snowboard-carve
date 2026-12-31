@@ -606,6 +606,7 @@ protected:  // School.h teaches with the same eyes and words
         if (s.airborne && s.hopped && !hop_.up) {  // a bounce on landing is still the same hop
             const double coil = hop_.coil; hop_ = {}; hop_.up = true; hop_.by = s.hopped; hop_.coil = coil; hop_.from = s.pos.x;
         }
+        if (view_.step == 0 && s.beat != 0) hop_.tapped = true;  // which only pumps, see Trials::Pump
         if (hop_.up) hop_.spun = std::fabs(s.spun);
         if (!s.airborne) {
             if (hop_.up) { hop_.up = false; hop_.to = s.pos.x; hop_.landed = 0; judgeHop(); }
@@ -613,7 +614,8 @@ protected:  // School.h teaches with the same eyes and words
             else if (s.coil > 0.02) hop_.coil = std::max(s.coil, hop_.coil * std::exp(-dt / 0.3));
             hop_.landed += dt;
         }
-        if (s.coil > 0.5) hop_.note = nullptr;  // the next one is on its way
+        if (s.coil > 0.5 && s.beat == 0) hop_.note = nullptr;  // the next one is on its way
+        if (hop_.tapped && s.beat == 0 && !s.airborne) { hop_.tapped = false; if (s.held <= 0) hop_.note = "Just a tap. Hold {jump} a bit longer."; }
         for (int i = 0; i < hopLines; ++i) if (view_.step == 1 && s.pos.x > lineAt(i) + hopLine && passed_ < i + 1) {
             passed_ = i + 1;
             if (!hop_.note && !hop_.over && s.coil < 0.3 && !s.airborne) hop_.note = "Straight across. Hold {jump} before the next line.";
@@ -627,7 +629,7 @@ protected:  // School.h teaches with the same eyes and words
             const double near = lineAt(i) - hopLine / 2, far = lineAt(i) + hopLine / 2;
             if (hop_.from < near && hop_.to > far) { hop_.over = true; return; }
             if (hop_.from >= near && hop_.from < far + 3) hop_.note = "Too late. Let go before you hit the line.";
-            else if (hop_.to <= far && hop_.to > near - 8) hop_.note = hop_.coil < 0.5 ? "Not enough pop. Hold {jump} longer before you let go." : "Too early. Wait till the line is right at your nose.";
+            else if (hop_.to <= far && hop_.to > near - 8) hop_.note = hop_.coil < 0.8 ? "Not enough pop. Hold {jump} longer before you let go." : "Too early. Wait till the line is right at your nose.";
         }
     }
     double hopWorth() const {
@@ -728,7 +730,7 @@ protected:  // School.h teaches with the same eyes and words
     int logged_ = 0;
     static constexpr double halfTurn = 1.95;  // rad in the air; the board slides round the rest
     struct Jump {
-        bool up = false, by = false, over = false;  // in the air now, begun with the legs, cleared a line
+        bool up = false, by = false, over = false, tapped = false;  // in the air now, begun with the legs, cleared a line, too short a press
         double coil = 0, from = 0, to = 0, landed = 0, spun = 0;
         const char* note = nullptr;                 // what to do better next time
     } hop_;
