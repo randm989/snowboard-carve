@@ -232,11 +232,15 @@ const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
-function rail(i) {
-  const at = sim.railShape(i), all = doubles(at, 1 + doubles(at, 1)[0]), pos = [];
+function rail(i, at = sim.railShape(i), tone = 0) {
+  const all = doubles(at, 1 + doubles(at, 1)[0]), pos = [];
   for (let k = 1; k < all.length; k += 3) pos.push(...conv(all[k], all[k + 1], all[k + 2]).toArray());
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, metalMat); m.castShadow = true; world.add(m);
+  if (tone) {  // lit as if level, like the deck of a straight box
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length).fill(tone), 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, k) => k % 3 === 1 ? 1 : 0), 3));
+  }
+  const m = new THREE.Mesh(geo, tone ? rockMat : metalMat); m.castShadow = true; world.add(m);
 }
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
@@ -421,7 +425,7 @@ function buildCourse() {
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
     if (kind === KIND.trunk || kind === KIND.boulder || kind === KIND.fallen) continue; // core/Scenery.h draws those
-    if (kind === KIND.rail) { rail(i); continue; }
+    if (kind === KIND.rail || sim.bends(i)) { rail(i); if (kind === KIND.box) rail(i, sim.bentDeck(i), doubles(sim.boxDeck(i), 5)[4]); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
     if (kind === KIND.box) { const [a, b, c, d, tone] = doubles(sim.boxDeck(i), 5); sheet(a, b, c, d, 0.4, (x, y) => sim.height(x, y) + 0.02, rockMat, false, () => tone); }

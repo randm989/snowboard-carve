@@ -555,8 +555,9 @@ public:
         if (!bits_.empty()) z += bits_.height(x, y);
         double top = 0;  // where the sides of two meet they are one pile of snow, as high as the higher
         for (const Table& t : l_.tables) top = std::max(top, stands(t, x, y));
-        z += top;
-        for (const FlowJump& j : l_.jumps) z += stands(j, x, y);
+        double over = 0;
+        for (const FlowJump& j : l_.jumps) over += stands(j, x, y);
+        z += top > 0 && over > 0 ? std::max(top, over) : top + over;
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         for (const Quarter& q : l_.quarters) z += q.at(x, y - l_.route(x));
         const double heap = l_.heaped(x);
@@ -687,7 +688,7 @@ public:
         if (x < 0 || bin(x) >= bins_.size()) return found;
         for (int i : bins_[bin(x)]) {
             const Feature& f = features[size_t(i)];
-            if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1 || (f.kind == Feature::Fallen && !down_[size_t(f.snap)])) continue;
+            if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1 || (f.kind == Feature::Fallen && !down_[size_t(f.snap)]) || !f.covers(x, y)) continue;
             if (above(f, x, y) > 0 && (found < 0 || above(f, x, y) > above(features[size_t(found)], x, y))) found = i;
         }
         return found;
@@ -906,13 +907,14 @@ public:
         for (int i : bins_[bin(x)]) {
             const Feature& f = features[size_t(i)];
             if ((f.kind != Feature::Box && f.kind != Feature::Rail) || x < f.x0 || x > f.x1) continue;
-            const double out = std::fabs(y - (f.y0 + f.y1) / 2) - f.metalHalf();
+            const double out = std::fabs(y - f.middle(x)) - f.halfAt(x);
             if (out < base && out < best) { best = out; on = &f; }
         }
         if (!on) return g;
-        const double off = std::max(0.0, best - feet), z = bare(x, y) + on->height - 0.5 * off * off, e = 0.02;
+        const double off = std::max(0.0, best - feet), z = bare(x, y) + on->metalTop(x, y) - 0.5 * off * off, e = 0.02;
         if (s.pos.z < z - 0.12) return g;
-        const double dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e) + (y > (on->y0 + on->y1) / 2 ? -off : off);
+        const auto top = [&](double a, double b) { return bare(a, b) + on->metalTop(a, b); };
+        const double dx = (top(x + e, y) - top(x - e, y)) / (2 * e), dy = (top(x, y + e) - top(x, y - e)) / (2 * e) + (y > on->middle(x) ? -off : off);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         Ground held = g;
         held.normal = {-dx * k, -dy * k, k};
@@ -1281,7 +1283,7 @@ private:
         switch (f.kind) {
         case Feature::Ramp: return f.height * u * u;
         case Feature::Lead: return f.height * u * u * (3 - 2 * u);  // levels off, so the board stays down
-        case Feature::Box: return f.height;
+        case Feature::Box: return f.metalTop(x, y);
         case Feature::Rock: {
             const double v = (y - f.y0) / (f.y1 - f.y0);
             return f.height * (1 - 4 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)));
@@ -1292,8 +1294,8 @@ private:
             return (u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5) < 0.25 ? f.height : 0;
         }
         case Feature::Rail: {
-            const double off = std::max(0.0, std::fabs(y - (f.y0 + f.y1) / 2) - f.bar / 2);
-            return f.height - 0.5 * off * off;
+            const double off = std::max(0.0, std::fabs(y - f.middle(x)) - f.halfAt(x));
+            return f.metalTop(x, y) - 0.5 * off * off;
         }
         }
         return 0;

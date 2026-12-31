@@ -35,7 +35,8 @@ inline auto parts(const Rise& it) { const auto& [a, b, c, d, e, f, g, h, i, j] =
 inline auto parts(const Pipe& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
 inline auto parts(const Quarter& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k); }
 inline auto parts(const RiverNode& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
-inline auto parts(const Feature& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k, l] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k, l); }
+inline auto parts(const Bend& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
+inline auto parts(const Feature& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k, l, m] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k, l, m); }
 inline auto parts(const Path& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p); }
 inline auto parts(const Charge& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
 inline auto parts(const Cavern& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
@@ -94,6 +95,7 @@ private:
         if (!s) return;
         for (const auto* all : {&s->skin, &s->cut}) { whole(int64_t(all->size())); for (const ModelFile::Tri& t : *all) { add(t.a); add(t.b); add(t.c); whole(t.matter); } }
     }
+    void add(const std::shared_ptr<const Bend>& b) { if (b) add(*b); }
     void add(const Vec3& v) { add(v.x); add(v.y); add(v.z); }
     void add(const Curve& c) {
         whole(int64_t(c.keys().size()) * 2 + c.flows());

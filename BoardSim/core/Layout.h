@@ -8,26 +8,10 @@
 #include "TreeRun.h"
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 namespace board {
-
-// A shape standing on the hill, over the rectangle x0..x1, y0..y1.
-struct Feature {
-    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder, Fallen } kind;  // Scenery.h draws trunks and boulders. Fallen is the crown of a tree that folds
-    double x0, x1, y0, y1;
-    double height;  // at its highest, above the hill
-    Surface surface;
-    double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
-    int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
-    bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
-    bool drawn = true;   // or something else is there to be seen, see Sight
-    bool grown = false;  // of a tree: an old fir, half as tall again as the others, to be seen from far off
-    // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
-    static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
-    double metalHalf() const { return kind == Rail ? bar / 2 : (y1 - y0) / 2; }
-    bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
-};
 
 // A number that changes down the hill. Between keys it eases from one value to the next, so it
 // is level at every key: keys at the peaks of a winding line make smooth S-bends.
@@ -93,6 +77,44 @@ private:
         while (n) { const size_t half = n / 2; if (keys_[i + half].x <= x) { i += half + 1; n -= half + 1; } else n = half; }
         return i;
     }
+};
+
+// How a box or a rail goes that isn't straight. All by the metres down the hill from its near end. Nothing steers a board on metal, so where it bends it
+// leans into the bend, as a track does, by as much as carries a rider round at `speed`. `dish` makes it a little hollow, which keeps one in who is somewhat
+// faster or slower.
+struct Bend {
+    Curve off, up, lean;   // m to the right of where it starts, m over the snow, and how steeply it leans (its tangent, up to the right)
+    Curve dish;
+    double half = 1;
+    double stretch(double u) const { const double t = off(u + 0.05) - off(u - 0.05); return std::sqrt(1 + 100 * t * t); }
+};
+
+// A shape standing on the hill, over the rectangle x0..x1, y0..y1.
+struct Feature {
+    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder, Fallen } kind;  // Scenery.h draws trunks and boulders. Fallen is the crown of a tree that folds
+    double x0, x1, y0, y1;
+    double height;  // at its highest, above the hill
+    Surface surface;
+    double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
+    int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
+    bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
+    bool drawn = true;   // or something else is there to be seen, see Sight
+    bool grown = false;  // of a tree: an old fir, half as tall again as the others, to be seen from far off
+    std::shared_ptr<const Bend> bend;  // of a box or a rail that is not straight, or not as high all along
+    // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
+    static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
+    double metalHalf() const { return bend ? bend->half : kind == Rail ? bar / 2 : (y1 - y0) / 2; }
+    // Of a box or a rail at x: its middle, half its width as it is cut by a line across the hill, and how high the metal is over the hill at y (past its
+    // edges as high as at the edge).
+    double middle(double x) const { return (y0 + y1) / 2 + (bend ? bend->off(x - x0) : 0); }
+    double halfAt(double x) const { return bend ? bend->half * bend->stretch(x - x0) : metalHalf(); }
+    double metalTop(double x, double y) const {
+        if (!bend) return height;
+        const double u = x - x0, h = bend->half, v = std::max(-h, std::min(h, (y - middle(x)) / bend->stretch(u)));
+        return bend->up(u) + bend->lean(u) * v + bend->dish(u) * v * v;
+    }
+    bool covers(double x, double y) const { return !bend || std::fabs(y - middle(x)) <= halfAt(x) + (kind == Rail ? baseHalf : 0); }
+    bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
 // A way laid out as one drives it: how far along it, m, and which way it goes from there, in degrees off straight down the hill,
@@ -1178,6 +1200,47 @@ struct Layout {
         else features.push_back({Feature::Lead, x - 6, x, y - 0.9, y + 0.9, h + 0.02, surfaces::groomed});
         const double from = x + std::max(gap, 0.15), reach = bar / 2 + Feature::baseHalf;
         features.push_back({Feature::Rail, from, from + len, y - reach, y + reach, h, surfaces::metal, bar});
+    }
+    // A box or a rail (`bar` over 0) that bends and goes up and down. `swings` are how far aside it is, m, and `heights` how high over the snow, both at
+    // even distances from its near end to its far one, and round from one to the next. `speed` is what its bends lean for, m/s. With no `gap` there is a ramp of snow up to it, else a kicker
+    // that far in front, and below 0 nothing: then it has to begin level with the snow, to be ridden onto. Call this after `wander`, or it doesn't bend with the run.
+    void bent(double x, double y, double len, double width, double bar, const std::vector<double>& swings, std::vector<double> heights, double gap = 0, double speed = 17) {
+        // Every swing is half a wave, and where the run goes across the hill they swing about the way it goes.
+        std::vector<Curve::Key> keys, way;
+        for (size_t i = 0; i < swings.size(); ++i) keys.push_back({len * double(i) / double(std::max<size_t>(1, swings.size() - 1)), swings[i]});
+        const Curve aside = keys.empty() ? Curve(0) : Curve(keys);
+        const double from = x + std::max(gap, 0.0);
+        for (double u = -4; u <= len + 4; u += 1) way.push_back({u, aside(u) + line(from + u) - line(from)});
+        if (heights.size() < 2) heights = {heights.empty() ? 0.35 : heights[0], heights.empty() ? 0.35 : heights[0]};
+        Bend b;
+        b.half = bar > 0 ? bar / 2 : width / 2;
+        std::vector<Curve::Key> ups;
+        for (size_t i = 0; i < heights.size(); ++i) ups.push_back({len * double(i) / double(heights.size() - 1), heights[i]});
+        b.up = Curve::through(ups);
+        b.off = Curve::through(way);
+        std::vector<Curve::Key> lean, high;
+        double most = 0, out = 0, tall = 0;
+        for (double u = 0; u <= len + 0.01; u += 0.5) {
+            const double w = 1.5, turn = (b.off(u + w) - 2 * b.off(u) + b.off(u - w)) / (w * w), t = b.stretch(u);
+            const double ends = std::max(0.0, std::min(1.0, std::min(u, len - u) / 4)), slant = b.off(u + 0.5) - b.off(u - 0.5), at = x + std::max(gap, 0.0) + u, goes = (line(at + 1) - line(at - 1)) / 2;
+            // Off the way the run goes the hill leans across it, so there it is held level.
+            const double level = -(slant - goes * cut(at)) * std::tan(pitch(at) / 57.29577951308232) / t;
+            const double lies = level + ends * ends * (3 - 2 * ends) * std::max(-0.55, std::min(0.55, -turn / (t * t * t) * speed * speed / 15.3));  // right end up for a bend to the left
+            lean.push_back({u, lies});
+            high.push_back({u, b.up(u) + ends * ends * (3 - 2 * ends) * std::max(0.0, std::fabs(lies) * b.half + 0.1 - b.up(u))});  // the low side of a bend stays out of the snow
+            tall = std::max(tall, high.back().value);
+            most = std::max(most, std::fabs(aside(u + w) - 2 * aside(u) + aside(u - w)));
+            out = std::max(out, std::fabs(b.off(u)) + b.half * t);
+        }
+        b.lean = Curve::through(lean);
+        b.up = Curve::through(high);
+        if (most > 0.005) b.dish = Curve({{0, 0}, {3, 0.12 / b.half}, {len - 3, 0.12 / b.half}, {len, 0}});
+        const double first = b.up(0), wide = 2 * b.half;
+        if (gap > 0) jump(x, y, std::max(5.0, 9 * first), first + 0.1, wide + 1.6);
+        else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 14 * first), x, y - b.half - 0.5, y + b.half + 0.5, first + 0.02, surfaces::groomed});
+        const double begins = x + std::max(gap, 0.15), reach = out + (bar > 0 ? Feature::baseHalf : 0);
+        features.push_back({bar > 0 ? Feature::Rail : Feature::Box, begins, begins + len, y - reach, y + reach, tall, surfaces::metal, bar});
+        features.back().bend = std::make_shared<const Bend>(std::move(b));
     }
     // A bed of low bare rock. A board can cross one stone at speed, but drags to a stop over
     // three or four, so boxes and jumps are the ways over.
