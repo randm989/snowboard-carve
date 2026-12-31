@@ -832,7 +832,7 @@ private:
         case Story: for (int i : parts()) all.push_back(missionStars(i) > 0 ? board::missions()[size_t(i)].title : "New mission"); return all;
         case Lessons: for (int i : inside()) all.push_back(board::Lessons::titleOf(i)); return all;
         case News: for (int i = 0; i < board::Trials::Count; ++i) all.push_back(board::Trials::about(i).name); all.push_back("Back"); return all;
-        case Options_: for (const char* name : optionGroups) all.push_back(name); if (alone()) all.push_back(settings.trials.off() ? "New features, " + std::to_string(settings.trials.off()) + " off" : "New features"); all.push_back("Back"); return all;
+        case Options_: for (const char* name : optionGroups) all.push_back(name); if (alone()) all.push_back("New features"); all.push_back("Back"); return all;
         case Group: for (int i : inside()) all.push_back(optionNames[i]); all.push_back("Back"); return all;
         case Keys: all = {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Get up", "Lean forward", "Lean back", "Jump", "Press front foot", "Press back foot", "Left hand", "Right hand", "Save clip", "Reset to default", "Back"}; if (!canClip) all.erase(all.begin() + bindable()); return all;
         default: return {""};
@@ -1078,7 +1078,7 @@ private:
         case Lessons: rideLesson(inside()[size_t(at)], out); break;
         case Options_:
             if (words == "Back") goBack();
-            else if (at >= int(std::size(optionGroups))) { open(News); chosen_[News] = board::Trials::Ends; }  // on what is still being tried out
+            else if (at >= int(std::size(optionGroups))) { open(News); chosen_[News] = firstRow_ = board::Trials::Ends; }  // on what is still being tried out
             else { group_[Group] = at; chosen_[Group] = 0; open(Group); }
             break;
         case Group:
@@ -3070,8 +3070,8 @@ private:
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         if (settings.swapSticks) said = board::StickLean::swap(said);
-        c_.paragraph(Body, said, 100, 576, 22, c_.width - 200, ink);
-        c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 640, 19, c_.width - 200, wash);
+        c_.paragraph(Body, said, 100, 572, 22, c_.width - 200, ink);
+        c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 652, 19, c_.width - 200, wash);
     }
 
     void drawKeys(const std::vector<std::string>& words) {
