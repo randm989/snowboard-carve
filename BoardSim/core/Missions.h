@@ -1098,7 +1098,9 @@ private:
             p->pace = gap > -5 ? 1 + 0.12 * part((c.lead - gap) / 12) : 1.4;
             p->edge = fleeing(c, course.trackHalf(x));
             p->speed = std::max(let_ ? 4.0 : 6.5, std::min(c.speed, theirs + 0.25 * (c.lead - gap) + (gap < c.lead ? 1.5 : 0)));
-            p->halt = let_ && gap > c.lead + 60;
+            // The steep parts carry them off faster than they mean to go, away from somebody slow: they lose a little of it, too little to be seen.
+            if (let_ && gap > c.lead + 15 && length(who->sim.s.vel) > length(s.vel)) riders.slowDown(ids_[i], 0.35, dt);
+            p->halt = let_ && gap > c.lead + 45;
         }
     }
     // Down, and it lies still. Then the light, in the jacket of whoever is player 1.

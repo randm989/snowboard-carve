@@ -19,8 +19,8 @@ inline Layout treeRun() {
     l.carved = {{26, 0}, {42, 1}};
     l.kicker = 340;
     // The open run beside it, and three ways to it for whoever has had enough.
-    const Curve open = {{14, 4}, {38, 16}, {68, 28}, {110, 36}, {250, 36}, {310, 26}, {345, 8}};
-    l.ways.push_back({"road", "The Easy Way", "Groomed all the way. The trees will still be there.", 16, 345, open, {{16, 5}, {70, 9}, {300, 9}, {345, 7}}, surfaces::groomed, false, 0, false});
+    const Curve open = {{14, 4}, {38, 16}, {68, 28}, {110, 36}, {250, 36}, {320, 30}, {372, 10}};
+    l.ways.push_back({"road", "The Easy Way", "Groomed all the way. The trees will still be there.", 16, 372, open, {{16, 5}, {70, 9}, {320, 9}, {372, 7}}, surfaces::groomed, false, 0, false});
     for (double x : {100.0, 170.0, 238.0}) l.cutBack(l.line, open, 9.0, x);
     l.half = {{28, 34}, {48, 2.6}, {318, 2.6}, {338, 5}, {352, 26}};
     l.woods = {{34, 0.2}, {52, 0.85}, {338, 0.85}, {356, 0.1}};

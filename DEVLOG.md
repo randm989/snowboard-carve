@@ -970,6 +970,7 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Now the track falls away behind every lip, further than the kicker rose, and comes back up over about 20 m. Jumps give 0.25 to 0.5 s in the air and most land like a drop of 0.1 to 0.35 m.
 - The first landings were steeper and looked right, and half the test riders went over the nose. A short hop leaves no time to tip the board down to a steep slope. 21 degrees works, 27 doesn't.
 - The second ones were deep enough but only one board wide, a slot. Riders came down on its walls. Widening the floor softened everything at once.
+- Then somebody looked from the board: the new landings were big, and nobody could see one before the lip. The note had said "I'm still *seeing* a lack of landings", and only the hardness had been measured. Raised snow and thin poles along both sides, and no tree beside them, turned each into a chute that shows on the way up.
 
 ## Moguls you can lose somebody in
 
