@@ -25,7 +25,7 @@ public:
         double high = 1e9;   // distance out of the surface, below 0 behind it
         Vec3 point, normal{0, 0, 1};
     };
-    // A piece of the drawing. tone is ice on the snow side and grey on the underside.
+    // A piece of the drawing. tone is ice on the snow side, or below 0 how grey the snow is, and grey on the underside.
     struct Corner { float x, y, z, nx, ny, nz, tone; };
     struct Sheet {
         std::vector<Corner> corners;

@@ -266,7 +266,7 @@ def waved(owner):
     return across
 
 
-# ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill, blue is snow packed by riders, alpha is how firm it is.
+# ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill, or below 0.4 how grey the snow is, blue is snow packed by riders, alpha is how firm it is.
 snow = material("M_Snow", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
 where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 grain = node(snow, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR)
@@ -279,6 +279,7 @@ SNOW = """
 #undef TEX
 #undef TEXARGS
 #undef WASH
+#undef WASHED
 #undef BARE
 #undef TRACK
 #undef SHADE
@@ -289,6 +290,7 @@ SNOW = """
 #define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS, Texture2D brushT, SamplerState brushS
 #define TEXARGS noiseT, noiseS, trackT, trackS, shadeT, shadeS, brushT, brushS
 #define WASH(u) noiseT.Sample(noiseS, u)
+#define WASHED(u, x, y) noiseT.SampleGrad(noiseS, u, x, y)
 #define BARE(u) noiseT.SampleLevel(noiseS, u, 0)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
 #define SHADE(u) shadeT.Sample(shadeS, u).rg
@@ -299,6 +301,7 @@ struct FSnow
 """ + text("snow.hlsl") + text("worn.hlsl") + text("groom.hlsl") + """
 };
 FSnow K;
+K.Eye = (Camera - Where) / 100.0;
 float3 up = normalize(Up);
 // A bank that faces the sun gets no lighter than its own colour, or it would burn out to white paint.
 // Standing shadows take away only the sun's share, and the engine knows nothing of them. So they darken
@@ -308,7 +311,7 @@ float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
 float2 standing = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
 float open = standing.x;
-float value = K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, Firm * Grain, normalize(Sun), Seconds, OldTracks, High, Board.xy);
+float value = K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, Shape < 0.5 ? saturate(Shape * 2.55) : 0.0, Firm * Grain, normalize(Sun), Seconds, OldTracks, High, Board.xy);
 value = K.Swell(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, value, Where.xy / 100.0, Sea);
 if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
 {
@@ -327,8 +330,8 @@ float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy 
 // The engine does not light the snow with the cats' lamps, so what they add glows by itself.
 return float3(sunny, (dimmed - sunny) * Shade + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
 """
-value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
-               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Sea=waved(snow), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Firm=(colour, "A"), Grain=node(snow, "ScalarParameter", parameter_name="Grain", default_value=1.0), Feet=node(snow, "ScalarParameter", parameter_name="Feet", default_value=1.0), # only RideMeasure.cpp sets these two
+value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, Camera=node(snow, "CameraPositionWS"), StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
+               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Sea=waved(snow), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Shape=(colour, "G"), Worn=(colour, "B"), Firm=(colour, "A"), Grain=node(snow, "ScalarParameter", parameter_name="Grain", default_value=1.0), Feet=node(snow, "ScalarParameter", parameter_name="Feet", default_value=1.0), # only RideMeasure.cpp sets these two
                Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0), High=node(snow, "ScalarParameter", parameter_name="High", default_value=0.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
                Across=node(snow, "TextureCoordinate", coordinate_index=0), Share=node(snow, "TextureCoordinate", coordinate_index=1), Along=node(snow, "TextureCoordinate", coordinate_index=2), # as in GroomedBeds.h

@@ -579,6 +579,7 @@ EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, 
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
+EXPORT(grey) double grey(double x, double y) { return course->greyAt(x, y); }
 EXPORT(firmAt) double firmAt(double x, double y) { return course->firmAt(x, y); }
 EXPORT(firmness) const float* firmness(double x0, double y0, double step, int nx, int ny) {  // the same for many spots at once
     static std::vector<float> firm;

@@ -971,11 +971,11 @@ struct Layout {
     }
     // The run's banks come down where a way goes over them.
     void lower(const Way& w) {
-        for (const int side : {-1, 1}) {
-            Curve& bank = side < 0 ? bankLeft : bankRight;
+        for (const int hand : {-1, 1}) {
+            Curve& bank = hand < 0 ? bankLeft : bankRight;
             const auto open = [&](double x) {
                 if (x <= w.x0 - 6 || x >= w.x1 + 6) return 0.0;
-                const double off = side * (w.line(std::max(w.x0, std::min(w.x1, x))) - line(x)), edge = half(x);  // only where it goes over this side's bank
+                const double off = hand * (w.line(std::max(w.x0, std::min(w.x1, x))) - line(x)), edge = half(x);  // only where it goes over this side's bank
                 return ease(1.5 - std::fabs(off - edge + 1) / (0.5 * edge + w.half(x)) * 1.5);
             };
             std::vector<Curve::Key> keys;

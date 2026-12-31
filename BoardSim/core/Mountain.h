@@ -798,6 +798,7 @@ public:
                 }
         }
     }
+    std::vector<Trail::Point> landings;  // where thin poles mark the landings between trees
     TreeRunShape runShape;
     double runSpeed = 8;  // that the banks are built for on an ordinary slope, m/s
 
@@ -926,6 +927,7 @@ private:
     void putArrows();
     std::vector<std::vector<Piece>> pieces_;  // of each trail
     void layRocks();
+    void flagLandings();
     std::vector<Opening> openings_;
     struct View { Trail::Point from, to; };
     std::vector<View> arrowViews_;  // from the line above each arrow to it
@@ -1139,6 +1141,7 @@ private:
         layPlaces();
         putArrows();
         layRocks();
+        flagLandings();
         layLifts();
         for (const Trail& t : trails) {  // room to land after a kicker
             if (t.groomed || t.points.size() < 120) continue;
@@ -1854,6 +1857,27 @@ inline void Mountain::layRocks() {
     }
 }
 
+// Thin poles down both sides of every landing between trees, so that it is seen before the lip.
+inline void Mountain::flagLandings() {
+    landings.clear();
+    for (size_t n = 0; n < trails.size(); ++n) {
+        const Trail& t = trails[n];
+        if (t.groomed || !glades::has(t.name)) continue;
+        const auto land = [&](int lip) {
+            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 13); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});  // branches would hide it
+            for (double past : TreeRunShape::flagged) {
+                const int i = lip + int(past + 0.5);
+                if (i < 1 || i + 1 >= int(t.points.size())) continue;
+                const Trail::Point &a = t.points[size_t(i - 1)], &p = t.points[size_t(i)], &b = t.points[size_t(i + 1)];
+                const double l = std::hypot(b.x - a.x, b.y - a.y), fx = (b.x - a.x) / l, fy = (b.y - a.y) / l;
+                for (double out : {-TreeRunShape::flaggedOut, TreeRunShape::flaggedOut}) if (const Trail::Point q{p.x - fy * out, p.y + fx * out}; !onRun(q.x, q.y) && !solidAt(q.x, q.y)) landings.push_back(q);
+            }
+        };
+        for (const Piece& p : pieces_[n]) if (p.shows()) land(int(p.at));
+        land(endsOf(t.points).lip);
+    }
+}
+
 // Carves the lines that run between trees, as many riders and a few with shovels leave them.
 inline void Mountain::carveRuns() {
     struct Cell { int64_t key; double off, height, hold, packed, chop; };
@@ -1921,15 +1945,16 @@ inline void Mountain::carveRuns() {
                     const double speed = runSpeed * std::sqrt(std::max(0.5, std::min(1.5, grade / 0.14)));
                     const double slope = shape.bank(k, speed) * (1 - kick);
                     double high = shape.floorAt(left, lasts) + (leaves ? 0 : shape.startAt(i + along - ends.in));
-                    double wide = shape.widens(left) + mouth(i + along);
+                    double wide = shape.widens(left) + mouth(i + along), beside = leaves ? 0 : shape.shoulder(-left);
                     for (const Piece& piece : pieces) if (const double to = piece.at - i - along; to < shape.before(piece) + 1 && to > -shape.after(piece) - 1) {
                         const int lip = int(piece.at);
                         high += shape.pieceAt(piece, to, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
                         wide += shape.widens(piece, to);
+                        if (piece.shows()) beside = std::max(beside, shape.shoulder(-to));
                     }
                     const double stands = shape.hold(side) * share[size_t(i)], hold = stands * shape.fades(left), outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
-                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * shape.across(outward, slope, high, wide) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
+                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * (shape.across(outward, slope, high, wide) + beside * shape.shoulderAt(side)) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
                 }
         }
         // Of the points that reach a cell, the nearest decides it.
