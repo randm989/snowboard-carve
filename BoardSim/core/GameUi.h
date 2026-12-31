@@ -152,7 +152,7 @@ struct Settings {
     bool swapSticks = false;  // the left stick twists the board and the right one leans
     int level = board::Helper::Expert;  // how much of the riding is the player's own
     bool screenLean = true;  // the rider leans toward where the stick points on the screen, not across the board
-    board::Trials trials;    // new changes that can be switched off; not saved
+    board::Trials trials;    // new changes that can be switched off; only Pump is saved
     bool ghost = true;  // your best ride goes ahead of you
     bool stacked = false;  // a split screen has one half above the other, not side by side
     int light = 0;      // 0 picks by how fast the graphics are, and from 1 on it is one of board::lightLevels
@@ -419,6 +419,7 @@ public:
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
         put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("board", visitor_ ? own_.board : settings.board); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : solo_ >= 0 ? solo_ : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight); put("clip", settings.clip); put("zany", settings.zany);
+        put("pump", settings.trials.on[board::Trials::Pump]);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         { const int at = visitor_ ? own_.course : course_; const board::OwnLevel* o = board::ownLevel(board::CourseId(at - 1)); put("course", o ? int(board::levels[0].id) + 1 : at); if (o) all += "own=" + o->key + "\n"; } put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -443,6 +444,7 @@ public:
             else if (name == "board") settings.board = std::max(0, std::min(int(board::Boards::Count) - 1, int(v)));
             else if (name == "drawn") settings.onTwos = v > 0;  // "twos" was saved when smooth was the default, and doesn't count any more
             else if (name == "twistleft") settings.swapSticks = v > 0;  // "swap" and "sticks" were saved under other defaults, and don't count any more
+            else if (name == "pump") settings.trials.on[board::Trials::Pump] = v > 0;
             else if (name == "level") settings.level = std::max(0, std::min(int(board::Helper::LevelCount) - 1, int(v)));
             else if (name == "aim") settings.screenLean = v > 0;
             else if (name == "ghost") settings.ghost = v > 0;
@@ -2688,7 +2690,7 @@ private:
             c_.paragraph(Body, way.end, x, 496, 18, each - 30, wash, Align::Centre);
         }
         const std::string left = settings.goofy ? "Toes" : "Heels", right = settings.goofy ? "Heels" : "Toes";
-        const std::string rest = "Jump " + key("cross", settings.keys[int(Action::Jump)].c_str()) + "    Get up " + getUpKey();
+        const std::string rest = std::string(trials().on[board::Trials::Pump] ? "Hold to jump, tap to pump " : "Jump ") + key("cross", settings.keys[int(Action::Jump)].c_str()) + "    Get up " + getUpKey();
         const std::string mine = control() == board::Helper::Beginner ? (pad_ ? "Either stick steers    " : "") : control() == board::Helper::Medium ? (!pad_ ? "Lean forward or back [W] [S]    Front or back foot [I] [K]    " : "Lean forward or back " + leanKeys() + "    Press a foot " + twistKeys() + ", up or down    ")
             : left + " [" + footKey(false) + "]    " + right + " [" + footKey(true) + "]    Twist the board " + twistKeys() + (!pad_ ? "    Front or back foot [I] [K]" : ", up or down presses a foot") + "    ";
         rich(layout(mine + rest, 19, w), c_.width / 2, 590, 19, ink, Align::Centre);
