@@ -50,6 +50,18 @@ static void words() {
     CHECK(says(head + "\"gaps\": [{\"x\": 200}]" + tail, "no jump over it"), "a gap without a jump");
     CHECK(says(head + "\"dynamite\": [{\"x\": 200}, {\"x\": 205}]" + tail, "same snow"), "blasts too close together");
     CHECK(says(head + "\"winding\": {\"path\": [[100, 0], [120, 90]]}" + tail, "more across the hill than down"), "a swing that is too wide");
+    const std::string bends = "\"route\": {\"legs\": [[80, 45, 60], [180, -45, 90], [300, 0, 70]]}";
+    CHECK(wrongs(head + bends + ", \"jumps\": [{\"x\": 240, \"width\": 6}], \"sideTrails\": [{\"name\": \"B\", \"from\": 80, \"to\": 300, \"through\": []}]" + tail).empty(), "a level along a route, with a jump and a short cut");
+    CHECK(says(head + "\"route\": {\"legs\": [[80, 60, 12]]}" + tail, "sharp corner"), "a route with a sharp corner");
+    CHECK(says(head + "\"route\": {\"legs\": [[80, 45, 60], [100, 0, 60]]}" + tail, "before the one above it has ended"), "bends that run into each other");
+    CHECK(says(head + bends + ", \"gaps\": [{\"x\": 130}]" + tail, "straight down"), "a gap where the route goes across the hill");
+    {
+        const Course c(LevelFile::give("route", head + bends + tail));
+        double most = 0;
+        for (double x = 1; x < c.length; x += 1) most = std::max(most, std::fabs(std::atan(c.trackCentre(x) - c.trackCentre(x - 1)) * 57.3));
+        CHECK(c.length < 370 && c.length > 280 && most > 40 && most < 50, "a route of 400 m that turns 45 degrees off goes %.0f m down the hill, and %.0f degrees off at the most", c.length, most);
+        LevelFile::takeAway("route");
+    }
     CHECK(says("{\"format\": 2, \"name\": \"A\", \"length\": 400}", "format 1"), "a format of the future");
     CHECK(says("{\"format\": 1,\n\"name\": \"A\"\n\"length\": 400}", "line 3: expected a ','"), "a comma that is missing");
     CHECK(says("", "ends too early"), "an empty file");

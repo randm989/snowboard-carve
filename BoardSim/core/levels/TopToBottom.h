@@ -27,14 +27,14 @@ inline Layout topToBottom() {
         const double y = l.line(x) + off;
         l.mounds.push_back({x, y, long_, wide, high});
         l.mounds.push_back({x + 0.45 * long_, y - 0.3 * wide * gun, 0.6 * long_, 0.65 * wide, 0.22 * high});
-        // White on white hides them from above, so bamboo stands along the back of each, as patrol puts it there.
-        for (double t : {-0.45, 0.0, 0.45, 0.9}) l.poles.push_back({x + t * long_, y - 0.3 * wide * gun * std::max(0.0, t)});
+        // White on white hides them from above, so patrol has painted a line along the back of each.
+        l.paintAlong(x - 0.45 * long_, x + 0.9 * long_, [&](double at) { return y - 0.3 * wide * gun * std::max(0.0, (at - x) / long_); });
         if (gun) stand(x - 5, gun);
     };
     // One to fly off, in the middle of the run. Its back goes on down for a long way, so whoever comes over it lands softly.
     const auto launch = [&](double x, double high, int gun) {
         l.jumps.push_back({x, l.line(x), 1.2, {12, high, 0.16, 0.22, 6}, 11.5});
-        for (double back : {0.0, 9.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({x - back, l.line(x) + s * 6.4});
+        l.paintAcross(x, l.line(x), 5.7);
         stand(x - 5, gun);
     };
     // The first one lies alone in the open. Then four to go round, or over.

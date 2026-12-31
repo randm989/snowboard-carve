@@ -331,7 +331,7 @@ private:
 };
 // A black line painted on the snow through these places, m, as the crews of real courses do with dye, so that a lip, the edge of a bank or the side
 // of a run can be read on white. It is only drawn. Nobody feels it.
-struct Dye { std::vector<Vec3> through; double wide = 0.3; };
+struct Dye { std::vector<Vec3> through; double wide = 0.3, clear = 0; };
 
 // A thin pole in the snow, which riders pass straight through. Josh wants none of them (2026-12-30): paint a line instead.
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
@@ -560,6 +560,7 @@ struct Layout {
     std::vector<Heave> heaves;
     double seaFrom = 0, seaTo = 0;  // between them the near side of every wave is drawn with a wash, as a sea is painted, m down the hill
     double seaWash = 1;           // how strong that is, 0 to 1
+    double trench = 0;            // 1 sinks the rivers into the run as it lies, level across, and not into the hill it is dug into. For a run laid out with `follow`
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // none, please: use `dyes`
@@ -798,7 +799,8 @@ struct Layout {
     // Paint. x and y are places on the hill, and every line is black. One across the way has to be about twice as wide as one along it, as
     // riders see it almost edge on.
     // From place to place, for the edge of a cliff or anything else.
-    void paint(std::vector<Vec3> through, double wide = 0.3) { if (through.size() > 1) dyes.push_back({std::move(through), wide}); }
+    // No tree stands within `clear` m of it, as beside a race.
+    void paint(std::vector<Vec3> through, double wide = 0.3, double clear = 0) { if (through.size() > 1) dyes.push_back({std::move(through), wide, clear}); }
     // Across the way at a lip: `out` m to each side of y. `yaw` is which way the run goes there, rad.
     void paintAcross(double x, double y, double out, double yaw = 0, double wide = 0.6) {
         const double a = out * std::sin(yaw), b = out * std::cos(yaw);
@@ -878,6 +880,79 @@ struct Layout {
         side += most;
     }
 
+    // Where something lies that is `along` m down a road and `off` m to the right of its middle, square to it.
+    struct Spot { double x, y; };
+    static Spot spotOn(const Road& road, double along, double off) { const double h = road.heads(along); return {road.x(along) - off * std::sin(h), road.y(along) + off * std::cos(h)}; }
+
+    // Lays the whole level along a road. Lay everything out as if the run went straight, with every x measured along the road, and call this: the road is
+    // then what all of it hangs on, however far across the hill it goes. Steepness is what a rider on the run feels. Jumps, rollers and what lies in the
+    // snow turn with the road; whatever can only point straight down (parks, gaps, cliffs) has to stand where the road does too.
+    // `banks` is how steep the outside of a tight bend is at the most (its tangent), on top of the banks there are.
+    void follow(const Road& road, double dig = 0.9, double banks = 0.55) {
+        const double end = road.length();
+        const Curve middle = line;
+        const auto along = [&](const Curve& of) {
+            std::vector<Curve::Key> keys;
+            for (double s = 0; s <= end; s += 2) if (keys.empty() || road.x(s) > keys.back().x + 0.5) keys.push_back({road.x(s), of(s)});
+            return Curve::through(keys);
+        };
+        std::vector<Curve::Key> bent, aside, wide, lefts, rights;
+        for (double s = 0; s <= end; s += 2) {
+            const Spot at = spotOn(road, s, middle(s));
+            if (bent.empty() || at.x > bent.back().x + 0.5) bent.push_back({at.x, at.y - road.line(at.x)});
+            // The wall comes up a little before its bend and goes a little after it.
+            const double turning = (road.heads(s + 11) - road.heads(s - 11)) / 22, bend = std::min(1.0, std::fabs(turning) / 0.030);
+            aside.push_back({s, wall(s) + (turning > 0 ? 0.35 : -0.35) * half(s) * bend * std::min(1.0, banks / 0.5)});
+            wide.push_back({s, half(s) * (1 + 0.15 * bend)});
+            lefts.push_back({s, std::max(bankLeft(s), turning > 0 ? banks * bend : 0)});
+            rights.push_back({s, std::max(bankRight(s), turning < 0 ? banks * bend : 0)});
+        }
+        const Curve half0 = half;
+        half = Curve::through(wide); bankLeft = Curve::through(lefts); bankRight = Curve::through(rights);
+        if (banks > 0) wall = Curve::through(aside);
+        for (Curve* c : {&pitch, &half, &flat, &bankLeft, &bankRight, &wall, &heaped, &tilt, &chop, &woods, &glades, &rocks}) *c = along(*c);
+        line = Curve::through(bent);
+        // What stands somewhere is put there below, and not moved by `wander`.
+        std::vector<Way> ways0; std::vector<Feature> features0; std::vector<Ledge> ledges0; std::vector<Mound> mounds0; std::vector<Table> tables0; std::vector<FlowJump> jumps0;
+        std::vector<Pole> poles0; std::vector<Notch> notches0; std::vector<Bit> bits0;
+        ways0.swap(ways); features0.swap(features); ledges0.swap(ledges); mounds0.swap(mounds); tables0.swap(tables); jumps0.swap(jumps); poles0.swap(poles); notches0.swap(notches); bits0.swap(bits);
+        length = std::floor(road.drop());
+        trench = 1;
+        wander(road.line, dig, 1, 1);
+        const auto slope = [&](double s) { return std::sqrt(1 + std::pow(std::tan(road.heads(s)), 2)); };
+        for (Way w : ways0) {
+            std::vector<Curve::Key> mid, broad;
+            for (double s = w.x0; s <= w.x1; s += 1) { const Spot at = spotOn(road, s, w.line(s)); if (mid.empty() || at.x > mid.back().x + 0.4) mid.push_back({at.x, at.y}); }
+            const Curve way = Curve::through(mid);
+            double s = w.x0;
+            for (const Curve::Key& k : mid) {
+                while (s < w.x1 && spotOn(road, s, w.line(s)).x < k.x) s += 1;
+                broad.push_back({k.x, w.half(s) * std::sqrt(1 + std::pow((way(k.x + 1) - way(k.x - 1)) / 2, 2))});
+            }
+            w.x0 = mid.front().x; w.x1 = mid.back().x; w.line = way; w.half = Curve::through(broad);
+            ways.push_back(w);
+        }
+        const auto moved = [&](double& x, double& y) { const Spot at = spotOn(road, x, y); x = at.x; y = at.y; };
+        for (Feature f : features0) {
+            double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+            const double x0 = x, y0 = y;
+            moved(x, y);
+            f.x0 += x - x0; f.x1 += x - x0; f.y0 += y - y0; f.y1 += y - y0;
+            features.push_back(f);
+        }
+        for (Ledge e : ledges0) { const Spot a = spotOn(road, e.x, e.y0), b = spotOn(road, e.x, e.y1); e.x = road.x(e.x); e.y0 = a.y; e.y1 = b.y; ledges.push_back(e); }
+        for (Mound m : mounds0) { moved(m.x, m.y); mounds.push_back(m); }
+        for (Table t : tables0) { const double by = road.x(t.lip) - t.lip; t.y = spotOn(road, t.lip, t.y).y; t.x0 += by; t.lip += by; t.knuckle += by; t.foot += by; tables.push_back(t); }
+        for (FlowJump j : jumps0) { j.yaw += road.heads(j.lip); moved(j.lip, j.y); jumps.push_back(j); }
+        for (Pole p : poles0) { moved(p.x, p.y); poles.push_back(p); }
+        for (Notch n : notches0) { n.mid = spotOn(road, n.x, n.mid).y; n.x = road.x(n.x); notches.push_back(n); }
+        for (Bit b : bits0) { b.yaw += road.heads(b.x); moved(b.x, b.y); bits.push_back(b); }
+        for (Rollers& r : rollers) { const double s = r.x0; r.yaw = road.heads(s); r.y = spotOn(road, s, middle(s)).y; r.half = half0(s) + 1; r.x0 = road.x(s); }
+        for (Patch& p : patches) { const double k = slope((p.x0 + p.x1) / 2); p.x0 = road.x(p.x0); p.x1 = road.x(p.x1); p.y0 *= k; p.y1 *= k; }
+        for (Moguls& m : moguls) { const double k = slope((m.x0 + m.x1) / 2); m.x0 = road.x(m.x0); m.x1 = road.x(m.x1); m.y0 *= k; m.y1 *= k; }
+        for (Section& t : sections) t.x = road.x(t.x);
+    }
+
     // Another trail that parts from the run, crosses it between two of its bends and joins it again. `through` are the places
     // it passes, as they lie on the hill, so call this after `wander`. No tree, pole or painted line stands on it.
     Way& crossing(const char* key, const char* name, const char* hint, double x0, double x1, std::vector<Curve::Key> through, double wide = 7) {
@@ -920,17 +995,18 @@ struct Layout {
     }
     // Another trail that weaves through the run like the other strand of a rope: `off` says how far to the right of the line it is, by x, and it goes over the
     // run wherever that changes sides. The run's banks come down there, or whoever crosses would jump off them. Call it after `wander`.
-    Way& weave(const char* key, const char* name, const char* hint, std::vector<Curve::Key> off, double wide = 6) {
+    Way& weave(const char* key, const char* name, const char* hint, std::vector<Curve::Key> off, double wide = 6, double soft = 0) {
         const Curve strand = Curve::through(off);
         const double x0 = off.front().x, x1 = off.back().x;
         std::vector<Curve::Key> through;
         for (double x = x0 + 6; x < x1 - 5; x += 6) through.push_back({x, line(x) + strand(x)});
         crossing(key, name, hint, x0, x1, through, wide);
-        lower(ways.back());
+        lower(ways.back(), soft);
         return ways.back();
     }
-    // The run's banks come down where a way goes over them.
-    void lower(const Way& w) {
+    // The run's banks come down where a way goes over them. With `soft` they take that many metres more to do it, above and below: a tall bank that
+    // goes at once is a step for whoever rides along it.
+    void lower(const Way& w, double soft = 0) {
         for (const int hand : {-1, 1}) {
             Curve& bank = hand < 0 ? bankLeft : bankRight;
             const auto open = [&](double x) {
@@ -939,7 +1015,11 @@ struct Layout {
                 return ease(1.5 - std::fabs(off - edge + 1) / (0.5 * edge + w.half(x)) * 1.5);
             };
             std::vector<Curve::Key> keys;
-            for (double x = 0; x <= length + 200; x += 4) keys.push_back({x, bank(x) * (1 - 0.8 * open(x))});
+            for (double x = 0; x <= length + 200; x += 4) {
+                double down = 0, all = 0;
+                for (int i = -4; i <= 4; ++i) { const double k = soft > 0 || i == 0 ? 5 - std::abs(i) : 0; down += k * open(x + soft * i / 4); all += k; }
+                keys.push_back({x, bank(x) * (1 - 0.8 * down / all)});
+            }
             bank = Curve::through(keys);
         }
     }

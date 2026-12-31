@@ -83,8 +83,11 @@ public:
     // All that somebody has to know who hears "make that one bigger", and can't see the hill. Places are as in the level file.
     std::string tell(const State& s, const Course& c, const Layout& l, const std::string& file) const {
         std::string t = "File: " + file + "\n";
+        const OwnLevel* own = ownLevel(c.id);
+        const auto place = [&](double at) { return num(own ? own->told(at) : at); };  // as the file counts it
+        if (own && !own->alongs.empty()) t += "This level has a \"route\": every x below is metres along it, as in the file. An off below is measured straight to the side, so where the run goes across the hill it is larger than the one in the file, which is square to the run.\n";
         const double x = s.pos.x, off = s.pos.y - l.line(x), speed = length(s.vel);
-        t += "Rider: x " + num(x) + ", off " + num(off) + " (" + side(off) + "), " + num(speed * 3.6) + " km/h" + (s.airborne ? ", in the air, " + num(std::max(0.0, s.pos.z - c.under(s.pos).point.z)) + " m up" : "") + ". The run there is " + num(2 * l.half(x)) + " m wide and " + num(c.pitchAt(x)) + " degrees steep. The finish is at " + num(l.length) + ".\n";
+        t += "Rider: x " + place(x) + ", off " + num(off) + " (" + side(off) + "), " + num(speed * 3.6) + " km/h" + (s.airborne ? ", in the air, " + num(std::max(0.0, s.pos.z - c.under(s.pos).point.z)) + " m up" : "") + ". The run there is " + num(2 * l.half(x)) + " m wide and " + num(c.pitchAt(x)) + " degrees steep. The finish is at " + place(l.length) + ".\n";
         if (s.fall != Fall::None) t += std::string("They have just fallen: ") + fell(s.fall) + ".\n";
         if (const int on = c.wayAt(s.pos.x, s.pos.y); on >= 0) t += std::string("They are on the side trail \"") + c.ways()[size_t(on)].name + "\".\n";
 
@@ -92,17 +95,17 @@ public:
         double said = -1e9;
         for (const Step& p : steps_) if (p.when - said > 0.95) {
             said = p.when;
-            t += num(clock_ - p.when) + " s: " + num(p.at.state.pos.x) + ", " + num(p.at.off) + ", " + num(length(p.at.state.vel) * 3.6) + (p.at.state.airborne ? " in the air" : "") + "\n";
+            t += num(clock_ - p.when) + " s: " + place(p.at.state.pos.x) + ", " + num(p.at.off) + ", " + num(length(p.at.state.vel) * 3.6) + (p.at.state.airborne ? " in the air" : "") + "\n";
         }
 
         t += "\nThe run from here (x, degrees steep, m wide, how far the middle goes to the right in the next 20 m):\n";
-        for (double at = std::max(0.0, std::floor(x / 20) * 20 - 40); at <= std::min(l.length, x + 200); at += 20) t += num(at) + ": " + num(c.pitchAt(at)) + ", " + num(2 * l.half(at)) + ", " + num(l.line(at + 20) - l.line(at)) + "\n";
+        for (double at = std::max(0.0, std::floor(x / 20) * 20 - 40); at <= std::min(l.length, x + 200); at += 20) t += place(at) + ": " + num(c.pitchAt(at)) + ", " + num(2 * l.half(at)) + ", " + num(l.line(at + 20) - l.line(at)) + "\n";
 
         t += "\nWhat is built around here, from the top down:\n";
         std::vector<std::pair<double, std::string>> all = around(c, l);
         std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         int count = 0;
-        for (const auto& [at, what] : all) if (at > x - 120 && at < x + 250 && ++count <= 60) t += "- x " + num(at) + " (" + (at < x ? num(x - at) + " m back up the hill" : num(at - x) + " m ahead") + "): " + what + "\n";
+        for (const auto& [at, what] : all) if (at > x - 120 && at < x + 250 && ++count <= 60) t += "- x " + place(at) + " (" + (at < x ? num(x - at) + " m back up the hill" : num(at - x) + " m ahead") + "): " + what + "\n";
         if (count == 0) t += "nothing\n";
         return t;
     }
@@ -133,21 +136,23 @@ private:
     static std::vector<std::pair<double, std::string>> around(const Course& c, const Layout& l) {
         std::vector<std::pair<double, std::string>> all;
         const auto add = [&](double x, const std::string& what) { all.push_back({x, what}); };
+        const OwnLevel* own = ownLevel(c.id);
+        const auto place = [&](double x) { return num(own ? own->told(x) : x); };
         const auto at = [&](double x, double y) { return "off " + num(y - l.line(x)); };
         for (const FlowJump& j : l.jumps) add(j.lip, "a jump (jumps), " + at(j.lip, j.y) + ", " + num(j.shape.high) + " m high, " + num(2 * j.half) + " m wide");
         for (const Table& t : l.tables) add(t.lip, "a tabletop (tabletops), " + at(t.lip, t.y) + ", " + num(t.height) + " m high, deck " + num(t.knuckle - t.lip) + " m");
         for (const Notch& n : l.notches) add(n.x, "a gap to jump (gaps), " + num(n.gap) + " m");
         for (const Ledge& e : l.ledges) add(e.x, "a cliff (cliffs), from off " + num(e.y0 - l.line(e.x)) + " to " + num(e.y1 - l.line(e.x)) + ", " + num(e.height) + " m high");
-        for (const Rollers& r : l.rollers) add(r.x0, std::to_string(r.count) + " rollers (rollers), " + num(r.height) + " m high, down to x " + num(r.x0 + r.length()));
-        for (const Moguls& m : l.moguls) add(m.x0, "moguls (moguls), down to x " + num(m.x1));
+        for (const Rollers& r : l.rollers) add(r.x0, std::to_string(r.count) + " rollers (rollers), " + num(r.height) + " m high, down to x " + place(r.x0 + r.length()));
+        for (const Moguls& m : l.moguls) add(m.x0, "moguls (moguls), down to x " + place(m.x1));
         for (const Pillow& p : l.pillows) add(p.x, "a powder pillow (pillows), " + at(p.x, p.y) + ", " + num(p.high) + " m high");
-        for (const Rib& r : l.ribs) add(r.x0, "a spine of snow (spines), " + at(r.x0, r.y0) + ", down to x " + num(r.x1));
+        for (const Rib& r : l.ribs) add(r.x0, "a spine of snow (spines), " + at(r.x0, r.y0) + ", down to x " + place(r.x1));
         for (const Mound& m : l.mounds) add(m.x, std::string(m.height < 0 ? "a hollow" : "a mound") + " (mounds), " + at(m.x, m.y) + ", " + num(m.height) + " m");
-        for (const Pipe& p : l.pipes) add(p.x0, "a halfpipe (pipes), " + at(p.x0, p.y) + ", down to x " + num(p.x1));
-        for (const Quarter& q : l.quarters) add(q.x0, std::string(q.faces ? "a quarter pipe" : "a spine jump") + ", down to x " + num(q.x1));
-        for (const Brink& b : l.brinks) add(b.x0, std::string("an open edge (drops) on the ") + (b.side > 0 ? "right" : "left") + ", " + num(b.deep) + " m deep, down to x " + num(b.x1));
+        for (const Pipe& p : l.pipes) add(p.x0, "a halfpipe (pipes), " + at(p.x0, p.y) + ", down to x " + place(p.x1));
+        for (const Quarter& q : l.quarters) add(q.x0, std::string(q.faces ? "a quarter pipe" : "a spine jump") + ", down to x " + place(q.x1));
+        for (const Brink& b : l.brinks) add(b.x0, std::string("an open edge (drops) on the ") + (b.side > 0 ? "right" : "left") + ", " + num(b.deep) + " m deep, down to x " + place(b.x1));
         for (const Island& i : l.islands) add(i.x, std::string("an island of trees (islands) on the ") + (i.side > 0 ? "right" : "left"));
-        for (const Way& w : l.ways) { add(w.x0, std::string("the side trail \"") + w.name + "\" leaves, on the " + (w.line((w.x0 + w.x1) / 2) > l.line((w.x0 + w.x1) / 2) ? "right" : "left") + " (down to x " + num(w.x1) + ")"); add(w.x1, std::string("the side trail \"") + w.name + "\" is back"); }
+        for (const Way& w : l.ways) { add(w.x0, std::string("the side trail \"") + w.name + "\" leaves, on the " + (w.line((w.x0 + w.x1) / 2) > l.line((w.x0 + w.x1) / 2) ? "right" : "left") + " (down to x " + place(w.x1) + ")"); add(w.x1, std::string("the side trail \"") + w.name + "\" is back"); }
         for (const Bit& b : l.bits) add(b.x, std::string(Bit::called(b.kind)) + ", " + Bit::forms(b.kind)[size_t(b.form)] + " (features, tunnels, or by itself from scatter), " + at(b.x, b.y) + ", " + num(b.high) + " m high, " + num(2 * b.half) + " m wide");
         for (const Sight& s : l.sights) if (s.kind != Sight::BlackIce) add(s.x, "something to look at (sights), off " + num(s.off));
         for (const Charge& q : l.charges) add(q.x, "dynamite (dynamite), " + at(q.x, q.y));

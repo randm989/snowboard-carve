@@ -57,9 +57,9 @@ inline Layout frozenRiver() {
     l.flowJump(253, -7, 8, over);
     l.flowJump(685, 8, 8, over);
     l.flowJump(928, 8, 8, over);
-    for (auto [x, a, b] : {std::array{113.0, -13.0, 12.0}, {252, 3, 15}, {378, -8, 12}, {684, -14, -3}, {810, -4, 17}, {927, -15, -4}}) for (double y : {a, b}) l.poles.push_back({x, y});
+    for (auto [x, a, b] : {std::array{113.0, -13.0, 12.0}, {252, 3, 15}, {378, -8, 12}, {684, -14, -3}, {810, -4, 17}, {927, -15, -4}}) l.paint({{x, a, 0}, {x, (a + b) / 2, 0}, {x, b, 0}}, 0.6);
 
-    l.sections = {{0, "Down to the fishing huts", "That dark band is ice. The poles mark the ramps."},
+    l.sections = {{0, "Down to the fishing huts", "That dark band is ice. Painted lines mark the ramps."},
                   {80, "First crossing", "Finish your turn on snow. Then flat base across the ice.", "Finish your turn on snow. Then point it straight across."},
                   {185, "Kicker or ramp", "Kicker on the left goes over the river. Ramp on the right."},
                   {335, "Ice or bank", "Right is down on the river, flat and fast. Left stays on the snow."},

@@ -23,8 +23,8 @@ inline Layout catTrack() {
             (n.slope > 0 ? left : right).push_back({k.x, 0.05 + 0.35 * k.value});
             (n.slope > 0 ? right : left).push_back({k.x, 0.05 - (0.05 + 4 * std::fabs(n.slope)) * k.value});
         }
-        // Poles along the low edge.
-        for (double x = n.from + 15; x < std::min(n.to, l.length); x += 12) l.poles.push_back({x, l.line(x) + (n.slope > 0 ? 1 : -1) * l.half(x)});
+        // A painted line along the low edge.
+        l.paintAlong(n.from + 15, std::min(n.to, l.length), [&](double x) { return l.line(x) + (n.slope > 0 ? 1 : -1) * l.half(x); });
     }
     l.tilt = tilt;
     l.bankLeft = left;

@@ -36,7 +36,7 @@ inline Layout gully() {
     l.wall = Curve::through(over);
     l.half = {{0, 13}, {60, 13}, {110, 14}, {355, 14}, {415, 15}, {478, 15}, {535, 13.5}, {770, 13.5}, {820, 15}, {920, 13}};
     l.flat = {{0, 5}, {80, 3.5}, {355, 3.5}, {425, 6}, {478, 6}, {530, 3}, {770, 3}, {820, 6}, {920, 6}};
-    l.bankLeft = l.bankRight = {{0, 0.2}, {90, 0.5}, {355, 0.55}, {410, 0.3}, {480, 0.3}, {530, 0.7}, {770, 0.75}, {815, 0.3}, {920, 0.15}};
+    l.bankLeft = l.bankRight = {{0, 0.2}, {90, 0.5}, {355, 0.55}, {410, 0.3}, {480, 0.3}, {530, 0.7}, {765, 1.0}, {786, 0.9}, {820, 0.3}, {920, 0.15}};
     l.shoulder = 9;
     l.woods = 1.0;
     // The creek, from bridge to bridge. Each stretch comes out from under the snow and goes back under it.
@@ -78,7 +78,7 @@ inline Layout gully() {
         std::vector<Curve::Key> at;
         for (const auto& k : off) at.push_back({k.x, floor(k.x) + k.value});
         l.ways.push_back({key, name, hint, off.front().x, off.back().x, Curve::through(at), wide});
-        l.lower(l.ways.back());
+        l.lower(l.ways.back(), 12);
         l.mouth();
     };
     rim("gate", "Stone Gate", "Through the rock on the right, then over the creek and along the other side.", {{478, 4}, {535, 24}, {588, 24}, {655.5, 0}, {722, -25}, {795, 0}}, 8);

@@ -986,6 +986,14 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - A trail that leaves over the wall of a banked bend needs that wall lowered, and then the wall no longer holds whoever stays on the run. Better to leave where the run is straight.
 - Runs start with a steep first 25 m, small kickers have a landing that is higher and longer than they are, and groomed runs have about twice as much to ride. Doubling had to put things side by side: one after another there was no room left to land.
 
+## The path first (31 December)
+
+- Runs used to be laid out straight down the hill and bent afterwards. They wiggled, and none of them went anywhere. Now a run's path is drawn first, as a list of bends (where, which way after it, how long it takes), and the snow, the banks, the jumps and the short cuts hang on it. A corner that is too sharp is refused.
+- How winding is a run? Turning alone misleads: a wiggle down one line scores high. So three numbers are measured: how much longer than a straight line, how far across the hill, and the longest straight. The old Gully turned 71 degrees every 100 m and was only 6% longer than a straight line. Its new route is 20% longer and goes 125 m across.
+- Four runs have new routes, first as plain versions without a theme, to be ridden before anybody dresses them.
+- Then somebody measured the jumps. A lip that rises 11 degrees on a 13 degree hill still points down. Research for real snow parks asks for a take-off above the horizon and a landing three times as wide as the lip, so the lips are steeper now and the hill falls away under the landing.
+- Mistake: the last round was handed over without the test that looks for steps and flat spots in the snow. Two other sessions found six failures.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

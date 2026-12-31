@@ -147,6 +147,8 @@ struct OwnLevel {
     // run list for themselves. They are files, so that one can be changed while somebody rides it.
     bool whitebox = false;
     bool gone = false;                // its file is
+    std::vector<double> alongs;       // for a run laid out along a route: how far along it each metre down the hill lies
+    double told(double x) const { return alongs.empty() ? x : alongs[size_t(std::max(0.0, std::min(double(alongs.size() - 1), x + 0.5)))]; }  // a place down the hill, as its file counts it
     bool good() const { return wrong.empty() && !gone; }
 };
 inline std::vector<std::shared_ptr<OwnLevel>>& ownLevels() {
@@ -564,7 +566,7 @@ public:
         for (const Notch& n : l_.notches) z -= n.deep * cuts(n, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].lid <= 0 && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (l_.cavern.any()) z -= sunk(x, y);
-        for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (-dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
+        for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (l_.trench > 0 ? -s.deep : -dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y) - 0.09 * ease((x - length - 4) / 26) * l_.route(length);  // measured from where the run ends
         return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
     }
@@ -605,7 +607,7 @@ public:
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
     double levelled(double x, double y) const {
-        const double out = y - l_.line(x), t = (l_.route(x + 1) - l_.route(x - 1)) / 2, in = 1 - ease((std::fabs(out) - l_.half(x)) / 14);
+        const double out = y - l_.line(x), t = (l_.route(x + 1) - l_.route(x - 1)) / 2, in = 1 - ease((std::fabs(out) - l_.half(x)) / (l_.trench > 0 ? 30 : 14));
         return in <= 0 || t == 0 ? 0 : in * (dropTo(x) - dropTo(x + out * t / (1 + t * t)));
     }
     // How far down an open edge a spot is, 0 to 1.
@@ -1423,6 +1425,9 @@ private:
         dyes.clear();
         if (!l_.official()) return;
         dyes = l_.dyes;
+        for (const Dye& d : dyes) if (d.clear > 0) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            return f.kind == Feature::Trunk && std::any_of(d.through.begin(), d.through.end(), [&](const Vec3& p) { return std::hypot(p.x - (f.x0 + f.x1) / 2, p.y - (f.y0 + f.y1) / 2) < d.clear; });
+        }), features.end());
         const auto along = [&](double x0, double x1, const auto& at, const auto& there) {  // only where `there` says so
             std::vector<Vec3> line;
             const auto done = [&] { if (line.size() > 1) dyes.push_back({line, 0.3}); line.clear(); };

@@ -19,16 +19,29 @@ struct Rise {
     double scoop = 0;     // how deep the snow between them is taken out
     double deck = 0;      // m that the top goes on level, so that the landing stands as tall as the lip and can be seen as one. For small kickers
 
+    double second = 0;    // height of the second top, `gap` m past the lip, or 0 for the shapes above. Higher than the lip makes a step over, level with it
+                          // a table top and lower a step down: the three jumps that Canada Snowboard's guide to cross courses builds most
+    double notch = 0;     // how deep the snow drops right behind the lip, before it goes to the second top
+
     double soft() const { return 0.5 * run; }  // how much of the run up is curved
     double up() const { return high / (run - soft() / 2); }  // slope at the lip
     double rounded() const { return (up() + steep) / crest; }  // length of the crest
     double lands() const { return high + rounded() * (up() - steep) / 2; }  // height where the landing begins
-    double back() const { return deck + rounded() + std::max(0.0, lands() - steep * foot / 2) / steep + foot; }  // from the lip to its end
+    double back() const { if (second > 0) { const double r = steep / crest; return gap + r + std::max(0.0, second - r * steep / 2 - steep * foot / 2) / steep + foot; } return deck + rounded() + std::max(0.0, lands() - steep * foot / 2) / steep + foot; }  // from the lip to its end
     // Height `past` metres beyond the lip.
     double at(double past) const {
         if (past <= -run || past >= back()) return 0;
         if (past <= 0) { const double t = past + run, s = soft(); return t < s ? up() * t * t / (2 * s) : up() * (t - s / 2); }
         double z;
+        if (second > 0) {
+            if (past < gap) {
+                const double t = past / gap, drop = std::min(1.0, past / 0.8);
+                return high - notch * drop + (second - high + notch) * t * (2 - t);
+            }
+            const double on = past - gap, r = steep / crest, left = back() - past;
+            if (on < r && left > foot) return second - crest * on * on / 2;
+            return left < foot ? steep * left * left / (2 * foot) : steep * (left - foot / 2);
+        }
         const double r = rounded(), level = deck > 0 ? std::min(up() / crest, r) : r, left = back() - past;
         const double on = past < level ? past : past < level + deck ? level : past - deck;  // the deck is where the crest is level
         if (on < r) z = high + up() * on - crest * on * on / 2;

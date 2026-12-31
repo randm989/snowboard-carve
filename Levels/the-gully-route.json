@@ -1,0 +1,60 @@
+{
+  // A whitebox: only the structure, to find out if it's fun before anybody dresses it. It would take the place of The Gully.
+  // The run in one sentence: a creek bed that never goes straight, with a bank waiting on the outside of every bend.
+  // Its rhythm: quick, tight bends in threes, a longer one to breathe in, and then faster again. No straight is longer than a few turns.
+  // Everything is measured along the route: x is metres along the run, and it is laid out first.
+  "format": 1,
+  "name": "The Gully, New Route",
+  "whitebox": true,
+  "author": "Heelside",
+  "about": "Swinging bank to bank",
+  "note": "Quick bends in threes, each with a bank to ride. Two ways go straight through, over the run and back.",
+  "rating": "blue",
+  "people": 0,
+
+  "length": 1560,
+  "side": 60,
+  // Each bend: where along the run, which way it heads after it (degrees off straight down, right is above 0), and how many metres it takes.
+  "route": {
+    "legs": [
+      // Down to the right, never quite straight.
+      [62, 46, 50], [124, 4, 52], [184, 58, 64], [250, 8, 58],
+      // Back across, in one long bend and three quick ones.
+      [352, -60, 126], [446, -6, 60], [504, -56, 54], [562, -12, 52],
+      [622, -62, 60], [716, 22, 104],
+      // And over to the right again, further than before.
+      [796, 62, 50], [858, 10, 66], [924, 60, 62], [1040, -34, 116],
+      [1130, 14, 56], [1188, -48, 58], [1250, 2, 56], [1310, -44, 56],
+      [1400, 20, 90], [1490, 0, 60]
+    ],
+    "banks": 34
+  },
+  "pitch": [[0, 24], [24, 24], [50, 13], [270, 13], [300, 11], [340, 15], [500, 13], [580, 10.5], [640, 15.5], [880, 13.5], [990, 10.5], [1060, 16], [1300, 14], [1400, 12], [1500, 10], [1560, 7]],
+  "width": [[0, 26], [50, 17], [1400, 17], [1500, 26], [1560, 32]],
+  "flat": [[0, 14], [50, 5], [1400, 5], [1500, 16], [1560, 20]],
+  "bankLeft": [[0, 4], [50, 17], [1380, 17], [1480, 5], [1560, 3]],
+  "bankRight": [[0, 4], [50, 17], [1380, 17], [1480, 5], [1560, 3]],
+  "shoulder": 5,
+  "woods": [[0, 0.3], [60, 0.8], [1440, 0.8], [1530, 0.3]],
+  "snowBeside": "powder",
+  "ground": {"woodsEdge": 3, "across": 0.1, "along": 0, "luck": 3, "clumps": false},
+
+  "sideTrails": [
+    {"name": "Straight Through", "hint": "Cuts four bends. Steep, and it crosses the run twice.", "from": 318, "to": 652, "through": [398, 520], "width": 12},
+    {"name": "The Spillway", "hint": "Straight on where the run swings away.", "from": 1040, "to": 1276, "through": [], "width": 13}
+  ],
+
+  "rollers": [{"x": 226, "count": 2, "spacing": 11, "height": 0.45}, {"x": 938, "count": 2, "spacing": 12, "height": 0.55}],
+  "jumps": [
+    {"x": 540, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1346, "width": 10, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8}
+  ],
+  "hints": [
+    {"x": 0, "name": "The top", "hint": "Drop in, then ride the banks."},
+    {"x": 236, "name": "The long left", "hint": "Start high and stay on the wall."},
+    {"x": 520, "name": "A jump", "hint": "Straighten out for it."},
+    {"x": 560, "name": "The big left", "hint": "It goes on longer than you think."},
+    {"x": 960, "name": "The big right", "hint": "Carry your speed all the way round."},
+    {"x": 1320, "name": "Last jump", "hint": "Then let it run."}
+  ]
+}

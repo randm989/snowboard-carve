@@ -27,11 +27,7 @@ inline Layout park() {
         l.box(w.box, w.y, w.len, w.width, 0.18);
         l.tabletop(w.lip - w.jumpLen, w.lip, w.deck, w.landing, jumps, w.jumpWide, w.jumpHigh);
         l.tables.back().side = 2;
-        // Two poles at every lip and at the near end of every box.
-        for (double s : {-1.0, 1.0}) {
-            l.poles.push_back({w.box, w.y + s * (side + 0.8)});
-            l.poles.push_back({w.lip, jumps + s * (lane + 0.5)});
-        }
+        l.paintAcross(w.lip, jumps, lane);
         if (w.rock <= 0) continue;
         const double from = w.box + 1, to = from + w.rock, edge = 22;
         l.rockBed(from, to, -edge, w.y - side - 0.6);
@@ -40,7 +36,6 @@ inline Layout park() {
         if (railed) {
             const double y = w.box < 150 ? -2.5 : 0, clear = 1.1, at = from - 4;
             l.rail(at, y, w.rock + 7.5, 0.3, w.box < 150 ? 0.6 : 0.2);
-            for (double s : {-1.0, 1.0}) l.poles.push_back({at, y + s * 1.2});
             l.rockBed(from, to, w.y + side + 0.6, y - clear);
             l.rockBed(from, to, y + clear, jumps - lane - 0.2);
         } else l.rockBed(from, to, w.y + side + 0.6, jumps - lane - 0.2);
@@ -55,11 +50,10 @@ inline Layout park() {
     // Across from each wall there is something else to take instead: a small jump off a woodpile of snow, then a long low rail like a garden wall.
     l.flowJump(436, 6.5, 5, {10, 1.35, 0.6, 0.18, 6});
     l.rail(496, -7, 12, 0.3, 0.4);
-    for (double s : {-1.0, 1.0}) l.poles.push_back({496, -7 + 1.3 * s});
     l.box(585, -5, 10, 3, 0.18);
     l.tabletop(582, 592, 6.5, 19, 6, 6, 1.7);
     l.tables.back().side = 2;
-    for (double s : {-1.0, 1.0}) for (auto [x, y] : {std::pair{585.0, -5 + 2.3 * s}, {592.0, 6 + 3.5 * s}}) l.poles.push_back({x, y});
+    l.paintAcross(592, 6, 3);
     // Trees part the two ways below the last rocks. The hill carries a flat board there, and rock
     // alone does not stop a fast one.
     for (int i = 0; i < 11; ++i) l.tree(271 + 2.5 * (i % 3), -7 + 0.65 * i);

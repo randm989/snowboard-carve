@@ -27,7 +27,7 @@ inline Layout longCarve() {
     l.half = {{0, 16}, {130, 13}, {190, 11}, {248, 8.5}, {411, 9}, {520, 18}};
     l.flat = 7.0;
     l.woods = {{0, 0.5}, {130, 0.9}, {430, 0.9}, {520, 0.5}};
-    for (const Curve::Key& b : bends) for (double x : {b.x - 7, b.x, b.x + 7}) l.poles.push_back({x, l.line(x) + (b.value > 0 ? 1 : -1) * l.half(x)});
+    for (const Curve::Key& b : bends) l.paintAlong(b.x - 9, b.x + 9, [&](double x) { return l.line(x) + (b.value > 0 ? 1 : -1) * l.half(x); });
     // Trees at the inside of the tighter bends close the straight way down.
     for (const Curve::Key& b : bends) if (b.x > 150 && b.x < 450) for (double x : {b.x - 6, b.x, b.x + 6}) l.tree(x, l.line(x) - (b.value > 0 ? 1 : -1) * (l.half(x) + 1.5));
     l.sections = {{0, "First bend", "Lean first, then let the edge follow.", "Steer in early and let the bank help."},
