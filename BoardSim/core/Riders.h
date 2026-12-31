@@ -1548,7 +1548,7 @@ private:
         const Nature& n = p.nature;
         Figure f = rider::Animator::nothing();
         const double v = length(s.vel), tired = part(0.6 - p.energy) * 1.6, new_ = part(0.55 - n.skill) * 1.8, still = p.doing == Doing::Stand || p.doing == Doing::Sit ? 1 : 0;
-        const double tuck = p.doing == Doing::Ride && !s.airborne ? smooth((v - 7.5) / 3) * smooth((0.35 - n.turns) / 0.2) * smooth((n.nerve - 0.35) / 0.3) : 0;
+        const double tuck = p.doing == Doing::Ride && !s.airborne && p.manner != Manner::Panicked && p.manner != Manner::Drunk ? smooth((v - 7.5) / 3) * smooth((0.35 - n.turns) / 0.2) * smooth((n.nerve - 0.35) / 0.3) : 0;
         const double cool = part(n.skill - 0.7) * 3 * (1 - tuck);
         f.hips.z += -0.15 * tuck + 0.03 * new_ - 0.03 * tired * (1 - still);
         f.hipsForward += 0.30 * tuck - 0.06 * new_;
@@ -1598,10 +1598,11 @@ private:
         switch (p.manner) {
         case Manner::Panicked:  // both arms going round, sat back, away from where it is all heading
             if (still) { arms({0, 0.05, 0.12 + 0.03 * std::sin(9 * t)}, 1); break; }
-            arms({0.16, 0.05, 0.50}, 0.4 + 0.6 * fast);
+            arms({0.16, 0.05, 0.95}, 0.4 + 0.6 * fast);
+            f.hips.z += 0.10 * fast;
             f.left = f.left + Vec3{0.10 * std::sin(12 * t), 0.24 * std::cos(12 * t), 0.24 * std::sin(12 * t)} * (0.4 + 0.6 * fast);
             f.right = f.right + Vec3{-0.10 * std::sin(12.9 * t), 0.24 * std::cos(12.9 * t), 0.24 * std::sin(12.9 * t + 2)} * (0.4 + 0.6 * fast);
-            f.hips.y -= 0.10 * fast; f.chestForward -= 0.18 * fast; f.headForward -= 0.10;
+            f.hips.y -= 0.10 * fast; f.chestForward -= 0.40 * fast; f.headForward -= 0.10;
             break;
         case Manner::Angry:  // chin out, elbows out, and a fist for whoever is near
             f.chestForward += 0.18; f.headForward -= 0.15;
@@ -1610,8 +1611,8 @@ private:
             f.headTurn += 0.25 * std::sin(17 * t) * act;
             break;
         case Manner::Frustrated: {  // hangs their head, and beats the snow when sat in it
-            f.chestForward += 0.22; f.headForward += 0.24;
-            arms({-0.06, 0.02, -0.12}, 1);
+            f.chestForward += 0.48; f.headForward += 0.35;
+            arms({-0.16, 0.10, -0.22}, 1);
             const double beat = std::fmod(t, 6.0) < 2.2 ? std::fabs(std::sin(7 * t)) : 0;
             if (still) arms({0.05, 0.10, 0.45 * beat}, 1);
             f.headTurn += still ? 0.35 * std::sin(2.6 * t) : 0;
@@ -1629,7 +1630,7 @@ private:
             else { f.chestForward += 0.22; f.hips.z -= 0.06; f.headForward -= 0.2; f.left = f.left + Vec3{0.05, 0.25, 0.35} * act; }
             break;
         case Manner::Hungry:  // a hand on the belly
-            f.right = f.right + Vec3{0.38, 0.10, -0.06}; f.chestForward += 0.12;
+            f.right = f.right + Vec3{0.44, 0.06, 0.06}; f.left = f.left + Vec3{-0.34, 0.08, 0.02}; f.chestForward += 0.30; f.headForward += 0.10;
             break;
         case Manner::Drunk:  // all of them sways, a beat behind the board
             f.chestSide += 0.30 * std::sin(1.7 * t) + 0.10 * std::sin(2.9 * t);

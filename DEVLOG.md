@@ -1042,6 +1042,16 @@ The boardercross runs had rollers, but no way to pump them for speed. The design
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
 
+## A busy day at the resort
+
+**What.** Green runs now have about 30 people on them, and it thins out to two or three on a black. Two in three are larger than life: angry, panicked, frustrated, stoked, impatient, hungry, drunk or nice, and each rides the way they talk.
+
+**Why.** The designer's favorite moment on the hill was a stranger flying past, yelling that they couldn't stop. It did more for the place than everybody being polite.
+
+- Thirty people spread over a run still feel like five. They had to be packed closer around the player: about ten within 60 m ahead.
+- The first packed runs were unfair, mostly because of people sitting in the snow after a fall. Now they scramble out of the way when somebody comes down at them.
+- Mood reads from posture long before it reads from words. Arms in the air, a hanging head or a hand on the belly show from 30 m away.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
