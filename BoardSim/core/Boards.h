@@ -65,6 +65,7 @@ struct Boards {
         // One that bends goes over bumps like a spring, and its ends give way when the rider leans on them. At speed it
         // shakes, and an edge that shakes is only on the snow for part of the time.
         t.absorbTime = now.absorbTime * std::pow(b.bend, -0.35);
+        t.legLimit *= std::max(1.0, now.absorbTime / t.absorbTime);  // a stiff one rattles more, but the legs land as big a drop as on any other
         t.noseGive *= std::pow(b.bend, -0.5);
         t.noseSoaks *= std::pow(b.bend, -0.5);
         t.stance = now.stance * std::pow(b.bend, 0.4);
