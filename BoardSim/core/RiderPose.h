@@ -404,6 +404,7 @@ private:
     std::array<double, 2> trail_{}, grab_{};  // how far each hand, left and right, has gone to the snow and to the board
     double leads_ = 1, leans_ = 1;            // 1 when the left foot leads, and when they lean over the toes, else -1
     double rolled_ = 0;                       // how much of the board's roll onto one end is drawn with that, 0 to 1
+    double loads_ = 0;                        // how far the tail is bent for an ollie, as drawn, 0 to 1
     double reared_ = 0;                       // how far the board stands up on its tail (or its nose, negative) as drawn, rad
     double stoop_ = 0, short_ = 0;            // how far the body bends down for the snow, 0 to 1, and how much too far off the hand still was, m
     double sit_ = 0;  // how far into a chairlift, 0 to 1
@@ -580,11 +581,6 @@ private:
         f.hips.y -= 0.05 * bowedOver;
         f.hipsForward += 0.25 * bowedOver;
         f.chestForward += 0.30 * bowedOver;
-        // Sat back over the tail to bend it for an ollie, front leg long and back one folded.
-        f.hips.x -= 0.26 * ahead * s.tail;
-        f.hips.z -= 0.05 * s.tail;
-        f.hipsSide -= 0.10 * ahead * s.tail;
-        f.chestSide -= 0.24 * ahead * s.tail;
         // The nose going under is a fall forward along the board, and is fought the same way.
         const double diving = board::noseWarning(s) * smooth((s.foreStrain - 0.2) / 0.6);
         f.hips.x -= 0.12 * ahead * diving;
@@ -734,13 +730,14 @@ private:
     // stands tall over that end with the other knee drawn up and the arms wide. At the limit the hips hang out
     // past the end, the chest is folded over and one hand is down by the snow.
     void onOneEnd(Figure& f, const board::State& s, double face, double dt) {
-        const double goes = s.fall != board::Fall::None || s.airborne ? 0 : s.reared;
+        const double goes = s.fall != board::Fall::None || s.airborne ? 0 : s.reared + s.travel * flex_.tune.pops * s.tail;
+        loads_ += ((s.fall != board::Fall::None || s.airborne ? 0 : s.tail) - loads_) * (1 - std::exp(-dt / (s.airborne ? 0.10 : 0.045)));
         reared_ += (goes - reared_) * (1 - std::exp(-dt / (s.fall != board::Fall::None ? 0.12 : 0.045)));
         const double up = std::fabs(reared_);
         rolled_ = 0;
         if (up < 0.002) { reared_ = 0; return; }
         const double end = reared_ > 0 ? -face : face, out = 0.62;
-        const double far = smooth((up - 0.60) / 0.50), tall = smooth(up / 0.5) * (1 - far);
+        const double far = smooth((up - 0.60) / 0.50) * (1 - loads_), tall = smooth(up / 0.5) * (1 - far) * (1 - loads_);
         const double sway = 0.04 * std::sin(clock_ * 5.1) + 0.03 * std::sin(clock_ * 7.7);
         // The end stood on is bent into a curve, and the board rests wherever along it the curve lies flat on the snow.
         rolled_ = smooth(up / 0.15);
@@ -774,6 +771,14 @@ private:
         // Strength of the two in turn: the second is laid over what the first has made of the ride.
         to(stands, std::min(1.0, tall + far));
         to(hangs, far);
+        // Bending the tail for an ollie they stay low and sit right back over that foot, front leg long and front arm up ahead.
+        Figure sits;
+        sits.hips = {end * 0.42, -0.10, 0.60};
+        sits.hipsForward = 0.55; sits.chestForward = 0.25; sits.hipsSide = end * 0.30; sits.chestSide = end * 0.22;
+        sits.headTurn = turned; sits.headSide = -end * 0.20; sits.knees = 0.35;
+        const Vec3 ahead{-end * 0.56, 0.06, 0.16}, behind{end * 0.40, -0.06, -0.24};
+        sits.left = end > 0 ? behind : ahead; sits.right = end > 0 ? ahead : behind;
+        to(sits, 0.9 * smooth(loads_));
     }
 
     void reachOut(Figure& f, const board::State& s, double face, double look, double dt) {
