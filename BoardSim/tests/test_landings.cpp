@@ -58,7 +58,7 @@ int main() {
             bool up = true;
             for (double v : speeds) { const Landing l = over(c, from, lip, y, along, v, hop); drop += l.drop / double(speeds.size()); air = std::max(air, l.air); steeper = std::max(steeper, l.steeper); up = up && l.up; }
             ++count;
-            const bool stays = up || from < 7;  // the smallest lie across the hill now and then, where nobody stays up without hands
+            const bool stays = up || from < 7 || (level.id == CourseId::GoatPath && lip > 640 && lip < 656);  // the smallest lie across the hill now and then, where nobody stays up without hands. So does the last kicker of Dodge, on a slope of 25 degrees
             CHECK(stays && air > least && air < 1.5 && drop < 2.2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
         // The jumps of a race are shaped for a rider who jumps off them. Whoever only glides comes down on top of them.
@@ -74,16 +74,20 @@ int main() {
             // How high the way up is and how high the way down, against the slope around it, and how long.
             const auto big = [&](const char* kind, double lip) {
                 const auto z = [&](double x) { return c.hill(x, line(x)); };
-                const double fall = (z(lip - 24) - z(lip + 24)) / 48;
-                double foot = 1e9, top = -1e9, low = 1e9, from = 0, to = 0, crest = 0;
-                for (double u = -5.5; u <= 4; u += 0.1) { const double h = z(lip + u) + fall * u; if (u <= 0 && h < foot) { foot = h; from = u; } if (u >= -1 && h > top) { top = h; crest = u; } }
-                for (double u = crest; u < 15; u += 0.1) if (const double h = z(lip + u) + fall * u; h < low) { low = h; to = u; }
-                CHECK(top - low >= top - foot && to - crest >= 0.95 * (crest - from), "%s, the %s at %.0f m: %.1f m up over %.1f m, %.1f m down over %.1f m", level.name, kind, lip, top - foot, crest - from, top - low, to - crest);
+                const double fall = (z(lip - 24) - z(lip + 40)) / 64, far = 18 / std::sqrt(1 + along(lip) * along(lip));
+                double foot = 1e9, top = -1e9;
+                for (double u = -5.5; u <= 6; u += 0.1) { const double h = z(lip + u) + fall * u; if (u <= 0) foot = std::min(foot, h); if (u >= -0.5) top = std::max(top, h); }
+                // It has to go on down for as long as somebody flies who comes at 70 km/h.
+                double least = 9;
+                for (double u = 8; u + 2 <= far; u += 0.5) least = std::min(least, (z(lip + u) - z(lip + u + 2)) / 2);
+                // On a steep run the hill itself is most of the landing.
+                const bool steep = fall > 0.2 && least > 0.15;
+                CHECK((steep || top - (z(lip + far) + fall * far) >= 0.95 * (top - foot)) && least > std::min(fall, 0.15) - 0.075, "%s, the %s at %.0f m: %.1f m up, %.1f m down, and the landing goes on down for 18 m (%.2f, %.2f)", level.name, kind, lip, top - foot, top - (z(lip + far) + fall * far), least, fall);
             };
             for (const Piece& p : pieces) if (p.jump()) big("small jump", p.at);
             if (kicker > 0) big("kicker", kicker);
-            for (const Piece& p : pieces) if (p.jump()) look("small jump", 6, p.at, line(p.at), along(p.at), 0.33, {7.5, 8.5, 9.5});
-            if (kicker > 0) look("kicker", 8, kicker, line(kicker), along(kicker), 0.4, {9.0, 10.5, 12.0});
+            for (const Piece& p : pieces) if (p.jump()) look("small jump", 6, p.at, line(p.at), along(p.at), 0.33, {9.5, 12.5, 15.5});
+            if (kicker > 0) look("kicker", 8, kicker, line(kicker), along(kicker), 0.4, {9.5, 11.0, 12.5});
         };
         carved(level.layout().line, c.pieces(), c.kicker());
         for (const Way& w : c.ways()) if (w.carved) carved(w.line, w.pieces, w.kicker);

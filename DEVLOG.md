@@ -1076,6 +1076,16 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - A log that lies down the hill, scattered by chance, had landed where the street and the alley cross. A third of the test riders ended there, and it looked like the new jumps' fault.
 - Thicker woods from another branch arrived the same night and closed in on the side lanes, so those got wider.
 
+## Jumps between trees that nobody could land on
+
+**What.** The jumps in the tree runs got sharp lips, five kinds (kicker, ledge, gap, table top, step up) and landings 19 m long.
+
+**Why.** The designer said they were all rollers and flew far past every one, without using the jump button. The test riders had called the same jumps fine.
+
+- The test riders came at 27 to 34 km/h, the designer at up to 52. At 50 km/h a rider flew 7 to 9 m, and the landings were over after 5 to 10. Every jump is now flown at 30 to 70 km/h, and the landing test asks for 18 m that go on downhill.
+- Making a landing longer was easy. Finding room for it wasn't: the lines bend every 15 m or so, and a straight landing ran into the trees outside the next bend. The lines are now straightened behind some of their bends.
+- Higher lips stopped slow riders dead on gentle ground: on one line 22 of 24 test riders stalled below a step up. Jumps are lower there now.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

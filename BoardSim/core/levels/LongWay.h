@@ -136,7 +136,7 @@ inline Layout longWay() {
     l.arch(Sight::Arch, 1960, 0, 1.15);
     l.arch(Sight::Bent, 2105, 0, 2.1);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
-    l.breakUp(92, l.length - 75, 66, 8, {});
+    l.breakUp(92, l.length - 75, 66, 12, {});
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return std::fabs(b.x - 1900) < 2 || std::fabs(b.x - 928) < 2; }), l.bits.end());  // one held whoever had nearly stopped, the other lay just where the run bends
     l.strew(100, 3095, 40, 1, {0.3, 0.4, 1.2, 0, 1, 1.5, 1.3, 0.5, 1, 0.5, 0.9, 0.7, 0.4, 0.2});
     for (Bit& b : l.bits) if (b.kind == Bit::Beam && std::fabs(b.x - 1882) < 1) b.y -= 1.5;  // whoever stopped just above it slid straight into its end
