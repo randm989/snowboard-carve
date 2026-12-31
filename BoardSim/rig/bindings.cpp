@@ -599,7 +599,10 @@ EXPORT(dyeCount) int dyeCount() { return int(course->dyes.size()); }
 EXPORT(dyeShape) const double* shapeOfDye(int i) {  // how many numbers, then they, three to a corner
     static std::vector<double> all;
     all.assign(1, 0);
-    for (const Vec3& p : dyeShape(course->dyes[size_t(i)], [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    const auto hill = [](double x, double y) { return course->hill(x, y); };
+    const double side = course->halfWidth + 17, along = course->length + 145;  // the sheet of snow in main.js, in steps of about 0.8 m
+    const auto drawn = snowAsDrawn(hill, -25, -side, along / std::ceil(along / 0.8), 2 * side / std::ceil(2 * side / 0.8));
+    for (const Vec3& p : course->paths.empty() ? dyeShape(course->dyes[size_t(i)], drawn) : dyeShape(course->dyes[size_t(i)], hill)) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
     all[0] = double(all.size() - 1);
     return all.data();
 }

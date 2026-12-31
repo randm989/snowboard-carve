@@ -90,7 +90,8 @@ inline Layout boarderCross() {
         for (double s : {t.at - 24, t.at, t.at + 24}) put(Sight::Feather, s, in * (l.half(x(s)) + 1.5), in < 0 ? 3.14159265358979 : 0, 1.25);
         for (double s = t.at - 26; s < t.at + 27; s += 8.8) put(Sight::Crowd, s, -in * (l.half(x(s)) + 6.5), in > 0 ? 1.5708 : -1.5708);
     }
-    for (double s : {106.0, 268.0, 642.0, 1000.0}) for (int side : {-1, 1}) put(Sight::Feather, s, side * 12.5, side < 0 ? 3.14159265358979 : 0, 1.25);
+    // Beside each lip, and beside where its landing begins: from the run-up the lip hides that, and the flags stand out over it.
+    for (double s : {106.0, 268.0, 642.0, 1000.0, 106.0 + table.gap, 268.0 + over.gap, 642.0 + down.gap, 1000.0 + last.gap}) for (int side : {-1, 1}) put(Sight::Feather, s, side * 12.5, side < 0 ? 3.14159265358979 : 0, 1.25);
     put(Sight::Judges, 1036, 20, -1.5708);
     for (double s = 1044; s < 1086; s += 8.8) put(Sight::Crowd, s, -20, 1.5708);
     l.sections = {{0, "Out of the gate", "Absorb the rollers. They come in different sizes."},
