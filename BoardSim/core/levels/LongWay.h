@@ -30,6 +30,7 @@ inline Layout longWay() {
     l.line = turns;
     l.half = {{0, 18}, {80, 15}, {460, 13}, {900, 13}, {1000, 16}, {1100, 13}, {1450, 13}, {1560, 16}, {1720, 16}, {1820, 13}, {2280, 13}, {2380, 15}, {2480, 12}, {2820, 12}, {2920, 15}, {3080, 15}, {3180, 24}, {3340, 24}, {3400, 14}};
     l.flat = 4;
+    l.slim(0.79);
     // No bank on the side where a way with jumps runs, or they would lean, nor where one has to be climbed to leave.
     l.bankLeft = {{0, 0.05}, {60, 0.14}, {290, 0.14}, {350, 0}, {530, 0}, {600, 0.14}, {1450, 0.14}, {1530, 0}, {1720, 0}, {1780, 0.14}, {2100, 0.14}, {2170, 0}, {2280, 0}, {2350, 0.14}, {2840, 0.14}, {2920, 0}, {3110, 0}, {3200, 0.08}, {3400, 0.08}};
     l.bankRight = {{0, 0.05}, {60, 0.14}, {980, 0.14}, {1060, 0}, {1430, 0}, {1500, 0.14}, {3100, 0.14}, {3200, 0.08}, {3400, 0.08}};
@@ -89,7 +90,7 @@ inline Layout longWay() {
     l.flowJump(3000, -30, 11, {10.5, 1.4, 1.5, 0.25, 2});
     l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}, {3340, 3520, -70, 70, surfaces::groomed}};  // combed at the end, where riders turn off to the lift
     // Rollers on the run itself, to pump over.
-    l.rollers = {{2480, 5, 24, 0.2}, {1030, 2, 14, 0.22}, {1836, 3, 13, 0.24}, {3166, 3, 15, 0.26}};  // the first between the big trees, the others where the elk cross
+    l.rollers = {{2480, 5, 24, 0.2}, {1030, 2, 14, 0.22}, {1836, 3, 13, 0.24}, {3166, 3, 15, 0.26}, {3316, 2, 14, 0.24}};  // the first between the big trees, the others where the elk cross
 
     l.sections = {{0, "First turns", "Long run, no rush. Find a rhythm and stay in it."},
                   {460, "The bench", "Let each turn finish before you start the next."},
@@ -136,7 +137,7 @@ inline Layout longWay() {
     l.arch(Sight::Arch, 1960, 0, 1.15);
     l.arch(Sight::Bent, 2105, 0, 2.1);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
-    l.breakUp(92, l.length - 75, 66, 8, {});
+    l.breakUp(92, l.length - 75, 66, 12, {});
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return std::fabs(b.x - 1900) < 2 || std::fabs(b.x - 928) < 2; }), l.bits.end());  // one held whoever had nearly stopped, the other lay just where the run bends
     l.strew(100, 3095, 40, 1, {0.3, 0.4, 1.2, 0, 1, 1.5, 1.3, 0.5, 1, 0.5, 0.9, 0.7, 0.4, 0.2});
     for (Bit& b : l.bits) if (b.kind == Bit::Beam && std::fabs(b.x - 1882) < 1) b.y -= 1.5;  // whoever stopped just above it slid straight into its end

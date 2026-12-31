@@ -1050,6 +1050,8 @@ The designer rode the seven whitebox runs. The winding ones were fun, but almost
 - **They aren't all rollers now.** Table tops, gaps, step ups and step downs, and a small one beside most of the big ones.
 - **Everything is narrower**, about three quarters of what it was.
 - **Crossroads, Hang Time and No Take-Backs are new from top to bottom.** Bends run into each other the whole way, and the second way down is the first one mirrored: where the run swings right, it swings left, so the two keep crossing. A scripted rider who does nothing used to get down. Now none of twelve does, on any of them.
+- **The ride logs settled what speed to build for.** The designer's own rides cross a lip at 65 to 85 km/h, faster than the scripted riders that jumps were sized by, and lose 4 to 7 km/h in the last second before it.
+- **Three older runs are narrower too**, by about a fifth to a third. The others got so tight that not even the best scripted riders came down, so they stay until their new versions replace them.
 - A mistake on the way: the first try at the second ways had corners in them, and hardly any test rider got through. Letting a small script try different swings and widths fixed all sixteen in a few minutes.
 
 ## Adding to these notes

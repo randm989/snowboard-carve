@@ -23,7 +23,7 @@ inline Layout sidewinder() {
     for (double x = 1420; x < 2050; x += 73, ++turn) bends.push_back({x, (turn % 2 ? -1 : 1) * 20.0});
     bends.insert(bends.end(), {{2120, 4}, {2200, 0}, {2860, 0}});
     l.line = bends;
-    l.half = {{0, 18}, {70, 14}, {980, 13}, {1350, 17}, {1410, 11}, {2050, 11}, {2120, 16}, {2210, 18}, {2280, 38}, {2730, 38}, {2860, 24}};
+    l.half = {{0, 15}, {70, 9.5}, {840, 9}, {920, 11}, {980, 11}, {1350, 13}, {1410, 8.5}, {2050, 8.5}, {2120, 12}, {2210, 14}, {2280, 29}, {2730, 29}, {2860, 20}};
     l.flat = {{0, 5}, {1350, 5}, {1410, 3}, {2050, 3}, {2120, 6}, {2280, 25}, {2860, 14}};
     l.bankLeft = l.bankRight = {{0, 0.05}, {70, 0.14}, {1350, 0.1}, {1470, 0.42}, {2030, 0.42}, {2110, 0.1}, {2860, 0.08}};
     l.shoulder = 4;  // the coils' banks are walls with a flat top, so the woods beside them ride level
@@ -78,7 +78,7 @@ inline Layout sidewinder() {
     l.mouth();
     for (auto [ex, out] : {std::pair{948.0, 13.0}, {957, 16}, {1128, -12}}) l.sights.push_back({Sight::Elk, ex, l.ways.back().line(ex) + out - l.line(ex), 0.4 * out, 1});  // whose cut it is
     for (double at : {1012.0, 1050.0, 1088.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
-    l.tunnel(1205, 9);
+    l.tunnel(1205, 7.5);
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 0.8);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
