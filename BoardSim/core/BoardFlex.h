@@ -25,14 +25,17 @@ struct FlexTuning {
     double chatter = 0.014;   // m, sliding hard across ice
     double ripple = 0.007;    // m, the small unevenness that no snow is without, met at speed
     double most = 0.13;       // m, about where a real one would break
-    double stands = 0.10;     // m that the end bends with the board stood up on it
-    double folds = 0.11;      // m more, and as much more allowed, once it is nearly upright
+    double stands = 0.60;     // of the angle the board stands at on that end, how much the end bends back: 1 would lay it flat on the snow
+    double standsMost = 0.75; // rad, and no further
+    double landed = 0.60;     // how much of that there is right after a landing
+    double settles = 0.9;     // s until the weight has settled into the rest
 };
 
 class BoardFlex {
 public:
     FlexTuning tune;
     double nose = 0, tail = 0;  // how far each end is bent up, m
+    double stood = 0;           // how far the end that the board is stood up on is bent on top of that, rad
     double rock = 0;            // how far the whole board tips onto its nose, rad
     double twist = 0;           // of the nose about the board's length, rad, positive pressing its right edge. The tail goes the other way
 
@@ -56,8 +59,6 @@ public:
             const double firm = std::max(0.0, 1 - s.sink / 0.04);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press) * firm;
             toRock = (tune.rocking * press + tune.lift * s.feet) * firm;
-            const double up = std::min(1.2, std::fabs(s.reared));
-            (s.reared > 0 ? toTail : toNose) += tune.stands * std::sin(up) + tune.folds * smooth((up - 0.45) / 0.55);
             // Snow over the tip that leads pushes it back along the board, which bends it up.
             (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);
@@ -71,7 +72,10 @@ public:
             const double hard = clamp(1.25 - loose, 0.15, 1);
             rough = tune.chatter * hard * smooth(std::fabs(s.slip) / 4) * std::min(1.0, g) * smooth(std::fabs(s.edge) / 0.15);
         }
-        upright_ += ((s.airborne ? 0 : smooth((std::fabs(s.reared) - 0.45) / 0.55)) - upright_) * (1 - std::exp(-dt / 0.05));
+        // Stood up on one end, their weight bends it round until the foot over it is nearly down. A landing comes first.
+        weighs_ = s.airborne ? tune.landed : weighs_ + (1 - weighs_) * (1 - std::exp(-dt / tune.settles));
+        const double up = s.airborne ? 0 : std::fabs(s.reared), stands = up * smooth(up / 0.15) * bends_;
+        stood += (std::min(tune.standsMost, tune.stands * weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0)) - stood) * (1 - std::exp(-dt / 0.05));
         // A sudden load throws both ends up, the first one to land most. Deep snow takes longer to
         // stop the same fall, so there it is a slow bow and not a slap. Taking off lets the camber go.
         const double load = s.airborne ? 0 : std::min(60.0, s.load);
@@ -100,7 +104,7 @@ public:
         if (dt <= 0) return;
         if (std::fabs(hit) > 0.6) kick(clamp(hit, -5, 5) * 0.012, clamp(hit, -5, 5) * 0.015);
         settle(0, 0, 0, tune.damping, dt);
-        upright_ *= std::exp(-dt / 0.10);
+        stood *= std::exp(-dt / 0.10);
         rock *= std::exp(-dt / 0.10);
         show(0, 0, 0);
     }
@@ -115,7 +119,7 @@ private:
     };
     Spring end_[2], turn_;
     double lying_ = 0;  // 1 with snow under it
-    double upright_ = 0;  // 1 with the board stood nearly upright on one end
+    double weighs_ = 1;  // how much of their weight has settled since they landed
     double edge_ = 0, shake_ = 0;
     double load_ = 9.81;
     double bends_ = 1, twists_ = 1;  // how far this board gives, against the first
@@ -125,7 +129,7 @@ private:
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
     void show(double front, double back, double turn) {
-        const auto held = [&](double at) { return clamp(at < 0 ? at * (1 - 0.7 * lying_) : at, -0.05, tune.most + tune.folds * upright_); };  // the snow stops an end from swinging down
+        const auto held = [&](double at) { return clamp(at < 0 ? at * (1 - 0.7 * lying_) : at, -0.05, tune.most); };  // the snow stops an end from swinging down
         nose = held((end_[0].at + front) * bends_);
         tail = held((end_[1].at + back) * bends_);
         twist = clamp((turn_.at + turn) * twists_, -0.25, 0.25);
