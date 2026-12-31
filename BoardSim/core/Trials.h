@@ -55,7 +55,7 @@ struct Trials {
     // so whoever plays TriggerFeel sets its pastLean, and whoever has a Helper sets its holds.
     template <class SnowT, class AnimatorT> void apply(BoardSim& sim, StickLean& stick, SnowT& snow, AnimatorT& animator, int board = Boards::AllMountain) const {
         ride(sim.tune);
-        Boards::fit(sim.tune, board);
+        Boards::fit(sim.tune, board, sim.s.travel);
         sim.s.board = board;
         stick.keepsFront = on[Weight];
         stick.feetApart = on[Feet];

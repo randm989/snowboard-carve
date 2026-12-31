@@ -2562,29 +2562,41 @@ private:
     // The board that is marked, from above with the first one's outline over it, and what it is good at.
     void drawRack() {
         const board::Deck& b = board::Boards::at(chosen_[Rack]);
-        const double x = 470, w = c_.width - 530, y = 140, cx = x + w - 120, cy = y + 210, show = rise(moved_, 0, 0.3);
-        sheet(x, y, w, 420);
+        const double x = 470, w = c_.width - 530, y = 140, cx = x + w - 120, cy = y + 218, show = rise(moved_, 0, 0.3);
+        sheet(x, y, w, 430);
         c_.text(ui::Title, b.name, x + 44, y + 70, 48, ink);
         const double below = c_.paragraph(Body, b.about, x + 46, y + 112, 21, w - 280, ink);
-        // What Look/decks.hlsl paints on it, in short: streaks, drops, a stripe, or bare ends with a band.
-        const auto painted = [&](double out, double wide, double top, double tall) {
+        // What Look/decks.hlsl paints on it, in short: streaks, drops, a stripe, bare ends with a band, or a chequered tail and arrows.
+        const auto painted = [&](double along, double wide, double top, double tall) {  // along: m from the middle toward the nose
             const Color bare = fade(paper, show);
+            const double out = std::fabs(along);
             const int which = chosen_[Rack];
             if (which == board::Boards::AllMountain) for (const double streak : {-0.72, -0.4, 0.05, 0.3, 0.66}) c_.sprite(Solid, cx + streak * wide - 1.5, top, 3 + 2 * streak, tall, fade(paper, 0.45 * show));
             if (which == board::Boards::Soft) c_.sprite(Solid, cx - wide + 3, top, std::max(0.0, 2 * wide - 6), tall, bare);
             if (which == board::Boards::Stiff) c_.sprite(Solid, cx - std::min(wide, 15.0), top, 2 * std::min(wide, 15.0), tall, bare);
             if (which == board::Boards::Wide && out > 0.44 && std::fabs(out - 0.575) > 0.028) c_.sprite(Solid, cx - wide + 3, top, std::max(0.0, 2 * wide - 6), tall, bare);
+            if (which == board::Boards::Race && along < -0.33) {
+                const int row = int(std::floor((top - cy) / 13));
+                for (int i = -5; i < 5; ++i) {
+                    const double from = std::max(-wide + 3, 13.0 * i), to = std::min(wide - 3, 13.0 * (i + 1));
+                    if ((i + row) % 2 == 0 && to > from) c_.sprite(Solid, cx + from, top, to - from, tall, bare);
+                }
+            }
+            if (which == board::Boards::Race && along > 0.36)
+                for (double off = -wide + 3; off < wide - 3; off += 3) if (std::fmod(500 - (top - cy) + 0.9 * std::fabs(off), 26.0) > 13) c_.sprite(Solid, cx + off, top, 3, tall, bare);
         };
         const auto deck = [&](const board::Deck& d, Color color, bool filled) {
             // Larger than life: a real one differs by a finger's width.
             const board::Deck& first = board::Boards::at(0);
-            const double waist = 46 * (1 + 3 * (d.halfWidth / first.halfWidth - 1)), deep = 9 * (1 + 2.5 * (first.sidecut / d.sidecut - 1)), half = 160 * board::Boards::at(0).halfWidth / d.halfWidth * d.base;
+            const double waist = 46 * (1 + 3 * (d.halfWidth / first.halfWidth - 1)), deep = 9 * (1 + 2.5 * (first.sidecut / d.sidecut - 1)), half = 160 * board::Boards::at(0).halfWidth / d.halfWidth * d.base, ahead = half + 3 * 160 / 0.785 * d.setback, behind = half - 3 * 160 / 0.785 * d.setback;
             constexpr double slice = 2;
-            for (double at = -half; at < half; at += slice) {
-                const double out = std::fabs(at + slice / 2) / half, tip = out > 0.76 ? std::sqrt(std::max(0.0, 1 - std::pow((out - 0.76) / 0.24, 2))) : 1;
+            for (double at = -ahead; at < behind; at += slice) {
+                const bool nose = at + slice / 2 < 0;
+                const double out = std::fabs(at + slice / 2) / (nose ? ahead : behind), blunt = nose ? 2 : 2 / d.tail;  // a flat tail is cut off square
+                const double tip = out > 0.76 ? std::sqrt(std::max(0.0, 1 - std::pow((out - 0.76) / 0.24, blunt))) : 1;
                 const double wide = (waist + deep * std::min(1.0, std::pow(out / 0.76, 2))) * tip;
                 if (filled) c_.sprite(Solid, cx - wide, cy + at, 2 * wide, slice, color);
-                if (filled) painted(out * 0.785, wide, cy + at, slice);
+                if (filled) painted((nose ? 0.785 : -0.785) * out, wide, cy + at, slice);
                 else for (const double way : {-1.0, 1.0}) c_.sprite(Solid, cx + way * wide - 1.5, cy + at, 3, slice, color);
             }
         };
@@ -2601,15 +2613,16 @@ private:
         board::Boards::fit(is, b);
         const struct { const char* name; double than; } marks[] = {
             {"Quick to turn", was.sidecut / is.sidecut * was.yawTime / is.yawTime * was.edgeTime / is.edgeTime},
+            {"Speed", std::pow(is.slides, -0.6)},
             {"Edge hold at speed", is.edgeGrip * (1 + is.calm) / was.edgeGrip},
             {"Forgiving", std::pow(is.catchDigs / was.catchDigs, 0.4) * is.balance / was.balance},
             {"Floats in powder", is.bearing / was.bearing}};
-        double line = std::max(below + 30, y + 256);
+        double line = std::max(below + 24, y + 246);
         for (const auto& m : marks) {
             const int dots = std::max(1, std::min(5, 3 + int(std::lround(std::log(m.than) / 0.17))));
             c_.text(Body, m.name, x + 46, line, 21, ink);
             for (int i = 0; i < 5; ++i) c_.turned(i < dots ? Blot : Ring, {x + 250 + 30 * i, line - 7}, 22, 22, i * 1.3, i < dots ? rust : fade(wash, 0.6));
-            line += 42;
+            line += 36;
         }
         c_.paragraph(Body, "Swap any time from the pause menu, then ride the same bit again to feel the difference. Lessons always use the all-mountain.", 100, 620, 19, c_.width - 200, wash);
     }

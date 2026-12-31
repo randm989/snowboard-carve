@@ -162,6 +162,7 @@ struct Tuning {
     double quickEdge = 1, quickLean = 1, quickTwist = 1, quickFore = 1;
     double sidecut = 9.0;         // m; smaller turns tighter
     double edgeDrag = 0.05;       // extra friction along a buried edge
+    double slides = 1;            // share of that and of the snow's own friction that this board's base and edges feel
     double edgeGrip = 1.7;        // sideways grip of an edge buried in groomed snow, in g
     double calm = 0;              // how much more of that is left at speed, as a share, where a stiff board lies still and a soft one shakes
     double calmFrom = 8, calmTo = 16;  // m/s: none of it up to the first speed, all from the second
@@ -554,7 +555,7 @@ public:
     // Of one push, the part that the foot is on the snow.
     static constexpr double strideDown = 0.4;
     // What it takes to keep a flat board moving over this, as the sine of a slope: friction, and pressing a trench through soft snow.
-    double resists(const Surface& under) const { return under.glide + tune.bearing * under.depth * (std::log(2.0) - 0.5) / (4 * tune.padArm); }
+    double resists(const Surface& under) const { return under.glide * tune.slides + tune.bearing * under.depth * (std::log(2.0) - 0.5) / (4 * tune.padArm); }
 
 private:
     void ride(const Input& in, const Ground& g, double dt) {
@@ -881,7 +882,7 @@ private:
         const double grip = under.scrape + under.hold * bite * stands * (1 - 0.5 * onEnd()) + heap * (1 - s.lifted) * (1 - 0.7 * onEnd());
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double wading = sinkIn(under, load, vLong, dt);
-        const double baseAcc = -((under.glide * (1 + tune.fastSnow * under.flies * rushing(tune, speed)) + under.hold * tune.edgeDrag * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
+        const double baseAcc = -((under.glide * tune.slides * (1 + tune.fastSnow * under.flies * rushing(tune, speed)) + under.hold * tune.edgeDrag * tune.slides * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
         const double leans = s.handDown * load / (1 + tune.handSinks * under.depth);  // on the hand, as far as the snow bears it
         const double alongAcc = baseAcc - windDrag(tune, speed, under.flies) * speed * vLong - (tune.handDrag * leans + tune.saveDrag * s.saving * std::min(load, tune.gravity)) * std::tanh(vLong / 0.1);
         s.catching = ((leading && grip > 0.6) || heap > 0.15) && std::fabs(vLat) > 0.25;

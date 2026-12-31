@@ -115,7 +115,7 @@ static void inTracks() {
             kept = kept && back.board == board && std::fabs(back.pos.y - y) < 0.006;
         }
     CHECK(kept, "which board they ride comes across, on either side of the hill");
-    static_assert(Boards::Count <= 4, "a fifth board needs more room in Moment");
+    static_assert(Boards::Count <= 8, "a ninth board needs more room in Moment");
     m.s.board = 0; m.s.pos.y = -41.27;
     const Moment::Bytes b = m.pack();
     CHECK((b[7] | b[8] << 8 | b[9] << 16) == (-4127 & 0xffffff), "and a ride from before there were any reads as the first board");

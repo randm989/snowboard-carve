@@ -23,10 +23,14 @@ struct Deck {  // not Board: that is a bone of the rider
     double bend;           // stiffness from nose to tail, against the first board's
     double torsion;        // and against being twisted along its length
     double base;           // area of the base, against the first board's
+    double slides = 1;     // friction of the base and of a clean edge, against the first board's: what stone grinding and wax are for
+    double setback = 0;    // how far the feet stand behind the middle, m, which leaves more nose in front of them than tail behind
+    double taper = 0;      // how much wider the nose is than the tail, m
+    double tail = 1;       // how far the tail turns up, against the nose
 };
 
 struct Boards {
-    enum Which { AllMountain, Soft, Stiff, Wide, Count };  // saved by number: add new ones at the end
+    enum Which { AllMountain, Soft, Stiff, Wide, Race, Count };  // saved by number: add new ones at the end
 
     static const Deck& at(int i) {
         static const Tuning first;
@@ -35,20 +39,26 @@ struct Boards {
             {"Soft", "Turns tight, twists easily, and forgives a sloppy edge. Go fast and it gets nervous and washes out sooner.", 7.6, first.halfWidth, 0.65, 0.6, 1},
             {"Stiff", "Holds a hard carve and stays calm at speed. It wants big, fast turns, and it bites if you get an edge wrong.", 10.4, first.halfWidth, 1.5, 1.8, 1},
             {"Wide", "Floats in powder and feels solid underfoot. It takes longer to roll from edge to edge, so start your turns early.", first.sidecut, 0.145, 1, 1, 1.2},
+            // Like a snowboard cross board: some 6 cm longer, a wide curve, stiff all over, more nose than tail and a flat tail.
+            {"Race", "Fast and steady, for riding nose first. It turns late, hates a wrong edge, and is hard work backwards.", 11.5, 0.127, 1.9, 2.2, 1.035, 0.4, 0.04, 0.012, 0.3},
         };
         return all[i < 0 || i >= Count ? 0 : i];
     }
 
-    // How long and wide it is drawn, against the first. What a base has more than its width accounts for is length.
-    struct Size { double along = 1, across = 1; };
-    static Size size(int which) {
-        const double wide = at(which).halfWidth / at(AllMountain).halfWidth;
-        return {at(which).base / wide, wide};
+    // How long and wide it is drawn, against the first, and how far turned up. What a base has more than its width accounts
+    // for is length. `end` is 1 for the nose, -1 for the tail and 0 for what is between them.
+    struct Size { double along = 1, across = 1, up = 1; };
+    static Size size(int which, int end = 0) {
+        constexpr double half = 0.785, widest = 0.15;  // of the first, m
+        const Deck& b = at(which);
+        const double wide = b.halfWidth / at(AllMountain).halfWidth;
+        return {b.base / wide + end * b.setback / half, wide + end * b.taper / (4 * widest), end < 0 ? b.tail : 1};
     }
 
-    static void fit(Tuning& t, int which) { fit(t, at(which)); }
+    static void fit(Tuning& t, int which, int leads = 1) { fit(t, at(which), leads); }
     // Trials::ride has to come first: what it sets is taken on from there, and the rest from the tuning as it was made.
-    static void fit(Tuning& t, const Deck& b) {
+    // `leads` is the end that goes first, 1 for the nose and -1 for the tail, as in State::travel. On a twin it makes no difference.
+    static void fit(Tuning& t, const Deck& b, int leads = 1) {
         static const Tuning now;
         const double wide = b.halfWidth / now.halfWidth;
         t.sidecut = b.sidecut;
@@ -82,6 +92,15 @@ struct Boards {
         // Soft snow carries by the area that presses on it.
         t.bearing = now.bearing * b.base;
         t.planing = now.planing * b.base;
+
+        // An end that turns up rides over the snow it meets. A flat one ploughs: it holds the board back, digs an edge in
+        // sooner, and leaves less time to catch the balance.
+        const double lifts = leads < 0 ? b.tail : 1;
+        t.slides = b.slides * std::pow(lifts, -0.75);
+        t.catchDigs *= std::pow(lifts, 0.3);
+        t.balance *= std::pow(lifts, 0.12);
+        // With more board ahead of the feet than behind them it follows its nose like an arrow. The other way round it wants to swap ends.
+        t.alignRate = now.alignRate * (1 + 20 * leads * b.setback);
     }
 };
 

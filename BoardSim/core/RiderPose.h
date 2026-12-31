@@ -121,7 +121,7 @@ public:
     // the last fall, or from sitting on the snow if there was none. With a course, a falling body
     // lands on its real bumps, banks and trunks. Without one the snow is flat under the board.
     void update(const board::State& s, const board::Input& in, const board::Tuning& tune, double dt, bool rising = false, const board::Course* course = nullptr) {
-        size_ = board::Boards::size(s.board);
+        board_ = s.board;
         dt = std::max(dt, 1e-4);  // also when no time has gone by, or speeds would be nothing over nothing
         dt = clamp(dt, 0, 0.05);
         clock_ += dt;
@@ -300,7 +300,11 @@ public:
     Bone pushing() const { return step_.out >= 1 && step_.off.z < 0 ? step_.foot ? FootR : FootL : Root; }
     const BoardFlex& boardFlex() const { return flex_; }
     // How much longer and wider than the model a bone's part of it is to be drawn, about the bone. Only boards differ.
-    Vec3 stretch(int bone) const { return bone == Board || bone == BoardNose || bone == BoardTail ? Vec3{size_.along, size_.across, 1} : Vec3{1, 1, 1}; }
+    Vec3 stretch(int bone) const {
+        if (bone != Board && bone != BoardNose && bone != BoardTail) return {1, 1, 1};
+        const board::Boards::Size z = board::Boards::size(board_, bone == BoardNose ? 1 : bone == BoardTail ? -1 : 0);
+        return {z.along, z.across, z.up};
+    }
     // holdBack has just moved the ride to where the rider gets up, so until the next update `pose` is not where the ride is.
     bool movedOn() const { return up_ == Up::Crawling && upTime_ == 0; }
 
@@ -411,7 +415,7 @@ private:
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
     BoardFlex flex_;
-    board::Boards::Size size_;
+    int board_ = 0;  // which of Boards.h they stand on
     BodyGive give_;
     BonePose eased_;  // how far the hips were moved to give the leg joints room
     Vec3 deckSpeed_;
@@ -2179,9 +2183,8 @@ private:
     double foldedUp(double way, double face) const { return std::atan(std::max(0.0, (way * face > 0 ? flex_.nose : flex_.tail) - flex_.tune.most) / (boardContact - boardFolds)); }
     void bendBoard(const BonePose& deck, double even, double face) {
         const Vec3 middle = deck.pos + deck.turn * bones[Board].rest;
-        const double along = size_.along;
         for (Bone end : {BoardNose, BoardTail}) {
-            const double way = end == BoardNose ? 1 : -1;
+            const double way = end == BoardNose ? 1 : -1, along = board::Boards::size(board_, way * face > 0 ? 1 : -1).along;
             const Quat bent = about({0, 1, 0}, -way * std::atan(bentUp(way, even, face) / boardContact)) * about({1, 0, 0}, -way * flex_.twist);
             const Vec3 out = bones[end].rest - bones[Board].rest;
             const Quat folded = about({0, 1, 0}, -way * foldedUp(way, face));

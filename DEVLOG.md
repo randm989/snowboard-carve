@@ -716,6 +716,8 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 **Telling them apart.** The soft board is pale with drops of ink, the stiff one black with a stripe from end to end, and the wide one has bare ends with a dark band. The wide one is also longer and wider, by exactly as much as its ride says. All of it is painted in the shader, so there is still one model. Friends see which board you're on.
 
+**A race board (31 December).** The designer asked for a board for pure speed, not meant to be ridden backwards. It is modelled on snowboard cross boards: a little longer, stiff all over, a wide curve, feet set back and a flat tail. Nothing in the code says "slow when backwards". The flat tail ploughs and catches, and the longer nose makes the board want to turn round. It is only about 7% faster down a slope, because most of what holds a rider back at speed is air, which no board changes. In the scripted races it took about 4 seconds off a 71 second run, and fell more often. It is black, with arrows on the nose and a chequered tail.
+
 ## Practicing one spot (28 December)
 
 **What.** Put a start anywhere on a run, pick a speed, and try the same few seconds again and again, with one press to go back. After a fall the game offers the spot three seconds before it, at the speed the rider had there.
