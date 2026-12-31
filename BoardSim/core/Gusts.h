@@ -1,7 +1,9 @@
 // Gusts: wind that crosses the hill in patches of its own, shared by the browser page and Unreal. A gust
 // gathers over open snow, lifts loose powder into a glittering haze and carries it along the ground. Every
 // tree it meets takes some of its strength, so it dies at the edge of a wood, and hardly starts inside one:
-// nothing here knows what a groomed run is. It never pushes the rider. Units and axes as in Courses.h.
+// nothing here knows what a groomed run is. Where no trees stand for a long way round, as in a bowl above the woods,
+// many cross at once, wider and further off. They bend round the shape of the ground, and where it drops away the
+// snow they carry sails out over the edge. They never push the rider. Units and axes as in Courses.h.
 // Standard C++17.
 #pragma once
 #include "Snow.h"
@@ -11,8 +13,11 @@
 namespace board {
 
 struct GustTuning {
-    double every = 40;       // s between places where one tries to start: at 40, one blows about a quarter of the time on an open run
+    double every = 22;       // s between places where one tries to start, on a run between woods
     int most = 2;            // at once
+    double everyWide = 3.2;  // and the same two where the land is wide open
+    int mostWide = 6;
+    double bends = 1.5;      // how readily one turns round a hump or along a gully, 1/s for each unit of slope
     double gather = 0.45;    // strength won over open snow, 1/s
     double tree = 0.65;      // share of its strength that a full-grown tree takes from the wind that meets it
     double wood = 0.5;       // and that it loses among trees, 1/s
@@ -22,17 +27,18 @@ struct GustTuning {
 class Gusts {
 public:
     static constexpr int lanes = 9;     // a gust is a row of these, side by side, so a tree shelters what is behind it
-    static constexpr int mostHaze = 480;
+    static constexpr int mostHaze = 720;
     static constexpr int shakes = 8;    // trees that sway at a time
     GustTuning tune;
 
     struct Gust {
         Vec3 at, way;                   // the middle of its front, and where it blows
-        double half = 7, life = 8, peak = 1, age = 0;
+        double half = 7, life = 8, peak = 1, age = 0, big = 1;  // big: how much larger all of it is than one between woods
         std::array<double, lanes> power{};
         double strongest() const { return *std::max_element(power.begin(), power.end()); }
         double mean() const { double v = 0; for (double p : power) v += p; return v / lanes; }
         double kept = 0, look = 0;      // the share of it that the trees round here keep off, and s until it is worked out again
+        double bend = 0;                // how fast it turns, rad/s
         double swirl = 0;               // s until it draws the next one
         double born = 0, run = 0;       // how strong it has been at most, and how far it has come, m
         std::array<double, lanes> due{};
@@ -47,29 +53,33 @@ public:
     std::array<Shaken, shakes> shaken{};
     // Black ink that the wind draws in the air inside a gust: a line that runs along it and curls up, there for about
     // ten drawings. Everything about it holds still between drawings, twelve a second, whatever the frame rate.
-    struct Swirl { Vec3 at, vel; double born = 0, life = 1, high = 0.5, size = 1, turns = 1.3, run = 3, side = 1; uint32_t seed = 0; };
-    static constexpr int mostSwirls = 9;
+    struct Swirl { Vec3 at, vel; double born = 0, life = 1, big = 1, high = 0.5, size = 1, turns = 1.3, run = 3, side = 1; uint32_t seed = 0; };
+    static constexpr int mostSwirls = 16;
     std::vector<Swirl> swirls;
     double drawing() const { return std::floor(clock_ * 12) / 12; }  // when the drawing that shows now was made, s
     int started = 0;                    // for tests: how many ever grew to something
 
-    void clear() { gusts.clear(); haze.clear(); floats_.clear(); swirls.clear(); shaken = {}; swings_ = {}; wait_ = tune.every * random(0.15, 0.8); }
+    void clear() { gusts.clear(); haze.clear(); floats_.clear(); swirls.clear(); shaken = {}; swings_ = {}; wait_ = random(0.15, 0.8); look_ = wide_ = 0; fresh_ = true; }
     void now() { wait_ = 0; sure_ = true; }
+    double wide() const { return wide_; }  // how open the land round the way ahead is: 0 between woods, 1 where no tree stands
 
-    // Once a frame. shelter(x, y) is the share of the wind that trees round a spot keep off, 0 to 1.
+    // Once a frame. speed: the rider's, along way. shelter(x, y) is the share of the wind that trees round a spot keep off, 0 to 1.
     // trees(x, y, within, use) calls use(t) for each tree, with its x, y, tall and wide. hit(t, power, way)
     // is told of each one that a gust reaches.
     template <class Shelter, class Trees, class Hit>
-    void update(const Course& course, const Vec3& rider, const Vec3& way, double dt, Shelter shelter, Trees trees, Hit hit) {
+    void update(const Course& course, const Vec3& rider, const Vec3& way, double speed, double dt, Shelter shelter, Trees trees, Hit hit) {
         clock_ += dt;
-        if ((wait_ -= dt) <= 0) {
-            wait_ = tune.every * random(0.6, 1.4);
-            if (int(gusts.size()) < tune.most) start(course, rider, way, shelter);
+        rider_ = rider;
+        lookRound(course, way, dt, shelter);
+        if ((wait_ -= dt / (tune.every + (tune.everyWide - tune.every) * wide_)) <= 0) {
+            wait_ = random(0.6, 1.4);
+            if (sure_ || int(gusts.size()) < tune.most + int((tune.mostWide - tune.most) * wide_ + 0.5)) start(course, way, speed, shelter);
         }
         for (size_t i = 0; i < gusts.size();) {
             blow(gusts[i], course, dt, shelter, trees, hit);
             const Gust& g = gusts[i];
-            if (g.strongest() > 0.05 && std::hypot(g.at.x - rider.x, g.at.y - rider.y) < 130) { ++i; continue; }
+            const double dx = g.at.x - rider.x, dy = g.at.y - rider.y;  // one that the rider has left behind makes room for the next
+            if (g.strongest() > 0.05 && std::hypot(dx, dy) < 280 && dx * way.x + dy * way.y > -45 - 2 * g.half) { ++i; continue; }
             gusts[i] = gusts.back();
             gusts.pop_back();
         }
@@ -96,12 +106,14 @@ public:
 
 private:
     static constexpr double length_ = 13;  // m, from its front to where the air is still again
-    struct Float { double high, up, spin; Vec3 vel; };  // beside each haze grain: height over the snow, how fast it rises, and its flight
+    // Beside each haze grain: height over the snow, how fast it rises, its flight, the ground under it, how fast that climbs, and when to look again.
+    struct Float { double high, up, spin; Vec3 vel; double ground, climb = 0, look = 0; };
     struct Swing { double x = 0, y = 0, power = 0, since = 1e9, reach = 0; Vec3 way; };
     std::vector<Float> floats_;
     std::array<Swing, shakes> swings_{};
-    double wait_ = 4, clock_ = 0;
-    bool sure_ = false;
+    double wait_ = 0.3, clock_ = 0, wide_ = 0, wideAt_ = 0, look_ = 0;
+    Vec3 rider_;
+    bool sure_ = false, fresh_ = true;
     uint32_t seed_ = 71, nextId_ = 0;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -109,27 +121,47 @@ private:
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
     static double ease(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
+    template <class Shelter> void lookRound(const Course& course, const Vec3& way, double dt, Shelter shelter) {
+        if ((look_ -= dt) <= 0) {
+            look_ = 0.6;
+            double kept = 0;
+            int n = 0;
+            for (double on : {-10.0, 25.0, 60.0, 100.0}) for (double off : {-75.0, -40.0, 0.0, 40.0, 75.0}) {
+                const double x = rider_.x + way.x * on - way.y * off, y = rider_.y + way.y * on + way.x * off;
+                if (x < 0 || x > course.length) continue;
+                kept += shelter(x, y);
+                ++n;
+            }
+            wideAt_ = n ? ease((0.11 - kept / n) / 0.09) : 0;
+            if (fresh_) wide_ = wideAt_;
+            fresh_ = false;
+        }
+        wide_ += (wideAt_ - wide_) * (1 - std::exp(-dt / 1.5));
+    }
+
     // Somewhere round the way ahead, wood or not. What stands there decides what comes of it.
-    template <class Shelter> void start(const Course& course, const Vec3& rider, const Vec3& way, Shelter shelter) {
+    template <class Shelter> void start(const Course& course, const Vec3& way, double speed, Shelter shelter) {
         Gust g;
         // Down and across the hill, as the drifts of SnowShapes.h lie, with a turn of its own; on some hills from the other side.
         const double turn = (int(course.id) % 2 ? 1 : -1) * (std::atan2(0.835, 0.55) + random(-0.8, 0.4));
         g.way = {std::cos(turn), std::sin(turn), 0};
-        g.half = random(5.5, 9);
-        g.life = random(9, 15);
+        g.big = 1 + wide_ * random(0.2, 1.0);
+        g.half = random(5.5, 9) * g.big;
+        g.life = random(9, 15) + 6 * wide_;
         g.peak = random(0.6, 1);
-        // It should come past where the rider will be, some way ahead of them.
-        const Vec3 meet = rider + way * random(24, 60) + Vec3{-way.y, way.x, 0} * random(-14, 14);
+        // It should cross the way in front of the rider, or now and then right over them, so it starts where that will be once it has grown.
+        const double from = random(8, 38), grown = 2.5 + from / 9;
+        const Vec3 meet = rider_ + way * (speed * grown + (random() < 0.3 ? random(-4, 8) : random(18, 55 + 60 * wide_))) + Vec3{-way.y, way.x, 0} * (random(-14, 14) * (1 + 3.5 * wide_));
         // Wind gathers where nothing is in its way, so of a few spots it takes the most open one.
         double least = 2;
         for (int i = 0; i < 4; ++i) {
-            const Vec3 at = meet - g.way * random(6, 45);
+            const Vec3 at = meet - g.way * from + Vec3{random(-9, 9), random(-9, 9), 0};
             const double kept = shelter(at.x, at.y);
             if (kept < least) { least = kept; g.at = at; }
         }
         if (g.at.x < 0 || g.at.x > course.length) return;
-        for (double& p : g.power) p = 0.12 * random(0.6, 1) * (1 - 0.9 * least);
-        if (sure_) { sure_ = false; g.life = 15; g.peak = 1; }
+        for (double& p : g.power) p = 0.2 * random(0.6, 1) * (1 - 0.9 * least);
+        if (sure_) { sure_ = false; g.life = std::max(g.life, 15.0); g.peak = 1; }
         gusts.push_back(g);
     }
 
@@ -156,7 +188,14 @@ private:
         g.at = g.at + g.way * step;
         g.run += step;
         // Open snow feeds it, up to a point, and then it blows itself out.
-        if ((g.look -= dt) <= 0) { g.look = 0.3; g.kept = shelter(g.at.x, g.at.y); }
+        if ((g.look -= dt) <= 0) {
+            g.look = 0.3;
+            g.kept = shelter(g.at.x, g.at.y);
+            // Round a hump, and along a gully: toward the side where the ground right here falls away more than it does all round.
+            const auto across = [&](double off) { return (course.hill(g.at.x + side.x * off, g.at.y + side.y * off) - course.hill(g.at.x - side.x * off, g.at.y - side.y * off)) / (2 * off); };
+            g.bend = clamp(-tune.bends * (across(g.half) - across(60)), -0.5, 0.5) + 0.12 * std::sin(0.7 * g.age + g.half * 9);
+        }
+        g.way = {g.way.x * std::cos(g.bend * dt) - g.way.y * std::sin(g.bend * dt), g.way.x * std::sin(g.bend * dt) + g.way.y * std::cos(g.bend * dt), 0};
         const std::array<double, lanes> was = g.power;
         for (int i = 0; i < lanes; ++i) {
             const double l = was[size_t(std::max(0, i - 1))], r = was[size_t(std::min(lanes - 1, i + 1))], here = was[size_t(i)];
@@ -171,15 +210,15 @@ private:
         // Loose snow comes up where it blows hardest, just behind the front.
         for (int i = 0; i < lanes; ++i) {
             const double p = g.power[size_t(i)];
-            g.due[size_t(i)] += dt * 24 * std::max(0.0, p - 0.12) * p * wide / 1.7;
+            g.due[size_t(i)] += dt * 24 * std::max(0.0, p - 0.12) * p * wide / 1.7 / std::pow(g.big, 1.6);  // larger ones have larger marks, not more of them
             while (g.due[size_t(i)] >= 1) {
                 g.due[size_t(i)] -= 1;
                 const double across = (i - (lanes - 1) / 2.0 + random(-0.6, 0.6)) * wide, back = length_ * 0.55 * random() * random();
                 const Vec3 at = g.at + side * across - g.way * back;
                 if (course.surfaceAt(at.x, at.y).loose < 0.2) continue;  // ice and rock have nothing to give
                 const double veer = random(-0.45, 0.45);  // or all of its marks would lie alike
-                puff(at, (g.way * std::cos(veer) + side * std::sin(veer)) * (going * random(0.65, 1.0)), 0.05 + 0.35 * random(), random(0.4, 1.7) * p, random(1.7, 3.4), random(1.7, 3.0), course);
-                glint(at + Vec3{random(-1.2, 1.2), random(-1.2, 1.2), 0}, g.way * (going * random(0.6, 1.0)), random(0.1, 1.0), random(0.4, 1.7) * p, course);
+                puff(at, (g.way * std::cos(veer) + side * std::sin(veer)) * (going * random(0.65, 1.0)), 0.05 + 0.35 * random(), random(0.4, 1.7) * p * g.big, random(1.7, 3.4) * g.big * (1 + 0.3 * wide_), random(1.8, 3.2), course);
+                if (std::hypot(at.x - rider_.x, at.y - rider_.y) < 70) glint(at + Vec3{random(-1.2, 1.2), random(-1.2, 1.2), 0}, g.way * (going * random(0.6, 1.0)), random(0.1, 1.0), random(0.4, 1.7) * p, course);
             }
         }
     }
@@ -197,9 +236,10 @@ private:
         s.born = drawing();
         s.life = random(8, 13) / 12;
         s.high = random(0.2, 1.1);
-        s.size = random(0.45, 1.0) * (0.6 + 0.5 * p);
+        s.big = g.big;
+        s.size = random(0.45, 1.0) * (0.6 + 0.5 * p) * g.big;
         s.turns = random() < 0.25 ? 0.4 : random(0.8, 1.45);  // some only lift at the end
-        s.run = random(2.8, 5.5);
+        s.run = random(2.8, 5.5) * g.big;
         s.side = way.x * g.way.y - way.y * g.way.x >= 0 ? 1 : -1;  // to the rider's right, or left
         s.seed = seed_;
         swirls.push_back(s);
@@ -208,12 +248,13 @@ private:
     void add(const Vec3& at, const Vec3& vel, double high, double up, double wide, double life, bool shines, const Course& course) {
         if (haze.size() >= size_t(mostHaze)) return;
         Grain h;
-        h.pos = {at.x, at.y, course.hill(at.x, at.y) + high};
+        const double ground = course.hill(at.x, at.y);
+        h.pos = {at.x, at.y, ground + high};
         h.vel = h.thrown = vel * -1;  // painted from its front backwards, so that it trails
         h.volume = -wide;
         h.id = nextId_ = (nextId_ + (shines == (nextId_ % 2 == 1) ? 2 : 1)) % 4094;  // odd ones are the glints
         haze.push_back(h);
-        floats_.push_back({high, up, 1 / life, vel});
+        floats_.push_back({high, up, 1 / life, vel, ground});
     }
     void puff(const Vec3& at, const Vec3& vel, double high, double up, double wide, double life, const Course& course) { add(at, vel, high, up, wide, life, false, course); }
     void glint(const Vec3& at, const Vec3& vel, double high, double up, const Course& course) { add(at, vel, high, up, random(0.05, 0.11), random(0.9, 2.2), true, course); }
@@ -243,8 +284,15 @@ private:
             h.vel = h.thrown = f.vel * -1;
             f.up = f.up * settling - 0.12 * dt;
             f.high = std::max(0.03, f.high + f.up * dt);
+            // Snow stays up where the ground falls away under it, and only slowly sinks back to it.
+            if ((f.look -= dt) <= 0) {  // asking for the ground is what costs, so only about nine times a second, a little ahead
+                f.look = std::max(dt, 0.09 + 0.005 * (h.id % 8));
+                f.climb = (course.hill(h.pos.x + f.vel.x * f.look, h.pos.y + f.vel.y * f.look) - f.ground) / f.look;
+            }
+            const double was = f.ground, now = f.ground += f.climb * dt;
             h.pos = h.pos + f.vel * dt;
-            h.pos.z = course.hill(h.pos.x, h.pos.y) + f.high;
+            f.high += std::max(0.0, was - now - 0.6 * std::hypot(f.vel.x, f.vel.y) * dt) * 0.85 - std::max(0.0, f.high - 2.5) * 0.3 * dt;
+            h.pos.z = now + f.high;
             ++i;
         }
     }

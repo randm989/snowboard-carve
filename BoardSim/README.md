@@ -556,7 +556,7 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
 
-**Gusts** are in `core/Gusts.h`. One gathers over open snow, carries powder along the ground as a glittering haze, and every tree it meets takes some of its strength. Nothing in it knows what a run is, so open runs get many and woods almost none. `GustTuning` holds how often they come and how strong they are. The scarf and the wind sound feel them; the ride does not. The black swirls inside are drawn afresh twelve times a second, at any frame rate. After a change to `Look/spray.hlsl`, Unreal needs `Look/make_look.py`.
+**Gusts** are in `core/Gusts.h`. One gathers over open snow, carries powder along the ground as a glittering haze, and every tree it meets takes some of its strength. Nothing in it knows what a run is, so open runs get many and woods almost none. They start ahead, by the rider's speed, or the rider would leave them behind unseen. Where the land is wide open all round (`wide()`, as on The Big Empty and The Spines) up to six larger ones roam at once, and they bend round humps and along gullies. `GustTuning` holds how often they come and how strong they are. The scarf and the wind sound feel them; the ride does not. The black swirls inside are drawn afresh twelve times a second, at any frame rate. After a change to `Look/spray.hlsl`, Unreal needs `Look/make_look.py`.
 
 ## Other riders
 
