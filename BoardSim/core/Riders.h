@@ -560,7 +560,7 @@ private:
         case CourseId::Powder: n = 4; break;
         case CourseId::Mountain: {
             const auto here = course.mountain->terrainAt(me_.pos.x, me_.pos.y);
-            if (here.trail >= 0 && here.groomed > 0.5) n = busyAt(signOf(here.trail)) * (1 - 0.25 * part(me_.pos.x / 800));  // a little fuller at the top
+            if (here.trail >= 0 && here.groomed > 0.5) n = busyAt(signOf(here.trail));
             else {
                 n = 0.6;
                 for (double d : {0.0, 60.0, 140.0}) n += 14 * course.mountain->terrainAt(me_.pos.x + d, me_.pos.y).crowd / 3;
@@ -787,7 +787,7 @@ private:
         if (p.manner == Manner::Drunk) v *= 0.78;
         if (p.manner == Manner::Nice) v *= 0.85;
         const double below = p.sim.s.pos.x - me_.pos.x;
-        v *= mix(1, p.manner == Manner::Panicked ? 0.85 : 0.62, part((below - 25) / 60));  // so that the player meets them
+        v *= mix(1, p.manner == Manner::Panicked ? 0.85 : mix(0.62, 0.48, thick_), part((below - 25) / 60));  // so that the player meets them
         if (barges(p) && below < 15) v = std::max(v, std::min(13.0, pace_ / ridePace + 2.2));  // and is flown past by some
         if (const Way* w = wayOf(p, p.sim.s.pos.x); course.id == CourseId::TreeRun || p.inWoods || (w && w->carved)) v = std::min(v, 8.5);
         if (p.teacher) v = 4.6;
