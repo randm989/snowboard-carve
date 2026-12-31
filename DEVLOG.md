@@ -1029,6 +1029,19 @@ Three experiments, off until switched on in the settings: landing on the tail or
 - Checking landings turned up something backwards. Pulling the front foot up made a downhill landing softer than pushing it down. With the new switch on it is the right way round.
 - The hand was the easy one to overdo. It only ever carries weight, so it can't undo a caught edge, it costs speed, and the arm tires.
 
+The second round came from a video of somebody riding slowly with remarkable balance, sideways on the nose for a whole second.
+
+- What stopped our rider from doing that wasn't balance. Forward and back changed places halfway through a spin, so the hands that held the board up suddenly pushed it down. And two helpers that keep the board across, or whip the tail, took over in the middle.
+- Measuring ordinary riding with the experiments on was the useful part. They had made it worse: the board stood up on bumps nobody asked for, and riders who sit back fell more than twice as often, or four times with levelling on. Now it takes feet and body together to stand up, and a test compares whole runs with and without.
+- The board bends about twice as much when it is nearly upright.
+
+## A tap that pumps (31 December)
+
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. It is off until switched on.
+
+- There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
+- The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

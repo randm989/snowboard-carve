@@ -33,17 +33,19 @@ public:
     // that comes with it is for everybody, so a really bad landing can still go wrong.
     static double assistOf(int level) { static const double all[] = {1.0, 0.8, 0.0}; return all[level]; }
 
-    void reset() { edge_ = lean_ = 0; side_.reset(); tail_.reset(); }
+    void reset() { spins_ = false; edge_ = lean_ = 0; side_.reset(); tail_.reset(); }
 
     // `raw` is what the player's hands ask for and `aimed` the same after StickLean. A beginner has nothing else
     // to do with their hands, so what leans for others turns as well, whichever they try first.
     Input help(const Input& raw, const Input& aimed, const State& s, const Ground& ground, const Tuning& tune, double dt) {
         const Vec3 path = SideHold::path(s, ground, tune.pace), down = onPlane(ground.down, s.up);
         double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
-        const bool butters = std::fabs(s.reared) > 0.1 && !tail_.on();  // on its tail the board spins as far as they turn it
+        const bool up = std::fabs(s.reared) > 0.1 && !tail_.on();
+        spins_ = up || (spins_ && !s.airborne && s.fall == Fall::None && std::fabs(raw.twist) > 0.15);
+        const bool butters = spins_;  // on its tail the board spins as far as they turn it, and as it comes down for as long as they still do
         if (holds && !butters) side_.follow(turn, clamp(raw.feet + (leans() ? 0 : raw.fore), -1, 1), s, path, down, dt);
         else side_.reset();
-        if (whips && leans() && !raw.jump && !side_.rolling()) tail_.follow(raw.twist, raw.feet, raw.fore, s, path, tune.pace);
+        if (whips && leans() && !raw.jump && !side_.rolling() && !butters) tail_.follow(raw.twist, raw.feet, raw.fore, s, path, tune.pace);
         else tail_.reset();
         Input in = aimed;
         if (!s.airborne) in.leads = side_.leads(turn, s, path);
@@ -170,6 +172,7 @@ private:
         else if (std::fabs(in.twist) > 0.2) in.twist = in.twist > 0 ? std::min(in.twist, needs) : std::max(in.twist, needs);
     }
 
+    bool spins_ = false;  // up on one end, or just down from there with the stick still turning the board
     double edge_ = 0, lean_ = 0;  // where they are now, to the rider's right
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }

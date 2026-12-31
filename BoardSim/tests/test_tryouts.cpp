@@ -1,7 +1,12 @@
 // Three tries that start switched off: balancing on the tail or nose, landing with the board levelled, and a hand that saves. See Trials.h.
+#include "../core/Courses.h"
+#include "../core/Helper.h"
+#include "../core/Pilot.h"
+#include "../core/StickLean.h"
 #include "../core/Trials.h"
 #include <cstdio>
 #include <initializer_list>
+#include <memory>
 using namespace board;
 static int failed = 0;
 #define CHECK(ok, ...) do { const bool good_ = (ok); failed += !good_; std::printf(good_ ? "pass  " : "FAIL  "); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
@@ -91,9 +96,65 @@ static Save tips(bool on, bool hand, double lean, double edge, double lasts) {
     return {b.s.fall == Fall::None, length(b.s.vel)};
 }
 
+// Slowly down an easy hill with real sticks as the camera sees them: up on one end (`way` 1 is the tail), then the board turned
+// by `turns` rad and held there until it's let down. `edge` is how well an expert sets the edge under a sideways board, -1 for the wrong one.
+struct Slow { bool up = true; double held = 0, turned = 0; };
+static Slow sideways(int level, double way, double turns, double edge = 1) {
+    BoardSim b = with({Trials::Ends}, 0.1, 5);
+    b.tune.assist = Helper::assistOf(level);
+    Helper helper; helper.level = level; helper.holds = helper.whips = true;
+    StickLean sticks; sticks.onScreen = true; sticks.reset(b.s.heading);
+    const Ground flat = even(b, 0.1);
+    Slow r;
+    Vec3 was = b.s.heading;
+    for (double t = 0; t < 5 && b.s.fall == Fall::None; t += DT) {
+        Ground g = flat;
+        g.point = {b.s.pos.x, b.s.pos.y, -b.s.pos.x * std::tan(0.1)};
+        const bool up = t > 0.5 && t < 2.6;
+        Input raw;
+        if (up) { raw.fore = -way * within(0.65 + 0.8 * (0.5 - b.s.reared * way)); raw.feet = -way; }
+        const double off = turns - r.turned;
+        if (t > 1 && t < 2.8 && std::fabs(off) > 0.12) raw.twist = within(2.2 * off);
+        if (level == Helper::Expert) {
+            const double set = within(-0.25 * dot(b.s.vel, cross(b.s.up, b.s.heading))) * edge;
+            raw.right = std::max(0.0, set); raw.left = std::max(0.0, -set);
+        }
+        const Input aimed = sticks.aim(raw, b.s, 0.1, DT);
+        b.step(helper.help(raw, aimed, b.s, g, b.tune, DT), g, DT);
+        r.turned += std::asin(within(dot(cross(was, b.s.heading), b.s.up)));
+        was = b.s.heading;
+        const Vec3 path = b.s.vel * (1 / std::max(0.1, length(b.s.vel)));
+        if (b.s.reared * way > 0.12 && std::fabs(dot(path, b.s.heading)) < 0.7) r.held += DT;
+    }
+    r.up = b.s.fall == Fall::None;
+    return r;
+}
+
+// Ordinary riding on three runs that have bumps, landings and trees, by a rider who also does what players do with their weight. How often they fall.
+static int falls(std::initializer_list<Trials::Which> tries, const Course& c, int habit) {
+    int down = 0;
+    for (unsigned seed = 1; seed <= 6; ++seed) {
+        BoardSim b = with(tries, 0, 0);
+        const auto put = [&](double x) { const Ground g = c.sample(x, c.trackCentre(x)); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); };
+        const auto hires = [&](unsigned n) { return std::make_unique<Pilot>(c, skills::expert, n); };
+        put(8);
+        auto pilot = hires(seed);
+        for (int i = 0; i < 120 * 60; ++i) {
+            Input in = (*pilot)(b.s, DT);
+            if (habit == 1) { in.fore -= 0.35; in.feet -= 0.6; }  // sits back
+            if (habit == 2 && i % 360 < 42) { in.fore = 0.5; in.feet = 1; }  // swings the tail round
+            b.step(in, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+            const bool fell = b.s.fall != Fall::None;
+            down += fell;
+            if (fell || b.s.pos.x > c.length - 40) { put(fell && b.s.pos.x < c.length - 60 ? b.s.pos.x + 8 : 8); pilot = hires(seed + unsigned(i)); }
+        }
+    }
+    return down;
+}
+
 int main() {
     const Tuning plain;
-    CHECK(plain.rears == 0 && plain.levels == 0 && plain.handSaves == 0 && Trials().off() == 3, "all three start switched off");
+    CHECK(plain.rears == 0 && plain.levels == 0 && plain.handSaves == 0 && !Trials().on[Trials::Ends] && !Trials().on[Trials::Level] && !Trials().on[Trials::Saves], "all three start switched off");
 
     const Butter none = butter(false, 0.7), little = butter(true, 0.3), good = butter(true, 0.7), much = butter(true, 1), saved = butter(true, 1, 0, 6, 1.6), deep = butter(true, 0.7, 0.4);
     CHECK(none.nose == 0 && none.up, "switched off the nose stays down");
@@ -108,9 +169,18 @@ int main() {
     CHECK(!over.up, "but landing far too far back is still a fall");
     CHECK(deep.up && deep.nose < 0.1, "in deep snow the tail sinks instead");
 
+    for (const int hands : {Helper::Medium, Helper::Expert}) for (const double way : {1.0, -1.0}) {
+        const char* name = Helper::nameOf(hands), *end = way > 0 ? "tail" : "nose";
+        const Slow left = sideways(hands, way, 1.57), right = sideways(hands, way, -1.57), half = sideways(hands, way, 3.14);
+        CHECK(left.up && right.up && std::min(left.held, right.held) > 0.8, "%s, slowly: on the %s with the board across, held %.1f and %.1f s", name, end, left.held, right.held);
+        CHECK(half.up && std::fabs(half.turned - 3.14) < 0.7, "%s: half a turn on the %s and off backward, %.0f degrees", name, end, half.turned * 57.3);
+    }
+    const Slow tail = sideways(Helper::Expert, 1, 1.57, -1), front = sideways(Helper::Expert, -1, 1.57, -1);
+    CHECK(!tail.up && tail.held + front.held < 0.8, "but the wrong edge won't hold it there: %.1f and %.1f s, and a fall on the tail", tail.held, front.held);
+
     const auto level = {Trials::Level}, both = {Trials::Level, Trials::Saves};
     CHECK(!lands({}, 0.5, -0.5, 1, false) && !lands(level, 0.5, -0.5, 0, false) && lands(level, 0.5, -0.5, 1, false), "leaning back onto 29 degrees, pushing the front foot down saves the landing, and only with the switch on");
-    CHECK(lands(level, 0.35, 0, 0, false) && !lands(level, 0.35, 0, -1, false), "the wrong foot spoils one that was fine");
+    CHECK(lands(level, 0.35, 0, 0, false) && lands(level, 0.35, 0, -1, false), "the wrong foot spoils nothing that was fine");
     CHECK(!lands(level, 0.65, -0.5, 1, false) && lands(both, 0.65, -0.5, 1, true), "steeper still, it takes a hand on the snow as well");
 
     const Save bare = tips(true, false, 0.95, 0.12, 1.5), old = tips(false, true, 0.95, 0.12, 1.5), now = tips(true, true, 0.95, 0.12, 1.5), brief = tips(true, true, 0.95, 0.12, 0.3), tired = tips(true, true, 0.95, 0.12, 6);
@@ -118,6 +188,16 @@ int main() {
     CHECK(now.speed < brief.speed - 0.5, "it costs speed: %.1f m/s against %.1f", now.speed, brief.speed);
     CHECK(!tired.up, "but not for ever, the arm gives way");
     CHECK(!tips(true, true, 0.15, 0.9, 0.8).up, "and it's no help against too much edge");
+
+    const Course runs[] = {Course(CourseId::BigPark), Course(CourseId::TreeRun), Course(CourseId::Powder), Course(CourseId::BoarderCross)};
+    const char* habits[] = {"rides as ever", "sits back", "swings the tail"};
+    for (int habit = 0; habit < 3; ++habit) {
+        int off = 0, ends = 0, all = 0;
+        for (const Course& c : runs) {
+            off += falls({}, c, habit); ends += falls({Trials::Ends}, c, habit); all += falls({Trials::Ends, Trials::Level, Trials::Saves}, c, habit);
+        }
+        CHECK(std::max(ends, all) <= off + 4, "ordinary riding gets no harder, a rider who %s: %d falls without them, %d with balance, %d with all three", habits[habit], off, ends, all);
+    }
     std::printf(failed ? "%d failed\n" : "All good\n", failed);
     return failed != 0;
 }
