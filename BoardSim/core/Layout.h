@@ -701,6 +701,17 @@ struct Layout {
         return built;
     }
 
+    // Shapes the hill itself under a jump, for riders who jump off its lip and don't only glide: `base` degrees from `before` m above the lip to `from` m
+    // past it, then steeper until it has `steep` degrees at `full` m, where they come down, and that until `to` m. `after` m of `base` again take the speed back out. Call it before `wander` or `follow`.
+    struct Drop { double from, full, steep, to, base = 8, before = 16, after = 0; };
+    void fallAway(double lip, const Drop& d) {
+        const double x0 = std::max(0.0, lip - d.before), x2 = lip + d.to + 12, x1 = x2 + (d.after > 0 ? d.after + 12 : 0), in = pitch(std::max(0.0, x0 - 8)), out = pitch(x1);
+        std::vector<Curve::Key> keys;
+        for (const Curve::Key& k : pitch.keys()) if (k.x < x0 - 8) keys.push_back(k);
+        for (const Curve::Key& k : {Curve::Key{std::max(0.0, x0 - 8), in}, {x0, d.base}, {lip + d.from, d.base}, {lip + d.full, d.steep}, {lip + d.to, d.steep}, {x2, d.after > 0 ? d.base : out}, {x2 + d.after, d.after > 0 ? d.base : out}, {x1, out}}) if (keys.empty() || k.x > keys.back().x) keys.push_back(k);
+        for (const Curve::Key& k : pitch.keys()) if (k.x > x1) keys.push_back(k);
+        pitch = Curve(keys);
+    }
     // A flat bit and then a short steep one right across the run, to pick up speed on: at x, or as soon after it as there is room.
     void pitchOver(double x, double high = 1.2) {
         const std::vector<std::pair<double, double>> built = works(-8);
