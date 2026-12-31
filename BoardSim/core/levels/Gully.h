@@ -78,7 +78,7 @@ inline Layout gully() {
         std::vector<Curve::Key> at;
         for (const auto& k : off) at.push_back({k.x, floor(k.x) + k.value});
         l.ways.push_back({key, name, hint, off.front().x, off.back().x, Curve::through(at), wide});
-        l.lower(l.ways.back());
+        l.lower(l.ways.back(), 12);
         l.mouth();
     };
     rim("gate", "Stone Gate", "Through the rock on the right, then over the creek and along the other side.", {{478, 4}, {535, 24}, {588, 24}, {655.5, 0}, {722, -25}, {795, 0}}, 8);

@@ -960,17 +960,18 @@ struct Layout {
     }
     // Another trail that weaves through the run like the other strand of a rope: `off` says how far to the right of the line it is, by x, and it goes over the
     // run wherever that changes sides. The run's banks come down there, or whoever crosses would jump off them. Call it after `wander`.
-    Way& weave(const char* key, const char* name, const char* hint, std::vector<Curve::Key> off, double wide = 6) {
+    Way& weave(const char* key, const char* name, const char* hint, std::vector<Curve::Key> off, double wide = 6, double soft = 0) {
         const Curve strand = Curve::through(off);
         const double x0 = off.front().x, x1 = off.back().x;
         std::vector<Curve::Key> through;
         for (double x = x0 + 6; x < x1 - 5; x += 6) through.push_back({x, line(x) + strand(x)});
         crossing(key, name, hint, x0, x1, through, wide);
-        lower(ways.back());
+        lower(ways.back(), soft);
         return ways.back();
     }
-    // The run's banks come down where a way goes over them.
-    void lower(const Way& w) {
+    // The run's banks come down where a way goes over them. With `soft` they take that many metres more to do it, above and below: a tall bank that
+    // goes at once is a step for whoever rides along it.
+    void lower(const Way& w, double soft = 0) {
         for (const int hand : {-1, 1}) {
             Curve& bank = hand < 0 ? bankLeft : bankRight;
             const auto open = [&](double x) {
@@ -979,7 +980,11 @@ struct Layout {
                 return ease(1.5 - std::fabs(off - edge + 1) / (0.5 * edge + w.half(x)) * 1.5);
             };
             std::vector<Curve::Key> keys;
-            for (double x = 0; x <= length + 200; x += 4) keys.push_back({x, bank(x) * (1 - 0.8 * open(x))});
+            for (double x = 0; x <= length + 200; x += 4) {
+                double down = 0, all = 0;
+                for (int i = -4; i <= 4; ++i) { const double k = soft > 0 || i == 0 ? 5 - std::abs(i) : 0; down += k * open(x + soft * i / 4); all += k; }
+                keys.push_back({x, bank(x) * (1 - 0.8 * down / all)});
+            }
             bank = Curve::through(keys);
         }
     }
