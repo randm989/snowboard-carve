@@ -12,7 +12,7 @@ inline Layout sidewinder() {
     l.wild = {14, 0.8, 0.7, 4.3, false, 0.45};
     l.islands = {{235, -1, 80, 15, 10}, {545, -1, 95, 17, 11}, {1195, 1, 70, 13, 10}};
     l.side = 62;
-    l.pitch = {{0, 9}, {10, 12.5}, {40, 11}, {80, 8}, {180, 7.5}, {330, 7}, {470, 8}, {630, 7.5}, {760, 7}, {900, 8}, {1080, 7}, {1165, 11}, {1225, 11}, {1255, 8}, {1310, 6.5}, {1360, 5.5}, {1410, 7.5}, {1630, 8.5}, {1880, 8}, {2050, 7.5}, {2110, 6.6}, {2170, 6.6}, {2220, 9},
+    l.pitch = {{0, 9}, {10, 12.5}, {40, 11}, {80, 8}, {180, 7.5}, {330, 7}, {470, 8}, {630, 7.5}, {760, 7}, {900, 8}, {1080, 7}, {1165, 11.82}, {1225, 11.82}, {1255, 8}, {1310, 6.5}, {1360, 5.5}, {1410, 7.5}, {1630, 8.5}, {1880, 8}, {2050, 7.5}, {2110, 6.6}, {2170, 6.6}, {2220, 9},
                {2275, 14}, {2640, 14.5}, {2740, 9.5}, {2860, 5}};
     // Long bends along the edges, then the sidewinder's quick ones, then nothing but the face.
     std::vector<Curve::Key> bends{{0, 0}, {60, -6}};
@@ -85,9 +85,10 @@ inline Layout sidewinder() {
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
     // In the coils a bump up against a bank, or a kicker with a hollow before it, makes a pocket that slow riders stop in and can't get out of. So
-    // everything there comes in to the middle, and the one kicker that did it is gone, and so are rocks and logs to ride along. Pillows are too much for the narrow way along a cliff.
+    // everything there comes in to the middle, and the kickers there are rolls, and there are no rocks or logs to ride along. Pillows are too much for the narrow way along a cliff.
     for (Bit& b : l.bits) if (const double out = b.y - l.line(b.x); b.x > 1410 && b.x < 2060 && std::fabs(out) > 3) b.y = l.line(b.x) + (out > 0 ? 2.2 : -2.2);
-    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return (b.kind == Bit::Lip && b.x > 1660 && b.x < 1680) || ((b.kind == Bit::Rock || b.kind == Bit::Beam) && b.x > 1410 && b.x < 2060) || (b.kind == Bit::Pillows && b.x < 1410); }), l.bits.end());
+    for (Bit& b : l.bits) if (b.kind == Bit::Lip && b.x > 1410 && b.x < 2060) { b.kind = Bit::Rolls; b.high = 0.3; b.half = 1.8; b.form = 0; }
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return ((b.kind == Bit::Rock || b.kind == Bit::Beam) && b.x > 1410 && b.x < 2060) || (b.kind == Bit::Pillows && b.x < 1410); }), l.bits.end());
     for (Bit& b : l.bits) if (b.kind == Bit::Log && std::fabs(b.x - 1437) < 3) b.y = l.line(b.x) - 2.2;  // on the other side it closed off the foot of the first bank, and whoever stopped there stayed
     l.mounds.push_back({1982, l.line(1982), 11, 6, 0.35});  // low enough that nobody stops at it
     l.breakUp(2460, l.length - 45, 66, 7, {});
