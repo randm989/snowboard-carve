@@ -1617,7 +1617,7 @@ private:
         std::vector<FriendsView::Person> cast;  // those in a mission wear their names like friends do
         if (m && !m->gone) for (const auto& p : m->people) if (p.shown) { FriendsView::Person who; who.name = p.name; who.color = p.scarf; who.seen = true; who.head = p.head; cast.push_back(who); }
         const bool race = !m && racing(ride) && settings.view != Settings::Nothing;
-        if (race) for (const board::Rival& r : ride.riders->race()) if (const auto* p = r.out ? nullptr : ride.riders->person(r.id)) {
+        if (race && ended_ <= 0) for (const board::Rival& r : ride.riders->race()) if (const auto* p = r.out ? nullptr : ride.riders->person(r.id)) {
             FriendsView::Person who;
             who.name = r.name; who.color = r.scarf; who.seen = true;
             who.head = p->sim.s.pos + p->sim.s.up * (p->doing == board::Riders::Doing::Fallen ? 1.3 : 1.9);

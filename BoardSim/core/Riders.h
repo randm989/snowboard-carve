@@ -40,6 +40,7 @@ struct RidersTuning {
     double far = 150, farther = 270;  // and where new ones begin, out of the way
     double curious = 9;               // m within which a resting rider looks at the player
     double bump = 0.75;               // m between two riders who touch
+    double elbows = 1.3;              // and between two who race, who fly over the same jumps with their arms out
     double hard = 4.0 * ridePace;                // m/s between them that knocks somebody over
     double firm = 5.5 * ridePace, firmEasy = 8 * ridePace;  // and the player, who keeps their feet more easily, most of all on the easy runs
     double wobble = 0.5;              // rad/s that a brush tips the player by, at most
@@ -1556,8 +1557,10 @@ private:
                 Person& b = *people_[j];
                 if (j == i || b.doing == Doing::Help || (j < i && !b.gliding)) continue;  // each pair once, and none that both glide
                 const Vec3 to = b.sim.s.pos - a.sim.s.pos;
-                if (std::fabs(to.x) > tune.bump || std::fabs(to.y) > tune.bump || length(to) > tune.bump) continue;
                 const bool rub = a.part && b.part && a.part->hands && b.part->hands;  // elbows are part of a race
+                const double room = rub ? tune.elbows : tune.bump;
+                if (std::fabs(to.x) > room || std::fabs(to.y) > room || length(to) > room) continue;
+                if (rub) part_(b, to);
                 if (!rub && length(a.sim.s.vel - b.sim.s.vel) > tune.hard) { knock(a, b.sim.s); knock(b, a.sim.s); } else part_(a, to * -1);
             }
             const Vec3 to = a.sim.s.pos - me_.pos;
