@@ -1010,6 +1010,15 @@ The boarder cross that follows the real guides got three harder ones after it, e
 - The first try in the real game cleared the first gap at 86 km/h, landed past the end of the slope and crumpled. The landings were measured for the speed of test riders, not for somebody who never brakes. They are half as long again now, steepest where the fast ones come down, and stand up to 94 km/h on Mind the Gap.
 - The painted edges of the course hung down into the gaps like string. They stop at the edge now.
 
+## Three tries at staying up (31 December)
+
+Three experiments, off until switched on in the settings: landing on the tail or nose becomes a balance instead of a crash, the feet can level the board to the slope before a landing, and a hand can push off the snow when the rider is already going over.
+
+- The first version was a trick: hold a foot down and the nose comes up. The point was something else, that far back on the tail is still balanced and not yet a fall. So it was built again as an angle that a landing can leave the board at, and the trick now falls out of the same balance.
+- The body has a stance for it, studied from a video and made by hand: tall with wide arms when the board is a little up, and folded over past the end with a hand by the snow when it is nearly upright.
+- Checking landings turned up something backwards. Pulling the front foot up made a downhill landing softer than pushing it down. With the new switch on it is the right way round.
+- The hand was the easy one to overdo. It only ever carries weight, so it can't undo a caught edge, it costs speed, and the arm tires.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

@@ -142,7 +142,7 @@ public:
         way("loose.x", "loose.y", "loose.z", s.loose);
 #define ONE(name) use(#name, s.name);
         ONE(airborne) ONE(airTime) ONE(load) ONE(yawRate) ONE(edge) ONE(lean) ONE(leanRate) ONE(leanTarget) ONE(pitch) ONE(pitchRate) ONE(pitchTarget)
-        ONE(feet) ONE(lifted) ONE(press) ONE(upright) ONE(noseSink) ONE(tailSink) ONE(braced) ONE(low) ONE(sideUsual) ONE(coil) ONE(spring) ONE(wind) ONE(spin)
+        ONE(feet) ONE(lifted) ONE(reared) ONE(arm) ONE(saving) ONE(press) ONE(upright) ONE(noseSink) ONE(tailSink) ONE(braced) ONE(low) ONE(sideUsual) ONE(coil) ONE(spring) ONE(wind) ONE(spin)
         ONE(spent) ONE(shifty) ONE(leanGoes) ONE(pitchGoes) ONE(feetGoes) ONE(twistGoes) ONE(shiftyGoes) ONE(twist) ONE(tuck) ONE(handLeft) ONE(handRight) ONE(handDown) ONE(flipped) ONE(hopped) ONE(spun) ONE(travel)
         { int fall = int(s.fall); use("fall", fall); s.fall = Fall(fall); }
         ONE(pushes) ONE(foot) ONE(strides) ONE(stalled) ONE(taken) ONE(rising) ONE(helped) ONE(grace) ONE(steady) ONE(rut) ONE(sideForce) ONE(balancedLean) ONE(strain) ONE(slip) ONE(dug) ONE(slipAngle) ONE(pile) ONE(skid) ONE(catching)
@@ -151,7 +151,7 @@ public:
         use("in.lean", in.lean); use("in.left", in.left); use("in.right", in.right); use("in.twist", in.twist); use("in.fore", in.fore); use("in.jump", in.jump); use("in.feet", in.feet); use("in.handLeft", in.handLeft); use("in.handRight", in.handRight);
         use("ground", ground);
     }
-    static constexpr size_t numbers = 122;  // of them
+    static constexpr size_t numbers = 125;  // of them
 
 private:
     using Row = std::array<float, numbers>;

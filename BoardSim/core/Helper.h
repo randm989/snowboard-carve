@@ -40,7 +40,8 @@ public:
     Input help(const Input& raw, const Input& aimed, const State& s, const Ground& ground, const Tuning& tune, double dt) {
         const Vec3 path = SideHold::path(s, ground, tune.pace), down = onPlane(ground.down, s.up);
         double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
-        if (holds) side_.follow(turn, clamp(raw.feet + (leans() ? 0 : raw.fore), -1, 1), s, path, down, dt);
+        const bool butters = std::fabs(s.reared) > 0.1 && !tail_.on();  // on its tail the board spins as far as they turn it
+        if (holds && !butters) side_.follow(turn, clamp(raw.feet + (leans() ? 0 : raw.fore), -1, 1), s, path, down, dt);
         else side_.reset();
         if (whips && leans() && !raw.jump && !side_.rolling()) tail_.follow(raw.twist, raw.feet, raw.fore, s, path, tune.pace);
         else tail_.reset();
@@ -75,7 +76,7 @@ public:
         const bool crouched = raw.jump || s.coil > 0;
         const double much = crouched && !s.airborne ? 0 : std::fabs(turn), side = turn < 0 ? -1 : 1;
         const double brake = smooth((much - 0.45) / 0.5);
-        if (in.feet < 0) in.feet *= 1 - 0.5 * brake;  // all on the back foot, nobody could stop the board from swinging round
+        if (in.feet < 0 && !butters) in.feet *= 1 - 0.5 * brake;  // all on the back foot, nobody could stop the board from swinging round
         const double hold = std::min(1.0, std::max(0.0, ground.surface.hold));
         // A body goes into a turn before the board comes round, or it is thrown out of it. Who leans for themselves has to know that.
         const double body = s.lean * way, into = leans() ? 1 : clamp((body * side + 0.02) / 0.2, 0, 1) * smooth((across * side + 0.3) / 0.2);
@@ -105,6 +106,7 @@ public:
         }
 
         if (tail_.on()) tail_.move(in, s, tune);
+        if (butters && !s.airborne) in.twist = raw.twist;
 
         // With the weight on the tail a flat board won't be turned, so an edge starts it off.
         double edge = side * carve * (1 - brake * (1 - rear * (1 - smooth(across * side / 0.4))));

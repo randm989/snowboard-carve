@@ -72,6 +72,16 @@ Out of speed on the flat, the player pushes the lean stick forward (W on the key
 
 `reachOut()` in `core/RiderPose.h` moves the body for both, and a fall lets go of both. `Snow::comb` draws the thin trail and the small kickup, called from `rider::tumble`, so other people's hands do it too. The hands travel in a `Moment`, in two spare bits, so ghosts and friends show them and old ghosts have none. `Trials::Hands` switches it all off. `tests/test_hands.cpp` checks it.
 
+## Tryouts: balancing on the tail, levelled landings, a hand that saves
+
+Three experiments, each off until switched on under New features (`Trials::Ends`, `Level`, `Saves`; all their dials are 0 in `Tuning`, so the ride is unchanged without them). `tests/test_tryouts.cpp` checks them.
+
+**On the tail or the nose.** The board can stand up on one end (`State::reared`, rad, positive on the tail). It gets there when a landing leaves it tipped (what is left of the angle to the slope after the knees have given), or when the feet lift one end while the body is over the other. The feet then stand on that end alone and can press only a little either side of it, so the lean does the balancing: a body too far in brings the board down, one too far out goes over. Past `rearMost` it is a fall as before. A board on its end turns freely, has half its edge and heaps up less snow; in soft snow the end sinks instead. `Animator::onOneEnd` draws it: up to about 30 degrees they stand tall with arms wide, and from there it blends into hips out past the end, chest folded over and one hand by the snow.
+
+**Levelled landings.** What the feet have turned the board toward the slope in the air (`levels`) is taken off the change of slope that the knees have to take up on landing. Turned the wrong way, it adds to it. Without the switch the feet's tilt is undone at touchdown and a pulled-up front foot is even the softer landing downhill, which is backwards.
+
+**A hand that saves.** Going over to the side, the hand there pushes the rider up again, and going over backward either hand does (`saves`), up to `handSaves` and only while the arm lasts (`State::arm`). It slows them. It holds up weight and nothing else, so it fades to nothing for a rider thrown by a caught edge or by more edge than they leant against.
+
 ## Snow pile
 
 A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3 m/s on groomed snow for a rider who does nothing.
