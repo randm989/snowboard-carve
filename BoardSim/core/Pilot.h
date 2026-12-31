@@ -286,7 +286,7 @@ private:
         for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // Nor does anybody brake in front of a gap.
         if (leaping(x_, 32, 12)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
-        if (flying(x_, 12, 0)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        if (flying(x_, 32, 0)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
         const Feature* kicker = nullptr;
         if (k_.speed > 7) for (auto f = std::lower_bound(things_.begin(), things_.end(), x_, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 75; ++f) {

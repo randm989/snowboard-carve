@@ -1425,6 +1425,9 @@ private:
         dyes.clear();
         if (!l_.official()) return;
         dyes = l_.dyes;
+        for (const Dye& d : dyes) if (d.clear > 0) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            return f.kind == Feature::Trunk && std::any_of(d.through.begin(), d.through.end(), [&](const Vec3& p) { return std::hypot(p.x - (f.x0 + f.x1) / 2, p.y - (f.y0 + f.y1) / 2) < d.clear; });
+        }), features.end());
         const auto along = [&](double x0, double x1, const auto& at, const auto& there) {  // only where `there` says so
             std::vector<Vec3> line;
             const auto done = [&] { if (line.size() > 1) dyes.push_back({line, 0.3}); line.clear(); };
