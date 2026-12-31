@@ -25,8 +25,10 @@ struct FlexTuning {
     double chatter = 0.014;   // m, sliding hard across ice
     double ripple = 0.007;    // m, the small unevenness that no snow is without, met at speed
     double most = 0.13;       // m, about where a real one would break
-    double stands = 0.60;     // of the angle the board stands at on that end, how much the end bends back: 1 would lay it flat on the snow
-    double standsMost = 0.75; // rad, and no further
+    double stands = 0.24;     // of the angle the board stands at on that end, how much that end bends back toward the snow
+    double spreads = 0.36;    // and how much the other end bends up, so that it is one curve from end to end
+    double sinks = 1.10;      // how much less steep the middle is for each rad of that: the lifted foot comes down
+    double standsMost = 0.60; // rad, and neither end any further
     double landed = 0.60;     // how much of that there is right after a landing
     double settles = 0.9;     // s until the weight has settled into the rest
     double loads = 0.11;      // m the tail bends for an ollie
@@ -38,6 +40,7 @@ public:
     FlexTuning tune;
     double nose = 0, tail = 0;  // how far each end is bent up, m
     double stood = 0;           // how far the end that the board is stood up on is bent on top of that, rad
+    double spread = 0;          // and the other end, rad
     double rock = 0;            // how far the whole board tips onto its nose, rad
     double twist = 0;           // of the nose about the board's length, rad, positive pressing its right edge. The tail goes the other way
 
@@ -79,7 +82,9 @@ public:
         // Stood up on one end, their weight bends it round until the foot over it is nearly down. A landing comes first.
         weighs_ = s.airborne ? tune.landed : weighs_ + (1 - weighs_) * (1 - std::exp(-dt / tune.settles));
         const double up = s.airborne ? 0 : std::fabs(s.reared + s.travel * tune.pops * s.tail), stands = up * smooth(up / 0.15) * bends_;
-        stood += (std::min(tune.standsMost, tune.stands * weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0)) - stood) * (1 - std::exp(-dt / 0.05));
+        const double asked = weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0), bows = 1 - std::exp(-dt / 0.05);
+        stood += (std::min(tune.standsMost, tune.stands * asked) - stood) * bows;
+        spread += (std::min(tune.standsMost, tune.spreads * asked) - spread) * bows;
         // A sudden load throws both ends up, the first one to land most. Deep snow takes longer to
         // stop the same fall, so there it is a slow bow and not a slap. Taking off lets the camber go.
         const double load = s.airborne ? 0 : std::min(60.0, s.load);
@@ -109,6 +114,7 @@ public:
         if (std::fabs(hit) > 0.6) kick(clamp(hit, -5, 5) * 0.012, clamp(hit, -5, 5) * 0.015);
         settle(0, 0, 0, tune.damping, dt);
         stood *= std::exp(-dt / 0.10);
+        spread *= std::exp(-dt / 0.10);
         rock *= std::exp(-dt / 0.10);
         show(0, 0, 0);
     }

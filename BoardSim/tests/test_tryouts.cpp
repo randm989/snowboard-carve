@@ -165,7 +165,7 @@ int main() {
     const Tail before = onEnd(false, 1, 0.35, 0.6, 0), rides = onEnd(true, 1, 0.35, 0.6, 0), holds = onEnd(true, 1, 0.35, 0.6, 0.6), nose = onEnd(true, -1, 0.1, 1, 0.6), over = onEnd(true, 1, 0.5, 1, 0);
     CHECK(!before.up && rides.up && rides.landed > 0.4, "landing %.0f degrees up on the tail was a fall, and is now ridden out", rides.landed * 57.3);
     CHECK(holds.up && holds.held > 1.5, "or held there: %.1f s", holds.held);
-    CHECK(nose.up && nose.landed < -0.2 && nose.held > 1.5, "the same on the nose, from %.0f degrees: %.1f s", -nose.landed * 57.3, nose.held);
+    CHECK(nose.up && nose.landed < -0.2 * plain.rearNose && nose.held > 1.5, "the same on the nose, from %.0f degrees: %.1f s", -nose.landed * 57.3, nose.held);
     CHECK(!over.up, "but landing far too far back is still a fall");
     CHECK(deep.up && deep.nose < 0.1, "in deep snow the tail sinks instead");
 

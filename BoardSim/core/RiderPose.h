@@ -741,7 +741,7 @@ private:
         const double sway = 0.04 * std::sin(clock_ * 5.1) + 0.03 * std::sin(clock_ * 7.7);
         // The end stood on is bent into a curve, and the board rests wherever along it the curve lies flat on the snow.
         rolled_ = smooth(up / 0.15);
-        const double tips = std::max(0.0, up + end * face * flex_.rock * rolled_), sine = std::sin(tips), cosine = std::cos(tips);
+        const double tips = std::max(0.0, up + end * face * flex_.rock * rolled_ - flex_.tune.sinks * flex_.spread), sine = std::sin(tips), cosine = std::cos(tips);
         const double bent = std::atan(std::max(0.0, bentUp(end, f.flex, face) - boardCamber) / boardContact);
         double low = 0;
         for (int i = 1; i <= 31; ++i) { const Vec3 p = curve(0.02 * i, bent); low = std::min(low, p.z * cosine - p.x * sine); }
@@ -2190,9 +2190,9 @@ private:
     // bones in proportion to how far along it is, which makes that an even curve.
     double bentUp(double way, double even, double face) const {
         const double up = even + (way * face > 0 ? flex_.nose : flex_.tail);
-        return stoodOn(way, face) ? boardContact * std::tan(std::min(1.0, std::atan(up / boardContact) + flex_.stood)) : up;
+        return stoodUp() ? boardContact * std::tan(std::min(1.0, std::atan(up / boardContact) + (reared_ * way * face < 0 ? flex_.stood : flex_.spread))) : up;
     }
-    bool stoodOn(double way, double face) const { return flex_.stood > 0 && reared_ * way * face < 0; }
+    bool stoodUp() const { return flex_.stood > 0 && reared_ != 0; }
     // A place on the board as the model bends it, out from the middle and up, for an end turned up by `bent`.
     static Vec3 curve(double u, double bent) {
         const double share = std::min(1.0, u / boardContact);
@@ -2217,7 +2217,7 @@ private:
     BonePose seat(Bone foot, double even, double face) const {
         const Vec3 rest = bones[foot].rest;
         const double way = rest.x > 0 ? 1 : -1, along = std::fabs(rest.x) / boardContact, up = bentUp(way, even, face);
-        if (stoodOn(way, face)) {  // bent far, the deck is drawn in toward the middle as well
+        if (stoodUp()) {  // bent far, the deck is drawn in toward the middle as well
             const double bent = std::atan(up / boardContact), u = std::fabs(rest.x);
             const Vec3 at = curve(u, bent);
             const Quat turn = about({0, 1, 0}, -way * std::atan2(2 * along * std::sin(bent), 1 - 2 * along * (1 - std::cos(bent)))) * about({1, 0, 0}, -way * flex_.twist * along);
