@@ -95,6 +95,7 @@ public:
             const Vec3 ahead = s.flips() ? cross(beside, s.up) : unit(onPlane(way_, s.up)), aside = cross(s.up, ahead);
             const Vec3 lead = s.heading * double(s.travel);
             const Vec3 over = cross(s.up, lead);
+            const Push stick{asked.lean, asked.fore};
             // Forward is onto the front foot for as long as the board points anywhere near that way.
             // So the weight stays there while the tail swings about, rather than falling down the hill.
             const double lies = dot(ahead, lead), t = std::max(0.0, std::min(1.0, (lies - 0.2) / 0.35));
@@ -102,6 +103,8 @@ public:
             const double side = asked.lean * dot(aside, over) + asked.fore * dot(ahead, over) * (1 - foot);
             asked.fore = clamp(asked.lean * dot(aside, lead) + asked.fore * (lies + (1 - lies) * foot));
             asked.lean = clamp(side);
+            // Up on one end, up and down stay along the board while it spins, or nobody could hold on to it.
+            if (s.stood) { asked.lean = clamp(stick.lean * dot(aside, over)); asked.fore = clamp(stick.fore); }
         }
         asked.fore = past(asked.fore, dead);
         return asked;
