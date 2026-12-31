@@ -51,7 +51,54 @@ static End ride(int level, bool whips, double slope, double speed, const Hands& 
     return end;
 }
 
+// A scrub held to one side, then the stick rolled over the top in `took` s to the other side and held there (Josh, 2026-12-31). How the board turns.
+struct Roll { bool up = true; double jolt = 0, dip = 1, ends = 0; };  // rad/s2, the slowest between two surges as a share of the fastest, how far across on the other side, rad
+static Roll scrubs(int level, double slope, double speed, double took, int side) {
+    const Vec3 up{std::sin(slope), 0, std::cos(slope)};
+    BoardSim b;
+    b.tune.assist = Helper::assistOf(level);
+    b.reset({0, 0, 0}, onPlane({1, 0, 0}, up), speed);
+    Helper h;
+    h.level = level; h.holds = h.whips = true;
+    Roll roll;
+    double lean = 0, edge = 0, was = 0, most = 0, least = 0, dip = 1;
+    for (double t = 0; t < 3.6 + took && b.s.fall == Fall::None; t += DT) {
+        const double points = half * (1 - 2 * std::max(0.0, std::min(1.0, (t - 1.8) / took))), off = side * SideHold::angle(b.s, b.s.vel, 1);
+        const StickLean::Feet feet = StickLean::feet(t < 0.3 ? 0 : side * std::sin(points), t < 0.3 ? 0 : std::cos(points));
+        Input raw;
+        raw.twist = feet.twist; raw.feet = feet.press;
+        lean += std::max(-6 * DT, std::min(6 * DT, b.s.balancedLean * b.s.travel / b.tune.maxLean - lean));
+        raw.lean = lean;
+        const double want = t < 0.3 ? 0 : points < 0 ? std::min(0.0, off) : std::max(0.0, off);
+        edge += (side * std::max(-0.55, std::min(0.55, 1.2 * want)) - edge) * DT / 0.1;
+        if (level == Helper::Expert) { raw.right = std::max(0.0, edge); raw.left = std::max(0.0, -edge); }
+        Ground g;
+        g.normal = up; g.point = b.s.pos;
+        b.step(h.help(raw, raw, b.s, g, b.tune, DT), g, DT);
+        const double turns = std::fabs(b.s.yawRate);
+        if (t > 1.8) {
+            if (length(b.s.vel) > 1) roll.ends = std::min(roll.ends, off);
+            roll.jolt = std::max(roll.jolt, std::fabs(turns - was) / DT);
+            if (turns > most) { most = turns; least = turns; }
+            least = std::min(least, turns);
+            if (turns > 2 * least && turns > 1) dip = std::min(dip, least / turns);  // it slowed down and sped up again
+        }
+        was = turns;
+    }
+    roll.up = b.s.fall == Fall::None; roll.dip = dip;
+    return roll;
+}
+
 int main() {
+    for (const int level : {Helper::Medium, Helper::Expert}) for (const double took : {0.5, 1.0, 2.0}) {
+        int up = 0, smooth = 0, over = 0, all = 0;
+        double jolt = 0;
+        for (const double slope : {0.15, 0.25, 0.35}) for (const double speed : {8.0, 12.0, 16.0}) for (const int side : {1, -1}) {
+            const Roll r = scrubs(level, slope, speed, took, side);
+            ++all; up += r.up; smooth += r.dip > 0.5; over += r.ends < -1; jolt = std::max(jolt, r.jolt);
+        }
+        CHECK(up >= all - 2 && over == all && smooth >= all - 2, "%s, a scrub rolled over into the other one in %.1f s: %d of %d stay up, %d end across, %d turn in one go, jolt %.0f", Helper::nameOf(level), took, up, all, over, smooth, jolt);
+    }
     for (const int level : {Helper::Medium, Helper::Expert}) {
         int all = 0, up = 0, turned = 0, before = 0, slower = 0;
         double most = 0, fastest = 0;

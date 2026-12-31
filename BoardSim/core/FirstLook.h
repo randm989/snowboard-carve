@@ -155,9 +155,11 @@ private:
     static bool passes(const Vec3& from, const Vec3& to, const Course& course, const std::vector<Tree>& trees, double over) {
         const Vec3 way = to - from;
         if (course.paths.empty()) for (int i = 1; i < 14; ++i) { const Vec3 p = from + way * (i / 14.0); if (course.hill(p.x, p.y) > p.z + over) return false; }
-        const double flat = std::max(1e-6, way.x * way.x + way.y * way.y);
+        const double per = 1 / std::max(1e-6, way.x * way.x + way.y * way.y);
         for (const Tree& t : trees) {
-            const double u = std::max(0.0, std::min(1.0, ((t.x - from.x) * way.x + (t.y - from.y) * way.y) / flat));
+            const double u = std::max(0.0, std::min(1.0, ((t.x - from.x) * way.x + (t.y - from.y) * way.y) * per));
+            const double dx = from.x + way.x * u - t.x, dy = from.y + way.y * u - t.y, most = t.wide + 0.6;
+            if (dx * dx + dy * dy > most * most * 1.0001 && from.z + way.z * u > t.foot) continue;  // nearly all of them, in thick woods
             const Vec3 p = from + way * u;
             const double up = (p.z - t.foot) / t.tall;
             if (up < 1 && std::hypot(p.x - t.x, p.y - t.y) < t.wide * (1 - std::max(0.0, up)) + (u < 0.01 ? 0.6 : 0)) return false;

@@ -14,7 +14,7 @@ import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
 import bristleUrl from '../../Look/bristles.png';
 
-const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500 + 480, FLAKES = 4000;
+const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500 + 720, FLAKES = 4000;
 const IN_HOLE = `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`; // the fine patch lies here
 export const HLSL = `
 #define float2 vec2

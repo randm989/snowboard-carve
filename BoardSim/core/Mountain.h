@@ -13,6 +13,7 @@
 #include "Peak.h"
 #include "Places.h"
 #include "SnowShapes.h"
+#include "Thicket.h"
 #include "TreeRun.h"
 #include <array>
 #include <cstdint>
@@ -360,10 +361,10 @@ public:
     // Groomed ways from one groomed run to the next, so that somebody halfway down can stay or switch. No runs of their own: they have no name
     // and are worked out from the trails on loading. `from` and `to` are trails, and the points are about 1 m apart.
     struct Link { int from, to; std::vector<Trail::Point> points; };
-    static constexpr double linkHalf = 7.5;
+    static constexpr double linkHalf = 6;
     std::vector<Link> links;
     bool onLink(double x, double y, double room) const {
-        for (const Link& l : links) for (size_t i = 0; i < l.points.size(); i += 3) if (std::hypot(l.points[i].x - x, l.points[i].y - y) < room) return true;
+        for (const Link& l : links) if (l.from != l.to) for (size_t i = 0; i < l.points.size(); i += 3) if (std::hypot(l.points[i].x - x, l.points[i].y - y) < room) return true;
         return false;
     }
     SnowShapes shapes;           // what the last snowfall and the wind left
@@ -512,9 +513,29 @@ public:
         }
         // Nothing to trip over where people stand and choose, or come together.
         const auto onPeak = [&](const Bit& b) { return std::any_of(trails.begin(), trails.end(), [&](const Trail& t) { return t.name == peak::name && std::any_of(t.points.begin(), t.points.end(), [&](const Trail::Point& p) { return std::hypot(p.x - b.x, p.y - b.y) < 24; }); }); };
+        // Where a strand leaves or comes back nothing throws anybody, as they turn there.
+        const auto atMouth = [&](const Bit& b) {
+            if (b.kind != Bit::Rock && b.kind != Bit::Hip && b.kind != Bit::Ledge) return false;
+            for (const Link& l : links) if (l.from == l.to) for (size_t i = 0; i < l.points.size(); i += 2) if (std::hypot(l.points[i].x - b.x, l.points[i].y - b.y) < 6) return true;
+            return false;
+        };
         const Bits laid = bits;
         bits = {};
-        for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; }) && !onPeak(b) && !onLink(b.x, b.y, linkHalf + 6 + b.side())) bits.add(b);
+        for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; }) && !onPeak(b) && !onLink(b.x, b.y, linkHalf + 6 + b.side()) && !atMouth(b)) bits.add(b);
+        // Each second strand of a run has a row of its own, and room beside each.
+        int strand = 0;
+        for (const Link& l : links) if (l.from == l.to) {
+            struct Set { Bit::Kind kind; double at, off, high, half; };
+            static constexpr Set rows[3][3] = {{{Bit::Lip, 0.34, -1.4, 0.9, 2.4}, {Bit::Lip, 0.52, 1.6, 1.1, 2.4}, {Bit::Rolls, 0.71, 0, 0.6, 3.5}},
+                                               {{Bit::Rolls, 0.33, 0, 0.6, 3.5}, {Bit::Ledge, 0.52, -1, 1.1, 3.2}, {Bit::Spine, 0.72, 1.2, 0.8, 1.6}},
+                                               {{Bit::Spine, 0.32, -1.2, 0.8, 1.6}, {Bit::Lip, 0.52, 1.4, 1.1, 2.4}, {Bit::Lip, 0.7, -1.4, 1.2, 2.4}}};
+            for (const Set& s : rows[strand++ % 3]) {
+                const size_t k = size_t(s.at * double(l.points.size()));
+                const double way = std::atan2(l.points[k + 6].y - l.points[k - 6].y, l.points[k + 6].x - l.points[k - 6].x);
+                Bit b{s.kind, l.points[k].x - s.off * std::sin(way), l.points[k].y + s.off * std::cos(way), s.high, s.half, way, s.off > 0 ? 1 : -1, 0};
+                bits.add(b);
+            }
+        }
         // Two bands of rock on the face of the peak: right of the first, left of the second, or off them. Between the two stand the teeth, see PlaceMaker::cornice.
         // Further down three ways: on the left a row of lips that ends over a drop where the hill breaks away for the last time, on the right behind a fin of rock
         // two small steps, and between them nothing but steep snow.
@@ -1215,7 +1236,7 @@ private:
         }
     }
 public:
-    static double groomedHalf(double x) { return 13 + 5 * grow::noise(x / 210, 7.7, 51) + 16 * grow::ease((90 - x) / 90) + 25 * grow::ease((x - (shelf - 160)) / 120) * (1 - grow::ease((x - shelf - 60) / 160)) + 25 * grow::ease((x - (length - 160)) / 120); }
+    static double groomedHalf(double x) { return 9.1 + 3.5 * grow::noise(x / 210, 7.7, 51) + 11 * grow::ease((90 - x) / 90) + 17 * grow::ease((x - (shelf - 160)) / 120) * (1 - grow::ease((x - shelf - 60) / 160)) + 17 * grow::ease((x - (length - 160)) / 120); }
 private:
 
     // Where soft snow lies. Off the groomed runs and the worn lines there is enough nearly everywhere
@@ -1335,7 +1356,7 @@ private:
             for (int i = in(o.x - o.r, treeOffX, treeNX / wide); i <= in(o.x + o.r, treeOffX, treeNX / wide); ++i)
                 for (int j = in(o.y - o.r, treeOffY, treeNY / wide); j <= in(o.y + o.r, treeOffY, treeNY / wide); ++j) kept[size_t(i) * size_t(treeNY / wide + 1) + size_t(j)].push_back(int(n));
         }
-        const auto put = [&](double x, double y, uint32_t luck) {
+        const auto put = [&](double x, double y, uint32_t luck, double taller = 1) {
             const int i = treeSquare(x) + treeOffX, j = treeSquare(y) + treeOffY;
             if (i < 0 || j < 0 || i >= treeNX || j >= treeNY) return;
             for (const int n : kept[size_t(i / wide) * size_t(treeNY / wide + 1) + size_t(j / wide)]) if (const Opening& o = openings_[size_t(n)]; std::hypot(o.x - x, o.y - y) < o.r) return;
@@ -1353,6 +1374,7 @@ private:
                 bool chosen = false;
                 areasAt(x, y, [&](const auto& area, double share) { if (!chosen && (least -= share) < 0) { chosen = true; area.tree(x, y, luck, t.kind, t.size); } });
             }
+            t.size *= float(taller);
             t.turn = float((luck >> 18) & 255) / 256.0f;
             trees_[size_t(i) * size_t(treeNY) + size_t(j)].push_back(t);
         };
@@ -1399,6 +1421,58 @@ private:
             }
         });
         for (size_t row = 0; row < seeds.size(); ++row) for (size_t n = 0; n < seeds[row].size(); ++n) put(seeds[row][n][0], seeds[row][n][1], lucks[row][n]);
+        thicken(put);
+    }
+    // More trees between those, near every run and line, up to what a wood has that nobody thins: see Thicket. Worked out from where
+    // the runs go and how wide they are, so it follows when one of them is moved. Open country stays open.
+    template <class Put>
+    void thicken(const Put& put) {
+        constexpr double cell = 8;
+        const int nx = int((length + 2 * beyond) / cell) + 1, ny = int((2 * halfWidth + 2 * beyond) / cell) + 1;
+        std::vector<float> off(size_t(nx) * size_t(ny), 1e6f);  // from the middle of each square to the edge of the nearest run
+        const auto reach = [&](const std::vector<Trail::Point>& points, bool wide) {
+            for (size_t p = 0; p < points.size(); p += 4) {
+                const double x = points[p].x, y = points[p].y, half = wide ? groomedHalf(x) : 1.3, most = half + Thicket::none + cell;
+                for (int i = std::max(0, int((x - most + beyond) / cell)); i <= std::min(nx - 1, int((x + most + beyond) / cell)); ++i)
+                    for (int j = std::max(0, int((y - most + halfWidth + beyond) / cell)); j <= std::min(ny - 1, int((y + most + halfWidth + beyond) / cell)); ++j) {
+                        float& least = off[size_t(i) * size_t(ny) + size_t(j)];
+                        least = std::min(least, float(std::hypot((i + 0.5) * cell - beyond - x, (j + 0.5) * cell - halfWidth - beyond - y) - half));
+                    }
+            }
+        };
+        for (const Trail& t : trails) reach(t.points, t.groomed);
+        const double step = Thicket::step;
+        const int rows = int((length + beyond) / step), columns = int(2 * (halfWidth + beyond) / step);
+        struct Seed { double x, y; uint32_t luck; double taller; };
+        std::vector<std::vector<Seed>> seeds(static_cast<size_t>(rows));
+        grow::spread()(rows, [&](int i) {
+            for (int j = 0; j < columns; ++j) {
+                const double x = (i + grow::chance(i, j, 131)) * step, y = (j + grow::chance(i, j, 132)) * step - halfWidth - beyond;
+                const double back = double(off[size_t((x + beyond) / cell) * size_t(ny) + size_t((y + halfWidth + beyond) / cell)]), near = Thicket::near(back);
+                if (near <= 0) continue;
+                const double luck = grow::chance(i, j, 133) / (near * Thicket::share * Thicket::clump(x, y));
+                if (luck >= 1 || groomed(x, y) > 0.02) continue;
+                const Near n = nearest(x, y, 9);
+                if (n.trail >= 0 && (n.away < 3 || inView(trails[size_t(n.trail)], n.point, x, y))) continue;
+                if (luck < grow::ease((forest(x, y) - 0.10) / 0.35)) seeds[size_t(i)].push_back({x, y, grow::hash(i, j, 134), Thicket::taller(back)});
+            }
+        });
+        Thicket stand;
+        for (const auto& square : trees_) for (const Tree& t : square) if (off[size_t((double(t.x) + beyond) / cell) * size_t(ny) + size_t((double(t.y) + halfWidth + beyond) / cell)] < Thicket::none + cell) stand.add(double(t.x), double(t.y));
+        for (const auto& row : seeds) for (const Seed& s : row) if (stand.room(s.x, s.y)) { stand.add(s.x, s.y); put(s.x, s.y, s.luck, s.taller); }
+    }
+    // Whether a tree at a spot would stand between a rider on a line and the track they are about to ride. A line is found by the gap in
+    // the trees, as nothing marks it.
+    static bool inView(const Trail& t, int point, double x, double y) {
+        const int last = int(t.points.size()) - 1;
+        for (int from = std::max(0, point - int(Thicket::ahead) + 1); from <= point; from += 3) {
+            const Trail::Point &a = t.points[size_t(from)], &b = t.points[size_t(std::min(last, from + int(Thicket::ahead)))];
+            const double dx = b.x - a.x, dy = b.y - a.y, l = std::hypot(dx, dy);
+            if (l < 1) continue;
+            const double along = ((x - a.x) * dx + (y - a.y) * dy) / l;
+            if (along > 0 && along < l && std::fabs((x - a.x) * dy - (y - a.y) * dx) / l < Thicket::branches) return true;
+        }
+        return false;
     }
     bool clearOf(double x, double y, double away) const { return groomed(x, y) < 0.02 && nearest(x, y, away).trail < 0; }
 
@@ -1753,6 +1827,17 @@ inline void Mountain::findJunctions() {
 // degrees along the way and hardly to its side, and where no line, lift or hidden place lies on it. Real ones are 240 to 480 m long.
 inline void Mountain::findLinks() {
     links.clear();
+    const auto comb = [&](const Link& l) {
+        for (size_t i = 0; i < l.points.size(); i += 3) {
+            const Trail::Point& q = l.points[i];
+            const double half = linkHalf + std::max(9 * (1 - grow::ease((double(i) - 30) / 80)), 5 * (1 - grow::ease(double(l.points.size() - 1 - i) / 70)));  // wider where it joins, and widest where it leaves, to be seen from the run
+            const int r = int(half / grid) + 2, ci = int((q.x + beyond) / grid), cj = int((q.y + halfWidth + beyond) / grid);
+            for (int n = std::max(0, ci - r); n <= std::min(nx_ - 1, ci + r); ++n) for (int j = std::max(0, cj - r); j <= std::min(ny_ - 1, cj + r); ++j) {
+                float& g = groomed_[size_t(n) * size_t(ny_) + size_t(j)];
+                g = std::max(g, float(1 - grow::ease((std::hypot(xAt(n) - q.x, yAt(j) - q.y) - half) / 5)));
+            }
+        }
+    };
     struct Wish { const char *from, *to; double x0, x1; };
     for (const Wish& w : {Wish{"The Smuggler", "Long Way Home", 787, 1245}, Wish{"The Long Quiet", "Slow Sunday", 889, 1060}, Wish{"Last Light", "The Far Acre", 4137, 4395}, Wish{"The Far Acre", "Last Light", 5122, 5468}}) {
         const auto on = [&](const char* name) { for (size_t t = 0; t < trails.size(); ++t) if (trails[t].groomed && trails[t].name == name) return int(t); return -1; };
@@ -1768,15 +1853,24 @@ inline void Mountain::findLinks() {
             const Trail::Point q{a.x + dx * u, a.y + dy * h1 + dx * (s0 * h2 + s1 * h3)};
             if (std::hypot(q.x - l.points.back().x, q.y - l.points.back().y) >= 1) l.points.push_back(q);
         }
-        for (size_t i = 0; i < l.points.size(); i += 3) {
-            const Trail::Point& q = l.points[i];
-            const double half = linkHalf + std::max(9 * (1 - grow::ease((double(i) - 30) / 80)), 5 * (1 - grow::ease(double(l.points.size() - 1 - i) / 70)));  // wider where it joins, and widest where it leaves, to be seen from the run
-            const int r = int(half / grid) + 2, ci = int((q.x + beyond) / grid), cj = int((q.y + halfWidth + beyond) / grid);
-            for (int n = std::max(0, ci - r); n <= std::min(nx_ - 1, ci + r); ++n) for (int j = std::max(0, cj - r); j <= std::min(ny_ - 1, cj + r); ++j) {
-                float& g = groomed_[size_t(n) * size_t(ny_) + size_t(j)];
-                g = std::max(g, float(1 - grow::ease((std::hypot(xAt(n) - q.x, yAt(j) - q.y) - half) / 5)));
-            }
+        comb(l);
+        links.push_back(std::move(l));
+    }
+    // A second strand beside a run that has no trees to dive into there: out round a stand of firs and back, now on one side, now on the other.
+    struct Strand { const char* run; double x0, x1; int side; };
+    for (const Strand& w : {Strand{"East Ridge", 395, 615, -1}, Strand{"East Ridge", 640, 845, 1}, Strand{"East Ridge", 880, 1105, -1}}) for (size_t t = 0; t < trails.size(); ++t) {
+        if (trails[t].name != w.run) continue;
+        Link l{int(t), int(t), {}};
+        for (const Trail::Point& q : trails[t].points) {
+            if (q.x < w.x0 || q.x > w.x1) continue;
+            const double u = (q.x - w.x0) / (w.x1 - w.x0), out = std::sin(3.14159265 * u);
+            const Trail::Point to{q.x, q.y + w.side * 33 * out * out};
+            const int n = l.points.empty() ? 1 : std::max(1, int(std::hypot(to.x - l.points.back().x, to.y - l.points.back().y) + 0.5));
+            const Trail::Point from = l.points.empty() ? to : l.points.back();
+            for (int k = 1; k <= n; ++k) l.points.push_back({from.x + (to.x - from.x) * k / n, from.y + (to.y - from.y) * k / n});
         }
+        if (l.points.size() < 150) continue;
+        comb(l);
         links.push_back(std::move(l));
     }
 }
