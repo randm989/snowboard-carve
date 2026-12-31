@@ -285,7 +285,7 @@ struct Ledge {
     bool crag = false;   // a tall one: broken rock in layers with a roll of blown snow over its edge, as Scenery::buildCliffs draws it, and not a row of boulders
     double left = 0;     // the same as `ends` for the left end alone, where it is above 0
     double turns = 0;    // how far up the hill the edge swings back at the right end, m, so that the rock goes round the corner
-    double spill = 0;    // above 0 there is no rock in it, but snow that takes this many metres to come down: a chute between two cliffs
+    double spill = 0;    // above 0 there is no rock in it, but snow that takes this many metres to come down. With a height below 0 it is dug out instead: a chute between two cliffs
     double middle() const { return left > 0 ? (y0 + left + y1 - ends) / 2 : (y0 + y1) / 2; }  // of the part that is as tall as it gets
     double half() const { return y1 - middle(); }
     double face() const { return spill > 0 ? spill : 0.35 + 0.22 * height; }  // how far the face reaches down the hill

@@ -110,6 +110,24 @@ static Ride down(const Course& c, Line way, unsigned seed) {
     return r;
 }
 
+// Down a chute from a little above it, turning all the way, and doing nothing about it in the air: the easy way has to be easy.
+struct Slip { bool away = false; double air = 0, x = 0, off = 0; Fall fall = Fall::None; };
+static Slip slip(const Course& c, const Ledge& e, double speed, unsigned seed, int deck) {
+    const double y = e.middle();
+    BoardSim b;
+    Trials().ride(b.tune); Boards::fit(b.tune, deck);
+    const Ground at = c.sample(e.x - 50, y);
+    b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
+    PilotOptions o;
+    o.lane = [&](double x) { return y + (c.trackCentre(x) - y) * std::max(0.0, std::min(1.0, (x - e.x - 50) / 60)); };
+    Pilot pilot(c, seed % 2 ? skills::expert : skills::intermediate, seed + 1, o);
+    Slip r;
+    const State& s = b.s;
+    for (double t = 0; t < 60 && s.fall == Fall::None && s.pos.x < e.x + 100; t += DT) { b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT); if (s.airborne) r.air = std::max(r.air, s.airTime); }
+    r.away = s.fall == Fall::None && s.pos.x >= e.x + 100; r.x = s.pos.x; r.off = s.pos.y - y; r.fall = s.fall;
+    return r;
+}
+
 int main(int n, char** v) {
     const Course c(CourseId::KennysRun);
     const bool tell = n > 1 && !std::strcmp(v[1], "falls");
@@ -137,6 +155,15 @@ int main(int n, char** v) {
             if (tell && !f.away) std::printf("        from %.0f m/s, %+.1f: %s at %.0f, %.0f, flipped %.0f\n", speed, off, falls[int(f.fall)], f.x, f.y, f.flipped);
         }
         CHECK(away >= 0.8 * all, "%s board, %s: %d of %d ride away, at most %.1f g", Boards::at(deck).name, ways[how], away, all, load);
+    }
+    for (const Ledge& e : c.ledges()) if (e.spill > 0 && std::fabs(e.middle()) < 35) for (double speed : {8.0, 13.0, 18.0}) {
+        int all = 0, away = 0; double air = 0;
+        for (int deck : {0, 2}) for (unsigned seed = 0; seed < 12; ++seed) {
+            const Slip r = slip(c, e, speed, seed, deck);
+            ++all; away += r.away; air = std::max(air, r.air);
+            if (tell && !r.away) std::printf("        %s at %.0f, %.1f off\n", falls[int(r.fall)], r.x, r.off);
+        }
+        CHECK(away >= 0.8 * all, "the %s chute from %.0f m/s, turning: %d of %d get down, %.1f s in the air at most", e.middle() < 0 ? "left" : "right", speed, away, all, air);
     }
     for (Line way : {Round, Over, Left}) {
         constexpr int riders = 24;

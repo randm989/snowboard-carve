@@ -38,13 +38,12 @@ inline Layout kennysRun() {
     l.ledges.push_back({680, -84, -63, 5.5, 40, 4, true});
     l.ledges.push_back({668, 34, 57, 6.5, 45, 4, true, 5, 5});
     l.ledges.push_back({656, 61, 84, 5.5, 40, 4, true});
-    for (auto [x, y0, y1] : {std::array{663.0, -32.0, -12.0}, {662, 10, 38.5}, {672, -67, -51}, {662, 53, 65}}) { l.ledges.push_back({x, y0, y1, 5.5, 45, 5}); l.ledges.back().spill = 12; }
+    // The chutes are cut into the ridge above its edge and filled in below it, so that the snow bends over slowly enough to stay under a turning rider.
+    for (auto [x, y0, y1] : {std::array{662.0, -32.0, -12.0}, {662, 10, 38.5}, {672, -67, -51}, {662, 53, 65}}) { l.ledges.push_back({x, y0, y1, -4, 24, 5}); l.ledges.back().spill = 28; }
     // What has broken off them, clear of where anybody lands or slides by.
     for (auto [x, y, size] : {std::array{340.0, -26.0, 1.0}, {336, -30, 1.5}, {681, 52, 1.1}, {689, 55, 1.9}, {703, 60, 2.6}, {688, -52, 1.3}, {697, -56, 2.2}, {712, -50, 1.4}}) l.boulder(x, y, size);
-    // Dark rock at both ends of the edge, which show from the way there where the drop itself doesn't.
-    for (auto [x, y, size] : {std::array{655.5, -15.6, 1.5}, {652, -17.5, 1.1}, {648.5, 14.0, 1.4}, {645.5, 15.8, 0.9}, {657, -29.5, 1.3}, {661, 36.5, 1.8}}) l.boulder(x, y, size);
     // Beside where they land, so that one can tell from the edge how far down it is.
-    for (auto [x, y, size] : {std::array{724.0, -40.0, 1.6}, {733, -43, 2.4}, {768, -44, 2.2}, {730, 46, 1.8}, {764, 51, 1.4}}) l.boulder(x, y, size);
+    for (auto [x, y, size] : {std::array{724.0, -40.0, 1.6}, {733, -43, 2.4}, {768, -44, 2.2}, {730, 57, 1.8}, {764, 60, 1.4}}) l.boulder(x, y, size);
     // Single rocks along the way, beside it.
     for (auto [x, y, size] : {std::array{74.0, 17.0, 1.3}, {79, 19.5, 0.9}, {212, 22, 1.6}, {218, 24.5, 1.0}, {262, 19, 1.2}, {512, -17.5, 1.4}, {1010, -40, 1.7}, {1016, -43, 1.1}}) l.boulder(x, y, size);
     // Firs. The last ones stand in small stands, on what the slides leave alone. Lower down there are more.
@@ -55,7 +54,7 @@ inline Layout kennysRun() {
     // On the ridge, back from its edge, and on the shoulders beside the chutes.
     stand(653, -42, 9, 5.5, 8); stand(660, -34, 4, 2.2, 9); stand(664, -73, 7, 5, 10); stand(653, 45, 8, 5.5, 11); stand(640, 71, 7, 6, 12); stand(640, -62, 7, 6, 13);
  stand(636, -36, 4, 3, 15); stand(682, -58, 3, 2, 16);
-    stand(712, -62, 6, 5, 17); stand(742, -52, 7, 5, 18); stand(705, 66, 6, 5, 19); stand(745, 58, 7, 5, 20); stand(790, -52, 7, 6, 21); stand(796, 58, 7, 6, 22);
+    stand(712, -62, 6, 5, 17); stand(742, -52, 7, 5, 18); stand(705, 66, 6, 5, 19); stand(745, 66, 7, 5, 20); stand(790, -52, 7, 6, 21); stand(806, 68, 7, 5, 22);
     unsigned dice = 71;
     const auto any = [&](double from, double to) { dice = dice * 1664525u + 1013904223u; return from + (to - from) * double(dice >> 8) / 16777216.0; };
     for (double x = 940; x < l.length + 40; x += 5) for (int side : {-1, 1}) for (int row = 0; row < 7; ++row) {
