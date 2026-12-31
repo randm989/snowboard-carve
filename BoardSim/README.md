@@ -64,6 +64,8 @@ In all this the physics only sees `Input::twist`. Lean and edge do not change a 
 
 What an ollie adds is what it took to bend the tail, half its stiffness times the bend squared, given back over the second half of the push, so that the board leaves the snow about when it would in a full hop (`tailSprings`). A stiff board takes longer to bend and gives more: 0.66 m after 0.4 s, against 0.54 m after 0.16 s on the soft one. Off a lip onto a 27 degree landing the ollie carries only about half a metre further than the full hop, and that about a metre further than the small one. The bend counts only on the snow, and is gone a moment after leaving it. The menu keeps the switch as it was left (`GameUi::save`); the others start afresh each time.
 
+The first 0.2 s of a longer press fold the legs like a tap. Whatever that did to the speed is taken back once it is no tap (`State::owed`), so getting down for a jump in a dip costs nothing.
+
 **A pump also keeps the board down.** At race speed the snow behind a crest falls away faster than the body does, and a rider who does nothing flies off it. Folded legs let the board go down after the snow (`follows`) until they are straight, so a tap from the top to about 4 m before it stays on. Later than the top is too late. Rollers of 0.5 to 0.7 m, 13 to 16 m apart, can be pumped at 50 to 100 km/h; steep ones only 10 m apart give next to nothing at the top of that.
 
 **The same tap at a touchdown is a stomp** (`stompOn`). Legs that have just begun to fold give with the landing and still have all their way to go, so they carry `stompHolds` more, 25 percent, which is a drop 1.6 times as high. Folded up too early they have nothing left to give, and the landing is the usual one. For a second after it the rider can be further off balance (`stompWide`). Up to 0.12 s late it still steadies, but no longer softens the hit. `tests/test_pump.cpp` checks both.
@@ -593,6 +595,8 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_riders.cpp -o test_riders && ./test_riders
 
 With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
+
+**Rivals.** On a course with a start line three people line up beside the player, and nobody else is about (`Riders::lineUp`): Dot the beginner, Cal in between, Vee the expert. Each rides with one `Skill` from `racers`, on the player's physics from top to bottom. Nothing speeds them up or holds them back for the player's sake. On a course with gaps Dot and Cal have calmer hands, and Dot takes the bridge where there is one; so does anybody who has fallen in. A gap treats them as it treats the player: back above it, or out of the race where it is fatal. Bumping shoulders in a race makes both wobble, and only a square hit above `RidersTuning::rough` is a fall. `race()` has their times on the player's clock, `place()` the player's place. `restored(s, true)` is for a player put back after a gap, so the race goes on; back to a saved spot ends it. The host sets `rivals` before `reset`, from Settings, Riding. After a change to them or to a race course, run `tests/test_rivals.cpp` and send test riders among them.
 
 ## Snowcats
 

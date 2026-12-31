@@ -1101,8 +1101,13 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - The knuckle had a surprising reason. In 15 of 16 jumps the button was let go 0.15 to 0.5 s before the lip, so the hop was half over by the time the snow ended. The test riders had always timed it perfectly. Now they let go early too, half of them with a small hop, and a script moved each landing until all of them came down softly.
 - With the first try at the new berms, not one test rider in 24 got down the three tight courses. Two changes fixed most of it: turns that swing 12% less far across, and 6 m of snow below each shelf before the next wall begins. Making the walls longer or steeper hadn't helped.
-- Pumping now pays by itself. Four rollers, half a metre high and 13 m apart: tapped near each top, a rider leaves them about 6 km/h faster than they came and never leaves the snow. Tapped in the dips, they come out no faster than they went in. There is no bonus in the code, only the rider's weight.
+- Pumping now pays by itself. Four rollers, half a metre high and 13 m apart: tapped near each top, a rider comes out 4 km/h faster than one who does nothing, and never leaves the snow. Tapped in the dips, they come out 6 km/h slower. There is no bonus in the code, only the rider's weight.
 - A never-braking rider still gets down Elbow Room only every second time. That is on purpose.
+## Somebody to race
+
+- The race courses had a clock but nobody to beat. Now a beginner, a middling rider and an expert start beside the player, on the same physics, with no help when they fall behind.
+- At first nearly all of them fell into the first gap. It looked like bad riding. The real reason: four boards side by side at the start, and every bump between two of them counted as a crash. Now a shoulder bump in a race is only a wobble, and nearly everybody gets down.
+- They also set off pointing at the middle of the track, which is where the player stands. Only a test that compared their direction with the player's showed it.
 
 ## Adding to these notes
 

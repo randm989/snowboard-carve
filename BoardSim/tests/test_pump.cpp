@@ -78,6 +78,24 @@ int main() {
         CHECK(air == 0 && std::fabs(length(a.s.vel) - length(b.s.vel)) < 0.02, "on an even slope a tap does not leave the snow and is worth %.3f m/s", length(a.s.vel) - length(b.s.vel));
     }
     {
+        // Pressed where a flat turns up into a ramp: as a tap that costs speed, as the start of a jump nothing. Pressed over a crest it brings nothing either.
+        for (const double bend : {0.08, -0.05}) {
+            const auto after = [&](double held, bool on) {
+                BoardSim b = rider(on, 14, 0);
+                for (int i = 0; i < 96; ++i) {
+                    const double x = b.s.pos.x, far = std::min(3.0, std::max(0.0, x - 3)), slope = bend * far;
+                    Input in; in.jump = i >= 20 && i < 20 + int(std::lround(held / DT));
+                    Ground g; g.point = {x, b.s.pos.y, bend * far * far / 2 + slope * std::max(0.0, x - 6)};
+                    const double n = std::sqrt(1 + slope * slope); g.normal = {-slope / n, 0, 1 / n};
+                    b.step(in, g, DT);
+                }
+                return length(b.s.vel);
+            };
+            const double plain = after(9, false), jump = after(9, true), tap = after(0.15, true) - after(0, true);
+            CHECK(std::fabs(jump - plain) < 0.02 && (bend > 0 ? tap < -0.1 : tap > 0.05), "pressed as the snow turns %s, a tap is worth %.2f m/s and getting down for a jump %.3f", bend > 0 ? "up" : "down", tap, jump - plain);
+        }
+    }
+    {
         // How long it is held says which jump it is.
         const auto jump = [](double held, int board, bool on) {
             BoardSim b = rider(on, 11, 0); Boards::fit(b.tune, board); double top = 0;

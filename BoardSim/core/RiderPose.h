@@ -47,7 +47,7 @@ struct Figure {
     double knees = 0.35;  // how far apart they point
 };
 // The board as it is modelled: arched off the snow in the middle, and touching it this far out.
-inline constexpr double boardCamber = 0.015, boardContact = 0.59, boardFolds = 0.36;  // bent far, it folds from this far out
+inline constexpr double boardCamber = 0.015, boardContact = 0.59;
 inline constexpr int figureSize = sizeof(Figure) / sizeof(double);
 static_assert(sizeof(Figure) == 27 * sizeof(double), "Figure must hold only doubles");
 inline double* numbers(Figure& f) { return &f.yaw; }
@@ -745,12 +745,12 @@ private:
         // The end stood on is bent into a curve, and the board rests wherever along it the curve lies flat on the snow.
         rolled_ = smooth(up / 0.15);
         const double tips = std::max(0.0, up + end * face * flex_.rock * rolled_), sine = std::sin(tips), cosine = std::cos(tips);
-        const double bow = std::max(0.0, bentUp(end, f.flex, face) - boardCamber) / (boardContact * boardContact), folds = std::tan(foldedUp(end, face));
-        const auto rises = [&](double u) { return bow * u * u + folds * std::max(0.0, u - boardFolds); };
+        const double bent = std::atan(std::max(0.0, bentUp(end, f.flex, face) - boardCamber) / boardContact);
         double low = 0;
-        for (int i = 1; i <= 31; ++i) low = std::min(low, rises(0.02 * i) * cosine - 0.02 * i * sine);
+        for (int i = 1; i <= 31; ++i) { const Vec3 p = curve(0.02 * i, bent); low = std::min(low, p.z * cosine - p.x * sine); }
+        const Vec3 tip = curve(out, bent);
         f.boardSide += end * tips;
-        f.board = f.board + Vec3{end * (out - out * cosine - rises(out) * sine), 0, -low};
+        f.board = f.board + Vec3{end * (out - tip.x * cosine - tip.z * sine), 0, -low};
         const auto to = [&](const Figure& g, double much) {
             f.hips = f.hips + (g.hips - f.hips) * much;
             for (const auto part : {&Figure::hipsForward, &Figure::hipsSide, &Figure::hipsTurn, &Figure::chestForward, &Figure::chestSide, &Figure::chestTurn,
@@ -2183,18 +2183,23 @@ private:
 
     // Both ends turn about the middle, each its own way. The model shares itself out between the three
     // bones in proportion to how far along it is, which makes that an even curve.
-    double bentUp(double way, double even, double face) const { return even + std::min(flex_.tune.most, way * face > 0 ? flex_.nose : flex_.tail); }
-    // What is more than that bends outside the boot, which stays flat on the board. How far the end is turned up there, rad.
-    double foldedUp(double way, double face) const { return std::atan(std::max(0.0, (way * face > 0 ? flex_.nose : flex_.tail) - flex_.tune.most) / (boardContact - boardFolds)); }
+    double bentUp(double way, double even, double face) const {
+        const double up = even + (way * face > 0 ? flex_.nose : flex_.tail);
+        return stoodOn(way, face) ? boardContact * std::tan(std::min(1.0, std::atan(up / boardContact) + flex_.stood)) : up;
+    }
+    bool stoodOn(double way, double face) const { return flex_.stood > 0 && reared_ * way * face < 0; }
+    // A place on the board as the model bends it, out from the middle and up, for an end turned up by `bent`.
+    static Vec3 curve(double u, double bent) {
+        const double share = std::min(1.0, u / boardContact);
+        return {u * (1 - share * (1 - std::cos(bent))), 0, share * u * std::sin(bent)};
+    }
     void bendBoard(const BonePose& deck, double even, double face) {
         const Vec3 middle = deck.pos + deck.turn * bones[Board].rest;
         for (Bone end : {BoardNose, BoardTail}) {
             const double way = end == BoardNose ? 1 : -1, along = board::Boards::size(board_, way * face > 0 ? 1 : -1).along;
             const Quat bent = about({0, 1, 0}, -way * std::atan(bentUp(way, even, face) / boardContact)) * about({1, 0, 0}, -way * flex_.twist);
             const Vec3 out = bones[end].rest - bones[Board].rest;
-            const Quat folded = about({0, 1, 0}, -way * foldedUp(way, face));
-            const Vec3 at{way * boardFolds * along, 0, 0};
-            put(end, middle + deck.turn * (bent * (at + folded * (Vec3{out.x * along, out.y, out.z} - at))), deck.turn * bent * folded);
+            put(end, middle + deck.turn * (bent * Vec3{out.x * along, out.y, out.z}), deck.turn * bent);
         }
     }
     // A goofy rider's figure is turned round, but the board under it is not.
@@ -2207,6 +2212,12 @@ private:
     BonePose seat(Bone foot, double even, double face) const {
         const Vec3 rest = bones[foot].rest;
         const double way = rest.x > 0 ? 1 : -1, along = std::fabs(rest.x) / boardContact, up = bentUp(way, even, face);
+        if (stoodOn(way, face)) {  // bent far, the deck is drawn in toward the middle as well
+            const double bent = std::atan(up / boardContact), u = std::fabs(rest.x);
+            const Vec3 at = curve(u, bent);
+            const Quat turn = about({0, 1, 0}, -way * std::atan2(2 * along * std::sin(bent), 1 - 2 * along * (1 - std::cos(bent)))) * about({1, 0, 0}, -way * flex_.twist * along);
+            return {Vec3{way * at.x, 0, at.z} + turn * Vec3{0, rest.y, rest.z}, turn};
+        }
         const Quat turn = about({0, 1, 0}, -way * std::atan(2 * up * along / boardContact)) * about({1, 0, 0}, -way * flex_.twist * along);
         return {Vec3{rest.x, 0, up * along * along} + turn * Vec3{0, rest.y, rest.z}, turn};
     }

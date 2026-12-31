@@ -144,6 +144,7 @@ static void resetRide() {
     coach.reset();
     animator.reset();
     life->reset(sim.s);
+    riders->rivals = menu.settings.rivals && !errands.chosen() && !friendCount;
     riders->reset(sim.s, lessons.current() >= 0 || (errands.chosen() && !errands.crowd())); voices.reset();
     if (errands.chosen()) {
         errands.begin(*riders, *course, sim.s);
@@ -226,7 +227,7 @@ static void putBack() {
     facing = sim.s.heading;
     snow.reset(g.point);
     life->restored();
-    riders->restored(sim.s);
+    riders->restored(sim.s, true);
     animator.reset();
     coach.reset();
     hands = {};
@@ -963,6 +964,7 @@ static ui::RideView rideView() {
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
     v.stick = &stick;
+    v.riders = riders.get();
     v.camera = &camera; v.trees = scenery ? &scenery->trees : nullptr;
     v.spot = spots.any();
     v.lifted = lift.on(); v.idle = errands.idle(); v.skip = lift.hint(); v.cover = std::max(lift.fade(), errands.gone.on() ? 0 : lost.fade());
