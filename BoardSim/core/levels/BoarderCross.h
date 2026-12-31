@@ -84,7 +84,7 @@ inline Layout boarderCross() {
     const auto put = [&](Sight::Kind kind, double s, double off, double yaw = 0, double scale = 1) { const Vec3 p = spot(s, off); l.sights.push_back({kind, p.x, p.y - l.line(p.x), road.heads(s) + yaw, scale}); };
     l.startLine = 4.5;  // at the edge of the drop
     put(Sight::StartArch, l.startLine, 0, 0, 1.6);
-    for (int side : {-1, 1}) l.sights.push_back({Sight::Feather, l.length, side * 12.0, side < 0 ? 3.14159265358979 : 0, 1.6});  // at both ends of the finish line. An arch would stand in the way of whoever comes in wide
+    for (int side : {-1, 1}) l.sights.push_back({Sight::Feather, l.length, side * 12.0, 0.5 * road.heads(road.length()) + (side < 0 ? 3.14159265358979 : 0), 1.6});  // at both ends of the finish line, facing whoever comes. An arch would stand in the way of whoever comes in wide
     for (const Turn& t : turns) {
         const int in = road.heads(t.at + 9) > road.heads(t.at - 9) ? 1 : -1;
         for (double s : {t.at - 24, t.at, t.at + 24}) put(Sight::Feather, s, in * (l.half(x(s)) + 1.5), in < 0 ? 3.14159265358979 : 0, 1.25);
