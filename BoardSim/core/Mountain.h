@@ -1155,11 +1155,12 @@ private:
         findQuiet();
     }
     // Every groomed run that goes most of the way has lifts from its bottom to its top, along its edge. Their way is kept
-    // clear of trees, and a post stands in the snow at every tower.
+    // clear of trees, and a post stands in the snow at every tower. The upper ones end on the summit's round top, behind the drop that
+    // the runs begin with: in it nobody could stand up from the chair.
     void layLifts() {
         lifts.clear();
         struct Wish { const char* run; double from, to; int side; };  // x at the bottom and the top, and the side of the run seen from above
-        for (const Wish& w : {Wish{"Long Way Home", 2925, 1530, 1}, Wish{"Long Way Home", 1440, 45, 1}, Wish{"Slow Sunday", 2925, 1530, 1}, Wish{"Slow Sunday", 1440, 45, 1},
+        for (const Wish& w : {Wish{"Long Way Home", 2925, 1530, 1}, Wish{"Long Way Home", 1440, -12, 1}, Wish{"Slow Sunday", 2925, 1530, 1}, Wish{"Slow Sunday", 1440, -12, 1},
                               Wish{"Homeward", 5925, 4530, 1}, Wish{"Homeward", 4440, 3150, 1}, Wish{"Last Light", 5925, 4530, 1}, Wish{"Last Light", 4440, 3110, 1}}) {
             const Trail* run = nullptr;
             for (const Trail& t : trails) if (t.name == w.run) run = &t;
