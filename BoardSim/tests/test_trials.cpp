@@ -87,7 +87,7 @@ int main() {
         if (bits >> Trials::Hands & 1 && bits != 1 << Trials::Hands) continue;  // nobody here puts one down, tested in test_hands
         if (bits >> Trials::Push & 1 && bits != 1 << Trials::Push) continue;  // nobody here stops, tested in test_push
         if (bits >> Trials::Fast & 1 && bits != 1 << Trials::Fast) continue;  // nobody here gets that fast
-        if (const int tries = 1 << Trials::Ends | 1 << Trials::Level | 1 << Trials::Saves; bits & tries && bits != (bits & tries)) continue;  // off to begin with, tested in test_tryouts
+        if (const int tries = 1 << Trials::Ends | 1 << Trials::Level | 1 << Trials::Saves | 1 << Trials::Pump; bits & tries && bits != (bits & tries)) continue;  // off to begin with, tested in test_tryouts
         mixes.push_back(bits);
     }
     struct Found { int up = 0, tries = 0; bool sound = true; };

@@ -93,7 +93,7 @@ static Save tips(bool on, bool hand, double lean, double edge, double lasts) {
 
 int main() {
     const Tuning plain;
-    CHECK(plain.rears == 0 && plain.levels == 0 && plain.handSaves == 0 && Trials().off() == 3, "all three start switched off");
+    CHECK(plain.rears == 0 && plain.levels == 0 && plain.handSaves == 0 && !Trials().on[Trials::Ends] && !Trials().on[Trials::Level] && !Trials().on[Trials::Saves], "all three start switched off");
 
     const Butter none = butter(false, 0.7), little = butter(true, 0.3), good = butter(true, 0.7), much = butter(true, 1), saved = butter(true, 1, 0, 6, 1.6), deep = butter(true, 0.7, 0.4);
     CHECK(none.nose == 0 && none.up, "switched off the nose stays down");

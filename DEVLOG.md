@@ -1019,6 +1019,13 @@ Three experiments, off until switched on in the settings: landing on the tail or
 - Checking landings turned up something backwards. Pulling the front foot up made a downhill landing softer than pushing it down. With the new switch on it is the right way round.
 - The hand was the easy one to overdo. It only ever carries weight, so it can't undo a caught edge, it costs speed, and the arm tires.
 
+## A tap that pumps (31 December)
+
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. It is off until switched on.
+
+- There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
+- The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
