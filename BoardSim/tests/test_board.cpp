@@ -425,7 +425,8 @@ int main() {
           for (double cap : {0.3, 0.4, 0.5}) for (double gain : {0.06, 0.09, 0.12}) for (double look : {6.0, 8.0, 10.0}) for (double y0 : {-1.0, 1.0}) { done += tapped(CourseId(id), cap, gain, look, y0); ++tries; }
           CHECK(done > 0, "%s can be ridden on key taps: %d of %d riding styles finish without braking", names[id], done, tries); } }
     {
-      for (double y : {-6.0, 0.0, 6.0}) { auto idle = ride(CourseId::BoarderCross, y, 2, still, 400); CHECK(idle.s.fall != Fall::None && idle.s.pos.x < 90, "boarder cross with no inputs from y = %.0f: %s at x = %.0f", y, name(idle.s.fall), idle.s.pos.x); }
+      // The first wall comes at 97 m and throws whoever does nothing.
+      for (double y : {-6.0, 0.0, 6.0}) { auto idle = ride(CourseId::BoarderCross, y, 2, still, 400); CHECK(idle.s.fall != Fall::None && idle.s.pos.x < 150, "boarder cross with no inputs from y = %.0f: %s at x = %.0f", y, name(idle.s.fall), idle.s.pos.x); }
       auto q = ride(CourseId::BunnyHill, 0, 2, still, 400); CHECK(q.s.fall == Fall::None && q.jumps == 0, "bunny hill straight run: %s, %d hops", name(q.s.fall), q.jumps); }
     { int hits = 0, clear = 0; for (double y = -30; y <= 30; y += 5) { auto r = ride(CourseId::TreeRun, y, 2, still, 400); (r.s.fall == Fall::Collided ? hits : clear)++; } std::printf("info  tree run, straight down 13 lines: %d hit something, %d other\n", hits, clear); }
 
@@ -463,7 +464,8 @@ int main() {
         bool named = !c.sections.empty() && c.sections[0].x == 0;
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
         const bool jumps = level.id == CourseId::Park || level.id == CourseId::BigPark || level.id == CourseId::BigParkTwo || level.id == CourseId::ParkAvenue || level.id == CourseId::BoarderCross || level.id == CourseId::FrozenRiver || level.id == CourseId::Blasting || level.id == CourseId::GoatPath || level.id == CourseId::Knuckles || level.id == CourseId::Keyhole || level.id == CourseId::HighWire;  // sharp lips on purpose, and a lip is uphill
-        CHECK(kink < (jumps || level.id == CourseId::LongWay || level.id == CourseId::TreeRun ? 60 : level.id == CourseId::Sidewinder ? 8 : 2.5) && step < (level.id == CourseId::Keyhole || level.id == CourseId::Sidewinder || level.id == CourseId::Powder || level.id == CourseId::LongWay ? 1.8 : 1.2) && in && named && c.official() != c.dyes.empty() && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m, steepest %.2f), everything inside, sections in order", level.name, kink, step);
+        // Boarder Cross is that steep only 20 m and more beside its line, where the hill falls away under a landing that goes across it.
+        CHECK(kink < (jumps || level.id == CourseId::LongWay || level.id == CourseId::TreeRun ? 60 : level.id == CourseId::Sidewinder ? 8 : 2.5) && step < (level.id == CourseId::Keyhole || level.id == CourseId::Sidewinder || level.id == CourseId::Powder || level.id == CourseId::LongWay ? 1.8 : level.id == CourseId::BoarderCross ? 2.1 : 1.2) && in && named && c.official() != c.dyes.empty() && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m, steepest %.2f), everything inside, sections in order", level.name, kink, step);
         if (c.mountain) continue;
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;

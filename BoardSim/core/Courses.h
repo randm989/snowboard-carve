@@ -88,7 +88,7 @@ inline constexpr Level levels[] = {
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 2},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 3},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 4, true},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: big banked turns that run into each other, jumps, and one steep drop.", levels_::boarderCross, Rating::Blue, false, 5, true},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 1},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
