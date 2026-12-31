@@ -301,7 +301,7 @@ private:
         own_.level.rating = ratings[all.pick("rating", {"green", "blue", "black", "double black", "park", "freeride"}, 1)];
         own_.whitebox = all.flag("whitebox", false);
         own_.light = all.has("light") ? all.pick("light", {"morning", "midday", "evening", "snowfall", "low sun"}, 0) : -1;
-        own_.people = all.has("people") ? all.whole("people", 5, 0, 12) : -1;
+        own_.people = all.has("people") ? all.whole("people", 5, 0, 40) : -1;
 
         l_.length = all.number("length", none, 100, 5000);
         if (!all.has("length")) return;  // nearly everything else is measured against it

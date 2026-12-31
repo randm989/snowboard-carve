@@ -24,6 +24,7 @@ public:
         sums_.assign(keys_.size(), 0);
         for (size_t i = 1; i < keys_.size(); ++i) sums_[i] = sums_[i - 1] + (keys_[i].x - keys_[i - 1].x) * (keys_[i].value + keys_[i - 1].value) / 2;
     }
+    Curve times(double k) const { Curve c(*this); for (Key& key : c.keys_) key.value *= k; for (double& v : c.sums_) v *= k; for (double& v : c.slopes_) v *= k; return c; }
     // One that keeps moving through its keys, for a shape that is worked out point by point.
     static Curve through(std::vector<Key> keys) {
         Curve c(std::move(keys));
@@ -723,6 +724,8 @@ struct Layout {
         return built;
     }
 
+    // Makes the run `k` times as wide as `half` and `flat` say. Call it right after they are set.
+    void slim(double k) { half = half.times(k); flat = flat.times(k); }
     // Shapes the hill itself under a jump, for riders who jump off its lip and don't only glide: `base` degrees from `before` m above the lip to `from` m
     // past it, then steeper until it has `steep` degrees at `full` m, where they come down, and that until `to` m. `after` m of `base` again take the speed back out. Call it before `wander` or `follow`.
     struct Drop { double from, full, steep, to, base = 8, before = 16, after = 0; };
