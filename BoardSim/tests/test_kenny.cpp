@@ -56,7 +56,7 @@ static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off h
         if (!up && !s.airborne && s.pos.x < e.x) in.lean = one(s.balancedLean * s.travel / 0.9), in.left = in.right = in.twist = 0;
         Input hand;
         hand.jump = how != Glide && !down && !s.airborne && s.pos.x < e.x - 0.14 * v - 0.4 && s.pos.x > e.x - 0.75 * v;
-        if (hand.jump && how == Flip) hand.fore = 1;
+        if (hand.jump && how == Flip) hand.fore = speed > 20 ? 0.92 : 1;  // more time in the air, so less of a throw
         if (up && !down && s.airborne && (how != Flip || s.airTime > 0.2)) hand.fore = inAir(c, s, how == Flip);
         if (hand.jump || (up && !down && s.airborne)) in = stick.aim(hand, s, 0.185, DT);
         const bool was = s.airborne;
@@ -73,18 +73,27 @@ static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off h
     return f;
 }
 
-// The whole run, over everything or round it.
+// The whole run, over everything or round it, by the chute on the right as the run goes or by the one on the left.
+// One of the three on the way. The other cliffs of the ridge have firs on top.
+static bool jumped(const Ledge& e) { return e.spill <= 0 && (e.x < 600 || e.height > 8); }
 struct Ride { bool done = false; double t = 0, x = 0, off = 0, top = 0; Fall fall = Fall::None; };
-static Ride down(const Course& c, bool over, unsigned seed) {
+enum Line { Round, Over, Left };
+static const char* lines[] = {"round everything", "over everything", "down the left chute"};
+static Ride down(const Course& c, Line way, unsigned seed) {
     const Ground at = c.sample(0, c.startY);
     BoardSim b;
     b.reset(at.point, onPlane({1, 0, 0}, at.normal), 2);
     StickLean stick;
     stick.reset(b.s.heading);
     PilotOptions o;
-    if (over) o.lane = [&](double x) {
+    if (way == Left) o.lane = [&](double x) {
+        const double y = c.trackCentre(x), k = std::max(0.0, std::min(1.0, std::min((x - 530) / 90, (850 - x) / 110)));
+        for (const Ledge& e : c.ledges()) if (e.spill > 0 && e.x > 660 && e.x < 670 && e.y1 < 0) return y + (e.middle() - y) * k * k * (3 - 2 * k);
+        return y;
+    };
+    if (way == Over) o.lane = [&](double x) {
         double y = c.trackCentre(x);
-        for (const Ledge& e : c.ledges()) if (e.x < 665) { const double k = std::max(0.0, std::min(1.0, x < e.x ? (x - e.x + 95) / 60 : (e.x + 90 - x) / 60)); y += (e.middle() - y) * k * k * (3 - 2 * k); }
+        for (const Ledge& e : c.ledges()) if (jumped(e)) { const double k = std::max(0.0, std::min(1.0, x < e.x ? (x - e.x + 95) / 60 : (e.x + 90 - x) / 60)); y += (e.middle() - y) * k * k * (3 - 2 * k); }
         return y;
     };
     Pilot pilot(c, skills::expert, seed + 1, o);
@@ -107,7 +116,7 @@ int main(int n, char** v) {
     const Ledge* big = nullptr;
     for (const Ledge& e : c.ledges()) if (!big || e.height > big->height) big = &e;
     for (const Ledge& e : c.ledges()) {
-        if (e.x > big->x + 2) continue;  // the rocks across the chute
+        if (!jumped(e)) continue;
         for (Off how : {Glide, Hop, Flip}) {
             if (how == Flip && e.height < 2) continue;
             int all = 0, away = 0; double least = 9, most = 0, load = 0, far = 0;
@@ -129,15 +138,15 @@ int main(int n, char** v) {
         }
         CHECK(away >= 0.8 * all, "%s board, %s: %d of %d ride away, at most %.1f g", Boards::at(deck).name, ways[how], away, all, load);
     }
-    for (bool over : {false, true}) {
+    for (Line way : {Round, Over, Left}) {
         constexpr int riders = 24;
         std::vector<Ride> all(riders);
         std::vector<std::thread> crew;
-        for (int w = 0; w < 4; ++w) crew.emplace_back([&, w] { for (int k = w; k < riders; k += 4) all[size_t(k)] = down(c, over, unsigned(k)); });
+        for (int w = 0; w < 4; ++w) crew.emplace_back([&, w] { for (int k = w; k < riders; k += 4) all[size_t(k)] = down(c, way, unsigned(k)); });
         for (std::thread& t : crew) t.join();
         int done = 0; double time = 0, top = 0;
         for (const Ride& r : all) { done += r.done; if (r.done) time += r.t; top = std::max(top, r.top); if (tell && !r.done) std::printf("        %s at %.0f, %.1f off\n", falls[int(r.fall)], r.x, r.off); }
-        CHECK(done >= riders / 2, "%s: %d of %d skilled riders get down, in %.0f s, at %.0f km/h at most", over ? "over everything" : "round everything", done, riders, time / std::max(1, done), 3.6 * top);
+        CHECK(done >= riders / 2, "%s: %d of %d skilled riders get down, in %.0f s, at %.0f km/h at most", lines[way], done, riders, time / std::max(1, done), 3.6 * top);
     }
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
     return failed > 0;

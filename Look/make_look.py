@@ -629,7 +629,9 @@ return Trunk.SnapPlaced((Reach + Pulled) / 100.0, Reach / 100.0, Fold.x, Fold.y)
     edit.connect_material_expressions(shader(wood, """
     float Own = frac(sin(dot(floor(Foot.xy / 25.0), float2(12.9898, 78.233))) * 43758.5453);
     float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x - 100000.0 * smoothstep(100000.0, 150000.0, -Foot.y) + 26000.0 * (Own - 0.5));
-    return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=facing), "", frost, "")
+    float Laden = saturate(On - 1.0);  // snow that fell lies on top of every branch
+    High = lerp(High, 1.0, Laden);
+    return min(On, 1.0) * High * smoothstep(-0.05, 0.35, lerp(dot(Out, float3(-0.55, -0.835, 0.35)), 0.9 * Out.z + 0.25 * Own, Laden));""", F1, On=rime, Foot=foot, Out=facing), "", frost, "")
     # Far off a white tree would vanish against the snow, so there the frost is greyer.
     matte(wood, shader(wood, "return lerp(lerp(0.04 + 0.5 * (1.0 - Tone.x) + 0.25 * Tone.y, lerp(1.0, 0.5, smoothstep(6000.0, 16000.0, distance(Where, Eye))), Frost), 0.5, 0.75 * Thin);", F3,
                        Tone=tone, Frost=frost, Where=where, Eye=eye, Thin=share if thin else node(wood, "Constant", r=0.0)), "")

@@ -64,10 +64,11 @@ struct Surface {
     double loose = 1.0;    // how much of it a sideways board can plough up into a pile
     double depth = 0;      // soft snow the board can sink through before something firm carries it, m
     double flies = 1;      // how much of it a fast board throws up into its own way, which slows it down: see fastWind. 0 is packed too hard for that
+    double heavy = 1;      // how much a nose that has gone under is held back by it. Cold, dry powder weighs next to nothing
 };
 inline Surface mix(const Surface& a, const Surface& b, double t) {
     return {a.glide + (b.glide - a.glide) * t, a.scrape + (b.scrape - a.scrape) * t, a.hold + (b.hold - a.hold) * t,
-            a.loose + (b.loose - a.loose) * t, a.depth + (b.depth - a.depth) * t, a.flies + (b.flies - a.flies) * t};
+            a.loose + (b.loose - a.loose) * t, a.depth + (b.depth - a.depth) * t, a.flies + (b.flies - a.flies) * t, a.heavy + (b.heavy - a.heavy) * t};
 }
 namespace surfaces {
 inline constexpr Surface groomed{};
@@ -75,6 +76,7 @@ inline constexpr Surface powder{0.06, 0.14, 0.8, 1.4};
 inline constexpr Surface medium{0.06, 0.14, 0.75, 1.4, 0.2};  // soft enough to land in, too shallow to lose the nose in
 inline constexpr Surface untouched{0.06, 0.14, 0.75, 1.4, 0.25};  // beside a line between trees that everybody rides
 inline constexpr Surface deep{0.06, 0.14, 0.7, 1.4, 0.5};  // powder that nobody has packed down
+inline constexpr Surface bottomless{0.06, 0.14, 0.7, 1.4, 0.8, 1, 0};  // cold and light, up to the waist, as it gathers under a cliff
 inline constexpr Surface chopped{0.09, 0.13, 0.95, 1.2};  // cut up by boards and never groomed, as between trees: firm but slow
 inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
 inline constexpr Surface wood{0.10, 0.12, 0.0, 0.0};  // a log, barked by many boards
@@ -1065,7 +1067,7 @@ private:
         const double up = (rear - lead) / (2 * tune.padArm);  // tipped up toward where it is going
         s.buried = std::max(0.0, lead - up * tune.padArm / 2 - tune.tipHeight);
         const double over = smooth(s.buried / 0.12);
-        s.nosePush = tune.noseDrag * fast * s.buried;
+        s.nosePush = tune.noseDrag * under.heavy * fast * s.buried;
         const double scoop = tune.tipAngle * tune.tipShare * clamp(lead / tune.tipHeight, 0, 1) * (1 - over);
         const double wet = clamp((lead + rear) / 0.04, 0, 1);  // on something firm there is nothing to plane on
         const double liftLead = tune.planing * fast * (0.5 * up + scoop) * wet - tune.noseWeight * s.nosePush;

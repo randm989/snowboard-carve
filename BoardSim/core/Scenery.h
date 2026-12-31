@@ -1802,7 +1802,7 @@ public:
             ++i;
             place(chance(i, 960) < 0.6 ? RockLow : RockSplit, x, y, 2 * pi * chance(i, 961), size * 1.05, 0.2 * (chance(i, 962) - 0.5), 0.1 * size);
         }
-        for (const Ledge& e : course.ledges()) if (!e.crag)
+        for (const Ledge& e : course.ledges()) if (!e.crag && e.spill <= 0)
             for (double y = e.y0 + 1; y < e.y1 - 1; ) {
                 const double tall = e.tall(y), k = chance(++i, 963);
                 const Kind kind = k < 0.4 ? RockSplit : k < 0.75 ? RockTall : RockLow;

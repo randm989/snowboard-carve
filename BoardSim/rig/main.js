@@ -202,8 +202,9 @@ if (rimed > 0.0) {
   float own = fract(sin(dot(floor(foot.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
   float high = 1.0 - smoothstep(280.0, 760.0, -foot.z - 1000.0 * smoothstep(1000.0, 1500.0, -foot.x) + 260.0 * (own - 0.5));
   vec3 out3 = normalize(mat3(instanceMatrix) * normal);
-  float windward = dot(out3, vec3(-0.835, 0.0, 0.55)) + 0.35 * out3.y;
-  vColor.rgb = mix(vColor.rgb, vec3(${frost}), high * rimed * smoothstep(-0.05, 0.35, windward));
+  float laden = clamp(rimed - 1.0, 0.0, 1.0), windward = mix(dot(out3, vec3(-0.835, 0.0, 0.55)) + 0.35 * out3.y, 0.9 * out3.y + 0.25 * own, laden); // snow that fell lies on top
+  high = mix(high, 1.0, laden);
+  vColor.rgb = mix(vColor.rgb, vec3(${frost}), high * min(rimed, 1.0) * smoothstep(-0.05, 0.35, windward));
 }
 #else
 vThin = 0.0;
@@ -409,7 +410,7 @@ function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry) && !treeLevels.flat().includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.high.value = sim.courseHigh(); look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = sim.courseFrosted(); look.shared.oldTracks.value = open ? 0 : 1; look.shared.high.value = sim.courseHigh(); look.shared.hole.value.x = 1e9; chairs = null;
   lightAsked = false; light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   hangLights();
   if (open) { props(true); return; }

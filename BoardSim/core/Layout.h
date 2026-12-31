@@ -171,7 +171,8 @@ struct Rollers {
     }
 };
 // A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
-struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
+// With `stays` it lies on steep ground too, where loose snow would have slid off: what the wind keeps bringing over a cliff.
+struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; bool stays = false; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound {
     double x, y, length, width, height;
@@ -284,9 +285,10 @@ struct Ledge {
     bool crag = false;   // a tall one: broken rock in layers with a roll of blown snow over its edge, as Scenery::buildCliffs draws it, and not a row of boulders
     double left = 0;     // the same as `ends` for the left end alone, where it is above 0
     double turns = 0;    // how far up the hill the edge swings back at the right end, m, so that the rock goes round the corner
+    double spill = 0;    // above 0 there is no rock in it, but snow that takes this many metres to come down: a chute between two cliffs
     double middle() const { return left > 0 ? (y0 + left + y1 - ends) / 2 : (y0 + y1) / 2; }  // of the part that is as tall as it gets
     double half() const { return y1 - middle(); }
-    double face() const { return 0.35 + 0.22 * height; }  // how far the face reaches down the hill
+    double face() const { return spill > 0 ? spill : 0.35 + 0.22 * height; }  // how far the face reaches down the hill
     double lip(double y) const { return x + 0.9 * std::sin(0.45 * y + x) + 0.35 * std::sin(1.3 * y + 2 * x) - swings(y); }
     double swings(double y) const { const double t = turns > 0 ? std::max(0.0, std::min(1.0, 1 - (y1 - y) / (0.35 * (y1 - y0)))) : 0; return turns * t * t; }
     double tall(double y) const {  // the face at y
@@ -618,6 +620,7 @@ struct Layout {
     bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
 
     bool treeless = false;        // above the tree line: the same, but nothing grows there
+    bool laden = false;           // snow lies thick on its trees
 
     double overhead = 0;          // the lift starts up beside the finish as ever, but its top lies this far to the right of the start, m, so that it passes over the run. 0 is beside it. Its towers stand where nobody's line goes
 

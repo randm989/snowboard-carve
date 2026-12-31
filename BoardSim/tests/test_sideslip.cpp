@@ -16,7 +16,7 @@
 #include <thread>
 using namespace board;
 
-static const double DT = 1.0 / 120, LIMIT = 420, MELLOW = 11.5, DEG = 57.29578;
+static const double DT = 1.0 / 120, LIMIT = 460, MELLOW = 11.5, DEG = 57.29578;
 static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
 
 struct Run { State s; double t = 0, top = 0, across = 0, slid = 0; bool done = false, lost = false; };
@@ -80,6 +80,7 @@ static bool drops(const Level& level) {
     const Course c(level.id);
     bool all = true;
     for (const Ledge& e : c.ledges()) {
+        if (e.spill > 0) continue;  // a chute
         const double y = e.middle();
         std::printf("      %s, the %.1f m cliff at %.0f m:", level.name, e.height, e.x);
         int landed = 0;

@@ -23,12 +23,12 @@ namespace design {
 // new part added at the end of one of these, or anywhere in Layout, leaves the runs that don't use it as they were. If one of these
 // lines doesn't compile, something has a new part: add it here, too.
 inline auto parts(const Rollers& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
-inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
+inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g, h] = it; return std::tie(a, b, c, d, e, f, g, h); }
 inline auto parts(const Mound& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Moguls& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k); }
 inline auto parts(const Pillow& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Rib& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
-inline auto parts(const Ledge& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
+inline auto parts(const Ledge& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
 inline auto parts(const Table& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const FlowJump& it) { const auto& [a, b, c, d, e, f] = it; return std::tie(a, b, c, d, e, f); }
 inline auto parts(const Rise& it) { const auto& [a, b, c, d, e, f, g, h, i, j] = it; return std::tie(a, b, c, d, e, f, g, h, i, j); }
@@ -104,7 +104,7 @@ private:
     // By its name, if it has one: how a kind of snow rides is no part of a run.
     void add(const Surface& s) {
         struct Named { const char* name; Surface snow; };
-        static const Named all[] = {{"groomed", surfaces::groomed}, {"powder", surfaces::powder}, {"medium", surfaces::medium}, {"untouched", surfaces::untouched}, {"deep", surfaces::deep}, {"chopped", surfaces::chopped},
+        static const Named all[] = {{"groomed", surfaces::groomed}, {"powder", surfaces::powder}, {"medium", surfaces::medium}, {"untouched", surfaces::untouched}, {"deep", surfaces::deep}, {"bottomless", surfaces::bottomless}, {"chopped", surfaces::chopped},
             {"metal", surfaces::metal}, {"wood", surfaces::wood}, {"rock", surfaces::rock}, {"ice", surfaces::ice()}};
         for (const Named& n : all) if (s.glide == n.snow.glide && s.scrape == n.snow.scrape && s.hold == n.snow.hold && s.loose == n.snow.loose && s.depth == n.snow.depth) { name(n.name); return; }
         for (double v : {s.glide, s.scrape, s.hold, s.loose, s.depth}) add(v);
@@ -133,19 +133,19 @@ private:
             "beside", "marked", "startLine", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "pillows", "ledges", "tables", "jumps", "pipes",
             "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "straight", "heaves", "heaveHalf", "seaFrom", "seaTo", "seaWash", "trench", "snaps",
             "poles", "dyes", "brinks", "notches", "sights", "wild", "islands", "bits", "ways", "cuts", "cabin", "remote",
-            "treeless", "overhead", "traces", "models", "fatal", "thick"};
+            "treeless", "laden", "overhead", "traces", "models", "fatal", "thick"};
         static const Layout fresh;
         const auto all = [](const Layout& it) {
             const auto& [length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, bowl_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
-                sights_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, overhead_, traces_, models_, fatal_, thick_] = it;
+                sights_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_] = it;
             return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, bowl_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
-                sights_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, overhead_, traces_, models_, fatal_, thick_);
+                sights_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_);
         };
         using Parts = decltype(all(l));
         static_assert(std::tuple_size_v<Parts> == std::size(names), "a name for each part of Layout, in its order");

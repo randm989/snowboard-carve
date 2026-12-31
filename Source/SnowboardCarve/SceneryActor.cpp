@@ -982,7 +982,7 @@ void AScenery::ThinTrees(const board::Course& Course, const std::array<board::Ri
 			Thinned[Index]->SetVisibility(bKnown && Share > 0.0);
 		}
 	}
-	Values->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course.mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
+	Values->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(static_cast<float>(Course.frosted()), 0.0f, 0.0f, 0.0f));
 }
 
 bool AScenery::PlaceThinned(const board::Course& Course, int32 Index, double X, double Y)

@@ -99,7 +99,7 @@ inline constexpr Level levels[] = {
     {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "A street that somebody began and never finished, right across the mountain and back. Gaps at the crossings, a tunnel, and two pipes side by side.", levels_::parkAvenue, Rating::Park, false, 1},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 2},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "The way the goats come down the crag. Narrow, never groomed, and there's a goat by every cliff to show you the way around.", levels_::goatPath, Rating::Black, false, 2},
-    {CourseId::KennysRun, "kennys-run", "Kenny's Run", "Sending it", "High up, steep and never groomed. It leads to the edge of Kenny's Cliff. Send it, or take the chute on the right.", levels_::kennysRun, Rating::Black},
+    {CourseId::KennysRun, "kennys-run", "Kenny's Run", "Sending it", "High up, steep and never groomed. It leads to the edge of Kenny's Cliff. Send it, or take the chute on either side.", levels_::kennysRun, Rating::Black},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls right under the chairlift. Everybody's watching.", levels_::knuckles, Rating::Black, false, 2},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
     {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from side to side. There's a crack to jump at the bottom.", levels_::spines, Rating::DoubleBlack, false, 1},
@@ -359,6 +359,7 @@ public:
     bool remote() const { return l_.remote || l_.treeless; }
     bool official() const { return l_.official(); }  // the crew paints lines on it
     bool treeless() const { return l_.treeless; }
+    double frosted() const { return mountain ? 1 : l_.laden ? 2 : 0; }  // the look's Rimed: 1 for the trees near the mountain's summit, 2 for all of them, and thicker
     bool fatal() const { return l_.fatal; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
@@ -748,7 +749,7 @@ public:
         if (mountain) return mountain->surfaceAt(x, y);
         const Dug d = dugAt(x, y);
         const Surface s = laidAt(x, y, d.packed > 0 ? &d : nullptr);
-        for (const Ledge& e : l_.ledges) if (y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
+        for (const Ledge& e : l_.ledges) if (e.spill <= 0 && y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
         if (const Bit* b = bits_.hard(x, y)) return b->wooden() ? surfaces::wood : surfaces::rock;
         return s;
     }
@@ -887,7 +888,8 @@ public:
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         // What a boulder carries has settled there in layers, and holds together even where it hangs over the brow.
         const Surface on = f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y);
-        const double held = l_.pillows.empty() || f >= 0 ? 0 : std::min(1.0, 2 * Pillow::all(l_.pillows, x, y).snow);
+        double held = l_.pillows.empty() || f >= 0 ? 0 : std::min(1.0, 2 * Pillow::all(l_.pillows, x, y).snow);
+        if (f < 0) for (const Patch& p : l_.patches) if (p.stays) held = std::max(held, cover(p, x, y - l_.route(x)));
         Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, mix(surfaces::lying(on, k), on, held)};
         if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;
