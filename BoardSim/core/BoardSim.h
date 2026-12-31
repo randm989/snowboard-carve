@@ -196,6 +196,7 @@ struct Tuning {
     double rearOut = 0.16;        // how much further out the board stands for each rad it is up, m
     double rearRoom = 0.045;      // how far to either side of there the feet can press, m
     double rearMost = 1.25;       // no board goes up further, rad
+    double rearNose = 0.55;       // the angle on the nose, for the same place of the feet, as a share of the one on the tail: it is harder to stand on
     double rearHelps = 0.7;       // up there the body follows the pull to the side by itself, for this share. The sticks have enough to do
     double rearTime = 0.13;       // time to go up or come down, s
     // Coming down, a board the feet have already turned to the slope leaves the legs that much less to take up.
@@ -800,7 +801,7 @@ private:
                     tip(done, 0);
                     const double left = off - done, leans = std::fabs(s.pitch - (1 - tune.legsGive) * left);
                     const double lands = std::max(0.0, std::fabs(left) - 0.15) * smooth((leans - 0.3) / 0.15) * (1 - smooth(ground.surface.depth / 0.2));
-                    s.reared = tune.rears * sign(left) * std::min(lands, tune.rearMost);  // on one end first, and from there it is up to them
+                    s.reared = tune.rears * sign(left) * std::min(lands, tune.rearMost) * (left < 0 ? tune.rearNose : 1);  // on one end first, and from there it is up to them
                 }
                 const bool flew = s.flips();
                 s.flip = {};
@@ -1123,10 +1124,10 @@ private:
             // Only for who asks for it with their feet and their body, or is already past what those can bring back. A bump, a brake or sitting back over
             // the tail takes the feet to the end of their reach too, and there the board stays on the snow as it always has.
             const double asks = smooth((s.feet * sign(wanted) - 0.7) / 0.2) * smooth((s.pitchTarget * sign(wanted) / tune.maxFore - 0.45) / 0.2), goes = smooth((tipping * sign(wanted) / limit - tune.rearLate) / 0.25);
-            const double up = -sign(wanted) * firm * std::max({asks, goes, onEnd()}) * clamp((out + 0.5 * tune.rearRoom) / tune.rearOut, 0, tune.rearMost);
+            const double up = -sign(wanted) * firm * std::max({asks, goes, onEnd()}) * clamp((out + 0.5 * tune.rearRoom) / tune.rearOut, 0, tune.rearMost) * (wanted > 0 ? tune.rearNose : 1);
             s.reared += (up - s.reared) * (1 - std::exp(-dt / tune.rearTime));
             const int end = s.reared > 0 ? -1 : 1;
-            const double tipped = std::fabs(s.reared), stands = end * (from(end) + tune.rearOut * tipped), whole = smooth(tipped / 0.15);
+            const double tipped = std::fabs(s.reared), stands = end * (from(end) + tune.rearOut * tipped / (end > 0 ? tune.rearNose : 1)), whole = smooth(tipped / 0.15);
             // Whoever ended up there without asking lets the board drop as soon as the body is back over it, and isn't thrown the other way.
             s.poised += (std::max(asks, std::fabs(s.pitchTarget) > 0.4 * tune.maxFore ? 1.0 : 0.0) - s.poised) * (1 - std::exp(-dt / 0.1));
             const double inner = whole * s.poised;
