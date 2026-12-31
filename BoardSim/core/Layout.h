@@ -572,8 +572,6 @@ struct Layout {
     std::vector<Island> islands;
     std::vector<Bit> bits;        // small things to ride over, see Bits.h. Most come from `breakUp`
     std::vector<Way> ways;        // a later one lies on top of an earlier one
-    struct Arrow { double x, y, side, heads; };  // where it stands, which way it points (1 is right, seen from above) and dy/dx of the run there
-    std::vector<Arrow> arrows;   // one at each of `cuts`
     std::vector<Way> cuts;        // short ways out of a tree run to what lies beside it, see `cutBack`. Nobody has to find them
     struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
 
@@ -876,7 +874,6 @@ struct Layout {
         for (Bit& b : bits) { b.y = moved(b.x, b.y); b.yaw += std::atan(lean(b.x)); }
         for (Pole& p : poles) p.y = moved(p.x, p.y);
         for (Dye& d : dyes) for (Vec3& p : d.through) p.y = moved(p.x, p.y);
-        for (Arrow& a : arrows) a.y = moved(a.x, a.y);
         double most = 0;
         for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));
         side += most;
@@ -1114,15 +1111,14 @@ struct Layout {
             keys.push_back({at, at < x0 ? from(at) : y0 + (y1 - y0) * h + span * (s0 * u * (1 - u) * (1 - u) + s1 * u * u * (u - 1)) + (at > x1 ? s1 * (at - x1) : 0)});
         }
         const Way w{"", "", "", x0, x1, Curve::through(keys), 1.8, surfaces::chopped, true};
-        // An arrow in the wedge between the two, and nothing that hides it or the open run behind it.
+        // Nothing in the wedge between the two hides the way out or the open run behind it. No sign either: a tree run has no marks.
         double fork = x0 + 6;
         while (fork < x1 - 4 && std::fabs(w.line(fork) - from(fork)) < 6.4) fork += 0.5;
-        const Arrow sign{fork, (w.line(fork) + from(fork)) / 2, -hand, heads(x0)};
-        arrows.push_back(sign);
+        const double mid = (w.line(fork) + from(fork)) / 2;
         features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             if (f.kind != Feature::Trunk && f.kind != Feature::Boulder) return false;
             const double at = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, big = (f.y1 - f.y0) / 2;
-            return (at > x0 + 2 && at < x1 + 4 && std::fabs(y - w.line(at)) < clears(w, at) + big) || std::hypot(at - sign.x, y - sign.y) < 1.8 + big;
+            return (at > x0 + 2 && at < x1 + 4 && std::fabs(y - w.line(at)) < clears(w, at) + big) || std::hypot(at - fork, y - mid) < 1.8 + big;
         }), features.end());
         cuts.push_back(w);
     }

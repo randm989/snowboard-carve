@@ -970,7 +970,8 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Now the track falls away behind every lip, further than the kicker rose, and comes back up over about 20 m. Jumps give 0.25 to 0.5 s in the air and most land like a drop of 0.1 to 0.35 m.
 - The first landings were steeper and looked right, and half the test riders went over the nose. A short hop leaves no time to tip the board down to a steep slope. 21 degrees works, 27 doesn't.
 - The second ones were deep enough but only one board wide, a slot. Riders came down on its walls. Widening the floor softened everything at once.
-- Then somebody looked from the board: the new landings were big, and nobody could see one before the lip. The note had said "I'm still *seeing* a lack of landings", and only the hardness had been measured. Raised snow along both sides, and no tree beside it, turned each into a chute that shows on the way up. Thin poles stood on that snow for an hour. The designer wants no sticks in the snow that do nothing, so they went.
+- Then somebody looked from the board: the new landings were big, and nobody could see one before the lip. The note had said "I'm still *seeing* a lack of landings", and only the hardness had been measured. Raised snow and thin poles along both sides turned each into a chute that shows on the way up.
+- The designer took all of that out again. Nobody official made a tree run, so nothing in one is marked: no poles, no raised snow, no arrow at a way out. A jump may be a surprise. What is left is natural, a gap in the wood where a landing or a way out is.
 
 ## Moguls you can lose somebody in
 
@@ -984,6 +985,14 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Now they swing over the run and back, and the run swings out the other way. The first tries were too sharp: test riders slid wide and hit the trees in the wedge between the two. About 120 m or more from one crossing to the next works.
 - A trail that leaves over the wall of a banked bend needs that wall lowered, and then the wall no longer holds whoever stays on the run. Better to leave where the run is straight.
 - Runs start with a steep first 25 m, small kickers have a landing that is higher and longer than they are, and groomed runs have about twice as much to ride. Doubling had to put things side by side: one after another there was no room left to land.
+
+## The path first (31 December)
+
+- Runs used to be laid out straight down the hill and bent afterwards. They wiggled, and none of them went anywhere. Now a run's path is drawn first, as a list of bends (where, which way after it, how long it takes), and the snow, the banks, the jumps and the short cuts hang on it. A corner that is too sharp is refused.
+- How winding is a run? Turning alone misleads: a wiggle down one line scores high. So three numbers are measured: how much longer than a straight line, how far across the hill, and the longest straight. The old Gully turned 71 degrees every 100 m and was only 6% longer than a straight line. Its new route is 20% longer and goes 125 m across.
+- Four runs have new routes, first as plain versions without a theme, to be ridden before anybody dresses them.
+- Then somebody measured the jumps. A lip that rises 11 degrees on a 13 degree hill still points down. Research for real snow parks asks for a take-off above the horizon and a landing three times as wide as the lip, so the lips are steeper now and the hill falls away under the landing.
+- Mistake: the last round was handed over without the test that looks for steps and flat spots in the snow. Two other sessions found six failures.
 
 ## Being worked on
 
