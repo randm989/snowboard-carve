@@ -60,15 +60,15 @@
   "gaps": [{"x": 281, "gap": 5, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 8}, {"x": 651, "gap": 6, "depth": 14, "past": 14, "bridge": 10.5, "bridgeWidth": 7}, {"x": 1236, "gap": 7, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 6}],
   // Nobody combs the bridge, so it is slow.
   "snowPatches": [{"from": 257, "to": 315, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}, {"from": 627, "to": 685, "left": 7, "right": 15, "snow": "medium", "amount": 1, "blend": 3}, {"from": 1212, "to": 1270, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}],
-  // Where the two ways part.
-  "lines": [{"points": [[255, -5.5], [280, -7]], "width": 0.35}, {"points": [[625, 5.5], [650, 7]], "width": 0.35}, {"points": [[1210, -5.5], [1235, -7]], "width": 0.35}],
+  // Where the two ways part, and where to tap jump on the rollers.
+  "lines": [{"points": [[934, -8.0], [934, 8.0]], "width": 0.3}, {"points": [[947, -8.0], [947, 8.0]], "width": 0.3}, {"points": [[960, -8.0], [960, 8.0]], "width": 0.3}, {"points": [[973, -8.0], [973, 8.0]], "width": 0.3}, {"points": [[255, -5.5], [280, -7]], "width": 0.35}, {"points": [[625, 5.5], [650, 7]], "width": 0.35}, {"points": [[1210, -5.5], [1235, -7]], "width": 0.35}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Four walls and a shelf, then pick a side."},
     {"x": 262, "name": "Jump or bridge", "hint": "Fly it on the right. The bridge is on the left."},
     {"x": 328, "name": "Five walls", "hint": "Ride them high."},
     {"x": 630, "name": "Other way round", "hint": "Jump on the left, bridge on the right. It is wider now."},
     {"x": 701, "name": "Walls", "hint": "Mind the shelf."},
-    {"x": 919, "name": "Pump it", "hint": "Tap jump at the top of each roller."},
+    {"x": 919, "name": "Pump it", "hint": "Tap jump at each line."},
     {"x": 1213, "name": "The wide one", "hint": "Seven metres on the right. Bridge on the left."},
     {"x": 1297, "name": "Walls", "hint": "Four more. Stay on your edge."},
     {"x": 1515, "name": "Last one", "hint": "No gap this time. Jump it and go."}

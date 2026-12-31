@@ -59,12 +59,14 @@
   ],
   "rollers": [{"x": 704, "count": 4, "spacing": 13, "height": 0.5}],
   "gaps": [{"x": 51, "gap": 4, "depth": 14, "past": 14}, {"x": 418, "gap": 6, "depth": 14, "past": 14}, {"x": 801, "gap": 6.5, "depth": 14, "past": 14}, {"x": 1013, "gap": 5, "depth": 14, "past": 14}, {"x": 1374, "gap": 9, "depth": 14, "past": 14}],
+  // Where to tap jump on the rollers.
+  "lines": [{"points": [[709, -8.0], [709, 8.0]], "width": 0.3}, {"points": [[722, -8.0], [722, 8.0]], "width": 0.3}, {"points": [[735, -8.0], [735, 8.0]], "width": 0.3}, {"points": [[748, -8.0], [748, 8.0]], "width": 0.3}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "A small one first. Jump at the lip."},
     {"x": 95, "name": "That was the small one", "hint": "Five walls. You need the speed after them."},
     {"x": 355, "name": "Wider", "hint": "Point it. Flat base, then jump."},
     {"x": 482, "name": "Walls again", "hint": "Three and a shelf."},
-    {"x": 694, "name": "Pump it", "hint": "Tap jump at the top of each roller. You need that speed."},
+    {"x": 694, "name": "Pump it", "hint": "Tap jump at each line. You need that speed."},
     {"x": 868, "name": "Quick now", "hint": "Two walls, and the next gap is right behind them."},
     {"x": 1063, "name": "Five walls", "hint": "Whatever you lose here, you miss at the end."},
     {"x": 1303, "name": "The last one", "hint": "Out of the wall, straight down, and jump."}

@@ -11,44 +11,44 @@ namespace board::levels_ {
 inline Layout boarderCross() {
     // Where each turn has its middle, which way the run goes after it, and how long it is, m along the run.
     struct Turn { double at, heading, bend; };
-    const Turn turns[] = {{127, 48, 60}, {189, -50, 64}, {259, 50, 64}, {322, -48, 62}, {453, 50, 62}, {516, -50, 64},
-                          {585, 0, 62}, {704, 50, 56}, {792, -50, 68}, {858, 48, 64}, {986, -50, 62}, {1049, 50, 64},
-                          {1119, -46, 64}, {1238, -16, 46}};
+    const Turn turns[] = {{124, 48, 60}, {186, -50, 64}, {256, 50, 64}, {319, -48, 62}, {450, 50, 62}, {513, -50, 64},
+                          {582, 0, 62}, {701, 50, 56}, {789, -50, 68}, {855, 48, 64}, {977, -50, 62}, {1040, 50, 64},
+                          {1110, -46, 64}, {1232, -16, 46}};
     std::vector<Road::Leg> legs{{0, 0}};
     for (const Turn& t : turns) legs.push_back({t.at, t.heading, t.bend, 0.24});
-    const Road road(legs, 1295);
+    const Road road(legs, 1289);
     const auto x = [&](double along) { return road.x(along); };
     // Everything up to `follow` is told by how far along the run it is.
     Layout l;
     l.length = road.length();
     l.wild = {8, 0, 0, 8.1, false};
-    l.pitch = Curve{{0, 8}, {3.5, 8}, {7, 25}, {26, 25}, {36, 8}, {52, 8}, {58, 8}, {72, 36}, {89, 36},
-                      {101, 8}, {151, 8}, {161, 8}, {211, 8}, {214, 4.3}, {220, 4.3}, {222, 30}, {230, 30}, {234, 9},
-                      {238, 8}, {285, 8}, {295, 8}, {347, 8}, {355, 8}, {371, 8}, {375, 8}, {387, 34}, {414, 34},
-                      {426, 8}, {478, 8}, {488, 8}, {538, 8}, {541, 4.3}, {547, 4.3}, {549, 30}, {557, 30}, {561, 9},
-                      {565, 7}, {610, 7}, {620, 9.8}, {672, 9.8}, {680, 8}, {726, 8}, {737, 28}, {753, 28}, {762, 7},
-                      {820, 7}, {830, 8}, {884, 8}, {892, 8}, {908, 8}, {913, 8}, {923, 26}, {947, 26}, {959, 8},
-                      {1011, 8}, {1021, 8}, {1071, 8}, {1074, 4.3}, {1080, 4.3}, {1082, 30}, {1090, 30}, {1094, 9}, {1098, 8},
-                      {1145, 8}, {1153, 8}, {1170, 8}, {1175, 8}, {1185, 30}, {1207, 30}, {1219, 8}, {1255, 8}, {1267, 9},
-                      {1295, 6}};
-    l.half = Curve{{0, 13}, {40, 9}, {1295 - 40, 9}, {1295, 13}};
+    l.pitch = Curve{{0, 8}, {3.5, 8}, {7, 25}, {26, 25}, {36, 8}, {52, 8}, {56, 8}, {70, 36}, {86, 36},
+                      {98, 8.4}, {148, 8.4}, {158, 8.4}, {208, 8.4}, {211, 4.8}, {217, 4.8}, {219, 30}, {227, 30}, {231, 9},
+                      {235, 8.4}, {282, 8.4}, {292, 8.4}, {344, 8.4}, {352, 8}, {368, 8}, {370, 8}, {383, 34}, {411, 34},
+                      {423, 8.4}, {475, 8.4}, {485, 8.4}, {535, 8.4}, {538, 4.8}, {544, 4.8}, {546, 30}, {554, 30}, {558, 9},
+                      {562, 7}, {607, 7}, {617, 9.8}, {669, 9.8}, {677, 8.4}, {723, 8.4}, {734, 28}, {750, 28}, {759, 7},
+                      {817, 7}, {827, 8.4}, {881, 8.4}, {889, 8}, {905, 8}, {910, 8}, {919, 26}, {938, 26}, {950, 8.4},
+                      {1002, 8.4}, {1012, 8.4}, {1062, 8.4}, {1065, 4.8}, {1071, 4.8}, {1073, 30}, {1081, 30}, {1085, 9}, {1089, 8.4},
+                      {1136, 8.4}, {1144, 8}, {1161, 8}, {1164, 8}, {1176, 32}, {1201, 32}, {1213, 8.4}, {1249, 8.4}, {1261, 9},
+                      {1289, 6}};
+    l.half = Curve{{0, 13}, {40, 9}, {1289 - 40, 9}, {1289, 13}};
     l.flat = 5;
-    l.bankLeft = l.bankRight = 0.12;
+    l.bankLeft = l.bankRight = 0.16;
     l.shoulder = 3;
     l.woods = {{0, 0}, {60, 0}, {110, 0.7}};
-    l.rollers.push_back({620, 4, 13, 0.5});
-    const double lips[] = {51, 370, 907, 1169};
+    l.rollers.push_back({617, 4, 13, 0.5});
+    const double lips[] = {51, 367, 904, 1160};
     // Table tops and steps up. Behind the second top the hill itself falls away.
     const auto rise = [](double run, double high, double slope, double gap, double second) { Rise r{run, high, 0.40, std::tan(slope / 57.29578), 5, gap}; r.second = second; return r; };
-    const Rise rises[] = {rise(11, 2, 9, 6.6, 2.6), rise(11, 2, 9, 5.6, 2.5),
-                           rise(11, 2.0, 13, 8.5, 2.1), rise(12, 2.15, 9, 7.5, 2.6)};
+    const Rise rises[] = {rise(11, 2, 11, 6, 1.6), rise(11, 2, 9, 5, 1.6),
+                           rise(11, 2.0, 11, 5, 1.6), rise(12, 2.15, 9, 5, 2.1)};
     for (int i = 0; i < 4; ++i) l.jumps.push_back({lips[i], 0, 10, rises[i], 8, 0});
-    l.follow(road, 0.9, std::tan(33 / 57.29578), 0.8, 0.82);
+    l.follow(road, 0.9, std::tan(34 / 57.29578), 0.8, 0.82);
     // From here on it lies on the hill.
     const auto spot = [&](double s, double off) { return Vec3{x(s) - off * std::sin(road.heads(s)), road.y(s) + off * std::cos(road.heads(s)), 0}; };
     const auto across = [&](double s, double thick) { const Vec3 p = spot(s, 0); l.paintAcross(p.x, p.y, 9, road.heads(s), thick); };
     for (int i = 0; i < 4; ++i) across(lips[i] - 0.3, 0.3), across(lips[i] + rises[i].gap + 0.2, 0.45);  // the lip, and where the landing begins
-    across(620, 0.3); across(672, 0.3);  // the rollers
+    for (int i = 0; i < 4; ++i) across(617 + 13 * (i + 0.5) - 1.5, 0.3);  // where to tap jump on the rollers
     // Black paint where a race crew sprays its dye: both edges of the run.
     for (int side : {-1, 1}) {
         std::vector<Vec3> edge;
@@ -72,14 +72,14 @@ inline Layout boarderCross() {
     put(Sight::Judges, lips[3] + 30, 21, -1.5708);
     for (double s = lips[3] + 18; s < lips[3] + 38; s += 8.8) put(Sight::Crowd, s, -20, 1.5708);
     l.sections = {{0, "Out of the gate", "Jump at the lip. The slope behind it is steep."},
-                  {x(93), "Four walls", "The whole turn is a wall. Ride it on edge, and watch for the shelf.", "The whole turn is a wall. Ride it high, and watch for the shelf."},
-                  {x(345), "Up and over", "Straight off the wall, straight off the lip."},
-                  {x(418), "Two more and a shelf", "It drops away between them. Stay low."},
-                  {x(610), "Pump it", "Tap jump at the top of each roller."},
-                  {x(726), "The way down", "High in. The wall lets you out into a steep drop."},
-                  {x(882), "Over the table", "Jump at the lip, and you land where it's steep."},
-                  {x(951), "Three more", "High in, low out. One last shelf."},
-                  {x(1143), "Last jump", "Jump it straight. The finish is right there."}};
+                  {x(90), "Four walls", "The whole turn is a wall. Ride it on edge, and watch for the shelf.", "The whole turn is a wall. Ride it high, and watch for the shelf."},
+                  {x(342), "Up and over", "Straight off the wall, straight off the lip."},
+                  {x(415), "Two more and a shelf", "It drops away between them. Stay low."},
+                  {x(607), "Pump it", "Tap jump at each line."},
+                  {x(723), "The way down", "High in. The wall lets you out into a steep drop."},
+                  {x(879), "Over the table", "Jump at the lip, and you land where it's steep."},
+                  {x(942), "Three more", "High in, low out. One last shelf."},
+                  {x(1134), "Last jump", "Jump it straight. The finish is right there."}};
     return l;
 }
 

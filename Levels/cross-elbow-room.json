@@ -54,11 +54,13 @@
     {"x": 1298, "off": 0, "width": 20, "runUp": 12, "height": 2.3, "crest": 0.4, "landing": 5, "foot": 5, "sides": 8, "gap": 5, "second": 1.9}
   ],
   "rollers": [{"x": 683, "count": 4, "spacing": 13, "height": 0.5}],
+  // Where to tap jump on the rollers.
+  "lines": [{"points": [[688, -8.0], [688, 8.0]], "width": 0.3}, {"points": [[701, -8.0], [701, 8.0]], "width": 0.3}, {"points": [[714, -8.0], [714, 8.0]], "width": 0.3}, {"points": [[727, -8.0], [727, 8.0]], "width": 0.3}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Jump at the lip. The slope behind it is steep."},
     {"x": 98, "name": "Five in a row", "hint": "The whole turn is a wall. Watch for the shelf."},
     {"x": 388, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
-    {"x": 673, "name": "Pump it", "hint": "Tap jump at the top of each roller."},
+    {"x": 673, "name": "Pump it", "hint": "Tap jump at each line."},
     {"x": 789, "name": "The way down", "hint": "High in. The wall lets you out into a steep drop."},
     {"x": 996, "name": "Five more", "hint": "High in, low out. Two shelves."},
     {"x": 1272, "name": "Last one", "hint": "Jump it. The line is right there."}

@@ -984,8 +984,8 @@ struct Layout {
         line = Curve::through(bent);
         // What stands somewhere is put there below, and not moved by `wander`.
         std::vector<Way> ways0; std::vector<Feature> features0; std::vector<Ledge> ledges0; std::vector<Mound> mounds0; std::vector<Table> tables0; std::vector<FlowJump> jumps0;
-        std::vector<Pole> poles0; std::vector<Notch> notches0; std::vector<Bit> bits0;
-        ways0.swap(ways); features0.swap(features); ledges0.swap(ledges); mounds0.swap(mounds); tables0.swap(tables); jumps0.swap(jumps); poles0.swap(poles); notches0.swap(notches); bits0.swap(bits);
+        std::vector<Pole> poles0; std::vector<Notch> notches0; std::vector<Bit> bits0; std::vector<Dye> dyes0;
+        ways0.swap(ways); features0.swap(features); ledges0.swap(ledges); mounds0.swap(mounds); tables0.swap(tables); jumps0.swap(jumps); poles0.swap(poles); notches0.swap(notches); bits0.swap(bits); dyes0.swap(dyes);
         length = std::floor(road.drop());
         trench = 1;
         wander(road.line, dig, 1, 1);
@@ -1016,6 +1016,7 @@ struct Layout {
         for (FlowJump j : jumps0) { j.yaw += road.heads(j.lip); moved(j.lip, j.y); jumps.push_back(j); }
         for (Pole p : poles0) { moved(p.x, p.y); poles.push_back(p); }
         for (Notch n : notches0) { n.mid = spotOn(road, n.x, n.mid).y; n.x = road.x(n.x); notches.push_back(n); }
+        for (Dye d : dyes0) { for (Vec3& p : d.through) moved(p.x, p.y); dyes.push_back(d); }
         for (Bit b : bits0) { b.yaw += road.heads(b.x); moved(b.x, b.y); bits.push_back(b); }
         for (Rollers& r : rollers) { const double s = r.x0; r.yaw = road.heads(s); r.y = spotOn(road, s, middle(s)).y; r.half = half0(s) + 1; r.x0 = road.x(s); }
         for (Patch& p : patches) { const double k = slope((p.x0 + p.x1) / 2); p.x0 = road.x(p.x0); p.x1 = road.x(p.x1); p.y0 *= k; p.y1 *= k; }
