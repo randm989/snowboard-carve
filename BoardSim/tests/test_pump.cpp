@@ -88,6 +88,8 @@ int main() {
         CHECK(tap < 0.01 && hop > 0.15 && late < 0.75 * full && full > 0.93 * most, "tapped %.2f m, held 0.3 s %.2f, 0.48 s %.2f, 0.55 s %.2f, 0.95 s %.2f", tap, hop, late, full, most);
         CHECK(std::fabs(most - before) < 0.005, "the full one is as high as it always was, %.2f m, %.2f without the switch", most, before);
         CHECK(ollie > 1.25 * most && ollie < 1.7 * most, "off the bent tail %.2f m", ollie);
+        double least = 9; for (double held = 1; held < 1.5; held += 0.02) for (int board : {0, 1, 2}) least = std::min(least, jump(held, board, true) - jump(0.95, board, true));
+        CHECK(least > -0.005, "and while it is still bending never lower than the full one, %.3f m at the least", least);
         const double soft = jump(1.7, Boards::Soft, true), stiff = jump(1.7, Boards::Stiff, true);
         CHECK(soft > most && stiff > ollie && soft < ollie && jump(1.18, Boards::Stiff, true) < jump(1.18, Boards::Soft, true) + 0.03, "a soft tail gives %.2f m, a stiff one %.2f, but it takes longer to bend", soft, stiff);
     }
