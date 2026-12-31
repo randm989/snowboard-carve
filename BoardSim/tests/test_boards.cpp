@@ -146,6 +146,25 @@ int main() {
     CHECK(roll[Wide] > 1.3 * roll[All] && roll[Soft] == roll[All], "the wide one takes longer from edge to edge");
     CHECK(deep[Wide] < 0.92 * deep[All], "and rides higher in powder");
 
+    // ---------- landings ----------
+    const auto most = [](int board, double steep, double falls) {  // the fastest that it can come down at `falls` rad below level onto a slope of `steep` rad
+        double v = 2;
+        for (; v < 60; v += 0.1) {
+            BoardSim b;
+            Boards::fit(b.tune, board);
+            const Vec3 n{std::sin(steep), 0, std::cos(steep)};
+            b.reset({0, 0, 0.01}, {n.z, 0, -n.x}, v);
+            b.s.airborne = true; b.s.up = n; b.s.vel = {v * std::cos(falls), 0, -v * std::sin(falls)};
+            for (int i = 0; i < 60; ++i) { Ground g; g.normal = n; g.point = {b.s.pos.x, b.s.pos.y, -std::tan(steep) * b.s.pos.x}; b.step({}, g, DT); }
+            if (b.s.fall == Fall::Crumpled) break;
+        }
+        return v;
+    };
+    double flat[N], hill[N];
+    for (int i = 0; i < N; ++i) flat[i] = most(i, 0, 0.8), hill[i] = most(i, 0.5, 0.8);
+    CHECK(std::fabs(flat[Stiff] - flat[All]) < 0.35 && flat[Soft] > flat[All], "legs land as fast a fall on the stiff board as on the first: onto the flat %.1f and %.1f m/s, soft %.1f", flat[Stiff], flat[All], flat[Soft]);
+    CHECK(hill[All] > 1.8 * flat[All] && most(All, 0.8, 0.8) > 59, "what counts is the speed into the slope: the same fall onto 29 degrees may be %.1f m/s, and along the slope any speed", hill[All]);
+
     // ---------- all of them get down ----------
     const struct { CourseId id; const Skill& skill; const char* name; } hills[] = {
         {CourseId::BunnyHill, skills::beginner, "Bunny Hill, beginner"}, {CourseId::BunnyHill, skills::expert, "Bunny Hill, expert"}, {CourseId::BoarderCross, skills::expert, "Boarder Cross, expert"}};

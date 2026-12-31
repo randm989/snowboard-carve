@@ -488,7 +488,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Boards
 
-`core/Boards.h` holds the boards a player can pick, each as five things one could measure on it: the curve of its edge, its width, how stiff it is from nose to tail and against being twisted, and the area of its base. `Boards::fit` turns those into the numbers in `Tuning` with the same sums for every board. The all-mountain board is what the rest are measured against, so it comes out exactly as the ride was before there were any others. `tests/test_boards.cpp` checks that to the last bit, and how the others differ.
+`core/Boards.h` holds the boards a player can pick, each as five things one could measure on it: the curve of its edge, its width, how stiff it is from nose to tail and against being twisted, and the area of its base. `Boards::fit` turns those into the numbers in `Tuning` with the same sums for every board. The all-mountain board is what the rest are measured against, so it comes out exactly as the ride was before there were any others. `tests/test_boards.cpp` checks that to the last bit, and how the others differ. A stiff board passes bumps on harder, but not landings: its legs hold as big a drop as on the first (`legLimit`). On any board a landing counts by the speed into the slope, so falling along a steep one costs nothing.
 
 - **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it.
 - **Lessons and the campaign's classes** always use the all-mountain, since what they ask for was tried out on it.
