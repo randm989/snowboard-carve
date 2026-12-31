@@ -11,6 +11,7 @@
 #pragma once
 #include "Courses.h"
 #include "Json.h"
+#include <memory>
 #include <set>
 
 namespace board {
@@ -79,6 +80,11 @@ private:
     OwnLevel& own_;
     Layout& l_;
     double most_ = 0;  // m to each side that anything may stand
+    double end_ = 0;   // m from the start to the finish, as the file measures it: along its route, if it has one
+    std::unique_ptr<Road> road_;
+    bool laid_ = false;  // on that route
+    double banks_ = 0, dig_ = 0;
+    std::vector<Way> cuts_;  // trails that go their own way from one place of the route to another, across the bends between
     explicit LevelFile(OwnLevel& own) : own_(own), l_(own.layout) {}
 
     void fail(int line, const std::string& what) {
@@ -129,7 +135,7 @@ private:
             return int(v);
         }
         bool flag(const char* key, bool without) { const Json* v = get(key, Json::Flag); return v ? v->flag : without; }
-        double x(const char* key = "x", double without = none) { return number(key, without, 0, f.l_.length + 60); }
+        double x(const char* key = "x", double without = none) { return number(key, without, 0, f.end_ + 60); }
         double off(const char* key = "off", double without = 0) {
             const Json* v = j.find(key);
             if (v && v->kind == Json::Number && std::fabs(v->number) > f.most_) { known.insert(key); f.fail(v->line, at(key) + " is " + say(v->number) + ", but the hill ends " + say(std::floor(f.most_)) + " m from the middle. Give the level a larger \"side\", up to 150, or keep closer"); return 0; }
@@ -198,7 +204,7 @@ private:
         if (v.list.size() > 300) { fail(v.line, name + " has more than 300 places"); return keys; }
         for (const Json& p : v.list) {
             if (p.kind != Json::List || p.list.size() != 2 || p.list[0].kind != Json::Number || p.list[1].kind != Json::Number) { fail(p.line, name + ": each place is [metres down the hill, value]"); return {}; }
-            const double x = within(p.list[0], name + ", metres down the hill,", p.list[0].number, 0, l_.length + 400);
+            const double x = within(p.list[0], name + ", metres down the hill,", p.list[0].number, 0, end_ + 400);
             const double n = within(p.list[1], name + " at " + say(x) + " m", p.list[1].number, least, most);
             if (!keys.empty() && x < keys.back().x + 0.01) { fail(p.line, name + ": the places have to go down the hill, and " + say(x) + " m comes after " + say(keys.back().x) + " m"); return {}; }
             keys.push_back({x, n});
@@ -229,11 +235,19 @@ private:
         if (v->list.size() > most) { fail(v->line, all.at(key) + " has " + std::to_string(v->list.size()) + " in it. There is room for " + std::to_string(most)); return; }
         for (const Json& p : v->list) {
             if (p.kind != Json::List || p.list.size() != 2 || p.list[0].kind != Json::Number || p.list[1].kind != Json::Number) { fail(p.line, std::string("\"") + key + "\": each is [metres down the hill, metres to the right of the middle]"); return; }
-            const double x = within(p.list[0], std::string("\"") + key + "\", metres down the hill,", p.list[0].number, 0, l_.length + 60);
+            const double x = within(p.list[0], std::string("\"") + key + "\", metres down the hill,", p.list[0].number, 0, end_ + 60);
             each(x, within(p.list[1], std::string("\"") + key + "\" at " + say(x) + " m", p.list[1].number, -most_, most_));
         }
     }
     double mid(double x) const { return l_.line(x); }
+    // Where a place of the file lies on the hill, once the run lies as it will.
+    Layout::Spot spot(double x, double off) const { return laid_ ? Layout::spotOn(*road_, x, off) : Layout::Spot{x, mid(x) + off}; }
+    // For what can only point straight down the hill.
+    bool straight(Part& p, double x, double most = 12) {
+        if (!road_ || std::fabs(road_->heads(x)) * 57.29578 <= most) return true;
+        fail(p.j.line, p.name + " can only point straight down the hill, and at " + say(x) + " m the route heads " + say(std::round(road_->heads(x) * 57.29578)) + " degrees to the side. Put it where the route heads within " + say(most) + " degrees of straight down");
+        return false;
+    }
     double heads(double x) const { return std::atan((l_.line(x + 2) - l_.line(x - 2)) / 4); }
 
     // The middle of a way beside the run, given as places beside it, from where it parts to where it is back.
@@ -278,6 +292,7 @@ private:
 
         l_.length = all.number("length", none, 100, 5000);
         if (!all.has("length")) return;  // nearly everything else is measured against it
+        end_ = l_.length;
         lay(all);
         all.done();
         if (fine()) lookOver(file.line);
@@ -285,6 +300,25 @@ private:
 
     void lay(Part& all) {
         most_ = 150;
+        one(all, "route", [&](Part& p) {
+            const Json* v = p.get("legs", Json::List);
+            const double first = p.number("start", 0, -65, 65);
+            banks_ = tangent(p.number("banks", 28, 0, 50)); dig_ = p.number("dig", 0.9, 0, 1);
+            if (!v || v->list.empty() || v->list.size() > 80) { fail(p.j.line, "route needs \"legs\", a list of 1 to 80 bends: [[metres along the run, degrees off straight down, metres the bend takes], ...]"); return; }
+            std::vector<Road::Leg> legs{{0, first}};
+            double last = 0;
+            for (const Json& b : v->list) {
+                if (b.kind != Json::List || b.list.size() != 3 || b.list[0].kind != Json::Number || b.list[1].kind != Json::Number || b.list[2].kind != Json::Number) { fail(b.line, "route: each bend is [metres along the run, degrees off straight down, metres the bend takes]"); return; }
+                const double at = within(b.list[0], "route: the middle of a bend", b.list[0].number, 0, end_), to = within(b.list[1], "route: where it heads after a bend", b.list[1].number, -65, 65), over = within(b.list[2], "route: the length of a bend", b.list[2].number, 10, 600);
+                if (at - over / 2 < last - 0.5) { fail(b.line, "route: the bend at " + say(at) + " m begins before the one above it has ended"); return; }
+                const double tight = over / (1.5 * std::max(1e-6, std::fabs(to - legs.back().heading) / 57.29578));
+                if (tight < 14) fail(b.line, "route: the bend at " + say(at) + " m is a sharp corner, " + say(std::round(tight)) + " m round. Let it take at least " + say(std::ceil(over * 14 / tight)) + " m");
+                last = at + over / 2;
+                legs.push_back({at, to, over});
+            }
+            for (const char* no : {"winding", "treeRun", "treeTrails", "crossings", "islands", "pillows", "spines", "drops", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "bursts", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
+            if (fine()) road_ = std::make_unique<Road>(legs, end_);
+        });
         // The hill.
         l_.pitch = all.curve("pitch", 10.0, -15, 50);
         l_.line = all.curve("line", 0.0, -100, 100);
@@ -345,7 +379,7 @@ private:
             r.lean = p.number("lean", 0, -0.5, 0.5); r.bow = p.number("bow", 0, -10, 10); r.luck = p.number("luck", double(l_.ribs.size()), 0, 1000);
             l_.ribs.push_back(r);
         });
-        every(all, "cliffs", 30, [&](Part& p) { const double x = p.x(), y0 = mid(x) + p.off("left", none), y1 = mid(x) + p.off("right", none); if (y1 < y0 + 4) { fail(p.j.line, p.name + ": \"right\" has to be at least 4 more than \"left\""); return; } const double height = p.number("height", 1.2, 0.3, 4); l_.cliff(x, y0, y1, height, p.number("runUp", 13, 6, 40)); });
+        every(all, "cliffs", 30, [&](Part& p) { const double x = p.x(); straight(p, x); const double y0 = mid(x) + p.off("left", none), y1 = mid(x) + p.off("right", none); if (y1 < y0 + 4) { fail(p.j.line, p.name + ": \"right\" has to be at least 4 more than \"left\""); return; } const double height = p.number("height", 1.2, 0.3, 4); l_.cliff(x, y0, y1, height, p.number("runUp", 13, 6, 40)); });
         every(all, "drops", 12, [&](Part& p) {  // an open edge beside the run
             Brink b{p.x("from"), 0, 0, p.x("to"), p.pick("side", {"left", "right"}, -1) ? 1 : -1, p.number("off", 2.5, 0.5, 30), p.number("depth", none, 0.5, 90)};
             if (b.x1 < b.x0 + 60) { fail(p.j.line, p.name + " has to be at least 60 m long"); return; }
@@ -355,7 +389,7 @@ private:
             if (b.deep > 6 && b.cliff() && !b.lost) fail(p.j.line, p.name + ": nobody gets back up from " + say(b.deep) + " m down a cliff, so \"lost\" has to be true. Or make \"face\" wider");
             l_.brinks.push_back(b);
         });
-        every(all, "gaps", 10, [&](Part& p) { const double x = p.x(), gap = p.number("gap", 2.5, 0.5, 8), deep = p.number("depth", 14, 3, 40); l_.notches.push_back({x, gap, deep, p.number("past", 22, 4, 60)}); });
+        every(all, "gaps", 10, [&](Part& p) { const double x = p.x(); straight(p, x); const double gap = p.number("gap", 2.5, 0.5, 8), deep = p.number("depth", 14, 3, 40); l_.notches.push_back({x, gap, deep, p.number("past", 22, 4, 60)}); });
 
         // What is ridden on purpose.
         every(all, "jumps", 40, [&](Part& p) {
@@ -367,6 +401,7 @@ private:
         });
         every(all, "tabletops", 20, [&](Part& p) {
             const double x = p.x(), y = mid(x) + p.off(), run = p.number("runUp", 12, 4, 40), high = p.number("height", 2, 0.4, 5), deck = p.number("deck", 7, 1, 40), landing = p.number("landing", 18, 5, 90), wide = p.number("width", 7, 2, 30);
+            straight(p, x); straight(p, x + deck + landing);
             if (x < run + 5) { fail(p.j.line, p.name + " stands too close to the start for its run up"); return; }
             if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m");
             l_.tabletop(x - run, x, deck, landing, y, wide, high);
@@ -374,12 +409,13 @@ private:
             l_.tables.back().right = p.number("sideRight", 6, 2, 25);
             for (double at : {x, x + deck}) for (double s : {-1.0, 1.0}) l_.poles.push_back({at, y + s * (wide / 2 + 0.5)});
         });
-        every(all, "kickers", 40, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), run = p.number("runUp", 5, 2, 20), high = p.number("height", 0.6, 0.1, 3); if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m"); l_.jump(x, y, run, high, p.number("width", 4, 1.5, 30)); });
+        every(all, "kickers", 40, [&](Part& p) { const double x = p.x(); straight(p, x); const double y = mid(x) + p.off(), run = p.number("runUp", 5, 2, 20), high = p.number("height", 0.6, 0.1, 3); if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m"); l_.jump(x, y, run, high, p.number("width", 4, 1.5, 30)); });
         every(all, "boxes", 40, [&](Part& p) {
+            straight(p, p.x(), 6);
             const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 9, 2, 40), wide = p.number("width", 3, 0.4, 10), high = p.number("height", 0.2, 0.1, 1.5);
             if (p.has("jumpGap")) l_.jumpToBox(x, y, 6 + 4 * high, high + 0.1, p.number("jumpGap", 2, 0.5, 8), len, wide, high); else l_.box(x, y, len, wide, high);
         });
-        every(all, "rails", 40, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 40), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
+        every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 40), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
         every(all, "rockBeds", 20, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); if (b - a > 40) fail(p.j.line, p.name + " is longer than 40 m"); else l_.rockBed(a, b, y0, y1); });
         every(all, "pipes", 5, [&](Part& p) {
             Pipe q{p.x("from"), p.number("to", none, 0, l_.length + 120), 0, p.number("floor", 3.2, 1, 12), p.number("radius", 6, 2, 15), p.number("steep", 70, 20, 85) / 57.29577951308232, p.number("grow", 25, 5, 100), p.number("sink", 30, 5, 100), p.number("deck", 5, 1, 20)};
@@ -404,7 +440,7 @@ private:
         places(all, "markers", 300, [&](double x, double off) { l_.poles.push_back({x, mid(x) + off}); });
         if (const Json* v = all.get("gates", Json::List)) {
             if (v->list.size() > 100) fail(v->line, "\"gates\" has more than 100 in it");
-            else for (const Json& g : v->list) if (g.kind != Json::Number) { fail(g.line, "\"gates\" is a list of metres down the hill"); break; } else l_.gate(within(g, "\"gates\"", g.number, 0, l_.length));
+            else for (const Json& g : v->list) if (g.kind != Json::Number) { fail(g.line, "\"gates\" is a list of metres down the hill"); break; } else l_.gate(within(g, "\"gates\"", g.number, 0, end_));
         }
 
         // Ground that moves.
@@ -433,9 +469,26 @@ private:
             const std::string name = p.words("name", 28, nullptr), hint = p.words("hint", 90);
             const double from = p.x("from"), to = p.x("to");
             if (to < from + 60) { fail(p.j.line, p.name + " has to be at least 60 m long"); return; }
-            const Curve path = beside(p, from, to), half = p.curve("width", 7.0, 3, 80, 0.5);
+            const bool cut = road_ && p.has("through");
+            const Curve path = cut ? Curve(0.0) : beside(p, from, to), half = p.curve("width", 7.0, 3, 80, 0.5);
             const Surface snow = p.snow("snow", surfaces::groomed);
-            l_.ways.push_back({keep(slug(name)), keep(name), keep(hint), from, to, path, half, snow, false, 0, p.flag("sign", true)});
+            Way w{keep(slug(name)), keep(name), keep(hint), from, to, path, half, snow, false, 0, p.flag("sign", true)};
+            if (!cut) { l_.ways.push_back(w); return; }
+            // It leaves the run the way that goes, straightens out down the hill, and crosses the run at every place in between that is named.
+            std::vector<Curve::Key> mid, wide;
+            const auto via = [&](double at, double off = 0) { const Layout::Spot on = Layout::spotOn(*road_, at, off); if (mid.empty() || on.x > mid.back().x + 3) { mid.push_back({on.x, on.y}); wide.push_back({on.x, half(at)}); } };
+            via(from); via(from + 6);
+            if (const Json* v = p.get("through", Json::List)) for (const Json& t : v->list) {
+                const bool pair = t.kind == Json::List && t.list.size() == 2 && t.list[0].kind == Json::Number && t.list[1].kind == Json::Number;
+                if (!pair && t.kind != Json::Number) { fail(t.line, p.at("through") + " is a list of places: metres along the route, or [metres along the route, metres to the right of it]"); return; }
+                via(within(pair ? t.list[0] : t, p.at("through"), pair ? t.list[0].number : t.number, from + 10, to - 10), pair ? within(t.list[1], p.at("through"), t.list[1].number, -120, 120) : 0);
+            }
+            via(to - 6); via(to);
+            w.line = Curve::through(mid);
+            for (Curve::Key& k : wide) k.value *= std::sqrt(1 + std::pow((w.line(k.x + 1) - w.line(k.x - 1)) / 2, 2));
+            w.half = Curve::through(wide);
+            w.x0 = mid.front().x; w.x1 = mid.back().x;
+            cuts_.push_back(w);
         });
         every(all, "treeTrails", 6, [&](Part& p) {
             const std::string name = p.words("name", 28, nullptr), hint = p.words("hint", 90);
@@ -462,6 +515,7 @@ private:
             for (double x = 0; x < l_.length && fine(); x += 4) if (std::fabs(way(x + 2) - way(x - 2)) / 4 > 1.2) fail(p.j.line, "winding: the run goes more across the hill than down it at about " + say(x) + " m. Make that swing smaller, or longer");
             if (fine()) l_.wander(way, dig, hold);
         });
+        if (road_ && fine()) { l_.follow(*road_, dig_, banks_); laid_ = true; for (double s = 0; s <= end_; s += 0.5) while (double(own_.alongs.size()) <= road_->x(s)) own_.alongs.push_back(s); for (const Way& w : cuts_) { l_.ways.push_back(w); l_.lower(w); } }
         double wide = 0;
         for (double x = 0; x <= l_.length; x += 4) wide = std::max(wide, std::fabs(mid(x)));
         most_ = l_.side + wide;
@@ -473,7 +527,7 @@ private:
             for (const Json& n : v->list) {
                 if (n.kind != Json::Table) { fail(n.line, p.name + ": each place on its path is a table { }"); return; }
                 Part q{*this, n, p.name + " path", {}};
-                const double x = q.x(), y = mid(x) + q.off("off", none);
+                const double at = q.x(); const Layout::Spot on = spot(at, q.off("off", none)); const double x = on.x, y = on.y;
                 nodes.push_back({x, y, q.number("width", 9, 2, 40) / 2, q.number("bank", 2.4, 1, 30), q.number("depth", 1.4, 0.3, 4)});
                 q.done();
                 if (nodes.size() > 1 && std::hypot(nodes.back().x - nodes[nodes.size() - 2].x, nodes.back().y - nodes[nodes.size() - 2].y) < 1) { fail(n.line, p.name + ": two places on its path lie less than a metre apart"); return; }
@@ -495,7 +549,8 @@ private:
             const int kind = p.pick("kind", {"balloon", "paraglider", "icefall", "gondola", "mine", "trestle", "rock arch", "elk", "water wheel", "bent birches", "parking lot", "snow gun", "buoy", "lighthouse", "plank wall", "bobsled", "street lamp", "traffic lights", "snowed-in car", "row house", "goat"}, -1);
             const double x = p.x(), off = p.off("off", none), turn = p.number("turn", 0, -360, 360) / 57.29577951308232;
             const bool arch = kind == Sight::Arch || kind == Sight::Bent;
-            l_.sights.push_back({Sight::Kind(kind < Sight::OldTree ? kind : kind + 1), x, off, arch ? heads(x) + turn : turn, p.number("size", 1, 0.4, 3), p.number("up", 0, 0, 120)});
+            const Layout::Spot on = spot(x, off);
+            l_.sights.push_back({Sight::Kind(kind < Sight::OldTree ? kind : kind + 1), on.x, on.y - mid(on.x), arch || laid_ ? heads(on.x) + turn : turn, p.number("size", 1, 0.4, 3), p.number("up", 0, 0, 120)});
         });
         // Pieces shaped in a modelling program. Not in the guide until all that a rider can meet works on them; see README, "Pieces from 3D models".
         size_t faces = 0;
@@ -524,21 +579,21 @@ private:
             if (out > 0) { fail(p.j.line, p.name + ": it reaches " + say(std::ceil(out)) + " m past the end of the hill. Is its \"size\" right? One of its units is a metre"); return; }
             l_.models.push_back(std::move(m));
         });
-        every(all, "tunnels", 12, [&](Part& p) { const double x = p.x(); if (x < 40) fail(p.j.line, p.name + " needs 40 m of hill above it"); else l_.tunnel(x, p.off()); });
+        every(all, "tunnels", 12, [&](Part& p) { const double x = p.x(); if (x < 40) fail(p.j.line, p.name + " needs 40 m of hill above it"); else { const Layout::Spot on = spot(x, p.off()); l_.tunnel(on.x, on.y - mid(on.x)); } });
         if (const Json* v = all.get("pitchOvers", Json::List)) for (const Json& g : v->list) {
             if (g.kind != Json::Number || v->list.size() > 40) { fail(g.line, "\"pitchOvers\" is a list of up to 40 numbers, metres down the hill"); break; }
-            l_.pitchOver(within(g, "\"pitchOvers\"", g.number, 20, l_.length - 20));
+            l_.pitchOver(spot(within(g, "\"pitchOvers\"", g.number, 20, end_ - 20), 0).x);
         }
-        every(all, "hedges", 12, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); l_.hem(a, std::min(b, l_.length), p.number("apart", 3.6, 2, 20)); });
+        every(all, "hedges", 12, [&](Part& p) { const double a = spot(p.x("from"), 0).x, b = spot(p.x("to"), 0).x; l_.hem(a, std::min(b, l_.length), p.number("apart", 3.6, 2, 20)); });
         every(all, "features", 200, [&](Part& p) {
             constexpr int kinds[] = {Bit::Rock, Bit::Log, Bit::Lip, Bit::Knuckle, Bit::Hip, Bit::Hump, Bit::Rolls, Bit::Beam, Bit::Ledge, Bit::Spine, Bit::Bowl, Bit::Pillows, Bit::Stump};
             const int kind = kinds[std::max(0, p.pick("kind", {"rock", "log", "lip", "knuckle", "bank", "hump", "rolls", "beam", "ledge", "spine", "bowl", "pillows", "stump"}, -1))];
             const int form = p.pick("sort", Bit::forms(kind), 0);
-            const double x = p.x(), way = heads(x), off = p.off(), high = p.number("height", kind == Bit::Rolls ? 0.25 : 0.5, 0.1, 1.5), half = p.number("width", kind == Bit::Beam || kind == Bit::Stump ? 0.8 : 4, 0.4, 40) / 2;
-            l_.bits.push_back({Bit::Kind(kind), x, mid(x) + off / std::cos(way), high, half, way + p.number("turn", 0, -60, 60) / 57.29577951308232, p.has("taller") ? (p.pick("taller", {"left", "right"}, 1) ? 1 : -1) : off < 0 ? -1 : 1, form});
+            const double at = p.x(), off = p.off(); const Layout::Spot on = laid_ ? spot(at, off) : Layout::Spot{at, mid(at) + off / std::cos(heads(at))}; const double x = on.x, way = laid_ ? road_->heads(at) : heads(at), high = p.number("height", kind == Bit::Rolls ? 0.25 : 0.5, 0.1, 1.5), half = p.number("width", kind == Bit::Beam || kind == Bit::Stump ? 0.8 : 4, 0.4, 40) / 2;
+            l_.bits.push_back({Bit::Kind(kind), x, on.y, high, half, way + p.number("turn", 0, -60, 60) / 57.29577951308232, p.has("taller") ? (p.pick("taller", {"left", "right"}, 1) ? 1 : -1) : off < 0 ? -1 : 1, form});
         });
         one(all, "scatter", [&](Part& p) {  // last, for it keeps clear of all the rest
-            const double a = p.x("from", 45), b = p.x("to", std::max(45.0, l_.length - 40)), each = p.number("every", 60, 25, 400);
+            const double a = spot(p.x("from", 45), 0).x, b = spot(p.x("to", std::max(45.0, end_ - 40)), 0).x, each = p.number("every", 60, 25, 400);
             const unsigned luck = unsigned(p.whole("luck", 1, 0, 100000));
             if (fine()) l_.breakUp(a, std::min(b, l_.length), each, luck);
         });
@@ -548,7 +603,7 @@ private:
     // A piece of the hill: from .. to down it, left .. right across.
     void box(Part& p, double& a, double& b, double& y0, double& y1) {
         a = p.x("from");
-        b = p.number("to", none, 0, l_.length + 400);
+        b = p.number("to", none, 0, end_ + 400);
         const double m = mid((a + b) / 2);
         y0 = m + p.off("left", none);
         y1 = m + p.off("right", none);
@@ -558,7 +613,7 @@ private:
     // What no single number shows.
     void lookOver(int line) {
         if (l_.length * 2 * l_.side > 1.1e6) fail(line, "the level is " + say(l_.length) + " m long and " + say(std::round(2 * l_.side)) + " m wide with its woods, which is too much to draw. Make it shorter, or \"side\" smaller");
-        for (double x = 0; x < l_.length; x += 4) if (std::fabs(mid(x + 2) - mid(x - 2)) / 4 > 1.6) { fail(line, "the run goes far more across the hill than down it at about " + say(x) + " m. Make \"line\" swing less there, or over a longer way"); break; }
+        for (double x = 0; x < l_.length; x += 4) if (std::fabs(mid(x + 2) - mid(x - 2)) / 4 > (road_ ? 2.3 : 1.6)) { fail(line, "the run goes far more across the hill than down it at about " + say(x) + " m. Make \"line\" swing less there, or over a longer way"); break; }
         double fall = 0;
         for (double x = 0; x < l_.length; x += 4) fall += 4 * tangent(l_.pitch(x));
         if (fall < 0.05 * l_.length) fail(line, "the hill hardly goes down: " + say(std::round(fall)) + " m over " + say(l_.length) + " m. A bunny hill has a \"pitch\" of about 8");

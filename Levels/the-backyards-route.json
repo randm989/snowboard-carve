@@ -1,0 +1,56 @@
+{
+  // A whitebox: only the structure, to find out if it's fun before anybody dresses it. It would take the place of The Backyards.
+  // The run in one sentence: from yard to yard down the hill, with a corner to swing round at every fence and one thing to hit in every yard.
+  // Its rhythm: corner, yard, corner, yard, like a drum. The yards that run straight down have a choice of two, the ones across the hill a jump.
+  // Everything is measured along the route: x is metres along the run, and it is laid out first.
+  "format": 1,
+  "name": "The Backyards, New Route",
+  "whitebox": true,
+  "author": "Heelside",
+  "about": "Flat bases and landings",
+  "note": "A corner at every fence, and one thing to hit in every yard. Ten yards.",
+  "rating": "park",
+  "people": 0,
+
+  "length": 1330,
+  "side": 55,
+  "route": {
+    // [where along the run, degrees off straight down after it, metres it takes]
+    "legs": [
+      [58, 38, 48], [176, 0, 46], [300, -42, 50], [414, 36, 84], [530, 0, 46],
+      [668, 46, 54], [784, -40, 88], [902, 0, 50], [1024, -34, 48], [1136, 0, 46]
+    ],
+    "banks": 30
+  },
+  "pitch": [[0, 22], [24, 22], [50, 11], [170, 11], [250, 13], [300, 10], [400, 11], [520, 10.5], [620, 13], [668, 10], [780, 11], [860, 12], [900, 10], [980, 13], [1024, 10], [1140, 11], [1200, 14], [1250, 14], [1290, 8], [1330, 6]],
+  "width": [[0, 30], [50, 22], [170, 22], [205, 28], [270, 28], [310, 22], [530, 22], [565, 28], [640, 28], [680, 22], [900, 22], [930, 28], [1000, 28], [1040, 22], [1150, 24], [1250, 28], [1330, 34]],
+  "flat": [[0, 20], [50, 16], [1330, 24]],
+  "bankLeft": 4, "bankRight": 4,
+  "shoulder": 4,
+  "woods": [[0, 0.3], [60, 0.6], [1200, 0.6], [1300, 0.25]],
+  "snowBeside": "powder",
+  "ground": {"woodsEdge": 3, "across": 0, "along": 0, "luck": 2, "clumps": false},
+
+  "jumps": [
+    // One across the hill in each of the yards that go sideways.
+    {"x": 118, "off": 0, "width": 10, "runUp": 20, "height": 2.4, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 6},
+    {"x": 352, "off": -3, "width": 9, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 6},
+    {"x": 482, "off": 3, "width": 9, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 6},
+    {"x": 724, "off": 0, "width": 10, "runUp": 21, "height": 2.6, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 6},
+    {"x": 858, "off": 0, "width": 10, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 6},
+    // Beside a box or a rail, for whoever would rather fly.
+    {"x": 236, "off": 6, "width": 8, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 13, "foot": 8, "sides": 5},
+    {"x": 594, "off": -6, "width": 8, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 13, "foot": 8, "sides": 5},
+    {"x": 1196, "off": 0, "width": 13, "runUp": 25, "height": 3, "crest": 0.4, "landing": 13, "foot": 11, "sides": 8}
+  ],
+  "boxes": [{"x": 224, "off": -7, "length": 10, "width": 2.4, "height": 0.3}, {"x": 940, "off": 7.5, "length": 12, "width": 2, "height": 0.35}],
+  "rails": [{"x": 590, "off": 7.5, "length": 9, "height": 0.35, "bar": 0.5}, {"x": 958, "off": -7.5, "length": 9, "height": 0.35, "bar": 0.5}],
+  "rollers": [{"x": 1064, "count": 3, "spacing": 11, "height": 0.45}],
+  "hints": [
+    {"x": 0, "name": "The top", "hint": "Drop in. A corner, then a yard, all the way down."},
+    {"x": 196, "name": "Two things", "hint": "Box on the left, flat base. Jump on the right."},
+    {"x": 556, "name": "Other way round", "hint": "Jump on the left, rail on the right."},
+    {"x": 922, "name": "Metal", "hint": "Box on the right, rail on the left. Flat base on both."},
+    {"x": 1150, "name": "Last yard", "hint": "The big one. Go off it straight."}
+  ]
+}

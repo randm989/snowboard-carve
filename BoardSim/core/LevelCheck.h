@@ -18,6 +18,7 @@ public:
     // `stop` is asked now and then, for a host that is closing.
     static LevelCheck of(const OwnLevel& own, const std::function<bool()>& stop = {}) {
         LevelCheck c;
+        asked() = &own;
         c.report = "# " + (own.title.empty() ? own.key : own.title) + "\n\n";
         if (!own.wrong.empty()) {
             c.verdict = "Can't be ridden yet";
@@ -49,6 +50,8 @@ private:
         default: return "stopped and couldn't get going again";
         }
     }
+    static const OwnLevel*& asked() { static thread_local const OwnLevel* own = nullptr; return own; }
+    static std::string at_(double x) { return whole(asked() ? asked()->told(x) : x); }  // a place down the hill, as the file counts it
     static std::string whole(double v) { return std::to_string(int(std::lround(v))); }
     static std::string tenth(double v) { char t[32]; std::snprintf(t, sizeof t, "%.1f", v); return t; }
 
@@ -120,9 +123,9 @@ private:
             try_(f.x0, f.x1, f.y0, f.y1, names[f.kind]);
         }
         if (!what.empty() && least < 1.2) return what;
-        for (const FlowJump& j : c.jumps()) try_(j.lip - j.shape.run, j.lip + j.shape.back(), j.y - j.half - j.side, j.y + j.half + j.side, "the side of the jump at " + whole(j.lip));
-        for (const Table& t : c.tables()) try_(t.x0, t.foot, t.y - t.half - t.side, t.y + t.half + t.side, "the side of the tabletop at " + whole(t.lip));
-        for (const Ledge& e : c.ledges()) try_(e.x - e.run, e.x + 3, e.y0 - 1, e.y1 + 1, "the side or the foot of the cliff at " + whole(e.x));
+        for (const FlowJump& j : c.jumps()) try_(j.lip - j.shape.run, j.lip + j.shape.back(), j.y - j.half - j.side, j.y + j.half + j.side, "the side of the jump at " + at_(j.lip));
+        for (const Table& t : c.tables()) try_(t.x0, t.foot, t.y - t.half - t.side, t.y + t.half + t.side, "the side of the tabletop at " + at_(t.lip));
+        for (const Ledge& e : c.ledges()) try_(e.x - e.run, e.x + 3, e.y0 - 1, e.y1 + 1, "the side or the foot of the cliff at " + at_(e.x));
         return what;
     }
 
@@ -154,7 +157,7 @@ private:
             }
             s.back() = '.';
             const auto most = std::max_element(fell.begin(), fell.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
-            if (most != fell.end() && most->second > 2) s += " Most falls were at about x " + whole(most->first * 25 + 12) + ".";
+            if (most != fell.end() && most->second > 2) s += " Most falls were at about x " + at_(most->first * 25 + 12) + ".";
             s += "\n";
         }
         return s;
@@ -174,11 +177,11 @@ private:
             if (++said <= 20) s += "- " + what + ": " + (came ? std::to_string(on) + " of the " + std::to_string(came) + " who came that far" : "nobody came that far") + "\n";
         };
         const auto flat = [](double v) { return [v](double) { return v; }; };
-        for (const FlowJump& j : c.jumps()) count("the jump at " + whole(j.lip), j.lip - 2, j.lip + 1, flat(j.y), flat(j.half));
-        for (const Table& t : c.tables()) count("the tabletop at " + whole(t.lip), t.lip - 2, t.lip + 1, flat(t.y), flat(t.half));
-        for (const Quarter& q : c.quarters()) count((q.faces ? "the quarter pipe at " : "the spine jump at ") + whole(q.x0), q.x0 + q.grow, q.x1 - q.sink, [&](double x) { return q.y + c.route(x) + q.lean * (x - (q.x0 + q.x1) / 2) + q.faces * 1.5; }, flat(q.faces ? 2.5 : 1.0));
-        for (const Ledge& e : c.ledges()) count("the cliff at " + whole(e.x), e.x - 1, e.x + 2, flat((e.y0 + e.y1) / 2), flat((e.y1 - e.y0) / 2 - 1));
-        for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) count(std::string(f.kind == Feature::Box ? "the box at " : "the rail at ") + whole(f.x0), f.x0, f.x1, flat((f.y0 + f.y1) / 2), flat((f.y1 - f.y0) / 2));
+        for (const FlowJump& j : c.jumps()) count("the jump at " + at_(j.lip), j.lip - 2, j.lip + 1, flat(j.y), flat(j.half));
+        for (const Table& t : c.tables()) count("the tabletop at " + at_(t.lip), t.lip - 2, t.lip + 1, flat(t.y), flat(t.half));
+        for (const Quarter& q : c.quarters()) count((q.faces ? "the quarter pipe at " : "the spine jump at ") + at_(q.x0), q.x0 + q.grow, q.x1 - q.sink, [&](double x) { return q.y + c.route(x) + q.lean * (x - (q.x0 + q.x1) / 2) + q.faces * 1.5; }, flat(q.faces ? 2.5 : 1.0));
+        for (const Ledge& e : c.ledges()) count("the cliff at " + at_(e.x), e.x - 1, e.x + 2, flat((e.y0 + e.y1) / 2), flat((e.y1 - e.y0) / 2 - 1));
+        for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) count(std::string(f.kind == Feature::Box ? "the box at " : "the rail at ") + at_(f.x0), f.x0, f.x1, flat((f.y0 + f.y1) / 2), flat((f.y1 - f.y0) / 2));
         for (const Way& w : c.ways()) count(std::string(w.name), (w.x0 + w.x1) / 2 - 5, (w.x0 + w.x1) / 2 + 5, w.line, w.half);
         return s;
     }
@@ -197,7 +200,7 @@ private:
         const Who &middling = all[1], &expert = all[2], &idle = all[3];
         verdict = expert.down * 4 >= 3 * rides ? "Test riders get down it" : expert.down + middling.down > 0 ? "Hard: test riders often fall" : "No test rider got down it";
 
-        report += verdict + ".\n\n" + whole(c.length) + " m long, " + whole(drop) + " m down, " + tenth(std::atan2(drop, c.length) * 57.29578) + " degrees steep on average and " + tenth(steepest) + " at the steepest (" + whole(where) + " m).\n\n";
+        report += verdict + ".\n\n" + at_(c.length) + " m long, " + whole(drop) + " m down, " + tenth(std::atan2(drop, c.length) * 57.29578) + " degrees steep on average and " + tenth(steepest) + " at the steepest (" + at_(where) + " m).\n\n";
         report += "## How the riders did\n\nEach kind of rider went " + std::to_string(rides) + " times. They are scripted: compare one version of your level with the next, and don't read these as how people will do.\n\n";
         for (const Who& w : all) {
             std::vector<double> times;
@@ -226,7 +229,7 @@ private:
         for (const Trouble* s : worst) {
             const double x = s->x / s->count, off = s->off / s->count;
             const auto most = std::max_element(s->how.begin(), s->how.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
-            report += "- " + std::to_string(s->count) + " at about x " + whole(x) + ", " + place(c, x, off) + ", at " + whole(s->speed / s->count * 3.6) + " km/h. Most " + fell(Fall(most->first)) + ".";
+            report += "- " + std::to_string(s->count) + " at about x " + at_(x) + ", " + place(c, x, off) + ", at " + whole(s->speed / s->count * 3.6) + " km/h. Most " + fell(Fall(most->first)) + ".";
             if (!s->into.empty()) { const auto thing = std::max_element(s->into.begin(), s->into.end(), [](const auto& a, const auto& b) { return a.second < b.second; }); report += " Most often it was " + thing->first + "."; }
             for (const auto& [name, n] : s->who) report += " " + std::string(name) + ": " + std::to_string(n) + ".";
             const std::string by = beside(c, x);
@@ -246,8 +249,8 @@ private:
         if (expert.down == 0) note("Not even an expert gets down. Start with the first spot above, or take things out until somebody does.");
         if (own.level.rating == Rating::Green && all[0].down * 2 < rides) note("It is signed green, and most beginners don't get down.");
         double flat = 0, from = 0;
-        for (double x = 20; x < c.length - 30; x += 2) if (c.pitchAt(x) < 3.5) { if (flat == 0) from = x; flat += 2; } else { if (flat >= 30) note("It is nearly flat from " + whole(from) + " to " + whole(x) + " m, so whoever is slow gets stuck. Boards stop below about 4 degrees."); flat = 0; }
-        for (double x = 20; x < c.length - 20; x += 5) if (c.trackHalf(x) < 2.2) { note("At " + whole(x) + " m the run is less than 4.5 m wide."); break; }
+        for (double x = 20; x < c.length - 30; x += 2) if (c.pitchAt(x) < 3.5) { if (flat == 0) from = x; flat += 2; } else { if (flat >= 30) note("It is nearly flat from " + at_(from) + " to " + at_(x) + " m, so whoever is slow gets stuck. Boards stop below about 4 degrees."); flat = 0; }
+        for (double x = 20; x < c.length - 20; x += 5) if (c.trackHalf(x) < 2.2) { note("At " + at_(x) + " m the run is less than 4.5 m wide."); break; }
         if (c.sections.empty()) note("There are no \"hints\", so nobody is told anything on the way.");
         double straight = 0, at = 0;
         for (double x0 = 0; x0 < c.length; x0 += 10) for (double side : {-0.9, 0.0, 0.9}) {
@@ -256,7 +259,7 @@ private:
             for (; x < c.length; x += 2) { least = std::max(least, (c.trackCentre(x) - c.trackHalf(x) - y) / (x - x0)); most = std::min(most, (c.trackCentre(x) + c.trackHalf(x) - y) / (x - x0)); if (least > most) break; }
             if (x - x0 > straight) { straight = x - x0; at = x0; }
         }
-        if (straight > 0.85 * c.length && own.level.rating != Rating::Park && !moves) note("One straight line from " + whole(at) + " m stays on the run for " + whole(straight) + " m. Real runs wind: see \"winding\".");
+        if (straight > 0.85 * c.length && own.level.rating != Rating::Park && !moves) note("One straight line from " + at_(at) + " m stays on the run for " + whole(straight) + " m. Real runs wind: see \"winding\".");
         if (moves) note("The ground moves here. The riders ride where it ends up and can't judge what it looks like.");
         report += "\n## Worth a look\n\n";
         if (notes.empty()) report += "Nothing else stood out.\n";
@@ -319,19 +322,19 @@ private:
     static std::string beside(const Course& c, double x) {
         std::string s;
         const auto add = [&](const std::string& what) { if (s.size() < 160) s += (s.empty() ? "" : ", ") + what; };
-        for (const FlowJump& j : c.jumps()) if (x > j.lip - j.shape.run && x < j.lip + j.shape.back() + 15) add("a jump at " + whole(j.lip));
-        for (const Table& t : c.tables()) if (x > t.x0 && x < t.foot + 20) add("a tabletop at " + whole(t.lip));
-        for (const Quarter& q : c.quarters()) if (x > q.x0 && x < q.x1 + 10) add((q.faces ? "a quarter pipe at " : "a spine jump at ") + whole(q.x0));
-        for (const Ledge& e : c.ledges()) if (x > e.x - 5 && x < e.x + 15) add("a cliff at " + whole(e.x));
-        for (const Notch& n : c.notches()) if (x > n.x - 5 && x < n.x + n.gap + 15) add("a gap at " + whole(n.x));
+        for (const FlowJump& j : c.jumps()) if (x > j.lip - j.shape.run && x < j.lip + j.shape.back() + 15) add("a jump at " + at_(j.lip));
+        for (const Table& t : c.tables()) if (x > t.x0 && x < t.foot + 20) add("a tabletop at " + at_(t.lip));
+        for (const Quarter& q : c.quarters()) if (x > q.x0 && x < q.x1 + 10) add((q.faces ? "a quarter pipe at " : "a spine jump at ") + at_(q.x0));
+        for (const Ledge& e : c.ledges()) if (x > e.x - 5 && x < e.x + 15) add("a cliff at " + at_(e.x));
+        for (const Notch& n : c.notches()) if (x > n.x - 5 && x < n.x + n.gap + 15) add("a gap at " + at_(n.x));
         for (const Brink& b : c.brinks()) if (x > b.x0 && x < b.x1) add(std::string("an open edge on the ") + (b.side > 0 ? "right" : "left"));
-        for (const Bit& b : c.bits()) if (x > b.x - 5 && x < b.x + b.after() + 10) { add(std::string("a small feature (") + Bit::called(b.kind) + ") at " + whole(b.x)); }
-        for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) if (x > f.x0 - 8 && x < f.x1 + 10) add(std::string(f.kind == Feature::Box ? "a box" : "a rail") + " at " + whole(f.x0));
-        for (const Charge& q : c.charges()) if (std::fabs(x - q.x) < q.reach() + 5) add("a blast at " + whole(q.x));
+        for (const Bit& b : c.bits()) if (x > b.x - 5 && x < b.x + b.after() + 10) { add(std::string("a small feature (") + Bit::called(b.kind) + ") at " + at_(b.x)); }
+        for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) if (x > f.x0 - 8 && x < f.x1 + 10) add(std::string(f.kind == Feature::Box ? "a box" : "a rail") + " at " + at_(f.x0));
+        for (const Charge& q : c.charges()) if (std::fabs(x - q.x) < q.reach() + 5) add("a blast at " + at_(q.x));
         // The bend that they came out of is as likely to blame as the one they are in.
         double sharpest = 0.012, where = 0;
         for (double at = std::max(8.0, x - 40); at <= x + 4; at += 2) { const double turn = std::fabs(bend(c, at)); if (turn > sharpest) { sharpest = turn; where = at; } }
-        if (where > 0) add(std::string("a bend at ") + whole(where) + " where the run turns to the rider's " + (bend(c, where) > 0 ? "right" : "left"));
+        if (where > 0) add(std::string("a bend at ") + at_(where) + " where the run turns to the rider's " + (bend(c, where) > 0 ? "right" : "left"));
         add("the run is " + whole(2 * c.trackHalf(x)) + " m wide and " + whole(c.pitchAt(x)) + " degrees steep");
         return s;
     }

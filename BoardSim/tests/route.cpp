@@ -5,21 +5,34 @@
 //   straight  the longest part of it that stays within 3 m of a straight line, m, and where it begins
 //   tightest  the smallest radius of a bend, m. Under about 15 is a corner
 //   middling  seconds a middling rider needs, the middle one of twelve, falls left out
-// Build: clang++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/route.cpp -o /tmp/route; run it with level keys, or none for all.
+// Build: clang++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/route.cpp -o /tmp/route; run it with level keys, files such as Levels/crossroads.json, or none for all the game's own.
+#include "LevelFile.h"
 #include "Pilot.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <sstream>
 #include <thread>
 using namespace board;
 
 int main(int argc, char** argv) {
     std::printf("%-24s %6s %6s %7s %7s %9s %6s %9s %9s\n", "run", "m", "turns", "longer", "across", "straight", "at", "tightest", "middling");
-    for (const Level& level : levels) {
-        bool asked = argc < 2;
-        for (int i = 1; i < argc; ++i) asked = asked || !std::strcmp(argv[i], level.key);
-        if (!asked || level.id == CourseId::Mountain) continue;
+    std::vector<const Level*> asked;
+    for (const Level& level : levels) for (int i = 1; i < std::max(2, argc); ++i) if ((argc < 2 || !std::strcmp(argv[i], level.key)) && level.id != CourseId::Mountain) asked.push_back(&level);
+    for (int i = 1; i < argc; ++i) {
+        const std::string file = argv[i];
+        if (file.size() < 5 || file.substr(file.size() - 5) != ".json") continue;
+        std::ifstream in(file);
+        std::stringstream text;
+        text << in.rdbuf();
+        const CourseId id = LevelFile::give(file, text.str());
+        for (const std::string& wrong : ownLevels()[size_t(int(id) - firstOwn)]->wrong) std::printf("%s: %s\n", file.c_str(), wrong.c_str());
+        if (ownLevels()[size_t(int(id) - firstOwn)]->wrong.empty()) asked.push_back(&ownLevels()[size_t(int(id) - firstOwn)]->level);
+    }
+    for (const Level* one : asked) {
+        const Level& level = *one;
         const Course c(level.id);
         struct P { double x, y; };
         std::vector<P> way;  // a point for every 4 m along it

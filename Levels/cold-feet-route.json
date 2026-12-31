@@ -1,0 +1,71 @@
+{
+  // A whitebox: only the structure, to find out if it's fun before anybody dresses it. It would take the place of Cold Feet.
+  // The run in one sentence: long, fast sweepers from one side of the valley to the other, and a frozen river in the way seven times.
+  // Its rhythm: big arcs that take five seconds or more. In the middle they get shorter for three bends, then they open up again.
+  // The river takes the short way down the valley, so the run meets it once in every straight. Where they meet there's a kicker on one side
+  // and bare ice on the other, and the kicker changes sides.
+  // Everything is measured along the route: x is metres along the run, and it is laid out first.
+  "format": 1,
+  "name": "Cold Feet, New Route",
+  "whitebox": true,
+  "author": "Heelside",
+  "about": "Flat on ice, straight off lips",
+  "note": "Long sweepers over a frozen river, seven times. Go off the kicker, or keep your base flat on the ice.",
+  "rating": "blue",
+  "people": 0,
+
+  "length": 1900,
+  "side": 60,
+  "route": {
+    // [where along the run, degrees off straight down after it, metres it takes]
+    "legs": [[92, 52, 92], [272, -52, 150], [470, 58, 170], [655, -34, 130], [778, 42, 84], [975, -60, 180], [1185, 54, 168], [1370, -30, 120], [1500, 40, 90], [1650, -42, 120], [1790, 0, 100]],
+    "banks": 26
+  },
+  "pitch": [[0, 23], [26, 23], [56, 13], [160, 14], [270, 11], [360, 15], [470, 11], [560, 16], [650, 12], [880, 15], [980, 11.5], [1080, 16], [1190, 11.5], [1270, 16], [1400, 13], [1560, 14], [1700, 11], [1900, 7]],
+  "width": [[0, 32], [60, 23], [1700, 23], [1820, 30], [1900, 36]],
+  "flat": [[0, 20], [60, 13], [1700, 13], [1900, 24]],
+  "bankLeft": [[0, 4], [80, 7], [1750, 7], [1900, 3]],
+  "bankRight": [[0, 4], [80, 7], [1750, 7], [1900, 3]],
+  "shoulder": 5,
+  "woods": [[0, 0.3], [70, 0.7], [1760, 0.7], [1880, 0.3]],
+  "snowBeside": "powder",
+  "ground": {"woodsEdge": 4, "across": 0.1, "along": 0, "luck": 5, "clumps": false},
+
+  "rivers": [{"path": [
+    {"x": 120, "off": 40}, {"x": 176, "off": 18, "width": 8, "bank": 4, "depth": 0.5}, {"x": 180, "off": 0, "width": 7, "bank": 4, "depth": 0.4}, {"x": 184, "off": -18, "width": 8, "bank": 4, "depth": 0.5},
+    {"x": 270, "off": -30},
+    {"x": 367, "off": -18, "width": 8, "bank": 4, "depth": 0.5}, {"x": 371, "off": 0, "width": 7, "bank": 4, "depth": 0.4}, {"x": 375, "off": 18, "width": 8, "bank": 4, "depth": 0.5},
+    {"x": 470, "off": 32},
+    {"x": 568, "off": 18, "width": 8, "bank": 4, "depth": 0.5}, {"x": 572, "off": 0, "width": 7, "bank": 4, "depth": 0.4}, {"x": 576, "off": -18, "width": 8, "bank": 4, "depth": 0.5},
+    {"x": 655, "off": -22},
+    {"x": 722, "off": -16, "width": 8, "bank": 4, "depth": 0.5}, {"x": 726, "off": 0, "width": 7, "bank": 4, "depth": 0.4}, {"x": 730, "off": 16, "width": 8, "bank": 4, "depth": 0.5},
+    {"x": 780, "off": 21},
+    {"x": 846, "off": 18, "width": 8, "bank": 4, "depth": 0.5}, {"x": 850, "off": 0, "width": 7, "bank": 4, "depth": 0.4}, {"x": 854, "off": -18, "width": 8, "bank": 4, "depth": 0.5},
+    {"x": 975, "off": -36},
+    {"x": 1080, "off": -18, "width": 8, "bank": 4, "depth": 0.5}, {"x": 1084, "off": 0, "width": 7, "bank": 4, "depth": 0.4}, {"x": 1088, "off": 18, "width": 8, "bank": 4, "depth": 0.5},
+    {"x": 1185, "off": 34},
+    {"x": 1286, "off": 18, "width": 8, "bank": 4, "depth": 0.5}, {"x": 1290, "off": 0, "width": 7, "bank": 4, "depth": 0.4}, {"x": 1294, "off": -18, "width": 8, "bank": 4, "depth": 0.5},
+    {"x": 1370, "off": -45}, {"x": 1420, "off": -60}
+  ]}],
+  "jumps": [
+    {"x": 172, "off": 4.5, "width": 8, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 5},
+    {"x": 363, "off": -4.5, "width": 8, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 5},
+    {"x": 564, "off": 4.5, "width": 8, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 5},
+    {"x": 842, "off": -4.5, "width": 8, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 5},
+    {"x": 1076, "off": 4.5, "width": 8, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 5},
+    {"x": 1282, "off": 0, "width": 14, "runUp": 18, "height": 2.2, "crest": 0.4, "landing": 11.5, "foot": 8, "sides": 5},
+    {"x": 1575, "off": 0, "width": 12, "runUp": 24, "height": 3, "crest": 0.4, "landing": 12, "foot": 9, "sides": 7}
+  ],
+  "rollers": [{"x": 1420, "count": 2, "spacing": 12, "height": 0.5}],
+  "sideTrails": [
+    {"name": "The River Road", "hint": "Down on the ice. Shorter, and nowhere to turn.", "from": 272, "to": 655, "through": [], "width": 13}
+  ],
+  "hints": [
+    {"x": 0, "name": "The top", "hint": "Drop in and open it up."},
+    {"x": 130, "name": "First crossing", "hint": "Kicker on the right, ice on the left. Flat base on the ice."},
+    {"x": 420, "name": "The big right", "hint": "One turn, all the way across."},
+    {"x": 900, "name": "The biggest left", "hint": "Hold it. It opens up at the end."},
+    {"x": 1250, "name": "Last crossing", "hint": "Straight off the lip."},
+    {"x": 1530, "name": "Last jump", "hint": "Then let it run."}
+  ]
+}
