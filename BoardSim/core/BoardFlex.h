@@ -30,7 +30,7 @@ struct FlexTuning {
     double landed = 0.60;     // how much of that there is right after a landing
     double settles = 0.9;     // s until the weight has settled into the rest
     double loads = 0.11;      // m the tail bends for an ollie
-    double pops = 0.22;       // rad the nose comes up with it, and stays for a moment off the snow
+    double pops = 0.45;       // rad the board stands up on it, and is still up just off the snow
 };
 
 class BoardFlex {
@@ -61,9 +61,8 @@ public:
             const double firm = std::max(0.0, 1 - s.sink / 0.04);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press) * firm;
             toRock = (tune.rocking * press + tune.lift * s.feet) * firm;
-            // Sat back for an ollie: the tail bends up and the nose comes off the snow.
+            // Sat back for an ollie: the tail bends up. RiderPose stands the board up on it.
             (s.travel > 0 ? toTail : toNose) += tune.loads * s.tail;
-            toRock -= s.travel * tune.pops * s.tail;
             // Snow over the tip that leads pushes it back along the board, which bends it up.
             (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);
@@ -79,7 +78,7 @@ public:
         }
         // Stood up on one end, their weight bends it round until the foot over it is nearly down. A landing comes first.
         weighs_ = s.airborne ? tune.landed : weighs_ + (1 - weighs_) * (1 - std::exp(-dt / tune.settles));
-        const double up = s.airborne ? 0 : std::fabs(s.reared), stands = up * smooth(up / 0.15) * bends_;
+        const double up = s.airborne ? 0 : std::fabs(s.reared + s.travel * tune.pops * s.tail), stands = up * smooth(up / 0.15) * bends_;
         stood += (std::min(tune.standsMost, tune.stands * weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0)) - stood) * (1 - std::exp(-dt / 0.05));
         // A sudden load throws both ends up, the first one to land most. Deep snow takes longer to
         // stop the same fall, so there it is a slow bow and not a slap. Taking off lets the camber go.
