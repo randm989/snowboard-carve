@@ -598,7 +598,12 @@ private:
                     bool clear = std::fabs(turned) < 4.7;
                     for (double k = 0; k <= 1 && clear; k += 0.04) {
                         const Vec3 eye = rider + around(end, turned, over, k);
-                        for (const Figure& f : stage.figures) clear &= length(eye - f.pos - Vec3{0, 0, 1}) > (f.name == "rider" ? 1.6 : room);
+                        for (const Figure& f : stage.figures) {
+                            const Vec3 head = f.pos + Vec3{0, 0, 1};
+                            // A shot may stand a little nearer to somebody than that already. Then it is enough that the way leads off from them.
+                            const double least = f.name == "rider" ? 1.6 : room > 1.6 ? room : std::max(1.2, std::min(room, length(from.eye - head) - 0.01));
+                            clear &= length(eye - head) > least;
+                        }
                         if (stage.course->mountain) clear &= stage.course->clear(eye.x, eye.y, 0.6);
                     }
                     if (clear) { turned_ = turned; over_ = over; return true; }
