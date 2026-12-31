@@ -30,6 +30,7 @@ enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught, 
 
 struct MissionView {
     bool active = false, passed = false, failed = false;
+    bool run = false;      // no mission, but a run whose gaps end it (Missions::watch). Only what is about being gone counts then
     const Mission* mission = nullptr;
     std::string status;    // the numbers that matter now, in one short line
     std::string warning;   // what is about to go wrong, or empty
@@ -116,7 +117,7 @@ public:
     // The same for the player's body, which goes on breathing while they stand and watch.
     double body() const { return holds() ? 1 : slow(); }
     void prepare(Tuning& tune, State& s) {
-        if (wants_ != Gone::Nothing) { gone.begin(wants_, s, *over_what_, !view_.failed, hole_); wants_ = Gone::Nothing; }
+        if (wants_ != Gone::Nothing) { gone.begin(wants_, s, *over_what_, view_.run ? view_.spared : !view_.failed, hole_); wants_ = Gone::Nothing; }
         reaches_ = tune.handHolds > 0;
         tune.handTime = Tuning{}.handTime * floats_;  // hands as quick as ever
         if (floats_ < 0.9 && s.fall == Fall::None) s.grace = 1;
@@ -386,6 +387,25 @@ public:
         cabin_.returns = mission_.returns;
         if (stage_ == Found) cabin_.update({}, ids_, mission_.cast, seat, school.goofy, riders, course, 0);
         move(riders);
+    }
+
+    // Instead of update(), every step without a mission. On a run whose gaps end it (Layout::fatal), whoever falls into one is gone as in a
+    // mission: the first time ever they are put back above it, and from then on they start again at the top. Not while they practice.
+    void watch(const State& s, const Course& course, double dt, bool practicing = false) {
+        if (chosen()) return;
+        if (!course.fatal() || practicing || (gone.on() && s.pos.x < gone.at.x - 20)) { if (view_.run) { gone.clear(); wants_ = Gone::Nothing; view_ = {}; } return; }  // or the player started over in the middle of it
+        view_.run = true;
+        if (!gone.on() && wants_ == Gone::Nothing && missed(s, course)) {
+            wants_ = Gone::Pit; over_what_ = &course; hole_ = middleOf(s, course);
+            view_.ends = Gone::Pit; view_.gone = true; view_.spared = !taught[Gone::Pit]; view_.result.clear();
+        }
+        gone.top = gone.on() && !view_.spared;
+        gone.step(dt);
+        view_.black = gone.ink(); view_.gonePast = gone.over(); view_.since += dt;
+        double want = 0;
+        if (!gone.on()) for (const Notch& n : course.notches()) want = std::max(want, nears(s, n.x, n.x + n.gap + 1.5));
+        if (want > 0) view_.ends = Gone::Pit;
+        ink(want, dt);
     }
 
     void update(const State& s, Riders& riders, const Course& course, double dt) {
@@ -1569,7 +1589,7 @@ private:
         int how = view_.ends;
         if (!view_.failed && !gone.on() && !over_ && stage_ == Hill && (mission_.deadly || chased())) {
             const double x = s.pos.x, soon = std::max(18.0, 3.2 * length(s.vel));
-            const auto hole = [&](double from, double to) { if (x > from - soon && x < to) { want = std::max(want, part((x - from + soon) / (0.35 * soon))); how = Gone::Pit; } };
+            const auto hole = [&](double from, double to) { if (const double near_ = nears(s, from, to); near_ > 0) { want = std::max(want, near_); how = Gone::Pit; } };
             if (mission_.deadly) for (const Charge& c : course.charges()) if (c.across > 1) hole(c.x - c.radius, c.x + c.radius);
             for (const Notch& n : course.notches()) hole(n.x, n.x + n.gap + 1.5);
             if (mission_.deadly && !course.fold.empty()) for (double t : {0.0, 0.33, 0.66, 1.0}) if (turnedAt(course, x + t * soon) > standsAt) { want = 1; how = Gone::Sky; }
@@ -1577,6 +1597,14 @@ private:
         // Any other way to fail comes on more slowly, and the ink with it.
         if (const double risk = running() && !gone.on() && !over_ ? nearing(s, riders, course) : 0; risk > want) { want = risk; how = Gone::Nothing; }
         if (want > 0) view_.ends = how;
+        ink(want, dt);
+    }
+    // How near a hole that somebody would be gone in is, 0 to 1, from about 3 s before it.
+    static double nears(const State& s, double from, double to) {
+        const double soon = std::max(18.0, 3.2 * length(s.vel));
+        return s.pos.x > from - soon && s.pos.x < to ? part((s.pos.x - from + soon) / (0.35 * soon)) : 0;
+    }
+    void ink(double want, double dt) {
         if (!view_.gone && !view_.failed) view_.deadly += (want - view_.deadly) * (1 - std::exp(-dt / (want > view_.deadly ? 0.45 : 0.3)));
         else view_.deadly += (1 - view_.deadly) * (1 - std::exp(-dt / 0.2));
     }

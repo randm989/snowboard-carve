@@ -219,7 +219,7 @@ static void returnToSpot() {
 // Onto the run again after a fall over the edge. The clock runs on.
 static void putBack() {
     const LessonStart to = errands.gone.on() ? errands.gone.back(*course) : lost.back(*course);
-    if (errands.gone.on()) errands.putBack();
+    if (errands.gone.on()) { errands.putBack(); lost.clear(); }
     const Ground g = course->sample(to.x, to.y);
     const Vec3 along = onPlane(to.heading, g.normal);
     sim.reset(g.point, along * (1 / length(along)), to.speed);
@@ -457,6 +457,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         if (slow > 0.9 && sim.s.fall == Fall::None && !sim.s.walks()) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
     }
     errands.update(sim.s, *riders, *course, 1.0 / 120);
+    errands.watch(sim.s, *course, 1.0 / 120, menu.practicing());
     timer.step(*course, sim.s, 1.0 / 120, !errands.chosen());
     if (!errands.chosen()) spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
     if (errands.gone.on() ? errands.gone.due() : lost.step(sim.s, *course, 1.0 / 120)) putBack();

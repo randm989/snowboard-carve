@@ -1,17 +1,19 @@
 {
   // A whitebox: only the structure. The last and hardest Boarder Cross.
-  // The run in one sentence: five breaks right across the course, each wider than the one before, and no way round any of them.
+  // The run in one sentence: five breaks right across the course, from 5 m to nearly 12, and no way round any of them.
   // What clears a gap is the speed out of the wall above it, so every turn counts. The first one is small and lies in plain view. Whoever falls in starts again at the gate.
+  // The fourth is narrower than the third, because there are only 45 m between them: whoever stops there can still make it.
   "format": 1,
   "name": "Mind the Gap",
   "whitebox": true,
   "author": "Heelside",
   "about": "Clear them or start over",
-  "note": "Five gaps, each wider than the last, and no way round. Miss one and it is back to the gate.",
+  "note": "Five gaps, up to nearly twelve metres, and no way round. Miss one and it is back to the gate.",
   "rating": "double black",
   "light": "midday",
   "people": 0,
   "fatal": true,
+  "race": {"start": 4.5},
 
   "length": 1290,
   "side": 60,
@@ -46,10 +48,10 @@
     {"x": 116, "off": 0, "width": 20, "runUp": 12, "height": 2.6, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 10, "second": 2.2},
     {"x": 472, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12, "second": 2.3},
     {"x": 806, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12.5, "second": 2.3},
-    {"x": 872, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 12.5, "second": 2.3},
+    {"x": 872, "off": 0, "width": 20, "runUp": 12, "height": 2.7, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 11, "second": 2.3},
     {"x": 1176, "off": 0, "width": 20, "runUp": 14, "height": 3.3, "crest": 0.4, "landing": 14.5, "foot": 6, "sides": 8, "gap": 16, "second": 2.8}
   ],
-  "gaps": [{"x": 116, "gap": 5, "depth": 14, "past": 14}, {"x": 472, "gap": 7, "depth": 14, "past": 14}, {"x": 806, "gap": 8, "depth": 14, "past": 14}, {"x": 872, "gap": 8, "depth": 14, "past": 14}, {"x": 1176, "gap": 11.5, "depth": 14, "past": 14}],
+  "gaps": [{"x": 116, "gap": 5, "depth": 14, "past": 14}, {"x": 472, "gap": 7, "depth": 14, "past": 14}, {"x": 806, "gap": 8, "depth": 14, "past": 14}, {"x": 872, "gap": 6, "depth": 14, "past": 14}, {"x": 1176, "gap": 11.5, "depth": 14, "past": 14}],
   "rollers": [
     {"x": 44, "count": 2, "spacing": 11, "height": 0.45}, {"x": 166, "count": 2, "spacing": 12, "height": 0.45}
   ],

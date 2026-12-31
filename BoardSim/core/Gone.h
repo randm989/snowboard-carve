@@ -5,6 +5,9 @@
 //
 // The first time that somebody falls so is free, for each of the two kinds: they see all of it and are put back a little above the place.
 //
+// A run can be like that without a mission too, where every gap ends it (Layout::fatal). Then `back` is the start of the run after the
+// first time, and Missions::watch takes the place of Missions::update.
+//
 // Missions.h owns one. A host does this with it:
 //     missions.taught = menu.taught();                       before each step: which kinds the player has met before
 //     if (missions.gone.on() ? missions.gone.due() : lost.step(...)) putBack();   and there missions.gone.back(course) says where
@@ -23,6 +26,8 @@ public:
     double inks = 0.5, holds = 0.8;   // s for the ink to close, and that the black stays with its words
     double runUp = 78;                // m above a hole that they are put back
     double above = 30;                // and above where they fell off the land
+
+    bool top = false;                 // back to the start of the run instead, on one without a mission (Layout::fatal)
 
     void clear() { *this = Gone{}; }
     bool on() const { return kind != Nothing; }
@@ -53,10 +58,11 @@ public:
     // How much of the picture is black, 0 to 1.
     double ink() const { const double t = std::max(0.0, std::min(1.0, (age - watched()) / inks)); return on() ? t * t * (3 - 2 * t) : 0; }
     bool over() const { return on() && age > watched() + inks + holds; }  // all of it has been seen
-    bool due() const { return spared_ && over(); }                        // and they go back up
+    bool due() const { return (spared_ || top) && over(); }                        // and they go back up
 
     LessonStart back(const Course& course) const {
         LessonStart to;
+        if (top) { to.x = 0; to.y = course.startY; to.speed = 2; return to; }
         to.speed = 7 * ridePace;
         to.x = at.x - above;
         if (kind == Pit) {

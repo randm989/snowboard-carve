@@ -370,7 +370,7 @@ public:
         if (const board::MissionView* m = mission(ride); m && m->cover > 0 && screen_ != Telling && !bared_) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, m->cover));
         if (!mission(ride)) night_ = false;  // left for another ride
         if (night_ && (screen_ == Ride || screen_ == Pause)) c_.sprite(Solid, 0, 0, c_.width, 720, dark);
-        const board::MissionView* inked = mission(ride);
+        const board::MissionView* inked = fated(ride);
         if (inked && screen_ == Ride) drawEdges(rise(inked->deadly, 0, 1));
         if (screen_ == Ride) drawRide(ride);
         else drawMenu(ride);
@@ -1176,6 +1176,7 @@ private:
     }
     std::string leadsOn() const { return missionNow().story && missionStars(onto()) <= 0 ? " next: New mission" : std::string(" next: ") + board::missions()[size_t(onto())].title; }
     static const board::MissionView* mission(const RideView& r) { return r.mission && r.mission->active ? r.mission : nullptr; }
+    static const board::MissionView* fated(const RideView& r) { return r.mission && (r.mission->active || r.mission->run) ? r.mission : nullptr; }  // also a run without a mission whose gaps end it: only for what is about being gone
     static const board::LessonView* lesson(const RideView& r) { return r.lesson && r.lesson->active ? r.lesson : nullptr; }
 
     void rideUpdate(const MenuInput& in, const RideView& ride, double dt, Commands& out) {
@@ -1220,7 +1221,7 @@ private:
             }
         }
         ended_ = over ? ended_ + dt : 0;
-        if (m && m->gone && m->spared) if (double& known = records_["gone." + std::to_string(m->ends)]; known <= 0) { known = 1; out.settingsChanged = true; }
+        if (const board::MissionView* f = fated(ride); f && f->gone && f->spared) if (double& known = records_["gone." + std::to_string(f->ends)]; known <= 0) { known = 1; out.settingsChanged = true; }
         const bool gone = m && m->gone;
         if (m) { if (runScenes(*m, s, dt)) return; } else { radio_.stop(); wants_ = nullptr; }
 
@@ -1462,13 +1463,15 @@ private:
         written_.clear();
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
         if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
-        const bool slides = m && !m->failed && m->deadly > 0.3 && m->ends > 0 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
+        const board::MissionView* f = fated(ride);
+        const bool slides = f && !f->failed && f->deadly > 0.3 && f->ends > 0 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
         const bool chased = m && down && m->mission->avalanche.head > 0 && !m->warning.empty();  // the warning says to get up, and with which key
-        const bool carded = !(m && (m->gone || m->failed)) && !slides && !chased && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
+        const bool carded = !(f && (f->gone || f->failed)) && !slides && !chased && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
         if (learning && !carried && !night_ && !opening()) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m, down);
+        else if (f && !m && !l && ended_ <= 0) drawFate(*f);
         const bool race = raced(ride);
         if (race && ended_ <= 0 && settings.view != Settings::Nothing) drawClock(ride);
         const double lower = race ? 34 : 0;  // the words below the clock
@@ -1915,18 +1918,22 @@ private:
     std::string onward() const {
         return ((together_ && friends_.guest()) || planned() ? "" : key("triangle", "Enter") + (afterLevel().lesson >= 0 ? " learn: " : " next: ") + nameOf(afterLevel()) + "    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
     }
+    // Words about being gone, for a moment. True while there are any.
+    bool drawFate(const board::MissionView& m) {
+        const double w = c_.width, y = m.run ? 104 : 66;  // below the clock of a race
+        if (m.gone) return true;
+        if (m.since < 6) { strip("That one was free. Next time you start over from the top.", w / 2, y, 25, w - 80, 1 - rise(m.since, 5.2, 6)); return true; }
+        if (m.deadly <= 0.05 || m.ends <= 0 || taught(m.ends)) return false;
+        strip(m.ends == board::Gone::Pit ? "See the black ink? Fall in here and there's no climbing out." : "See the black ink? Fall here and you drop right off the mountain.", w / 2, y, 25, w - 80, rise(m.deadly, 0.05, 0.4));
+        return true;
+    }
     // What it asks for, for as long as that takes to read, then only how it stands.
     void drawMission(const board::MissionView& m, bool down) {
         const double w = c_.width, first = 1 - rise(m.time, 5, 6);
         if (m.mission->school) { drawClass(m); return; }
         if (!m.mission->teaches.empty() && !m.brief.empty()) { drawMove(m); return; }
         if (m.air) { strip(m.air > 1 ? "That's it. Let go before you land." : "Grab your board: hold [" + handKey(false) + "] or [" + handKey(true) + "].", w / 2, 66, 26, w - 80, 1); return; }
-        if (m.gone) return;
-        if (m.since < 6) { strip("That one was free. Next time you start over from the top.", w / 2, 66, 25, w - 80, 1 - rise(m.since, 5.2, 6)); return; }
-        if (m.deadly > 0.05 && m.ends > 0 && !taught(m.ends)) {
-            strip(m.ends == board::Gone::Pit ? "See the black ink? Fall in here and there's no climbing out." : "See the black ink? Fall here and you drop right off the mountain.", w / 2, 66, 25, w - 80, rise(m.deadly, 0.05, 0.4));
-            return;
-        }
+        if (drawFate(m)) return;
         if (!m.status.empty()) strip(m.status, w / 2, 36, 21, w - 80, 1);
         if (!m.warning.empty()) strip((m.mission->avalanche.head > 0 && down ? getUpKey() + " " : "") + m.warning, w / 2, 84, 23, w - 80, 1);
         else if (first > 0) strip(m.mission->goal, w / 2, m.status.empty() ? 40 : 84, 22, std::min(w - 80, 760.0), first);

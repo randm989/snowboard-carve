@@ -1171,6 +1171,7 @@ void ARiderPawn::PutBack()
 	if (bGone)
 	{
 		Missions->putBack();
+		Lost.clear();
 	}
 	const board::Ground Ground = Hill.sample(To.x, To.y);
 	Sim.reset(Ground.point, board::onPlane(To.heading, Ground.normal), To.speed);
@@ -1621,6 +1622,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Missions->update(Sim.s, *Course->GetRiders()->GetPeople(), Hill, StepSeconds);
 			Course->GetScenery()->AskHours(Missions->hours());
+		}
+		else
+		{
+			Missions->watch(Sim.s, Hill, StepSeconds, Ui.practicing()); // on a run whose gaps end it
 		}
 		Coach.record(Sim.s, Input, StepSeconds);
 		NoteStep(Input);

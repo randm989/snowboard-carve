@@ -350,6 +350,7 @@ public:
     bool remote() const { return l_.remote || l_.treeless; }
     bool official() const { return l_.official(); }  // the crew paints lines on it
     bool treeless() const { return l_.treeless; }
+    bool fatal() const { return l_.fatal; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
@@ -1443,7 +1444,14 @@ private:
             for (double x = x0; x <= x1; x += 2) if (there(x)) line.push_back({x, at(x), 0}); else done();
             done();
         };
-        if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, [](double) { return true; });
+        if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, [&](double x) { return std::none_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 2.5; }); });
+        // Nobody races between trees that stand right at the edge.
+        if (l_.marked && l_.startLine > 0) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+            if (f.kind != Feature::Trunk || x < 0 || x > length) return false;
+            for (double at = std::max(0.0, x - 9); at <= x + 9; at += 1.5) for (double side : {-1.0, 1.0}) if (std::hypot(at - x, l_.line(at) + side * l_.half(at) - y) < 9) return true;
+            return false;
+        }), features.end());
         for (const Brink& b : l_.brinks) if (b.cliff())
             along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15; });
         if (const double x = l_.startLine; x > 0) { const double out = l_.half(x) + 1, y = l_.line(x); dyes.push_back({{{x, y - out, 0}, {x, y, 0}, {x, y + out, 0}}, 0.6}); }

@@ -11,6 +11,7 @@
   "rating": "black",
   "light": "midday",
   "people": 0,
+  "race": {"start": 4.5},
 
   "length": 1190,
   "side": 60,

@@ -999,6 +999,16 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Trying riding together between two real computers.
 - The last dark blots on shaded snow.
 
+## Three harder races (31 December)
+
+The boarder cross that follows the real guides got three harder ones after it, each with one idea. *Elbow Room* is nine tight walls that run into each other. *Double or Nothing* is cut right across three times: jump the gap, or pump over a bridge of soft snow beside it and lose half a second to a second. *Mind the Gap* has five gaps, up to 11.5 m, with no way round, and whoever falls in starts the race again. They are whiteboxes, only structure so far.
+
+- The second one was first meant to be rows of big rollers to clear two at a time. A small program sent riders over them at four speeds, and nobody ever could: they took off from every single one, whatever they did. So the choice wasn't real, and it became a gap with a bridge.
+- The bridge was as fast as the jump until its snow was left uncombed. Now the clock has a reason to like the jump.
+- With the jump off to one side, riders who stayed in the middle hit the side of it. It has to reach past the middle, so that whoever doesn't choose gets the jump.
+- Every gap can be cleared from a standstill 60 m above it. The one that couldn't lay 45 m below another, so it was made narrower.
+- The painted edges of the course hung down into the gaps like string. They stop at the edge now.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
