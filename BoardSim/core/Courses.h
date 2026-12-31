@@ -666,7 +666,6 @@ public:
     double trackHalf(double x) const { return l_.half(x); }    // half its width
     const std::vector<FlowJump>& jumps() const { return l_.jumps; }  // those that land downhill
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
-    const std::vector<Layout::Arrow>& arrows() const { return l_.arrows; }  // at the ways out of a tree run
     const std::vector<Piece>& pieces() const { return l_.pieces; }  // what goes up and down along it
     const std::vector<Ledge>& ledges() const { return l_.ledges; }
     const std::vector<Pillow>& pillows() const { return l_.pillows; }
@@ -1131,9 +1130,9 @@ private:
         const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = r.kicker > 0 ? (r.kicker - x) / flat : 1e4;  // sharp is positive for a bend to the right
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left, r.kicker > 0 ? fallAt(r.kicker) : 0);
-        double wide = dig_.widens(left), beside = dig_.shoulder(-left);
-        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); if (p.shows()) beside = std::max(beside, dig_.shoulder((x - p.at) / flat)); }
-        d.height = dig_.across(out, slope, floor, wide) + beside * dig_.shoulderAt(out);
+        double wide = dig_.widens(left);
+        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
+        d.height = dig_.across(out, slope, floor, wide);
         d.hold = share * dig_.hold(out);
         d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);
         d.packed = share * dig_.packed(out, slope, wide);
@@ -1309,7 +1308,6 @@ private:
                 }
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
                 for (const Way& w : l_.cuts) if (tx > w.x0 - 1 && tx < w.x1 + 6 && std::fabs(ty - w.line(tx)) < Layout::clears(w, tx)) trees = 0;
-                for (const Layout::Arrow& a : l_.arrows) if (std::hypot(tx - a.x, ty - a.y) < 1.8) trees = 0;
                 bool young = false;
                 if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
                     const int hand = ty > l_.line(tx) ? 1 : -1, island = l_.islandAt(tx, out, hand);
@@ -1408,7 +1406,7 @@ private:
         }
     }
 
-    // No trunk beside a landing between trees: its branches would hide it from the way up.
+    // No trunk beside a landing between trees. The gap in the wood is all that tells of one: tree runs carry no marks (Josh, 2026-12-30).
     void openLandings() {
         const auto hides = [&](const Run& r, double lip, const Feature& f) {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;

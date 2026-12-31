@@ -181,35 +181,29 @@ int main() {
         for (const Trail& c : m.cuts) if (c.name == t.name) { ++ways; walks += m.groomed(c.points.back().x, c.points.back().y) > 0.6; }
         CHECK(worn[i].seconds < 130 && most < 70 && ways >= 3 && walks == ways, "%-13s  %3.0f s, never more than %.0f m from the middle of a groomed run, %.0f ways out to it, %.0f of them get there", t.name.c_str(), worn[i].seconds, most, ways, walks);
     }
-    {   // They can be seen: an arrow stands where each one parts. And no tower of a lift is in the way.
-        double most = 0, least = 1e9;
-        for (const Trail& c : m.cuts) {
-            double near = 1e9;
-            for (const Thing& a : m.things) if (a.kind == Thing::OutLeft || a.kind == Thing::OutRight) near = std::min(near, std::hypot(a.x - c.points[0].x, a.y - c.points[0].y));
-            most = std::max(most, near);
-        }
+    {   // Nothing marks them, and no tower of a lift is in the way.
+        double least = 1e9;
         for (const Lift& l : m.lifts) for (const auto& w : l.towers) for (const Trail& t : m.trails) if (!t.groomed) for (const auto& p : t.points) least = std::min(least, std::hypot(p.x - w.x, p.y - w.y));
-        CHECK(most < 28 && least > 2.5, "every way out has an arrow, at most %.0f m on, and no line passes within %.1f m of a lift tower", most, least);
+        CHECK(least > 2.5, "no line passes within %.1f m of a lift tower", least);
     }
-    {   // No boulder stands between an arrow and a rider 12 or 20 m before the fork.
+    {   // No boulder hides one from a rider 12 or 20 m before the fork.
         int hidden = 0;
         for (const Trail& c : m.cuts) {
             const Trail* t = nullptr;
-            const Thing* arrow = nullptr;
             for (const Trail& all : m.trails) if (all.name == c.name) t = &all;
             const auto away = [&](const auto& p) { return std::hypot(p.x - c.points[0].x, p.y - c.points[0].y); };
-            for (const Thing& a : m.things) if ((a.kind == Thing::OutLeft || a.kind == Thing::OutRight) && (!arrow || away(a) < away(*arrow))) arrow = &a;
             const auto fork = std::min_element(t->points.begin(), t->points.end(), [&](const auto& a, const auto& b) { return away(a) < away(b); });
+            const Trail::Point& mouth = c.points[std::min<size_t>(10, c.points.size() - 1)];
             for (int back : {12, 20}) {
                 const Trail::Point eye = *(fork - back);
-                const double dx = arrow->x - eye.x, dy = arrow->y - eye.y, l = std::hypot(dx, dy);
+                const double dx = mouth.x - eye.x, dy = mouth.y - eye.y, l = std::hypot(dx, dy);
                 hidden += std::any_of(m.things.begin(), m.things.end(), [&](const Thing& r) {
                     const double along = ((r.x - eye.x) * dx + (r.y - eye.y) * dy) / l, off = std::fabs((r.x - eye.x) * dy - (r.y - eye.y) * dx) / l;
                     return r.kind == Thing::RockTall && along > 0 && along < l && off < r.scale + 0.8;
                 });
             }
         }
-        CHECK(hidden == 0, "%d arrows hide behind a boulder", hidden);
+        CHECK(hidden == 0, "%d ways out hide behind a boulder", hidden);
     }
     {   // and somebody who takes a way out gets to the run
         int out = 0;

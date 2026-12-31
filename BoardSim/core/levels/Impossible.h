@@ -16,7 +16,7 @@ inline Layout impossible() {
     // Nobody has to leave the ground: under the ribbon through the woods, and beside the loop.
     l.ways.push_back({"solid-ground", "Solid Ground", "Snow with a hill under it. Boring, but it won't let go of you.", 20, 312, {{20, -8}, {45, -14}, {100, -22}, {150, -16}, {200, -26}, {250, -17}, {312, -8}}, {{20, 5}, {45, 7}, {290, 6}, {312, 8}}});
     l.ways.push_back({"right-side-up", "Right Side Up", "Past the loop. Still steep, still walls, no ceiling.", 405, 850, {{405, -22}, {440, -26}, {470, -23}, {552, -23}, {575, -25.4}, {597, -34.7}, {609, -37.3}, {631, -31.7}, {653, -22.8}, {665, -22.9}, {687, -31.6}, {710, -35.4}, {741, -31.5}, {850, -31}}, {{405, 16}, {440, 13}, {475, 8}, {850, 7}}});  // wide where people come in from the open snow, or they meet the trees beside it
-    for (double x : {452.0, 466.0, 480.0, 494.0, 508.0, 522.0}) for (double side : {-6.5, 6.5}) l.poles.push_back({x, -23 + side});  // or nobody sees the way past the loop
+    for (double side : {-6.5, 6.5}) l.paintAlong(452, 522, [&](double) { return -23 + side; }, 0.35);  // or nobody sees the way past the loop
     for (double lip : {128.0, 224.0}) l.flowJump(lip, lip < 200 ? -18.6 : -21.5, 7, {5, 0.7, 0.35, 0.16, 3});
 
     // A ribbon and a spiral that passes under itself. It breaks off, and beyond the gap there are two to land on.

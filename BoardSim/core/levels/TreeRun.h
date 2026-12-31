@@ -28,7 +28,7 @@ inline Layout treeRun() {
     l.sections = {{0, "Into the trees", "Find the packed track. It's one board wide."},
                   {60, "Let the banks turn you", "Look where the track goes next. Your feet will follow."},
                   {200, "Speeding up", "The corners come up faster now. Look two ahead."},
-                  {305, "Back onto the run", "Stay straight and loose. A dip, then a little kicker."}};
+                  {305, "Back onto the run", "Stay straight and loose. The trees open up ahead."}};
     return l;
 }
 
