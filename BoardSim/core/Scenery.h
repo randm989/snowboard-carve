@@ -1836,6 +1836,21 @@ public:
                     const int kind = luck > 0.965 ? 4 : luck < young ? 3 : int(3 * chance(a, b + 500));
                     trees.push_back({tx, ty, drawnLand(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});
                 }
+        if (!course.fold.empty()) return;  // its slopes hang over the rider, and clothe() covers them
+        // More between those as far as the woods beside a run are thick (see Thicket), but only as many as that country has.
+        Thicket stand;
+        for (const TreePlace& t : trees) stand.add(t.x, t.y);
+        for (int side : {-1, 1})
+            for (int i = 0; from + i * Thicket::step < course.length + 60; ++i)
+                for (int j = 0; j * Thicket::step < Thicket::none; ++j) {
+                    const int a = i * 2 + (side > 0), b = j + 5000;
+                    const double x = from + Thicket::step * (i + chance(a, b)), off = course.halfWidth + 2.5 + Thicket::step * (j + chance(a, b + 1000)), y = side * off;
+                    const double near = Thicket::near(course.offRuns(x, y)), some = near * Thicket::share * Thicket::clump(x, y), luck = chance(a, b + 2000);
+                    if (luck >= some || byLift(x, y, 3) || luck >= some * std::min(1.0, wooded(countryAt(x, y), x, off - hillSide, side > 0)) || !stand.room(x, y)) continue;
+                    stand.add(x, y);
+                    const double pick = chance(a, b + 3000);
+                    trees.push_back({x, y, drawnLand(x, y) - 0.1, 2 * pi * chance(a, b + 4000), 0.8 + 0.5 * chance(a, b + 5000), pick > 0.975 ? 4 : pick < 0.2 ? 3 : int(3 * chance(a, b + 6000))});
+                }
     }
 
     // The far mountains of land that folds: rock where they are steep, and woods on whatever is not. The woods are thousands
