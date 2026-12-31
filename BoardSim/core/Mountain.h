@@ -1161,6 +1161,7 @@ private:
             if (glades::has(t.name)) for (int i = 0; i < lip; i += 2) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 2.3});  // dug by hand, not worn in, so its trees are cut
         }
         for (const Trail& t : cuts) for (size_t i = 0; i < t.points.size(); i += 2) openings_.push_back({t.points[i].x, t.points[i].y, 2.6 + 3.5 * std::min(1.0, double(i) / 20)});  // wider and wider, so that the run is seen from the woods
+        openings_.push_back({3791, 2688.6, 4.5});  // firs on the outside of a bend that hid the lane beyond it
         sortSolids();
         plantTrees();
         findQuiet();
@@ -1769,7 +1770,7 @@ inline void Mountain::findLinks() {
         }
         for (size_t i = 0; i < l.points.size(); i += 3) {
             const Trail::Point& q = l.points[i];
-            const double half = linkHalf + 5 * (1 - grow::ease(double(std::min(i, l.points.size() - 1 - i)) / 70));  // wider where it leaves and joins
+            const double half = linkHalf + std::max(9 * (1 - grow::ease((double(i) - 30) / 80)), 5 * (1 - grow::ease(double(l.points.size() - 1 - i) / 70)));  // wider where it joins, and widest where it leaves, to be seen from the run
             const int r = int(half / grid) + 2, ci = int((q.x + beyond) / grid), cj = int((q.y + halfWidth + beyond) / grid);
             for (int n = std::max(0, ci - r); n <= std::min(nx_ - 1, ci + r); ++n) for (int j = std::max(0, cj - r); j <= std::min(ny_ - 1, cj + r); ++j) {
                 float& g = groomed_[size_t(n) * size_t(ny_) + size_t(j)];

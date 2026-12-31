@@ -240,6 +240,20 @@ public:
                 const auto way = [&](int trail, const Trail::Point& to) { const double d = std::hypot(to.x - q.x, to.y - q.y); return Mountain::Onward{trail, (to.x - q.x) / d, (to.y - q.y) / d}; };
                 const double d = std::hypot(q.x - up.x, q.y - up.y);
                 sign({q.x, q.y, (q.x - up.x) / d, (q.y - up.y) / d, 0}, s, {way(l.from, down), way(l.to, off)});
+                // Snow parts from snow unseen, so a tight stand of old firs behind the sign splits the two from afar.
+                int firs = 0;
+                for (int k = i + 8; k < std::min(n, i + 60) && firs < 9; k += 3) {
+                    const Trail::Point &c = p[size_t(k)], &e = run[beside(c)];
+                    const double apart = std::hypot(c.x - e.x, c.y - e.y), in = Mountain::groomedHalf(e.x) + 4, out = apart - Mountain::linkHalf - 5;
+                    if (out < in) continue;
+                    for (double v = in; v <= std::min(out, in + 9) && firs < 9; v += 3.2, ++firs) {
+                        Tree t;
+                        t.x = float(e.x + (c.x - e.x) * v / apart + 0.5 * std::sin(2.1 * k)); t.y = float(e.y + (c.y - e.y) * v / apart + 0.5 * std::cos(1.7 * k));
+                        if ((t.x - s.x) * s.fx + (t.y - s.y) * s.fy < 3 && std::hypot(t.x - s.x, t.y - s.y) < 9) { --firs; continue; }  // not in front of the sign
+                        t.size = float(1.5 + 0.22 * ((k + firs) % 4)); t.turn = float(0.37 * firs - std::floor(0.37 * firs)); t.kind = uint8_t(firs % 3);
+                        m_.planted_.push_back(t);
+                    }
+                }
                 break;
             }
         }

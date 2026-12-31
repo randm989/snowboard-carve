@@ -228,7 +228,7 @@ void FRideMeasure::AddParts()
 			}
 			for (UPrimitiveComponent* Piece : Find(TEXT("rough")))
 			{
-				Piece->MinDrawDistance = (bOut ? 100.0f : static_cast<float>(ATestCourse::RoughFrom)) * 100.0f;
+				Piece->MinDrawDistance = (bOut ? 100.0f : static_cast<float>(ATestCourse::RoughFrom)) * 100.0f + 2.0f * static_cast<float>(Piece->Bounds.SphereRadius); // as BuildHill
 				Piece->MarkRenderStateDirty();
 			}
 		}, LongSkip});

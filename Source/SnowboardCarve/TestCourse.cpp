@@ -363,7 +363,10 @@ void ATestCourse::BuildHill()
 			Mesh->SetCullDistance(FineTo * 100.0);
 			UProceduralMeshComponent* Far = AddSurface(false);
 			Far->ComponentTags.Add(TEXT("rough"));
-			Far->MinDrawDistance = Course->fold.empty() ? RoughFrom * 100.0 : 0.0; // on land that rolls KeepInSight sees to it
+			// Unreal passes over something near only once its far side is nearer than this, and over something far once its near side is further than its own
+			// limit. So twice how far the strip reaches is added, or on a wide hill the rough snow would lie in every hollow right by the rider.
+			const double Reach = Mesh->Bounds.SphereRadius * (Course->snaps().empty() ? 1.0 : 6.0); // Build widens the bounds
+			Far->MinDrawDistance = Course->fold.empty() ? RoughFrom * 100.0 + 2.0 * Reach : 0.0; // on land that rolls KeepInSight sees to it
 			Rough[Number].Commit(Far, Snow->GetBroadMaterial()); // which also hands the distance on to the renderer
 		}
 	}
