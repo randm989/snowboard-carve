@@ -560,7 +560,9 @@ public:
         if (!l_.pillows.empty()) z += Pillow::all(l_.pillows, x, y).up;
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         if (!bits_.empty()) z += bits_.height(x, y);
-        for (const Table& t : l_.tables) z += stands(t, x, y);
+        double top = 0;  // where the sides of two meet they are one pile of snow, as high as the higher
+        for (const Table& t : l_.tables) top = std::max(top, stands(t, x, y));
+        z += top;
         for (const FlowJump& j : l_.jumps) z += stands(j, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         for (const Quarter& q : l_.quarters) z += q.at(x, y - l_.route(x));

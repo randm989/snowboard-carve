@@ -54,6 +54,16 @@ public:
     double wider = 14;         // degrees more at full speed
     double nearer = 0.10;      // share of the height and distance given up for it
     double aloft = 0.24;       // where the board may stand at most in a jump: higher in the picture, with all of it and the landing in view
+    // Height is felt when the rider leaves the eye behind. In a jump the eye stays down by the snow while they rise in front of the sky,
+    // and in a long one it then comes over the top and looks down past them at where they land. How long the flight will be, worked out
+    // from the ride, decides how much of either: a hop has nothing of it. Both start to go before the landing and are gone
+    // about a second after it, so that nothing jumps.
+    double soar = 1;           // how much of all this, 0 to 1
+    double hopIs = 0.45, jumpIs = 0.95;  // s in the air: none of the low view up to the first, all of it from the second
+    double longIs = 1.15, hugeIs = 1.9;  // s in the air: the same for the view from above
+    double lowUp = 0.60, lowBack = 3.3, lowFoot = 0.24;
+    double highUp = 3.7, highBack = 4.2, highFoot = 0.30;
+    double wideAloft = 5;      // degrees more of a lens
     // The lens from top to bottom, in degrees, for a picture of this shape (width / height). Half a screen is too narrow to
     // see where a turn leads, or so wide that the sides are stretched. Ordinary screens keep what they have.
     static double lens(double degrees, double aspect) {
@@ -100,7 +110,8 @@ public:
         style_ = style;
         judge(s, course, 1e9);
         for (Need* n : {&woods_, &over_way_}) { n->held = n->wanted; n->at = {n->held, 0}; n->since = 0; }
-        aloft_ = {};
+        aloft_ = low_ = high_ = {};
+        flight_ = 0;
         chest_ = {faces(s), 0};
         swingTo_ = swingFor(s.pos, course, 0);
         swing_ = {swingTo_, 0};
@@ -127,6 +138,7 @@ public:
         if (s.rising) { asideX_.at -= pos.x - from_.x; asideY_.at -= pos.y - from_.y; }
         if (dt > 0) {
             judge(s, course, dt);
+            flight_ = s.fall == Fall::None && s.airborne ? s.airTime + leftInAir(s, course) : 0;
             const int steps = std::max(1, int(std::ceil(dt * 120 - 1e-6)));  // small steps, so every frame rate sees the same
             const Vec3 start = from_;
             swingTo_ = swingFor(pos + aside_, course, s.fall == Fall::None ? 0.35 : 0);
@@ -294,6 +306,12 @@ private:
         chest_.to(faces(s), 0.7, dt);
         aloft_.to(jumps, jumps > aloft_.at ? 0.22 : 0.6, dt);
 
+        const double part = flight_ > 0 ? s.airTime / flight_ : 1, down = 1 - ease((part - 0.45) / 0.6);
+        const double over = ease((flight_ - longIs) / (hugeIs - longIs)) * ease((part - 0.2) / 0.25) * down;
+        const double under = style == Above ? 0 : ease((flight_ - hopIs) / (jumpIs - hopIs)) * down * (1 - over);
+        low_.to(soar * under, under > low_.at ? 0.32 : 0.90, dt);
+        high_.to(soar * over, over > high_.at ? 0.50 : 0.55, dt);
+
         const Shot shot = now();
         if (up && flat > 0.5) {
             // Where the ride is going, not where the board points. Slowly at a crawl, when that means little.
@@ -424,6 +442,17 @@ private:
     double beside_ = 1;
     void tell() { closed = woods_.at.at; raised = over_way_.at.at; }
     bool under_ = false;
+    Spring low_, high_;  // how much of the two views of a jump it has now
+    double flight_ = 0;  // s from the lip to the landing, 0 on the snow
+    // How long until the rider comes down, if nothing changes.
+    static double leftInAir(const State& s, const Course& course) {
+        const double falls = 9.81 * ridePace * ridePace;
+        for (double t = 0.05; t < 4; t += 0.05) {
+            const Vec3 p = s.pos + s.vel * t - Vec3{0, 0, falls * t * t / 2};
+            if (const double under = course.height(p.x, p.y) - p.z; under > 0) return std::max(0.0, t - under / std::max(1.0, falls * t - s.vel.z));
+        }
+        return 4;
+    }
     Spring aloft_;     // 0 on the snow to 1 well into a jump
     Spring chest_;     // the side the rider's chest faces: 1 right, -1 left
     double faces(const State& s) const { return (goofy ? -1 : 1) * s.travel; }
@@ -434,7 +463,13 @@ private:
         const double t = woods_.at.at, up = over_way_.at.at, d = ease(down_), fast = ease((speed_ - fastFrom) / (fastBy - fastFrom)) * (1 - d), close = 1 - nearer * fast;
         const auto of = [&](double Shot::*m) { return mix(mix(mix(views.open.*m, views.over.*m, up), views.woods.*m, t), fallen.*m, d); };
         const double foot = of(&Shot::foot);
-        return {of(&Shot::back) * close, of(&Shot::up) * close, mix(foot, std::min(foot, aloft), aloft_.at), of(&Shot::lead), of(&Shot::fov) + wider * fast, of(&Shot::trail), of(&Shot::look), of(&Shot::aside)};
+        Shot is{of(&Shot::back) * close, of(&Shot::up) * close, mix(foot, std::min(foot, aloft), aloft_.at), of(&Shot::lead), of(&Shot::fov) + wider * fast, of(&Shot::trail), of(&Shot::look), of(&Shot::aside)};
+        const double low = low_.at, high = high_.at;
+        is.back = mix(mix(is.back, lowBack, low), highBack, high);
+        is.up = mix(mix(is.up, std::min(is.up, lowUp), low), std::max(is.up, highUp), high);
+        is.foot = mix(mix(is.foot, std::min(is.foot, lowFoot), low), highFoot, high);
+        is.fov += wideAloft * std::max(low, high);
+        return is;
     }
 
     // Behind a spot, turned `swing` round it.
@@ -442,7 +477,7 @@ private:
         const double a = yaw_.at + swing;
         // Swung aside, it is no longer straight up the hill.
         const Vec3 by = beside(shot, swing);
-        return {spot.x - std::cos(a) * shot.back + by.x, spot.y - std::sin(a) * shot.back + by.y, spot.z - slope_.at * std::cos(swing) * shot.back + shot.up};
+        return {spot.x - std::cos(a) * shot.back + by.x, spot.y - std::sin(a) * shot.back + by.y, spot.z - slope_.at * std::cos(swing) * shot.back * (1 - 0.7 * low_.at) + shot.up};  // up the hill it would be too high to see them rise
     }
     // Eye and target both move by this, so the picture still looks the same way.
     Vec3 beside(const Shot& shot, double swing) const {

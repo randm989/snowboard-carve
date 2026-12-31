@@ -225,7 +225,8 @@ int main(int argc, char** argv) {
             // Every mogul hides the far side of itself (most on Knuckles, where they are chest high), a spine hides the gully behind it, and so do the bends of a narrow run, so there the snow ahead shows less from any camera. The powder that stands beside a tree line hides some of it too, and so do the mounds on a groomed run and the steeper farms.
             // In the crossed park it is 2.80 to 2.96 between the views, a percent less since riders lean by the screen in the air.
             // The tall lips of a narrow run hide the snow behind them until the rider is up there.
-            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 1.5 : steep ? 1.7 : r.name == "mountain, tree lines" ? 2.35 : r.name == "mountain, groomed" ? 2.6 : r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet || r.course->id == CourseId::BoarderCross ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.7 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
+            // In its jumps the eye is low and has the rider in front of the sky, which is worth a little less snow ahead: 2.66 to 3.03.
+            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 1.5 : steep ? 1.7 : r.name == "mountain, tree lines" ? 2.35 : r.name == "mountain, groomed" ? 2.6 : r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet || r.course->id == CourseId::BoarderCross ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.6 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
@@ -352,6 +353,47 @@ int main(int argc, char** argv) {
             if (report) std::printf("%sboard at %.2f at the lowest\n", who.c_str(), lowest);
             check(aloft > 10, who + "no jump to watch");
             check(cut == 0, who + "part of the board is out of the picture");
+        }
+    }
+    // A real jump looks high: the eye stays lower than it would, the landing is in sight once the rider is over the lip, and the picture
+    // tilts no faster than it did before there was any of this. A hop is left alone.
+    {
+        struct Leap { CourseId run; double x, speed; };
+        for (const Leap& leap : {Leap{CourseId::BigPark, 157, 12}, Leap{CourseId::BigPark, 157, 18}, Leap{CourseId::BigPark, 157, 26}, Leap{CourseId::BigPark, 327, 18}, Leap{CourseId::BigPark, 327, 28}}) {
+            const Course c(leap.run);
+            const Take t = film(c, {leap.x, 8, 0}, {1, 0, 0}, leap.speed, 4, [](const State&) { return Input{}; });
+            size_t lip = 0, down = 0;  // of the longest flight
+            for (size_t i = 1, from = 0; i < t.states.size(); ++i) {
+                if (t.states[i].airborne && !t.states[i - 1].airborne) from = i;
+                if (!t.states[i].airborne && t.states[i - 1].airborne && i - from > down - lip) { lip = from; down = i; }
+            }
+            const double flight = double(down - lip) * DT;
+            double lowest[2] = {9, 9}, fastest[2] = {0, 0};
+            int hidden = 0;
+            for (int with = 0; with < 2; ++with) {
+                RideCamera cam;
+                cam.soar = with;
+                cam.restart(t.states[0], {1, 0, 0}, c);
+                double was = 0;
+                for (size_t i = 1; i < t.states.size() && i < down + 120; ++i) {
+                    const State& s = t.states[i];
+                    cam.update(s, s.pos, {}, c, DT);
+                    const double tilt = std::asin((cam.target.z - cam.eye.z) / length(cam.target - cam.eye)) * 57.29578;
+                    if (i >= lip) fastest[with] = std::max(fastest[with], std::fabs(tilt - was) / DT);
+                    was = tilt;
+                    if (i < lip || i >= down) continue;
+                    lowest[with] = std::min(lowest[with], cam.eye.z - s.pos.z);
+                    const Vec3 lands = t.states[down].pos + Vec3{0, 0, 0.2};
+                    const Spot q = inPicture(cam, lands);
+                    if (with && double(i - lip) > 0.35 * double(down - lip)) hidden += std::fabs(q.x) > 0.95 || std::fabs(q.y) > 0.95 || !clearOfSnow(c, cam.eye, lands);
+                }
+            }
+            const std::string who = "a flight of " + std::to_string(flight).substr(0, 4) + " s at " + std::to_string(int(leap.speed)) + " m/s: ";
+            if (report) std::printf("%sthe eye is %.2f m over the board at the lowest, %.2f before, and tilts by %.0f deg/s at most, %.0f before\n", who.c_str(), lowest[1], lowest[0], fastest[1], fastest[0]);
+            check(flight > 0.4, who + "no jump to watch");
+            check(hidden == 0, who + "the landing is out of sight");
+            check(flight < 0.75 || lowest[1] < lowest[0] - 0.2, who + "nothing of the height shows");
+            check(fastest[1] < std::max(60.0, 1.15 * fastest[0]), who + "the view tilts too fast");
         }
     }
     for (const Reel& r : reels) for (int style = 0; style < RideCamera::StyleCount; ++style) {
