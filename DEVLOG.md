@@ -1019,6 +1019,12 @@ Three experiments, off until switched on in the settings: landing on the tail or
 - Checking landings turned up something backwards. Pulling the front foot up made a downhill landing softer than pushing it down. With the new switch on it is the right way round.
 - The hand was the easy one to overdo. It only ever carries weight, so it can't undo a caught edge, it costs speed, and the arm tires.
 
+The second round came from a video of somebody riding slowly with remarkable balance, sideways on the nose for a whole second.
+
+- What stopped our rider from doing that wasn't balance. Forward and back changed places halfway through a spin, so the hands that held the board up suddenly pushed it down. And two helpers that keep the board across, or whip the tail, took over in the middle.
+- Measuring ordinary riding with the experiments on was the useful part. They had made it worse: the board stood up on bumps nobody asked for, and riders who sit back fell more than twice as often, or four times with levelling on. Now it takes feet and body together to stand up, and a test compares whole runs with and without.
+- The board bends about twice as much when it is nearly upright.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
