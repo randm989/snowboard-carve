@@ -1924,7 +1924,7 @@ private:
         if (m.gone) return true;
         if (m.since < 6) { strip("That one was free. Next time you start over from the top.", w / 2, y, 25, w - 80, 1 - rise(m.since, 5.2, 6)); return true; }
         if (m.deadly <= 0.05 || m.ends <= 0 || taught(m.ends)) return false;
-        strip(m.ends == board::Gone::Pit ? "See the black ink? Fall in here and there's no climbing out." : "See the black ink? Fall here and you drop right off the mountain.", w / 2, y, 25, w - 80, rise(m.deadly, 0.05, 0.4));
+        strip(m.run && m.ends == board::Gone::Pit ? "Black ink is a gap with no way out. Jump at its lip!" : m.ends == board::Gone::Pit ? "See the black ink? Fall in here and there's no climbing out." : "See the black ink? Fall here and you drop right off the mountain.", w / 2, y, 25, w - 80, rise(m.deadly, 0.05, 0.4));
         return true;
     }
     // What it asks for, for as long as that takes to read, then only how it stands.
