@@ -10,12 +10,13 @@
 // It only moves what a rider has, the twist and the back foot (Input::lifts). What a lifted tail does is in BoardSim.h.
 #pragma once
 #include "SideHold.h"
+#include "StickLean.h"
 
 namespace board {
 
 class TailWhip {
 public:
-    static constexpr double lands = 1.1;   // how far across the path the board comes down, rad: enough to scrub, and still on the way
+    static constexpr double lands = 1.1;   // how far across the path the board comes down at most with the body forward, rad: enough to scrub, and still on the way
     static constexpr double swings = 5.0;  // as fast as the leg carries the tail, rad/s in the ride's own time
 
     void reset() { end_ = 0; }
@@ -30,7 +31,7 @@ public:
             if (front < 0.4 || std::fabs(twist) < 0.25) return;
             end_ = s.travel;
         }
-        off_ = clamp(1.6 * twist, 1) * lands - SideHold::angle(s, path, end_);
+        off_ = place(twist, press, fore) - SideHold::angle(s, path, end_);
         // Down, with nothing asked of the front foot any more, it is an ordinary slide or an ordinary carve again.
         if (front < 0.3 && (std::fabs(off_) < 0.2 || std::fabs(twist) < 0.1)) reset();
     }
@@ -40,6 +41,14 @@ public:
         in.lifts = std::min(1.0, std::max(0.0, (std::fabs(off_) - 0.15) / 0.25));
         in.feet = std::max(in.feet, in.lifts);
         in.twist = clamp(want / (tune.twistRate * (1 + tune.tailFlick)) + 0.25 * (want - turns), 1);
+    }
+
+    // How far across the stick asks for, to the right, rad. It goes with where the stick points, all the way round from one side
+    // over the top to the other, and at the side it is what SideHold keeps. So a scrub rolled over into the other one is one
+    // smooth turn, with no part of the way where the board waits or has to catch up (Josh, 2026-12-31).
+    static double place(double twist, double press, double fore) {
+        const double side = StickLean::sideOf({twist, press}), up = std::max(press > 0 ? 0.185 + 0.815 * press : 0, std::sqrt(std::max(0.0, 1 - side * side))), leant = std::max(0.0, std::min(1.0, (fore - 0.2) / 0.3));
+        return clamp(SideHold::most * side / std::hypot(side, up), SideHold::most - (SideHold::most - lands) * leant);
     }
 
 private:

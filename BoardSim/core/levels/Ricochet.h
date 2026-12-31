@@ -57,7 +57,7 @@ inline Layout ricochet() {
     // Where the sleds ran straight.
     for (const double at : {182.0, 368.0, 752.0, 1628.0}) l.patches.push_back({x(at - 13), x(at + 7), -60, 60, surfaces::ice(), 0.38, 5});
     l.flowJump(x(1330), -3, 7, {12, 1.7, 1.4, 0.5, 2});
-    l.fallAway(x(1330), {5, 18, 31, 40, 12, 16});
+    l.fallAway(x(1330), {5, 18, 28, 36, 12, 16});
     l.wander(road.line, 0.8, 1, 1);
     l.tunnel(x(575), 11);
     // Where a sled that didn't make the bend went on: over the wall and down through the trees, across the track where it comes back, and out on its other

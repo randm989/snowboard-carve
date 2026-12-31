@@ -54,7 +54,17 @@ public:
         if (most < 1e-6) return {0, 0};
         const double square = std::hypot(right, up) / most;
         right = clamp(right * square); up = clamp(up * square);
-        return {past(right, 0.08 + 0.15 * std::fabs(up)), past(up, 0.185)};
+        const double dead = 0.08 + 0.15 * std::fabs(up), side = std::fabs(right), joins = 1.5 * dead;
+        // Pushed up, what strays is only made very small. A stick rolled over the top from one side to the other passes there
+        // (TailWhip.h), and the tail mustn't lose sight of it on the way.
+        if (up > 0.5 && side < joins) return {std::copysign(past(joins, dead) * std::pow(side / joins, 3), right), past(up, 0.185)};
+        return {past(right, dead), past(up, 0.185)};
+    }
+    // How far to the side the stick was, from what came of it.
+    static double sideOf(const Feet& feet) {
+        const double up = feet.press > 0 ? 0.185 + 0.815 * feet.press : 0, dead = 0.08 + 0.15 * up, joins = 1.5 * dead, least = past(joins, dead), side = std::fabs(feet.twist);
+        if (up > 0.5 && side < least) return std::copysign(joins * std::cbrt(side / least), feet.twist);
+        return side < 1e-6 ? 0 : std::copysign(dead + (1 - dead) * side, feet.twist);
     }
 
     void reset(const Vec3& facing) {
