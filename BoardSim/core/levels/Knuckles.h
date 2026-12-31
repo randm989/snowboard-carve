@@ -45,7 +45,9 @@ inline Layout knuckles() {
     // The bare side starts on the left, crosses over the run on the flat, drops off on the right of the rocks and crosses back under them.
     l.crossing("scrape", "The Scrape", "Bare snow and a small drop, then hold on. The bumps are on the left.", 652, 880, {{672, -6}, {692, 2}, {712, 11}, {730, 15}, {744, 15.3}, {790, 13.5}, {814, 10}, {838, 1}, {860, -7}}, 5.2);
     for (auto [x, y] : {std::pair{729.0, 6.9}, {732, 5.9}, {735.5, 6.8}}) { l.tree(x, y); l.features.back().grown = true; }
-    for (double x : {726.0, 742.5}) for (double out : {-5.0, 5.0}) l.poles.push_back({x, l.ways.back().line(x) + out});
+    // Painted: both sides of the way in, and the lip of the drop.
+    for (double out : {-5.0, 5.0}) l.paintAlong(720, 742, [&](double x) { return l.ways.back().line(x) + out; });
+    l.paintAcross(744.2, 14.4, 4.4);
     return l;
 }
 
