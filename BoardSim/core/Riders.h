@@ -570,7 +570,7 @@ private:
         case CourseId::Park: case CourseId::Gully: case CourseId::BigParkTwo: return 0.55;
         case CourseId::Powder: return 0.7;
         case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: case CourseId::ParkAvenue: return 0.65;
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::DeepWoods: case CourseId::Runout: return 0.85;
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::DeepWoods: case CourseId::Runout: case CourseId::KennysRun: return 0.85;
         case CourseId::Keyhole: case CourseId::Spines: return 0.95;
         case CourseId::TreeRun: case CourseId::LostLine: case CourseId::OldTracks: case CourseId::OnceMore: case CourseId::NightTrail: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;

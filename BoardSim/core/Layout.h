@@ -280,10 +280,12 @@ private:
 // It gets lower toward both ends, where a rider can go round it.
 struct Ledge {
     double x, y0, y1, height, run = 14;
+    double ends = 3.5;   // m that it takes to come down to nothing at each end
+    bool crag = false;   // a tall one: broken rock in layers with a roll of blown snow over its edge, as Scenery::buildCliffs draws it, and not a row of boulders
     double face() const { return 0.35 + 0.22 * height; }  // how far the face reaches down the hill
     double lip(double y) const { return x + 0.9 * std::sin(0.45 * y + x) + 0.35 * std::sin(1.3 * y + 2 * x); }
     double tall(double y) const {  // the face at y
-        const double in = std::min(y - y0, y1 - y) / 3.5, t = std::max(0.0, std::min(1.0, in));
+        const double in = std::min(y - y0, y1 - y) / ends, t = std::max(0.0, std::min(1.0, in));
         return height * t * t * (3 - 2 * t);
     }
 };

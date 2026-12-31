@@ -405,7 +405,7 @@ int main(int argc, char** argv) {
             }
         }
         // This rider brakes by swinging wide, which a narrow run, moguls and chutes have no room for. test_sideslip rides those.
-        const bool rough = j.level->id == CourseId::GoatPath || j.level->id == CourseId::Knuckles || j.level->id == CourseId::DeepWoods || j.level->id == CourseId::Spines || j.level->id == CourseId::Keyhole;
+        const bool rough = j.level->id == CourseId::GoatPath || j.level->id == CourseId::Knuckles || j.level->id == CourseId::DeepWoods || j.level->id == CourseId::Spines || j.level->id == CourseId::Keyhole || j.level->id == CourseId::KennysRun;
         if (idle > 0 && rough) { ++failed; std::printf("FAIL  hands off finishes %s\n", j.level->name); }
         if (rough) continue;
         if (!any && j.level->id != CourseId::NightTrail) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }

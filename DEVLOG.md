@@ -1113,6 +1113,11 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - At first nearly all of them fell into the first gap. It looked like bad riding. The real reason: four boards side by side at the start, and every bump between two of them counted as a crash. Now a shoulder bump in a race is only a wobble, and nearly everybody gets down.
 - They also set off pointing at the middle of the track, which is where the player stands. Only a test that compared their direction with the player's showed it.
 
+**Kenny's Cliff.** A 6.5 m cliff with a cornice, built so that a backflip has time to come round.
+
+- The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
+- In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

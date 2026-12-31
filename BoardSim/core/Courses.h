@@ -22,6 +22,7 @@
 #include "levels/HighWire.h"
 #include "levels/HomeRun.h"
 #include "levels/Impossible.h"
+#include "levels/KennysRun.h"
 #include "levels/Keyhole.h"
 #include "levels/Knuckles.h"
 #include "levels/LongCarve.h"
@@ -58,7 +59,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38, OnceMore = 39, NightTrail = 40, HomeRun = 41 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38, OnceMore = 39, NightTrail = 40, HomeRun = 41, KennysRun = 42 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -98,6 +99,7 @@ inline constexpr Level levels[] = {
     {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "A street that somebody began and never finished, right across the mountain and back. Gaps at the crossings, a tunnel, and two pipes side by side.", levels_::parkAvenue, Rating::Park, false, 1},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 2},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "The way the goats come down the crag. Narrow, never groomed, and there's a goat by every cliff to show you the way around.", levels_::goatPath, Rating::Black, false, 2},
+    {CourseId::KennysRun, "kennys-run", "Kenny's Run", "Sending it", "High up, steep and never groomed. It leads to the edge of Kenny's Cliff. Send it, or take the chute on the left.", levels_::kennysRun, Rating::Black},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls right under the chairlift. Everybody's watching.", levels_::knuckles, Rating::Black, false, 2},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
     {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from side to side. There's a crack to jump at the bottom.", levels_::spines, Rating::DoubleBlack, false, 1},

@@ -41,7 +41,7 @@ inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall, Across, Night };
     if (const OwnLevel* own = ownLevel(id); own && own->light >= 0) return own->light;
     switch (id) {
-    case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: case CourseId::ValleyRoad: return Midday;
+    case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: case CourseId::ValleyRoad: case CourseId::KennysRun: return Midday;
     case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: case CourseId::EasyStreet: case CourseId::Groundswell: return Evening;
     case CourseId::Spines: case CourseId::BigParkTwo: return Across;
     case CourseId::Powder: case CourseId::DeepWoods: case CourseId::LostLine: return Snowfall;
@@ -149,6 +149,7 @@ public:
         buildLifts();
         buildCrags();
         buildBrinks();
+        buildCliffs();
         buildNotches();
         buildCavern();
         buildBits();
@@ -1800,7 +1801,7 @@ public:
             ++i;
             place(chance(i, 960) < 0.6 ? RockLow : RockSplit, x, y, 2 * pi * chance(i, 961), size * 1.05, 0.2 * (chance(i, 962) - 0.5), 0.1 * size);
         }
-        for (const Ledge& e : course.ledges())
+        for (const Ledge& e : course.ledges()) if (!e.crag)
             for (double y = e.y0 + 1; y < e.y1 - 1; ) {
                 const double tall = e.tall(y), k = chance(++i, 963);
                 const Kind kind = k < 0.4 ? RockSplit : k < 0.75 ? RockTall : RockLow;
@@ -1927,6 +1928,61 @@ public:
                     face(cable, b, d, c, out, k % 2 ? ledge : tone * (0.4 + 0.9 * chance(i, k + 1500)));
                 }
                 std::swap(last, next);
+            }
+        }
+    }
+
+    // A tall cliff across a run (Ledge::crag): rock in tilted layers, each standing out a little over the one below, snow on what lies flat enough to
+    // hold it, and along the edge a round roll of snow that the wind has built out into the air. The roll hangs past where the hill drops, so that it
+    // hides the ground's own edge. Riders fly over it, and nobody can stand on it.
+    void buildCliffs() {
+        constexpr double wide = 0.8;
+        int salt = 0;
+        for (const Ledge& e : course.ledges()) {
+            ++salt;
+            if (!e.crag) continue;
+            const int rows = 2 * std::max(3, int(e.height / 0.8 + 0.5)) + 1;  // up the front of a layer, then back over its top
+            const int columns = int((e.y1 - e.y0) / wide);
+            const auto across = [&](int i) { return e.y0 + (e.y1 - e.y0) * i / columns; };
+            const auto lumpy = [&](double y, double k) { return noise(y / 2.6, k * 0.9 + 200 + 11 * salt); };
+            const auto rock = [&](int i, int k) {
+                const double y = across(i) + 0.45 * (chance(i, k + 40 * salt + 2300) - 0.5), tall = e.tall(y), lip = e.lip(y);
+                const double top = course.hill(lip - 0.3, y), foot = course.hill(lip + e.face() + 0.7, y) - 0.5;
+                const int layer = k / 2, layers = rows / 2;
+                // The layers dip to one side.
+                const double dip = 0.55 * std::sin(0.23 * y + salt) + 0.9 * (lumpy(y, 3) - 0.5);
+                double t = std::min(1.0, (layer + (k % 2 ? 0.93 : 0.0)) / layers);
+                if (k && k < rows - 1) t = std::max(0.03, std::min(0.97, t + dip / layers));
+                const double up = foot + (std::max(foot + 0.1, top - 0.12) - foot) * t;
+                // Further out at the foot, and here a buttress, there a gully.
+                const double stands = (1 - t) * (0.6 + 0.35 * e.height * (0.25 + lumpy(y * 0.7, layer * 0.35 + 7))) + 0.5 * (chance(i, k + 40 * salt + 2400) - 0.5) + (k % 2 ? 0.28 : 0.0);
+                const double out = lip + 0.12 + 0.5 * e.face() * (1 - t) + std::min(1.0, tall / 2.5) * std::max(0.0, stands);
+                return Vec3{out, y, std::max(up, course.hill(out, y) - 0.4)};
+            };
+            for (int i = 0; i < columns; ++i) {
+                if (std::max(e.tall(across(i)), e.tall(across(i + 1))) < 0.25) continue;
+                for (int k = 0; k + 1 < rows; ++k) {
+                    const Vec3 a = rock(i, k), b = rock(i + 1, k), c = rock(i, k + 1), d = rock(i + 1, k + 1), out{1, 0, 0.5};
+                    const double lies = lumpy(across(i), k * 1.3 + 31);
+                    if (k % 2 && lies > 0.34) { quad(cable, a, b, d, c, {0.3, 0, 1}, 0.97); continue; }  // snow has stayed on this one
+                    const double tone = 0.07 + 0.20 * noise(across(i) / 3.1, k * 1.7 + 160) + 0.12 * chance(i, k + 40 * salt + 2500);
+                    // Here and there it has caught on the step too, piled in a corner of it.
+                    const bool caught = k % 2 == 0 && noise(across(i) / 2.2, k * 0.8 + 340 + salt) > 0.67, left = chance(i, k + 40 * salt + 2700) < 0.5;
+                    face(cable, a, b, c, out, caught && left ? 0.95 : tone);
+                    face(cable, b, d, c, out, caught && !left ? 0.95 : tone * (0.5 + 0.9 * chance(i, k + 40 * salt + 2600)));
+                }
+            }
+            // The roll: back over the snow it grew from, out over the edge, round, and in under itself.
+            const auto roll = [&](int i, int k) {
+                const double y = across(i), tall = e.tall(y), lip = e.lip(y), size = std::min(1.0, tall / 5.0) * (0.75 + 0.5 * lumpy(y * 0.55, 60)) * smooth((lumpy(y * 0.8, 90) - 0.12) / 0.2);
+                static constexpr double shape[][2] = {{-2.6, -0.06}, {-1.4, 0.05}, {-0.4, 0.10}, {0.35, 0.02}, {0.85, -0.24}, {1.05, -0.62}, {0.92, -1.0}, {0.45, -1.2}, {-0.1, -1.1}};
+                const double x = lip + shape[k][0] * (k < 2 ? 1 : size), from = std::min(x, lip - 0.35);
+                return Vec3{x, y, course.hill(from, y) + shape[k][1] * size};
+            };
+            for (int i = 0; i < columns; ++i) for (int k = 0; k < 8; ++k) {
+                if (std::min(e.tall(across(i)), e.tall(across(i + 1))) < 0.6) continue;
+                const Vec3 a = roll(i, k), b = roll(i + 1, k), c = roll(i, k + 1), d = roll(i + 1, k + 1);
+                quad(cable, a, b, d, c, k < 3 ? Vec3{0.2, 0, 1} : k < 6 ? Vec3{1, 0, 0.1} : Vec3{0.2, 0, -1}, k < 5 ? 0.97 : 0.80);
             }
         }
     }

@@ -1,0 +1,132 @@
+// Kenny's Run: everything on it can be flown and ridden away from, the big one with a backflip too, and nobody has to.
+//   test_kenny          all of it
+//   test_kenny falls    and where those fall who ride the whole run
+// The riders of test_levels do nothing in the air, and come down here with the board as level as it left, on a hill that isn't. These lean forward until it
+// lies along the snow under them, as the game's hints say, and hold a flip back or hurry it along to be round in time.
+#include "Courses.h"
+#include "Pilot.h"
+#include "StickLean.h"
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <thread>
+using namespace board;
+
+static constexpr double DT = 1 / 120.0;
+static int failed = 0;
+#define CHECK(ok, ...) do { const bool is = ok; failed += !is; std::printf(is ? "pass  " : "FAIL  "); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+static double one(double v) { return std::max(-1.0, std::min(1.0, v)); }
+enum Off { Glide, Hop, Flip };
+static const char* ways[] = {"gliding off it", "with a hop", "with a backflip"};
+static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit", "nose"};
+
+// What the stick does in the air.
+static double inAir(const Course& c, const State& s, bool flips) {
+    if (!flips) return one(3 * std::asin(one(dot(s.heading, c.sample(s.pos.x + 0.6 * s.vel.x, s.pos.y + 0.6 * s.vel.y).normal))));
+    Vec3 at = s.pos, goes = s.vel;
+    double left = 0;
+    for (; left < 4 && at.z > c.height(at.x, at.y) + 0.3; left += 1 / 60.0) { at = at + goes * (1 / 60.0); goes.z -= 15.33 / 60; }
+    return -one(((2 * 3.14159265 - 0.5 - s.flipped) / std::max(0.05, left) - 5) / 2.5);
+}
+
+struct Flight { double air = 0, flew = 0, load = 0, flipped = 0, x = 0, y = 0; bool away = false; Fall fall = Fall::None; };
+static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed) {
+    const double from = e.x - 55;
+    const Ground at = c.sample(from, y);
+    BoardSim b;
+    b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
+    StickLean stick;
+    stick.reset(b.s.heading);
+    PilotOptions o;
+    o.speed = 24;
+    o.lane = [&](double x) { return y + (c.trackCentre(x) - y) * std::max(0.0, std::min(1.0, (x - e.x - 50) / 60)); };
+    Pilot pilot(c, seed % 2 ? skills::expert : skills::intermediate, seed + 1, o);
+    Flight f;
+    const State& s = b.s;
+    bool up = false, down = false;
+    double lip = 0;
+    for (double t = 0; t < 30 && s.fall == Fall::None && s.pos.x < e.x + 105; t += DT) {
+        Input in = pilot(s, DT);
+        const double v = length(s.vel);
+        if (!up && !s.airborne && s.pos.x < e.x) in.lean = one(s.balancedLean * s.travel / 0.9), in.left = in.right = in.twist = 0;
+        Input hand;
+        hand.jump = how != Glide && !down && !s.airborne && s.pos.x < e.x - 0.14 * v - 0.4 && s.pos.x > e.x - 0.75 * v;
+        if (hand.jump && how == Flip) hand.fore = 1;
+        if (up && !down && s.airborne && (how != Flip || s.airTime > 0.2)) hand.fore = inAir(c, s, how == Flip);
+        if (hand.jump || (up && !down && s.airborne)) in = stick.aim(hand, s, 0.185, DT);
+        const bool was = s.airborne;
+        const double turned = s.flipped;
+        b.step(in, c.sample(s.pos.x, s.pos.y), c, DT);
+        f.load = std::max(f.load, s.load / 9.81);
+        if (!up && s.airborne && s.pos.x > e.x - 1.5) up = true, lip = s.pos.x;
+        if (up && !down && was) {
+            f.air = std::max(f.air, s.airTime);
+            if (!s.airborne && s.pos.x > e.x + 2) down = true, f.flew = s.pos.x - lip, f.flipped = turned * 57.2958;
+        }
+    }
+    f.away = s.fall == Fall::None && s.pos.x >= e.x + 105; f.fall = s.fall; f.x = s.pos.x; f.y = s.pos.y;
+    return f;
+}
+
+// The whole run, over everything or round it.
+struct Ride { bool done = false; double t = 0, x = 0, off = 0, top = 0; Fall fall = Fall::None; };
+static Ride down(const Course& c, bool over, unsigned seed) {
+    const Ground at = c.sample(0, c.startY);
+    BoardSim b;
+    b.reset(at.point, onPlane({1, 0, 0}, at.normal), 2);
+    StickLean stick;
+    stick.reset(b.s.heading);
+    PilotOptions o;
+    if (over) o.lane = [&](double x) {
+        double y = c.trackCentre(x);
+        for (const Ledge& e : c.ledges()) if (e.x < 665) { const double k = std::max(0.0, std::min(1.0, x < e.x ? (x - e.x + 95) / 60 : (e.x + 90 - x) / 60)); y += ((e.y0 + e.y1) / 2 - y) * k * k * (3 - 2 * k); }
+        return y;
+    };
+    Pilot pilot(c, skills::expert, seed + 1, o);
+    Ride r;
+    const State& s = b.s;
+    for (; r.t < 240 && s.fall == Fall::None && s.pos.x < c.length; r.t += DT) {
+        Input in = pilot(s, DT);
+        if (s.airborne && s.airTime > 0.1) { Input hand; hand.fore = inAir(c, s, false); in = stick.aim(hand, s, 0.185, DT); }
+        b.step(in, c.sample(s.pos.x, s.pos.y), c, DT);
+        r.top = std::max(r.top, length(s.vel));
+    }
+    r.done = s.fall == Fall::None && s.pos.x >= c.length;
+    r.x = s.pos.x; r.off = s.pos.y - (o.lane ? o.lane(s.pos.x) : c.trackCentre(s.pos.x)); r.fall = s.fall;
+    return r;
+}
+
+int main(int n, char** v) {
+    const Course c(CourseId::KennysRun);
+    const bool tell = n > 1 && !std::strcmp(v[1], "falls");
+    const Ledge* big = nullptr;
+    for (const Ledge& e : c.ledges()) if (!big || e.height > big->height) big = &e;
+    for (const Ledge& e : c.ledges()) {
+        if (e.x > big->x + 2) continue;  // the rocks across the chute
+        for (Off how : {Glide, Hop, Flip}) {
+            if (how == Flip && e.height < 2) continue;
+            int all = 0, away = 0; double least = 9, most = 0, load = 0, far = 0;
+            for (double off : {-0.2, 0.0, 0.2}) for (double speed : {5.0, 9.0, 13.0, 17.0, 20.0}) for (unsigned seed : {0u, 1u}) {
+                const Flight f = fly(c, e, (e.y0 + e.y1) / 2 + off * (e.y1 - e.y0), speed, how, seed);
+                if (tell && !(f.away && (how != Flip || f.flipped > 290))) std::printf("        from %.0f m/s, %+.1f: %s at %.0f, %.0f, flipped %.0f\n", speed, off, falls[int(f.fall)], f.x, f.y, f.flipped);
+                ++all; away += f.away && (how != Flip || f.flipped > 290);
+                least = std::min(least, f.air); most = std::max(most, f.air); load = std::max(load, f.load); far = std::max(far, f.flew);
+            }
+            CHECK(away >= 0.9 * all, "%.1f m at %.0f m, %s: %d of %d ride away, %.1f to %.1f s in the air, up to %.0f m, at most %.1f g", e.height, e.x, ways[how], away, all, least, most, far, load);
+        }
+    }
+    for (bool over : {false, true}) {
+        constexpr int riders = 24;
+        std::vector<Ride> all(riders);
+        std::vector<std::thread> crew;
+        for (int w = 0; w < 4; ++w) crew.emplace_back([&, w] { for (int k = w; k < riders; k += 4) all[size_t(k)] = down(c, over, unsigned(k)); });
+        for (std::thread& t : crew) t.join();
+        int done = 0; double time = 0, top = 0;
+        for (const Ride& r : all) { done += r.done; if (r.done) time += r.t; top = std::max(top, r.top); if (tell && !r.done) std::printf("        %s at %.0f, %.1f off\n", falls[int(r.fall)], r.x, r.off); }
+        CHECK(done >= riders / 2, "%s: %d of %d skilled riders get down, in %.0f s, at %.0f km/h at most", over ? "over everything" : "round everything", done, riders, time / std::max(1, done), 3.6 * top);
+    }
+    std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
+    return failed > 0;
+}
