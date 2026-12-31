@@ -9,6 +9,7 @@
 #include "../core/Courses.h"
 #include "../core/DayClock.h"
 #include "../core/DualSense.h"
+#include "../core/RideClock.h"
 #include "../core/Rumble.h"
 #include "../core/FeaturePaint.h"
 #include "../core/GameUi.h"
@@ -57,7 +58,8 @@ static std::unique_ptr<PretendFriends> pretend;
 static int friendCount = 0, friendWeather = 2, scarfWorn = 0, shareOf = 0;  // shareOf: which half of a pretend split screen
 static std::function<Input()> scripted;  // who rides instead of the player, if anybody
 static double sinceStart = 0;           // s, for the connection
-static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
+static RideClock timer;
+static double &clock_ = timer.time, &finish = timer.finish;  // s of riding, and when the line was crossed
 static bool partway = false;           // the ride began below the top, so it sets no time
 static Input hands;       // last asked for
 static Helper helper;    // rides what the player has left to it
@@ -151,7 +153,7 @@ static void resetRide() {
         if (errands.chair() > 0 && errands.partner(wears, theirGoofy)) { lift.board(sim.s, menu.settings.goofy, *course, errands.chair(), wears, theirGoofy); lift.also = errands.along(); alsoUp.clear(); snow.reset(sim.s.pos); besideMe.reset(); facing = sim.s.vel; }
     }
     spots.clear();
-    clock_ = finish = 0;
+    timer.reset();
     hands = {};
     advice.clear();
     scripted = nullptr;
@@ -190,7 +192,7 @@ static bool practice(int wanted) {
     riders->reset(sim.s, true); voices.reset();
     spots.clear();
     planting = true;
-    clock_ = finish = 0;
+    timer.reset();
     hands = {};
     advice.clear();
     scripted = nullptr;
@@ -210,7 +212,7 @@ static void returnToSpot() {
     riders->restored(sim.s); voices.reset();
     ghosts.returned(clock_);
     coach.reset();
-    if (sim.s.pos.x <= course->length) finish = 0;
+    timer.returned(*course, sim.s, clock_);
     hands = {};
     advice.clear();
 }
@@ -347,7 +349,7 @@ static bool onLift(const Input& asked) {
     if (!was) { finish = 0; ghosts.over(); coach.reset(); advice.clear(); scripted = nullptr; besideMe.reset(); }
     hands = lift.hands();
     if (lift.jumped()) { snow.reset(sim.s.pos); life->restored(); riders->restored(sim.s); facing = sim.s.vel; camera.restart(sim.s, facing, *course); }
-    if (lift.arrived()) { clock_ = finish = 0; partway = true; facing = sim.s.vel; stick.reset(facing); helper.reset(); hands = {}; }
+    if (lift.arrived()) { timer.reset(); partway = true; facing = sim.s.vel; stick.reset(facing); helper.reset(); hands = {}; }
     const Ground g = snow.under(course->beneath(sim.s), sim.s, sim.tune, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
@@ -455,10 +457,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         if (slow > 0.9 && sim.s.fall == Fall::None && !sim.s.walks()) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
     }
     errands.update(sim.s, *riders, *course, 1.0 / 120);
-    if (sim.s.fall == Fall::None || sim.s.rising) {
-        clock_ += 1.0 / 120;
-        if (finish == 0 && !errands.chosen() && sim.s.pos.x > course->length) finish = clock_;
-    }
+    timer.step(*course, sim.s, 1.0 / 120, !errands.chosen());
     if (!errands.chosen()) spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
     if (errands.gone.on() ? errands.gone.due() : lost.step(sim.s, *course, 1.0 / 120)) putBack();
     sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);

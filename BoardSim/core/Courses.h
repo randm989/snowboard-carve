@@ -61,7 +61,7 @@ enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongC
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
-enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox };  // the last two are only for parts of a list: the player's own, and OwnLevel::whitebox
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox, Race };  // the last three are only for parts of a list: the player's own, OwnLevel::whitebox and Level::race
 inline constexpr int firstOwn = 1000;  // levels that players made have the numbers from here on, see ownLevels
 
 struct Level {
@@ -74,6 +74,7 @@ struct Level {
     Rating rating;
     bool story = false;   // only ridden in its mission: no menu names it, so that nothing is given away
     int remade = 0;       // count up when its shape changes so much that old best times mean nothing
+    bool race = false;     // a boarder cross: listed with the others of its kind, whatever its sign, and timed from Layout::startLine to the finish
     const Layout* file = nullptr;  // of one that was read from a file, in place of `made`
     Layout layout() const { return file ? *file : made(); }
 };
@@ -87,7 +88,7 @@ inline constexpr Level levels[] = {
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 2},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 3},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 3},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 4, true},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 1},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
@@ -870,6 +871,7 @@ public:
         return g;
     }
     Ground start() const { return sample(0, startY); }
+    double startLine() const { return l_.startLine; }  // of a race, else 0
     Ground beneath(const State& s) const { return resting(!models.empty() && models.about(s.pos, 4) ? along(s.pos, looksAlong(s)) : beneath(s.pos), s); }
     // What the whole board rests on, where `g` is under its middle. Snow gives way under the ends, and metal doesn't: a box or
     // a rail carries the board for as long as any of the base lies over it. With the bar between the feet it lies level. Past
@@ -1444,6 +1446,7 @@ private:
         if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, [](double) { return true; });
         for (const Brink& b : l_.brinks) if (b.cliff())
             along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15; });
+        if (const double x = l_.startLine; x > 0) { const double out = l_.half(x) + 1, y = l_.line(x); dyes.push_back({{{x, y - out, 0}, {x, y, 0}, {x, y + out, 0}}, 0.6}); }
         const double half = std::min(10.0, l_.half(length));
         // The finish is a chequered band.
         const int squares = std::max(1, int(half));

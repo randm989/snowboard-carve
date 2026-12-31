@@ -99,7 +99,7 @@ int main() {
     CHECK(title.choosing() == "Trail map", "it can be left again");
     tap(title, ui::Cross);
     std::vector<std::string> listed;
-    for (int tab = 0; tab < 5; ++tab, tap(title, ui::Right)) {
+    for (int tab = 0; tab < 6; ++tab, tap(title, ui::Right)) {
         const std::string first = title.choosing();
         do { listed.push_back(title.choosing()); tap(title, ui::Down); } while (title.choosing() != first && listed.size() < 200);
     }
@@ -189,7 +189,7 @@ int main() {
     CHECK(stands && m.drops().size() == open + size_t(std::count_if(m.trails.begin(), m.trails.end(), [](const Trail& t) { return !t.groomed && t.name != peak::name; })), "with everything found there are %zu, and the rider is on their feet and going down from each", m.drops().size());
     press(0, "Tab");
     size_t last = 0;
-    for (int tab = 0; tab < 5; ++tab, press(ui::Right)) for (int i = 0; i < 12; ++i) { press(ui::Down); last = std::max(last, menu.draw(view, 16.0 / 9).size()); }
+    for (int tab = 0; tab < 6; ++tab, press(ui::Right)) for (int i = 0; i < 12; ++i) { press(ui::Down); last = std::max(last, menu.draw(view, 16.0 / 9).size()); }
     CHECK(last < 65000, "the whole map takes %zu corners to draw", last);
     menu.startRide(number, 0);
     CHECK(!menu.drop(), "a lesson keeps its own start");

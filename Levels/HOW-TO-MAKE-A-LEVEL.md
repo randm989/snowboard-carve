@@ -70,6 +70,7 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 | `light` | `morning`, `midday`, `evening`, `snowfall` or `low sun`. Without it the game picks |
 | `people` | Other riders on the hill (0 to 12). Without it: 5 |
 | `whitebox` | `true` for a run that is only its structure so far, to find out if it's fun before it gets a theme. It's then under **Whitebox** in the list, not under **Yours** |
+| `race` | A timed race: `{"start": 5}`. The clock waits at 0 until the rider crosses a line painted that many metres below the top, 1 to 60, and stops at the finish, even if they fall in between. Make the drop-in begin at that line. A race with `whitebox` is listed under **Boarder cross** |
 | `luck` | A whole number. Another one puts the trees in other places |
 
 ### The shape of the hill

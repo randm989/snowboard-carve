@@ -537,6 +537,7 @@ struct Layout {
     double besides = 0;           // how much of the snow off the line and the ways is `beside` and not `snow`
     Surface beside = surfaces::powder;
     bool marked = false;          // a painted line down both sides of the run
+    double startLine = 0;         // where the clock of a race starts, painted right across the run. Every Level::race needs one, a few metres below the start
     Surface snow = surfaces::groomed;
     std::vector<Rollers> rollers;
     std::vector<Patch> patches;
