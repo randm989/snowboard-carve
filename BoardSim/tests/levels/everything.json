@@ -27,7 +27,7 @@
   "rails": [{"x": 520, "off": 0, "length": 10, "height": 0.35, "bar": 0.5, "jumpGap": 0.5}],
   "rockBeds": [{"from": 521, "to": 525, "left": 3, "right": 14}],
   "pipes": [{"from": 580, "to": 690, "off": 0, "floor": 3.2, "radius": 6, "steep": 60, "grow": 25, "sink": 30, "deck": 4}],
-  "trees": [[30, 16], [40, -17]], "boulders": [{"x": 720, "off": 12, "size": 1.4}], "markers": [[715, 3], [715, -3]], "gates": [20, 730],
+  "trees": [[30, 16], [40, -17]], "boulders": [{"x": 720, "off": 12, "size": 1.4}], "markers": [[715, 3], [715, -3]], "lines": [{"points": [[700, -8], [720, -9], [730, -8]], "width": 0.4}], "gates": [20, 730],
   "dynamite": [{"x": 760, "off": -5, "radius": 5.5, "depth": 0.6}],
   "bursts": [{"x": 800, "off": 0, "radius": 5.5, "depth": 0.6, "wave": 0.7}],
   "fallingTrees": [{"x": 830, "off": 13, "shake": 1, "falls": 0.4}],
