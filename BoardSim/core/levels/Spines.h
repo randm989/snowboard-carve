@@ -71,13 +71,13 @@ inline Layout spines() {
     l.ledges.push_back({60, -21, -7, 1.6, 12});
     // And another where the wall breaks away, on its left, for whoever is still slow from the ledge.
     l.ledges.push_back({468, -19, -4, 1.5, 10});
-    for (double y : {-19.0, -3.0}) l.poles.push_back({467, y});  // from above nobody would see it
+    l.boulder(466.5, -20.6, 1.3);  // from above nobody would see it, so a rock sticks out at its far end. Nothing up here is marked by people
     // The crack: the run gets less steep before it and steeper past it, so that whoever is over it lands on a slope like their flight.
     // It gets steeper for 80 m, as fast riders fly far, and further with a hop.
-    l.flowJump(1008, 0, 26, {10.5, 1.5, 0.5, 0.5, 3});
-    // Snow still bridges it in one place, at the left edge of the run past the end of the jump. Whoever would rather not fly has to slow down and find it: poles say where.
+    l.flowJump(1008, 0, 26, {10.5, 1.5, 0.5, 0.5, 3}, false);
+    // Snow still bridges it in one place, at the left edge of the run past the end of the jump. Whoever would rather not fly has to slow down and find it: two rocks stand at its outer side, one before the crack and one past it.
     l.notches = {{1008, 5, 14, 60, 0, -1, -16.5, 1.9}};
-    for (double x : {980.0, 1000.0, 1007.0, 1015.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, -16.5 + s * (x < 990 ? 3.4 : 2.3)});
+    l.boulder(1000, -21.6, 2.4); l.boulder(1019, -21.4, 1.8);
     // Straight on from the ledge, 20 m outside the run, a wall of rock stands out of the snow. Without it the safest way down was to go
     // straight and miss the ridges altogether. The rocks touch, as test riders went through any gap, and are tall enough to be seen from
     // the ledge in time to turn.
@@ -88,7 +88,7 @@ inline Layout spines() {
                   {62, "First spines", "Off the edge on the left, or roll in on the right. Then up one side and down the other."},
                   {350, "The ledge", "Breathe. Left to the big ones, or straight on through the gap in the rocks."},
                   {465, "The wall", "Drop in off the edge on the left, or roll in. Then side to side: light over the top, sink in between."},
-                  {915, "The big crack", "Straight at it, let it run. Or slow down for the snow bridge on the left."},
+                  {915, "The big crack", "Straight at it, let it run. Or slow down for the snow bridge on the left, by the big rock."},
                   {1148, "Runout", "Big open turns. Stay back and let it float."}};
     l.wander({{0, 0}, {315, 0}, {490, -66}, {1278, -66}}, 0, 0);
     // The chute, as it lies on the hill: one long bend between its walls, while the run has gone off to the left. Then it comes back over the
