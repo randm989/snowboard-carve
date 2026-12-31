@@ -709,6 +709,59 @@ struct Layout {
             x += every * (0.75 + 0.5 * choose.random());
         }
     }
+    // Small things on both sides of the run at once, about twice as many as `breakUp` can, for that leaves each to itself. Beside what stands there already it
+    // puts another only where at least `lane` m stay free between the two, and one behind another only where there is room to land. Also for a way: `mid` is its middle.
+    // Call it after `breakUp`.
+    void strew(double x0, double x1, double every, unsigned luck, const BitMix& of = {}, double lane = 2.6) { strew(line, half, x0, x1, every, luck, of, lane, nullptr); }
+    void strew(const Way& w, double every, unsigned luck, const BitMix& of = {}) { const Curve mid = w.line, wide = w.half; const double x0 = w.x0, x1 = w.x1; strew(mid, wide, x0 + 48, x1 - 26, every, luck, of, 1.8, w.key); }
+    void strew(const Curve& mid, const Curve& wide, double x0, double x1, double every, unsigned luck, const BitMix& of, double lane, const char* own) {
+        BitChooser choose(luck, of);
+        const std::vector<std::pair<double, double>> built = works(-8);
+        const std::vector<Bit> before = std::move(bits);
+        bits.clear();
+        std::vector<Bit> all = before;
+        for (double x = x0; x < x1; ) {
+            const double w = wide(x), way = std::atan((mid(x + 2) - mid(x - 2)) / 4);
+            const auto good = [&](const Bit& b) {
+                // Whoever leaves the snow in a bend lands outside it.
+                const auto heads = [&](double at) { return std::atan((mid(at + 2) - mid(at - 2)) / 4); };
+                if ((b.kind == Bit::Lip || b.kind == Bit::Ledge || b.kind == Bit::Hip || b.kind == Bit::Rock) && std::fabs(heads(b.x + b.after() + 12) - heads(b.x - 6)) > 0.3) return false;
+                if (own ? !fitsOn(b, mid, own) : !fits(b, built)) return false;
+                if (b.kind == Bit::Beam) return false;  // a log to ride along needs a straight, level lead in, which `breakUp` looks for
+                // Never two of a kind one after the other.
+                const Bit *above = nullptr, *below = nullptr;
+                for (const Bit& o : all) if (o.x <= b.x) { if (!above || o.x > above->x) above = &o; } else if (!below || o.x < below->x) below = &o;
+                if ((above && above->kind == b.kind) || (below && below->kind == b.kind)) return false;
+                for (const Bit& o : all) {
+                    double a, c;
+                    o.place(b.x, b.y, a, c);
+                    const double apart = std::fabs(c) - b.side() - o.side();
+                    if (a - b.before() - 3 < o.after() && a + b.after() + 3 > -o.before() && apart < lane) return false;          // side by side
+                    if ((b.kind == Bit::Beam || o.kind == Bit::Beam) && a - b.before() - 14 < o.after() && a + b.after() + 14 > -o.before() && apart < 5) return false;  // whoever rides one needs to look at nothing else
+                    if (a - b.before() - 11 < o.after() && a + b.after() + 11 > -o.before() && apart < 0) return false;               // one behind the other
+                }
+                return true;
+            };
+            Bit b = choose.next(x, mid(x), w, std::tan(pitch(x) / 57.29578), way);
+            if (!good(b)) { choose.turn(); b = choose.next(x, mid(x), w, std::tan(pitch(x) / 57.29578), way); }
+            if (!good(b) && !(choose.nearer(b, x, mid(x), w, way) && good(b))) { x += 4; continue; }
+            all.push_back(b);
+            choose.took(b);
+            x += every * (0.75 + 0.5 * choose.random());
+        }
+        bits = std::move(all);
+    }
+    // Whether it can stand on the way called `own`: clear of the run, of the other ways, and of what is built there.
+    bool fitsOn(const Bit& b, const Curve& mid, const char* own) const {
+        for (double x : {b.x - b.before() - 4, b.x, b.x + b.after() + 6}) {
+            if (std::fabs(mid(x) - line(x)) < half(x) + 5) return false;
+            for (const Way& w : ways) if (w.key != own && x > w.x0 - 10 && x < w.x1 + 10 && std::fabs(w.line(x) - b.y) < w.half(x) + b.side() + 2) return false;
+        }
+        for (const FlowJump& j : jumps) if (std::fabs(j.y - b.y) < j.half + b.side() + 4 && b.x + b.after() > j.lip - j.shape.run - 24 && b.x - b.before() < j.lip + j.shape.back() + 16) return false;
+        for (const Feature& f : features) if (f.kind != Feature::Trunk && f.x1 > b.x - b.before() - 12 && f.x0 < b.x + b.after() + 8 && f.y1 > b.y - b.side() - 1 && f.y0 < b.y + b.side() + 1) return false;
+        for (const Sight& s : sights) if (std::fabs(s.x - b.x) < 10 && std::fabs(line(s.x) + s.off - b.y) < s.room() + b.side()) return false;
+        return true;
+    }
     // A short way under a knoll, `off` m to the right of the line, and an arch over the run: of rock, or of two bowed birches. After `wander`, before `breakUp`.
     void tunnel(double x, double off) {
         const double way = std::atan((line(x + 2) - line(x - 2)) / 4);
@@ -812,6 +865,52 @@ struct Layout {
         return ways.back();
     }
 
+    // How far one strand of a rope is from the other, by x, for `weave` and `parted`: apart by each of `wide` in turn, and together every `every` m.
+    static std::vector<Curve::Key> strand(double x0, double every, const std::vector<double>& wide) {
+        std::vector<Curve::Key> keys{{x0, 0}};
+        for (size_t i = 0; i < wide.size(); ++i) { keys.push_back({x0 + (i + 0.5) * every, wide[i]}); keys.push_back({x0 + (i + 1) * every, 0}); }
+        return keys;
+    }
+    // For `wander`: the way across the hill, with the run swinging out the other way wherever another trail swings out from it. `share` is how much of what
+    // is between them the run itself makes. Without it one is straight and the other does all the bending.
+    static Curve parted(const std::vector<Curve::Key>& way, const std::vector<std::vector<Curve::Key>>& strands, double share = 0.45) {
+        const Curve middle = Curve::through(way);
+        const double end = way.back().x;
+        std::vector<Curve::Key> keys;
+        for (double x = 0; x <= end; x += 8) {
+            double off = 0;
+            for (const auto& s : strands) if (x > s.front().x && x < s.back().x) off += Curve::through(s)(x);
+            keys.push_back({x, middle(x) - share * off});
+        }
+        return Curve::through(keys);
+    }
+    // Another trail that weaves through the run like the other strand of a rope: `off` says how far to the right of the line it is, by x, and it goes over the
+    // run wherever that changes sides. The run's banks come down there, or whoever crosses would jump off them. Call it after `wander`.
+    Way& weave(const char* key, const char* name, const char* hint, std::vector<Curve::Key> off, double wide = 6) {
+        const Curve strand = Curve::through(off);
+        const double x0 = off.front().x, x1 = off.back().x;
+        std::vector<Curve::Key> through;
+        for (double x = x0 + 6; x < x1 - 5; x += 6) through.push_back({x, line(x) + strand(x)});
+        crossing(key, name, hint, x0, x1, through, wide);
+        lower(ways.back());
+        return ways.back();
+    }
+    // The run's banks come down where a way goes over them.
+    void lower(const Way& w) {
+        for (const int hand : {-1, 1}) {
+            Curve& bank = hand < 0 ? bankLeft : bankRight;
+            const auto open = [&](double x) {
+                if (x <= w.x0 - 6 || x >= w.x1 + 6) return 0.0;
+                const double off = hand * (w.line(std::max(w.x0, std::min(w.x1, x))) - line(x)), edge = half(x);  // only where it goes over this side's bank
+                return ease(1.5 - std::fabs(off - edge + 1) / (0.5 * edge + w.half(x)) * 1.5);
+            };
+            std::vector<Curve::Key> keys;
+            for (double x = 0; x <= length + 200; x += 4) keys.push_back({x, bank(x) * (1 - 0.8 * open(x))});
+            bank = Curve::through(keys);
+        }
+    }
+    static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
+
     // Makes the last way show from up the run: poles on both sides of its mouth, and tall old firs that split it from the run and stand across from there.
     void mouth() { mouth(ways.back()); }
     void mouth(const Way& w) {
@@ -822,6 +921,18 @@ struct Layout {
             for (int i = 0; i < 2; ++i) { tree(x - 3 + 6.0 * i, w.line(x - 3 + 6.0 * i) + hand * (wide + 2.2)); features.back().grown = true; }
             for (double back : {4.0, 14.0}) for (double side_ : {-1.0, 1.0}) if (std::fabs(w.line(x - back) + side_ * (wide + 0.4) - line(x - back)) > half(x - back) - 1.5) poles.push_back({x - back, w.line(x - back) + side_ * (wide + 0.4)});
             return;
+        }
+    }
+
+    // A wall of tall old firs between a way and the run, wherever from x0 to x1 there are `least` metres for it. After a place where they cross, that
+    // shows as lanes going out of open snow. They keep `clear` m off the way, because riders come out of a turn later than its line does.
+    void part(const Way& w, double x0, double x1, double least = 3, double clear = 4.5) {
+        int row = 0;
+        for (double x = x0; x < x1; x += 3.6, ++row) {
+            const double side_ = w.line(x) > line(x) ? 1 : -1, near_ = line(x) + side_ * (half(x) + 2.2), far_ = w.line(x) - side_ * (w.half(x) + clear), room = side_ * (far_ - near_);
+            if (room < least) continue;
+            const int n = std::min(4, 1 + int(room / 3.2));
+            for (int i = 0; i < n; ++i) { tree(x + 0.8 * std::sin(2.3 * row + i), n == 1 ? (near_ + far_) / 2 : near_ + (far_ - near_) * i / (n - 1)); features.back().grown = true; }
         }
     }
 

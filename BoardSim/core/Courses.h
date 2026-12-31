@@ -84,22 +84,22 @@ inline constexpr Level levels[] = {
     {CourseId::MineRoad, "mine-road", "The Mine Road", "Hairpins and quiet feet", "An old road, shallow and narrow, back and forth across the hill. Little kickers all along its uphill side.", levels_::mineRoad, Rating::Green},
     {CourseId::Sidewinder, "sidewinder", "Sidewinder", "Staying loose", "Long and easy, and never straight. Cliffs up top, coils in the middle, a wide face to finish.", levels_::sidewinder, Rating::Green},
     {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Blue, true},
-    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 1},
-    {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 2},
-    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 1},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 2},
+    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 2},
+    {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 3},
+    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 3},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 1},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
-    {CourseId::Park, "park", "The Backyards", "Flat bases and landings", "Down through the neighbors' backyards. Boxes on the left, jumps on the right, and a wall to ride on each side below.", levels_::park, Rating::Park, false, 3},
-    {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Contest day, crowd and all. Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane is on the left.", levels_::bigParkTwo, Rating::Park},
-    {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "A street that somebody began and never finished, right across the mountain and back. Gaps at the crossings, a tunnel, and two pipes side by side.", levels_::parkAvenue, Rating::Park},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 1},
+    {CourseId::Park, "park", "The Backyards", "Flat bases and landings", "Down through the neighbors' backyards. Boxes on the left, jumps on the right, and a wall to ride on each side below.", levels_::park, Rating::Park, false, 4},
+    {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Contest day, crowd and all. Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane starts on the left.", levels_::bigParkTwo, Rating::Park, false, 1},
+    {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "A street that somebody began and never finished, right across the mountain and back. Gaps at the crossings, a tunnel, and two pipes side by side.", levels_::parkAvenue, Rating::Park, false, 1},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 2},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "The way the goats come down the crag. Narrow, never groomed, and there's a goat by every cliff to show you the way around.", levels_::goatPath, Rating::Black, false, 2},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls right under the chairlift. Everybody's watching.", levels_::knuckles, Rating::Black, false, 2},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
     {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from side to side. There's a crack to jump at the bottom.", levels_::spines, Rating::DoubleBlack, false, 1},
-    {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of turns down the valley where the elk spend the winter, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue, false, 2},
+    {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of turns down the valley where the elk spend the winter, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue, false, 3},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own lines", "A valley, a powder bowl and a forest of giants. Follow the tracks into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue, false, 1},
@@ -835,10 +835,14 @@ public:
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
-        // The front of a pillow hangs over, so little light gets under it. It is drawn a little that way, or nobody
-        // would see the drop. As much as real ice has, and it looks like bare ice.
-        for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) ice = std::max(ice, 0.4 * p.hangs(x, y));
         return ice;
+    }
+    // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
+    // drawn a little that way, or nobody would see the drop.
+    double greyAt(double x, double y) const {
+        double grey = 0;
+        for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
+        return grey;
     }
 
     Ground sample(double x, double y) const {
@@ -995,7 +999,7 @@ private:
         Paths::Sheet to;
         const auto put = [&](double x, double y) {
             const double e = 0.05, dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-            to.corners.push_back({float(x), float(y), float(high(x, y)), float(-dx * k), float(-dy * k), float(k), float(std::max(iceAt(x, y), sootAt(x, y)))});
+            to.corners.push_back({float(x), float(y), float(high(x, y)), float(-dx * k), float(-dy * k), float(k), float(iceAt(x, y) - std::max(greyAt(x, y), sootAt(x, y)))});
             return unsigned(to.corners.size() - 1);
         };
         const auto quad = [&](unsigned a, unsigned b, unsigned c, unsigned d) { for (unsigned i : {a, b, c, b, d, c}) to.indices.push_back(i); };

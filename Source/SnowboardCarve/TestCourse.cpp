@@ -312,7 +312,7 @@ void ATestCourse::BuildHill()
 			for (int32 J = 0; J <= Across; ++J)
 			{
 				const double X = From + I * StepAlong, Y = FMath::Min(J * StepAcross - Side, Side);
-				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y) - Sunk), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course->wornAt(X, Y)), static_cast<uint8>(255.0 * Course->firmAt(X, Y))));
+				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y) - Sunk), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), static_cast<uint8>(100.0 * FMath::Clamp(Course->greyAt(X, Y), 0.0, 1.0)), static_cast<uint8>(255.0 * Course->wornAt(X, Y)), static_cast<uint8>(255.0 * Course->firmAt(X, Y))));
 				if (I < Along && J < Across && (Sunk > 0.0 || !bCharged(X + 0.5 * StepAlong, Y + 0.5 * StepAcross))) // far off nobody sees a crater
 				{
 					const int32 A = I * (Across + 1) + J;
@@ -411,7 +411,7 @@ UProceduralMeshComponent* ATestCourse::LayPiece(const board::Paths::Sheet& From,
 	for (const board::Paths::Corner& Corner : From.corners)
 	{
 		const uint8 Worn = bHill ? static_cast<uint8>(255.0 * Course->wornAt(Corner.x, Corner.y)) : 0;
-		Sheet.Add(ToWorld(Corner.x, Corner.y, Corner.z), FVector(Corner.nx, Corner.ny, Corner.nz), FColor(static_cast<uint8>(255.0f * FMath::Clamp(Corner.tone, 0.0f, 1.0f)), 0, Worn, bHill ? static_cast<uint8>(255.0 * Course->firmAt(Corner.x, Corner.y)) : 255));
+		Sheet.Add(ToWorld(Corner.x, Corner.y, Corner.z), FVector(Corner.nx, Corner.ny, Corner.nz), FColor(static_cast<uint8>(255.0f * FMath::Clamp(Corner.tone, 0.0f, 1.0f)), static_cast<uint8>(100.0f * FMath::Clamp(-Corner.tone, 0.0f, 1.0f)), Worn, bHill ? static_cast<uint8>(255.0 * Course->firmAt(Corner.x, Corner.y)) : 255));
 	}
 	for (const unsigned Index : From.indices)
 	{

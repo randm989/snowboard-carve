@@ -64,6 +64,7 @@ export class Look {
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
     geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     geo.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(side * side), 1));
+    geo.setAttribute('grey', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     geo.setAttribute('firm', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     geo.setAttribute('bed', new THREE.BufferAttribute(new Float32Array(side * side * 4), 4));
     for (let i = 0; i < side - 1; i++) for (let j = 0; j < side - 1; j++) { const a = i * side + j; index.push(a, a + 1, a + side, a + 1, a + side + 1, a + side); }
@@ -141,12 +142,13 @@ export class Look {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
-      s.vertexShader = `attribute float ice, worn, firm; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn, vFirm; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vFirm = firm; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
+      s.vertexShader = `attribute float ice, worn, firm, grey; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn, vFirm, vGrey; varying vec2 vXY; varying vec3 vUp, vEye; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vXY = vec2(-position.z, position.x); vIce = ice; vGrey = grey; vWorn = worn; vFirm = firm; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y); vEye = cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz; vEye = vec3(-vEye.z, vEye.x, vEye.y);
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn, vFirm; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn, vFirm, vGrey; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp, vEye; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).rg
         #define WASH(u) texture2D(noise, u)
+        #define WASHED(u, x, y) textureGrad(noise, u, x, y)
         #define GRIT(u, l) textureLod(noise, u, l).b
         #define BARE(u) textureLod(noise, u, 0.0)
         #define TRACK(u) textureLod(track, u, 0.0).rg
@@ -163,7 +165,8 @@ export class Look {
             float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
             lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           }
-          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), vFirm, toSun, seconds, oldTracks, high, board);
+          Eye = vEye;
+          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), vGrey, vFirm, toSun, seconds, oldTracks, high, board);
           if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
           /* waves */
           value = Footed(value, standing);
@@ -265,13 +268,13 @@ export class Look {
     this.lean();
   }
   lay(mx, my) {
-    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, ice = geo.attributes.ice, worn = geo.attributes.worn, firm = geo.attributes.firm;
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, ice = geo.attributes.ice, worn = geo.attributes.worn, grey = geo.attributes.grey, firm = geo.attributes.firm;
     const iced = this.onMountain && sim.groundIce(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), icy = iced ? new Float32Array(sim.memory.buffer, iced, side * side).slice() : null;
     const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
-      p.setXYZ(k, y, all ? all[k * 2] : sim.snowTop(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : sim.wornAt(x, y));
+      p.setXYZ(k, y, all ? all[k * 2] : sim.snowTop(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); grey.setX(k, all ? 0 : sim.grey(x, y)); worn.setX(k, all ? all[k * 2 + 1] : sim.wornAt(x, y));
     }
     firm.array.set(new Float32Array(sim.memory.buffer, sim.firmness(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), side * side)); firm.needsUpdate = true;
     const bed = this.onMountain ? sim.beds(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0, beds = geo.attributes.bed;
@@ -279,7 +282,7 @@ export class Look {
     beds.needsUpdate = true;
     this.flat ??= new Float32Array(side * side);
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) this.flat[i * side + j] = p.getY(i * side + j) - (this.heaving ? sim.swellAt(mx - PATCH / 2 + i * FINE, my - PATCH / 2 + j * FINE) : 0);
-    ice.needsUpdate = worn.needsUpdate = true;
+    ice.needsUpdate = grey.needsUpdate = worn.needsUpdate = true;
     this.lean();
   }
   lean() {
