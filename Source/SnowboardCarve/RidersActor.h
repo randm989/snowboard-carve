@@ -29,8 +29,8 @@ public:
 	/** For a new course, once its scenery stands. Call Clear before either is replaced. */
 	void Build(const board::Course& Course, const AScenery& Scenery);
 	void Clear();
-	/** With bEmpty nobody else is about: in a lesson, or with friends, whose hills would each have other people on them. Only free rides leave a ghost. */
-	void Restart(const board::State& State, bool bEmpty, bool bFree);
+	/** With bEmpty nobody else is about: in a lesson, or with friends, whose hills would each have other people on them. Only free rides leave a ghost. With bRivals, three race the player where there is a start line. */
+	void Restart(const board::State& State, bool bEmpty, bool bFree, bool bRivals = false);
 	/** The snow was put back as it was at a saved spot, RideSeconds into the ride. */
 	void Restored(const board::State& State, double RideSeconds);
 
@@ -46,8 +46,8 @@ public:
 	void StepFriends(board::Company& Friends, board::Snow& Snow, double Now, double StepSeconds);
 	/** The ride ends here, though the player goes on: they take the lift. */
 	void EndRide() { KeepGhosts(); }
-	/** The player was put somewhere else at once, by the lift. */
-	void Moved(const board::State& State);
+	/** The player was put somewhere else at once, by the lift, or, with bFell, above the gap they fell into, and a race goes on. */
+	void Moved(const board::State& State, bool bFell = false);
 	/** Once a frame, before Draw: whoever shares the chair with the player. */
 	void PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tuning, double DeltaSeconds);
 	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. Friends may be null. */

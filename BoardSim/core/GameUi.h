@@ -112,6 +112,7 @@ struct RideView {
     const FriendsView* friends = nullptr;
     const board::StickLean* stick = nullptr;     // which way the lean stick leans
     const std::vector<board::TreePlace>* trees = nullptr;  // beside the run, from its Scenery, so that nothing is seen through them
+    const board::Riders* riders = nullptr;       // for the names and the places of those who race the player
     const board::RideCamera* camera = nullptr;   // what the ride is seen through, for names over friends
     bool spot = true;                            // there is a saved spot to go back to
     bool lifted = false;                         // the chairlift has the rider (LiftRide.h)
@@ -154,6 +155,7 @@ struct Settings {
     bool screenLean = true;  // the rider leans toward where the stick points on the screen, not across the board
     board::Trials trials;    // new changes that can be switched off; not saved
     bool ghost = true;  // your best ride goes ahead of you
+    bool rivals = true; // three others race the player on courses with a start line
     bool stacked = false;  // a split screen has one half above the other, not side by side
     int light = 0;      // 0 picks by how fast the graphics are, and from 1 on it is one of board::lightLevels
     bool zany = false;  // the runs that wait for the end of the story are there already, to try them while that is being made
@@ -418,7 +420,7 @@ public:
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
-        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("board", visitor_ ? own_.board : settings.board); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : solo_ >= 0 ? solo_ : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight); put("clip", settings.clip); put("zany", settings.zany);
+        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("board", visitor_ ? own_.board : settings.board); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : solo_ >= 0 ? solo_ : settings.level); put("aim", settings.screenLean); put("rivals", settings.rivals); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight); put("clip", settings.clip); put("zany", settings.zany);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         { const int at = visitor_ ? own_.course : course_; const board::OwnLevel* o = board::ownLevel(board::CourseId(at - 1)); put("course", o ? int(board::levels[0].id) + 1 : at); if (o) all += "own=" + o->key + "\n"; } put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -446,6 +448,7 @@ public:
             else if (name == "level") settings.level = std::max(0, std::min(int(board::Helper::LevelCount) - 1, int(v)));
             else if (name == "aim") settings.screenLean = v > 0;
             else if (name == "ghost") settings.ghost = v > 0;
+            else if (name == "rivals") settings.rivals = v > 0;
             else if (name == "stacked") settings.stacked = v > 0;
             else if (name == "light") settings.light = std::max(0, std::min(board::lightLevelCount, int(v)));
             else if (name == "lit") autoLight = std::max(0, std::min(board::lightLevelCount - 1, int(v)));
@@ -864,11 +867,11 @@ private:
         for (const WayDown& w : waysDown()) if (w.item == i) return tabFor(w);
         return -1;
     }
-    enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, LevelIs, ClipIs, BoardIs, ZanyAre, OptionCount };
-    static constexpr const char* optionNames[OptionCount] = {"Display", "Stance", "Sound", "Music", "Trigger strength", "Vibration", "Rider moves", "Sticks", "Camera", "Best run ghost", "Lean", "Light", "Key bindings", "Difficulty", "Clips", "Board", "Zany runs"};
+    enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, LevelIs, ClipIs, BoardIs, ZanyAre, RivalsAre, OptionCount };
+    static constexpr const char* optionNames[OptionCount] = {"Display", "Stance", "Sound", "Music", "Trigger strength", "Vibration", "Rider moves", "Sticks", "Camera", "Best run ghost", "Lean", "Light", "Key bindings", "Difficulty", "Clips", "Board", "Zany runs", "Boarder Cross rivals"};
     static constexpr const char* optionGroups[] = {"Riding", "Graphics", "Sound", "Controls"};
     std::vector<int> optionsIn(int group) const {
-        static const std::vector<int> all[] = {{LevelIs, StanceIs, LeanBy, BestRide, BoardIs, ZanyAre}, {OnScreen, CameraIs, Light, ClipIs, Moves}, {Loudness, Music}, {Sticks, Triggers, Rumble, KeysOf}};
+        static const std::vector<int> all[] = {{LevelIs, StanceIs, LeanBy, BestRide, RivalsAre, BoardIs, ZanyAre}, {OnScreen, CameraIs, Light, ClipIs, Moves}, {Loudness, Music}, {Sticks, Triggers, Rumble, KeysOf}};
         std::vector<int> open = all[group];
         if (!knowsOnes()) open.erase(std::remove(open.begin(), open.end(), int(Moves)), open.end());  // it would give away a surprise
         if (!canClip) open.erase(std::remove(open.begin(), open.end(), int(ClipIs)), open.end());
@@ -1119,6 +1122,7 @@ private:
         if (option == BoardIs) settings.board = (settings.board + (way < 0 ? int(board::Boards::Count) - 1 : 1)) % board::Boards::Count;
         if (option == CameraIs) nextCamera(way < 0 ? -1 : 1);
         if (option == BestRide) settings.ghost = !settings.ghost;
+        if (option == RivalsAre) settings.rivals = !settings.rivals;
         if (option == ZanyAre) settings.zany = !settings.zany;
         if (option == LeanBy) settings.screenLean = !settings.screenLean;
         if (option == Light) settings.light = (settings.light + (way < 0 ? board::lightLevelCount : 1)) % (board::lightLevelCount + 1);
@@ -1610,7 +1614,14 @@ private:
         const board::MissionView* m = mission(ride);
         std::vector<FriendsView::Person> cast;  // those in a mission wear their names like friends do
         if (m && !m->gone) for (const auto& p : m->people) if (p.shown) { FriendsView::Person who; who.name = p.name; who.color = p.scarf; who.seen = true; who.head = p.head; cast.push_back(who); }
-        if ((alone() && !m) || !ride.camera) return;
+        const bool race = !m && racing(ride) && settings.view != Settings::Nothing;
+        if (race) for (const board::Rival& r : ride.riders->race()) if (const auto* p = r.out ? nullptr : ride.riders->person(r.id)) {
+            FriendsView::Person who;
+            who.name = r.name; who.color = r.scarf; who.seen = true;
+            who.head = p->sim.s.pos + p->sim.s.up * (p->doing == board::Riders::Doing::Fallen ? 1.3 : 1.9);
+            cast.push_back(who);
+        }
+        if ((alone() && !m && !race) || !ride.camera) return;
         using board::Vec3;
         const board::RideCamera& cam = *ride.camera;
         const auto unit = [](const Vec3& v) { return v * (1 / std::max(1e-9, board::length(v))); };
@@ -1620,7 +1631,7 @@ private:
         const double w = c_.width, big = 360 / std::tan(board::RideCamera::lens(cam.fov, w / 720) * 3.14159265 / 360);
         struct Plate { const FriendsView::Person* who; double away, x, y, arrow; bool out; };
         std::vector<Plate> all;
-        for (const auto& p : m ? cast : friends_.here) {
+        for (const auto& p : m || race ? cast : friends_.here) {
             if (!p.seen || p.there < 0.05) continue;
             const Vec3 to = (ride.course ? ride.course->fold.seen(p.head) : p.head) - cam.eye;  // on land that folds they may be overhead
             const double x = dot(to, right), y = dot(to, up), z = dot(to, ahead);
@@ -1888,10 +1899,30 @@ private:
     }
     // Riding a race, by its clock: not in a lesson or a mission, nor from a spot to practice.
     bool raced(const RideView& r) const { return r.course && r.course->startLine() > 0 && !lesson(r) && !mission(r) && !practicing() && !r.lifted; }
+    // And with others in it.
+    bool racing(const RideView& r) const { return raced(r) && r.riders && !r.riders->race().empty(); }
+    static std::string placed(int place, size_t of) {
+        static const char* const places[] = {"1st", "2nd", "3rd", "4th"};
+        return std::string(places[std::max(0, std::min(3, place - 1))]) + " of " + std::to_string(of);
+    }
+    // How the race went, once they are down.
+    static std::string outcome(const board::Riders& riders, double finish) {
+        const int place = riders.place(finish);
+        const board::Rival* first = nullptr;
+        std::string lost;
+        for (const board::Rival& r : riders.race()) {
+            if (r.time > 0 && (!first || r.time < first->time)) first = &r;
+            if (r.out) lost += (lost.empty() ? "" : " and ") + std::string(r.name);
+        }
+        if (!lost.empty()) lost += " didn't make it over the gaps. ";
+        char by[48] = "";
+        if (first) std::snprintf(by, sizeof by, place > 1 ? ", %.1f s behind %s" : ", %.1f s ahead of %s", std::fabs(finish - first->time), first->name);
+        return (place == 1 ? "You won" : placed(place, riders.race().size() + 1)) + by + (place == 1 ? "! " : ". ") + lost;
+    }
     // As at a real race: big, over the hill, for as long as it runs.
     void drawClock(const RideView& ride) {
         const bool waits = ride.time <= 0;
-        strip(board::RideClock::told(ride.time), c_.width / 2, 38, 30, 400, waits ? 0.55 : 1);
+        strip(board::RideClock::told(ride.time) + (!waits && racing(ride) ? "    " + placed(ride.riders->place(0), ride.riders->race().size() + 1) : ""), c_.width / 2, 38, 30, 400, waits ? 0.55 : 1);
     }
     void drawFinish(const RideView& ride) {
         if (raced(ride)) {
@@ -1903,6 +1934,7 @@ private:
             if (ride.returns > 0) words = "You went back to a saved spot, so it doesn't count. Ride it in one go to set a time.";
             else if (newBest_ && !best.empty()) words = std::string("New personal best, ") + by + " faster than " + best + ".";
             else if (!best.empty()) words = gap < 0.005 ? "Level with your best." : std::string(by) + " behind your best, " + best + ".";
+            if (racing(ride)) words = outcome(*ride.riders, ride.finish) + words;
             card(board::RideClock::told(ride.finish), words, onward(), ended_);
             return;
         }
@@ -3000,6 +3032,7 @@ private:
         case Sticks: return settings.swapSticks ? "Left for feet, right to lean" : "Left to lean, right for feet";
         case CameraIs: return board::RideCamera::nameOf(settings.camera);
         case BestRide: return settings.ghost ? "Rides ahead of you" : "Off";
+        case RivalsAre: return settings.rivals ? "Three race you" : "Ride alone";
         case LevelIs: return board::Helper::nameOf(settings.level);
         case BoardIs: return board::Boards::at(settings.board).name;
         case ZanyAre: return settings.zany ? "Open now" : "After the story";
@@ -3038,7 +3071,7 @@ private:
     void drawOptions(const std::vector<std::string>& words) {
         static const char* about[] = {
             "", "Your front foot. Goofy puts the toes on the left.", "Everything you hear.", "It fades down when you need to hear your edge.", "How hard the PS5 triggers fight back.", "Controller rumble.",
-            "On ones, everybody moves smoothly. On twos, they hold each pose for a beat.", "Which stick leans and which stick twists.", "", "A ghost of your best run. Follow it or just ride.", "", "", "Set up your own keys.", "", "", "", "Runs where the mountain does things it shouldn't. They open once you finish the story, or right now if you can't wait. Look under Freeride."};
+            "On ones, everybody moves smoothly. On twos, they hold each pose for a beat.", "Which stick leans and which stick twists.", "", "A ghost of your best run. Follow it or just ride.", "", "", "Set up your own keys.", "", "", "", "Runs where the mountain does things it shouldn't. They open once you finish the story, or right now if you can't wait. Look under Freeride.", "Dot is new to this, Cal is decent, and Vee is really fast. Changes the next time you start a race."};
         static const char* seen[] = {"A few tips during lessons. Watch the rider and listen to the snow for the rest.", "Shows your balance, edge, and weighting as you ride, to see how it all works.", "Just you and the hill. Lessons will still give you pointers."};
         const double top = 210, pitch = std::min(62.0, 312.0 / double(std::max<size_t>(1, words.size() - 1)));  // the last row ends above what is said of it
         list(words, 100, top, pitch, 42, 330);

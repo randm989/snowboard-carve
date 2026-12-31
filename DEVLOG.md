@@ -1089,6 +1089,12 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Making a landing longer was easy. Finding room for it wasn't: the lines bend every 15 m or so, and a straight landing ran into the trees outside the next bend. The lines are now straightened behind some of their bends.
 - Higher lips stopped slow riders dead on gentle ground: on one line 22 of 24 test riders stalled below a step up. Jumps are lower there now.
 
+## Somebody to race
+
+- The race courses had a clock but nobody to beat. Now a beginner, a middling rider and an expert start beside the player, on the same physics, with no help when they fall behind.
+- At first nearly all of them fell into the first gap. It looked like bad riding. The real reason: four boards side by side at the start, and every bump between two of them counted as a crash. Now a shoulder bump in a race is only a wobble, and nearly everybody gets down.
+- They also set off pointing at the middle of the track, which is where the player stands. Only a test that compared their direction with the player's showed it.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
