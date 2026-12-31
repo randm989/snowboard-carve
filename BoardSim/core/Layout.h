@@ -82,7 +82,7 @@ private:
 // How a box or a rail goes that isn't straight. All by the metres down the hill from its near end. Nothing steers a board on metal, so where it bends it
 // leans into the bend, as a track does, by as much as carries a rider round at `speed`. `dish` makes it a little hollow, which keeps one in who is somewhat
 // faster or slower.
-struct Bend {
+struct MetalLine {
     Curve off, up, lean;   // m to the right of where it starts, m over the snow, and how steeply it leans (its tangent, up to the right)
     Curve dish;
     double half = 1;
@@ -100,7 +100,7 @@ struct Feature {
     bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
     bool drawn = true;   // or something else is there to be seen, see Sight
     bool grown = false;  // of a tree: an old fir, half as tall again as the others, to be seen from far off
-    std::shared_ptr<const Bend> bend;  // of a box or a rail that is not straight, or not as high all along
+    std::shared_ptr<const MetalLine> bend;  // of a box or a rail that is not straight, or not as high all along
     // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
     static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
     double metalHalf() const { return bend ? bend->half : kind == Rail ? bar / 2 : (y1 - y0) / 2; }
@@ -1223,7 +1223,7 @@ struct Layout {
         const double from = x + std::max(gap, 0.0);
         for (double u = -4; u <= len + 4; u += 1) way.push_back({u, aside(u) + line(from + u) - line(from)});
         if (heights.size() < 2) heights = {heights.empty() ? 0.35 : heights[0], heights.empty() ? 0.35 : heights[0]};
-        Bend b;
+        MetalLine b;
         b.half = bar > 0 ? bar / 2 : width / 2;
         std::vector<Curve::Key> ups;
         for (size_t i = 0; i < heights.size(); ++i) ups.push_back({len * double(i) / double(heights.size() - 1), heights[i]});
@@ -1251,7 +1251,7 @@ struct Layout {
         else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 14 * first), x, y - b.half - 0.5, y + b.half + 0.5, first + 0.02, surfaces::groomed});
         const double begins = x + std::max(gap, 0.15), reach = out + (bar > 0 ? Feature::baseHalf : 0);
         features.push_back({bar > 0 ? Feature::Rail : Feature::Box, begins, begins + len, y - reach, y + reach, tall, surfaces::metal, bar});
-        features.back().bend = std::make_shared<const Bend>(std::move(b));
+        features.back().bend = std::make_shared<const MetalLine>(std::move(b));
     }
     // A bed of low bare rock. A board can cross one stone at speed, but drags to a stop over
     // three or four, so boxes and jumps are the ways over.
