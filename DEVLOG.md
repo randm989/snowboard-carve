@@ -1051,6 +1051,13 @@ The designer rode the seven whitebox runs. The winding ones were fun, but almost
 - **Everything is narrower**, about three quarters of what it was.
 - **Crossroads, Hang Time and No Take-Backs are new from top to bottom.** Bends run into each other the whole way, and the second way down is the first one mirrored: where the run swings right, it swings left, so the two keep crossing. A scripted rider who does nothing used to get down. Now none of twelve does, on any of them.
 - A mistake on the way: the first try at the second ways had corners in them, and hardly any test rider got through. Letting a small script try different swings and widths fixed all sixteen in a few minutes.
+## Woods as thick as at Lake Tahoe (31 December)
+
+The designer grew up riding among the trees at Tahoe and found ours sparse. Counting said the same: 100 to 180 trunks a hectare beside our runs, against 340 to 620 in surveys of the woods round Lake Tahoe. Now it is about 435 beside the big mountain's groomed runs.
+
+- The trees go by the distance to the nearest run, not by fixed places, so the woods close up again by themselves when a run is moved or narrowed. From 90 m out nothing was added.
+- A tree run has no marks, so its line is the gap in the trees. Nothing is planted between a rider and the track 20 m ahead, and the track is in sight as often as before.
+- The cost is light: on some runs a tenth or more of the snow that used to lie in the sun is now in shade.
 
 ## Adding to these notes
 

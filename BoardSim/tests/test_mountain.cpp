@@ -263,6 +263,14 @@ int main() {
         const bool signs = std::any_of(m.guides.begin(), m.guides.end(), [&](const Mountain::Guide& g) { return g.runs.size() == 2 && std::hypot(g.x - p[0].x, g.y - p[0].y) < 130 && (g.runs[0].trail == l.to || g.runs[1].trail == l.to); });
         CHECK(signs || l.from == l.to, "%s: a sign says so", name.c_str());
     }
+    // The woods are as thick as real ones for 50 m beside the groomed runs, wherever those go.
+    { double most = 0, all = 0; int spots = 0;
+      for (const Trail& t : m.trails) if (t.groomed) for (size_t p = 20; p + 20 < t.points.size(); p += 6) for (int side : {-1, 1}) for (double out = 10; out < 50; out += 8) {
+          const auto &a = t.points[p], &b = t.points[p + 4];
+          const double l = std::hypot(b.x - a.x, b.y - a.y), off = side * (m.groomedHalf(a.x) + out), x = a.x - (b.y - a.y) / l * off, y = a.y + (b.x - a.x) / l * off, here = 100 * m.treesNear(x, y, 5);
+          if (m.groomed(x, y) > 0.02) continue;
+          all += here; most = std::max(most, here); ++spots; }
+      CHECK(all / spots > 330 && all / spots < 620, "%.0f trees a hectare beside the groomed runs, %.0f at the thickest", all / spots, most); }
     double wornOff = 0, freshOff = 0, wornTime = 0, freshTime = 0;
     for (size_t i = 0; i < m.trails.size(); ++i) {
         const Trail& t = m.trails[i];
