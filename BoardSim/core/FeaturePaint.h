@@ -78,4 +78,28 @@ template <class Hill> std::vector<Vec3> railShape(const Feature& f, Hill hill) {
     return all;
 }
 
+// A painted line as it lies on the hill, just above it: three corners after three. A brush leaves no straight edge, so its width wavers a little.
+template <class Hill> std::vector<Vec3> dyeShape(const Dye& d, Hill hill) {
+    std::vector<Vec3> at, out;
+    for (size_t i = 0; i + 1 < d.through.size(); ++i) {
+        const Vec3 &a = d.through[i], &b = d.through[i + 1];
+        const int n = std::max(1, int(std::ceil(std::hypot(b.x - a.x, b.y - a.y) / 0.5)));
+        for (int k = i ? 1 : 0; k <= n; ++k) at.push_back({a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n, 0});
+    }
+    constexpr double above = 0.04;
+    const int across = std::max(1, int(std::ceil(d.wide / 0.4)));
+    std::vector<Vec3> row, last;
+    for (size_t i = 0; i < at.size(); ++i) {
+        const Vec3 &a = at[i ? i - 1 : 0], &b = at[std::min(i + 1, at.size() - 1)];
+        const double l = std::max(1e-6, std::hypot(b.x - a.x, b.y - a.y)), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
+        const auto waver = [&](double side) { return d.wide / 2 * (d.wide < 0.9 ? 1 + 0.12 * std::sin(1.9 * at[i].x + 2.3 * at[i].y + 2 * side) + 0.08 * std::sin(4.7 * at[i].x - 3.1 * at[i].y + side) : 1); };
+        const double left = -waver(-1), right = waver(1);
+        row.clear();
+        for (int k = 0; k <= across; ++k) { const double o = left + (right - left) * k / across, x = at[i].x + nx * o, y = at[i].y + ny * o; row.push_back({x, y, hill(x, y) + above}); }
+        if (i) for (int k = 0; k < across; ++k) for (const Vec3& p : {last[size_t(k)], last[size_t(k) + 1], row[size_t(k)], last[size_t(k) + 1], row[size_t(k) + 1], row[size_t(k)]}) out.push_back(p);
+        last = row;
+    }
+    return out;
+}
+
 }  // namespace board

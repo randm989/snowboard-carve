@@ -684,4 +684,20 @@ void ATestCourse::BuildPoles()
 		Pole(Marker.x, Marker.y);
 	}
 	URideLook::Paint(AddInstances(URideLook::Shape(TEXT("Cylinder")), Poles), ELook::Pole);
+
+	// The lines painted on the snow, in pieces along the hill so that those out of view are skipped.
+	TMap<int32, FSheet> Lines;
+	for (const board::Dye& Line : Course->dyes)
+	{
+		const std::vector<board::Vec3> Shape = board::dyeShape(Line, [this](double X, double Y) { return Course->hill(X, Y); });
+		for (size_t I = 0; I + 2 < Shape.size(); I += 3)
+		{
+			const auto At = [&](size_t K) { return ToWorld(Shape[I + K].x, Shape[I + K].y, Shape[I + K].z); };
+			Lines.FindOrAdd(FMath::FloorToInt32(Shape[I].x / 80.0)).FlatTriangle(At(0), At(1), At(2));
+		}
+	}
+	for (TPair<int32, FSheet>& Piece : Lines)
+	{
+		Piece.Value.Commit(AddSurface(false), URideLook::Material(ELook::Pole, this));
+	}
 }
