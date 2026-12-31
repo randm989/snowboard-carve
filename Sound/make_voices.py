@@ -44,6 +44,8 @@ CAST = {
     "worrier": [PEOPLE["Bram"], PEOPLE["Sam"]],
     "learner": ["4e32WqNVWRquDa1OcRYZ", PEOPLE["Joey"]],
     "showy": ["rHWSYoq8UlV0YIBKMryp", PEOPLE["Isa"]],
+    # Louder than life, so these need voices that can really act: scream, sob with laughter, slur. Not chosen yet.
+    "angry": [], "panicked": [], "frustrated": [], "stoked": [], "impatient": [], "hungry": [], "drunk": [], "nice": [],
     "teacher": ["Cz0K1kOv9tD8l0b5Qu53", "MnUw1cSnpiLoLhpd3Hqp"],
 }
 MOODS = {"happy": "cheerful", "grin": "mischievous", "annoyed": "annoyed", "worried": "nervous", "wry": "dry, amused"}
