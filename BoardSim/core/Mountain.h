@@ -320,7 +320,7 @@ inline bool road(const std::string& name) { return name == "The Smuggler" || nam
 
 // A way down that riders have found.
 struct Trail {
-    struct Point { double x, y; };
+    struct Point { double x, y; bool operator==(const Point& o) const { return x == o.x && y == o.y; } };
     std::string name;
     bool groomed = false;
     int riders = 0;              // how many wore it in
@@ -470,7 +470,7 @@ public:
             if (!trails[t].groomed) continue;
             const std::vector<Trail::Point>& p = trails[t].points;
             const Nature& like = natureOf(trails[t].name);
-            BitChooser choose(unsigned(t) + 72, like.mix);
+            BitChooser choose(unsigned(t) + 72 + (trails[t].name == "Last Light" ? 3000 : 0), like.mix);  // dealt anew there: a ledge had come to lie right behind a lip
             int side = t % 2 ? 1 : -1;
             size_t row = 150;  // where the next line begins
             for (size_t i = 70; i + 32 < p.size(); ) {
@@ -537,15 +537,10 @@ public:
             }
         }
         // Two bands of rock on the face of the peak: right of the first, left of the second, or off them. Between the two stand the teeth, see PlaceMaker::cornice.
-        // Further down three ways: on the left a row of lips that ends over a drop where the hill breaks away for the last time, on the right behind a fin of rock
-        // two small steps, and between them nothing but steep snow.
+        // Further down the ground itself does it, see peak::folds. Above the last drop there are three ways: on the left a ledge at the end of the sharp rib,
+        // on the right behind a fin of rock two small steps, and between them nothing but steep snow.
         if (std::any_of(trails.begin(), trails.end(), [](const Trail& t) { return t.name == peak::name; })) {
-            for (auto [u, v, high] : {std::array{578.0, -20.0, 1.05}, {616, -21, 1.15}, {654, -22, 1.25}}) {
-                Bit b{Bit::Lip, peak::xAt(u, v), peak::yAt(u, v)};
-                b.high = high; b.half = 3; b.yaw = peak::way;
-                bits.add(b);
-            }
-            for (auto [u, v, high, half, form] : {std::array{765.0, -23.0, 1.8, 8.0, 0.0}, {764, 31, 0.9, 7, 0}, {794, 32, 1.0, 7, 0}, {296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
+            for (auto [u, v, high, half, form] : {std::array{812.0, -25.0, 1.8, 8.0, 0.0}, {811, 31, 0.9, 7, 0}, {841, 32, 1.0, 7, 0}, {296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
                 Bit b{Bit::Ledge, peak::xAt(u, v), peak::yAt(u, v)};
                 b.high = high; b.half = half; b.yaw = peak::way; b.form = int(form);
                 bits.add(b);
@@ -787,28 +782,77 @@ public:
     }
     // What goes up and down along a line: a jump, a drop, a gap or some humps on each of its longer straights, where it is carved and
     // not too steep to land, and hollows in the bends between.
+    // A tree run winds all the way down, but nobody can turn in the air. So about every 50 m, where it is nearly straight already, it is made straight for
+    // as long as the longest flight.
+    struct AsFound { std::vector<Trail::Point> found, made; };
+    std::unordered_map<std::string, AsFound> asFound_;  // the lines as they are in the file, for saving it again
+    void roomToLand() {
+        asFound_.clear();
+        const int back = 7, on = 18, blend = 16;
+        for (Trail& t : trails) {
+            if (t.groomed || !glades::has(t.name)) continue;
+            const int n = int(t.points.size());
+            asFound_[t.name].found = t.points;
+            for (int i = 38, last = 0; i < n - 94; ++i) {
+                if (i - last < 48) continue;
+                Trail best;
+                double least = 1e9;
+                int at = i;
+                for (int k = i; k < std::min(n - 94, i + 16); ++k) {
+                    double mx = 0, my = 0, xx = 0, xu = 0, yu = 0;
+                    for (int j = -back; j <= on; ++j) { mx += t.points[size_t(k + j)].x; my += t.points[size_t(k + j)].y; }
+                    const double m = back + on + 1, middle = (on - back) / 2.0;
+                    mx /= m; my /= m;
+                    for (int j = -back; j <= on; ++j) { const double u = j - middle; xx += u * u; xu += u * (t.points[size_t(k + j)].x - mx); yu += u * (t.points[size_t(k + j)].y - my); }
+                    Trail now;
+                    for (int j = -back - blend - 6; j <= on + blend + 6; ++j) {
+                        const Trail::Point& p = t.points[size_t(k + j)];
+                        const double w = grow::ease((j + back + blend) / double(blend)) * grow::ease((on + blend - j) / double(blend)), u = j - middle;
+                        now.points.push_back({p.x + w * (mx + xu / xx * u - p.x), p.y + w * (my + yu / xx * u - p.y)});
+                    }
+                    double sharp = 0;
+                    for (int j = 3; j < int(now.points.size()) - 3; ++j) sharp = std::max(sharp, std::fabs(bend(now, j, 5)));
+                    if (sharp < least) { least = sharp; best = std::move(now); at = k; }
+                }
+                if (least > 0.10) continue;
+                std::copy(best.points.begin(), best.points.end(), t.points.begin() + (at - back - blend - 6));
+                last = at;
+                i = at;
+            }
+            asFound_[t.name].made = t.points;
+        }
+    }
     std::vector<Piece> piecesOf(const Trail& t, const std::vector<double>& share, int lip) const {
-        static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Gap, Piece::Humps, Piece::Kick};
+        static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Table, Piece::Gap, Piece::Up, Piece::Kick};
         std::vector<Piece> pieces;
         const uint32_t seed = luckOf(t);
-        int straight = 0, last = 14, before = -1;
-        const auto dips = [&](int to) {
-            for (int i = last + 20; i < to - 16; i += 22) if (share[size_t(i)] > 0.9) pieces.push_back({Piece::Dip, double(i), 0.6 + 0.35 * grow::chance(i, 3, seed)});
+        int last = 14, before = -1, earlier = -1;
+        const auto dips = [&](int from, int to) {
+            for (int i = from; i < to - 16; i += 22) if (share[size_t(i)] > 0.9) pieces.push_back({Piece::Dip, double(i), 0.6 + 0.35 * grow::chance(i, 3, seed)});
         };
-        for (int i = 30; i < lip - 45; ++i) {
-            straight = share[size_t(i)] > 0.9 && std::fabs(bend(t, i, 5)) < 0.028 ? straight + 1 : 0;
-            if (straight < 11 || i - last < 24) continue;
-            const Trail::Point &a = t.points[size_t(i - 12)], &b = t.points[size_t(i)];
-            if (const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 12; grade < 0.06 || grade > 0.25) continue;
-            int pick = int(4 * grow::chance(i, 1, seed));
-            if (pick == before) pick = (pick + 1) % 4;
+        // Whether the line runs straight enough from `back` m before i to `on` m past it.
+        const auto straight = [&](int i, int back, int on, double most) {
+            for (int j = i - back; j <= i + on; ++j) if (share[size_t(j)] < 0.9 || std::fabs(bend(t, j, 5)) > most) return false;
+            return true;
+        };
+        for (int i = 32; i < lip - 52; ++i) {
+            if (i - last < 24) continue;
+            const Trail::Point &a = t.points[size_t(i)], &b = t.points[size_t(i + 20)];
+            const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 20;
+            const bool jump = i - last > 42 && grade > 0.075 && grade < 0.32 && straight(i, 1, 12, 0.022) && straight(i, 6, 17, 0.075);
+            // Humps lie where there is no room to land.
+            const bool humps = !jump && i - last > 56 && grade > 0.06 && grade < 0.25 && straight(i, 4, 12, 0.03);
+            if (!jump && !humps) continue;
+            dips(last + 40, i);
+            if (humps) { pieces.push_back({Piece::Humps, double(i), 0.7 + 0.35 * grow::chance(i, 2, seed)}); last = i - 16; continue; }
+            int pick = int(5 * grow::chance(i, 1, seed));
+            while (pick == before || pick == earlier) pick = (pick + 1) % 5;
+            earlier = before;
             before = pick;
-            const int at = i - (kinds[pick] == Piece::Humps ? 10 : 6);
-            dips(at);
-            pieces.push_back({kinds[pick], double(at), 0.7 + 0.35 * grow::chance(i, 2, seed)});
-            last = i + 6;
+            pieces.push_back({kinds[pick], double(i), 0.85 + 0.3 * grow::chance(i, 2, seed)});
+            last = i;
         }
-        dips(lip - 30);
+        dips(last + 40, lip - 30);
         return pieces;
     }
     static uint32_t luckOf(const Trail& t) { return grow::hash(int(t.points.front().x), int(t.points.size()), 97); }
@@ -876,7 +920,8 @@ public:
             Wear::put32(out, uint32_t(t.groomed) + (gone ? 2 : 0));
             Wear::put32(out, uint32_t(t.riders));
             Wear::put32(out, uint32_t(t.points.size()));
-            for (const Trail::Point& p : t.points) {
+            const auto as = asFound_.find(t.name);
+            for (const Trail::Point& p : !gone && as != asFound_.end() && as->second.made == t.points ? as->second.found : t.points) {
                 Wear::put32(out, uint32_t(int32_t(std::lround(p.x * 1000))));
                 Wear::put32(out, uint32_t(int32_t(std::lround(p.y * 1000))));
             }
@@ -915,6 +960,7 @@ public:
             (flag & 2 ? former : trails).push_back(std::move(t));
         }
         if (!wear.load(at, end)) return false;
+        roomToLand();
         settle();
         gatherSnow();
         shapeSnow();
@@ -1061,6 +1107,26 @@ private:
     }
     static double canyon(double x) { return bowlMiddle + 130 * std::sin((x - 1450) / 215) * grow::ease((x - 1450) / 300) * (1 - grow::ease((x - 2500) / 300)); }
     static double chuteAt(double y) { return 0.5 - 0.5 * std::cos((y - bowlMiddle) / 310 * 6.2831853); }
+    // The Big Empty: nothing stands on it, so the ground has to be the ride. Folds lie slantwise across the hill and lean the board now left, now right, and every
+    // 110 to 170 m the snow has broken away: it eases off, and then falls steeply for some twenty metres. A break is tall in one spot and runs out to nothing
+    // in another, so that there is always a big way, a small one and one round it.
+    static double emptyMiddle(double x) { return -1835 - 135 * grow::ease((x - 1080) / 300) + 125 * grow::ease((x - 1520) / 220); }
+    static double wild(double x, double y) {
+        const double off = y - emptyMiddle(x), beside = grow::ease((165 - std::fabs(off)) / 60), in = grow::ease((x - 260) / 70) * (1 - grow::ease((x - 1760) / 100)) * beside;
+        if (beside <= 0 || x < 260 || x > 2150) return 0;
+        const double vale = -20 * beside * std::min((x - 260) / 1300, 1.0) * (1 - grow::ease((x - 1600) / 550));  // it all lies in a shallow vale that gets deeper on the way, or there would be too little fall for so many drops
+        const double down = x * 0.94 + off * 0.34, across = off * 0.94 - x * 0.34;
+        double z = 4.6 * grow::noise(down / 150, across / 40, 81) + 0.7 * grow::noise(x / 34, off / 21, 82);
+        static constexpr double breaks[] = {330, 452, 600, 716, 868, 1010, 1130, 1284, 1420, 1566, 1690}, tall[] = {1, 1, 1, 1, 1, 1, 1, 0.45, 1, 1, 0.5};
+        for (int i = 0; i < 11; ++i) {
+            const double edge = breaks[i] + 34 * grow::noise(off / 62, i * 3.7, 83) + 9 * grow::noise(off / 17, i * 5.3, 84), a = x - edge, before = i ? breaks[i] - breaks[i - 1] - 24 : 70;
+            if (a < -before || a > 24) continue;
+            const double high = tall[i] * (0.8 + 5.4 * grow::ease(0.5 + 1.5 * grow::noise(off / 44, i * 2.9 + 0.4, 85)));
+            const double fall = std::max(0.0, std::min(1.0, a / 24));
+            z += high * (std::min(1.0, (a + before) / before) - (1 - (1 - fall) * (1 - fall)));
+        }
+        return in * z + vale;
+    }
     static double bowlShape(double x, double y) {
         if (lower(x) >= 1) return 0;
         const double wx = x + 70 * grow::noise(x / 500, y / 500, 11), wy = y + 60 * grow::noise(x / 420, y / 420, 12);
@@ -1076,7 +1142,7 @@ private:
         z += 8 * crest * crest * (1.6 - 0.6 * crest) * grow::ease((x - 1500) / 220) * (1 - grow::ease((x - 2150) / 350));
         z -= 15 * (1 - grow::ease((off - 6) / 34)) * grow::ease((x - 1420) / 260) * (1 - grow::ease((x - 2480) / 320));
         z += 100 * grow::ease((-y - 2620 - 60 * grow::noise(x / 300, 4, 26)) / 380);
-        return z * evenAt(x) ;
+return (z + wild(x, y)) * evenAt(x);
     }
 
     // To the right a forest of giants stands on long rolling ground.
@@ -1982,7 +2048,7 @@ inline void Mountain::layRocks() {
         for (int i = 40, last = 0; i < lip - 30; ++i) {
             const double k = bend(t, i, 4);
             if (i - last < 30 || std::fabs(k) < 0.045 || std::fabs(k) < std::fabs(bend(t, i + 1, 4)) || carvedAt(t.points[size_t(i)].x, t.points[size_t(i)].y) < 0.6) continue;
-            if (std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && i > p.at - 4 && i < p.at + 26; })) continue;  // nobody can dodge one before they have landed
+            if (std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && i > p.at - 6 && i < p.at + 42; })) continue;  // nobody can dodge one before they have landed
             last = i;
             const Trail::Point &a = t.points[size_t(i - 1)], &b = t.points[size_t(i + 1)];
             const double l = std::hypot(b.x - a.x, b.y - a.y), side = k > 0 ? 1 : -1, big = 0.8 + 0.8 * grow::chance(i, 5, seed);
@@ -1998,7 +2064,7 @@ inline void Mountain::openLandings() {
         const Trail& t = trails[n];
         if (t.groomed || !glades::has(t.name)) continue;
         const auto land = [&](int lip) {
-            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 13); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});
+            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 38); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, i < lip + 24 ? 4.6 : 3.6});
         };
         for (const Piece& p : pieces_[n]) if (p.shows()) land(int(p.at));
         land(endsOf(t.points).lip);
@@ -2018,7 +2084,7 @@ inline void Mountain::carveRuns() {
         const bool leaves = size_t(which) >= trails.size();  // a way out: short, plain and without a kicker
         const Trail& t = leaves ? cuts[size_t(which) - trails.size()] : trails[size_t(which)];
         const int n = int(t.points.size());
-        if (t.groomed || (n < 120 && !leaves)) return;
+        if (t.groomed || t.name == peak::name || (n < 120 && !leaves)) return;  // nobody dug a kicker into the foot of the peak
         const Ends ends = leaves ? Ends{0, n + 60} : endsOf(t.points);
         std::vector<double> plain(static_cast<size_t>(n)), level(plain), share(plain), wood(plain), turn(plain);
         const auto smooth = [&](std::vector<double>& v, int r) {  // the mean over r points to each side

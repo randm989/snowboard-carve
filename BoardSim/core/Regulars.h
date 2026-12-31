@@ -42,7 +42,7 @@ struct Regular {
 
 class Regulars {
 public:
-    static constexpr int bands = 6, each = 24;  // by how hard the hill is, and how many know such a hill
+    static constexpr int bands = 6, each = 48;  // by how hard the hill is, and how many know such a hill
 
     static int band(double hard) { return std::max(0, std::min(bands - 1, int(hard * (bands - 1) + 0.5))); }
 
@@ -53,7 +53,7 @@ public:
             for (int b = 0; b < bands; ++b) {
                 int same[int(Manner::Count)] = {};
                 for (int i = 0; i < each; ++i) {
-                    Regular r = make(b * 100 + i + 1, double(b) / (bands - 1));
+                    Regular r = make(b * 100 + i + 1, double(b) / (bands - 1), dealt(b, i));
                     // Voices are dealt out in turn, so that those who sound alike are as few and as far apart as can be.
                     const int nth = same[int(r.manner)]++;
                     static constexpr double pitches[] = {1, 0.94, 1.06, 0.97, 1.03};
@@ -135,6 +135,43 @@ private:
         r.traits.push_back(t);
     }
 
+    // Who turns up: two in three are larger than life, and no kind comes twice before every other has been. Those who
+    // can't ride leave the hard hills to the rest.
+    static Manner dealt(int band, int nth) {
+        using M = Manner;
+        static constexpr int deck = 12;
+        static constexpr M easy[deck] = {M::Panicked, M::Stoked, M::Angry, M::Learner, M::Drunk, M::Nice, M::Impatient, M::Frustrated, M::Keen, M::Hungry, M::Mellow, M::Worrier};
+        static constexpr M middling[deck] = {M::Stoked, M::Panicked, M::Impatient, M::Showy, M::Angry, M::Nice, M::Drunk, M::Keen, M::Hungry, M::Frustrated, M::Mellow, M::Showy};
+        static constexpr M hard[deck] = {M::Stoked, M::Angry, M::Mellow, M::Impatient, M::Showy, M::Nice, M::Hungry, M::Keen, M::Stoked, M::Angry, M::Mellow, M::Impatient};
+        const M* from = band <= 1 ? easy : band <= 3 ? middling : hard;
+        return from[(nth + 5 * band + 7 * (nth / deck)) % deck];
+    }
+    // How somebody of that manner rides, whatever they would have been otherwise.
+    static void suit(Regular& r, Manner manner, double hard) {
+        const auto within = [&](int k, double lo, double hi) { return lo + (hi - lo) * grow::chance(r.who, 40 + k, 333); };
+        const auto ride = [&](double skill, double nerve, double turns, double air, double rest, double show, Trait first, Trait then) {
+            r.nature = {part(skill + within(0, -0.08, 0.08) + 0.1 * hard), part(nerve + within(1, -0.06, 0.06)), part(turns + within(2, -0.05, 0.05)), air, rest, show};
+            r.traits = {first};
+            if (then != Trait::Count) r.traits.push_back(then);
+        };
+        using T = Trait;
+        switch (manner) {
+        case Manner::Angry: ride(0.72, 0.88, 0.22, 0.1, 0.05, 0.2, T::Experienced, T::Reckless); break;       // barges down the hill
+        case Manner::Panicked: ride(0.26, 1.0, 0.02, 0, 0, 0, T::Beginner, T::Straightliner); break;          // straight down, and no idea how to stop
+        case Manner::Frustrated: ride(0.24, 0.5, 0.5, 0, 0.8, 0.1, T::Beginner, T::Dawdler); break;           // down again, and sits there
+        case Manner::Stoked: ride(0.78, 0.7, 0.55, 0.95, 0.12, 0.9, T::Jumper, T::ShowOff); break;            // jumps off everything
+        case Manner::Impatient: ride(0.84, 0.92, 0.08, 0.05, 0, 0.1, T::Experienced, T::Straightliner); break;  // past everybody
+        case Manner::Hungry: ride(0.6, 0.72, 0.1, 0, 0.12, 0, T::Straightliner, T::Count); break;             // the shortest way to lunch
+        case Manner::Drunk: ride(0.46, 0.85, 0.95, 0.1, 0.35, 0.4, T::Reckless, T::Dawdler); break;           // all over the run
+        case Manner::Nice: ride(0.64, 0.3, 0.75, 0.1, 0.4, 0.1, T::Cautious, T::Carver); break;               // slow and tidy, and stops for others
+        default:
+            if (mannerOf(r) == manner) break;  // rides like it already
+            r.traits.clear();
+            r.nature = {part(0.45 + 0.4 * hard + within(0, -0.1, 0.1)), within(1, 0.35, 0.65), within(2, 0.35, 0.7), within(3, 0, 0.2), within(4, 0.1, 0.4), within(5, 0, 0.4)};
+            mark(r, manner == Manner::Learner ? T::Beginner : manner == Manner::Showy ? T::ShowOff : manner == Manner::Keen ? T::Reckless : manner == Manner::Worrier ? T::Cautious : T::Carver);
+        }
+    }
+
     static Manner mannerOf(const Regular& r) {
         if (r.is(Trait::Beginner)) return Manner::Learner;
         if (r.is(Trait::ShowOff) || r.is(Trait::Jumper)) return Manner::Showy;
@@ -146,8 +183,8 @@ private:
         return others[r.who % 3];
     }
 
-    // hard: 0 to 1, the hill they know. Beginners keep to the easy ones.
-    static Regular make(int who, double hard) {
+    // hard: 0 to 1, the hill they know. Beginners keep to the easy ones. Without a manner it follows from how they ride.
+    static Regular make(int who, double hard, Manner manner = Manner::Count) {
         int draw = 0;
         const auto any = [&] { return grow::chance(who, ++draw, 333); };
         const auto within = [&](double lo, double hi) { return lo + (hi - lo) * any(); };
@@ -170,6 +207,7 @@ private:
         if (way < 0.2) mark(r, Trait::Straightliner); else if (way < 0.45 && !new_) mark(r, Trait::Carver);
         const double odd = any();
         if (odd < 0.25 && !new_) mark(r, Trait::Jumper); else if (odd < 0.4) mark(r, Trait::Dawdler); else if (odd < 0.52) mark(r, Trait::ShowOff);
+        if (manner != Manner::Count) suit(r, manner, hard);
         // Clothes say a little about who is in them.
         using rider::Outfit;
         Outfit& o = r.outfit;
@@ -186,7 +224,7 @@ private:
         o.pattern = int(within(0, 3.99));
         o.pack = any() < 0.18;
         r.goofy = any() < 0.35;
-        r.manner = mannerOf(r);
+        r.manner = manner != Manner::Count ? manner : mannerOf(r);
         return r;
     }
 };

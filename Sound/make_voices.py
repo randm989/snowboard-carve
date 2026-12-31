@@ -44,6 +44,15 @@ CAST = {
     "worrier": [PEOPLE["Bram"], PEOPLE["Sam"]],
     "learner": ["4e32WqNVWRquDa1OcRYZ", PEOPLE["Joey"]],
     "showy": ["rHWSYoq8UlV0YIBKMryp", PEOPLE["Isa"]],
+    # Louder than life: chosen on 2026-12-31 for how well they act.
+    "angry": ["KLZOWyG48RjZkAAjuM89", "FCdKzv68Ofr4VUDcZXIy"],
+    "panicked": ["EaX6rnyDKjJx35tchi80", "KUipzqwG252qsmbeeNHX"],
+    "frustrated": ["O9Nfm6ANLL7Jj3qDdBKR", "VWH2c3eNaWZMOIq4VMUS"],
+    "stoked": ["BD0Vhxn8UB99dnOFbsR9", "Nggzl2QAXh3OijoXD116"],
+    "impatient": ["UXrpoYalpW5MpGiFHq3z", "gE0owC0H9C8SzfDyIUtB"],
+    "hungry": ["yZ3w1DL4ZAxIdOscv2t8", "MgqVq3OCTPeVHCEDr4HU"],
+    "drunk": ["wo6udizrrtpIxWGp2qJk", "SB13jgWjPxi4e4JoTT1H"],
+    "nice": ["nZpMT2RjIpaat0IaA7Sd", "VdlAJiY20k9brfuVL9hQ"],
     "teacher": ["Cz0K1kOv9tD8l0b5Qu53", "MnUw1cSnpiLoLhpd3Hqp"],
 }
 MOODS = {"happy": "cheerful", "grin": "mischievous", "annoyed": "annoyed", "worried": "nervous", "wry": "dry, amused"}

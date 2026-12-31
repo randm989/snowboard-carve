@@ -217,7 +217,7 @@ public:
         cam.target = eye + Vec3{std::cos(to) * std::cos(dip), std::sin(to) * std::cos(dip), -std::sin(dip)} * 8;
         cam.fov = part(cam.fov, viewFov);
         cam.roll *= 1 - k;
-        cam.thin *= 1 - k;
+        cam.unthin(1 - k);
         const double seen = std::remainder(way - faces_, 2 * pi);
         gaze_ += (std::max(-1.0, std::min(1.0, seen / 1.3)) - gaze_) * (1 - std::exp(-dt / 0.4));
     }

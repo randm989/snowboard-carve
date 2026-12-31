@@ -110,7 +110,8 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
     cam.style = style;
     cam.restart(t.states[0], t.states[0].heading, c);
     const auto stands = [&] { return cam.raised * (1 - cam.closed) - cam.closed; };  // -1 down among the trees, 0 in the open, 1 up over the ground ahead
-    double yaw = 0, was = 0, thin = 0, turn = stands();
+    double yaw = 0, was = 0, turn = stands();
+    double thin[RideCamera::thinMost] = {};
     int way = 0;
     double z1 = cam.eye.z, z2 = z1;
     for (size_t i = size_t(every); i < t.states.size(); i += size_t(every)) {
@@ -135,8 +136,10 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
         out.covered += covered;
         out.gone += covered > 0.7;
         out.goneFor = covered > 0.7 ? out.goneFor + every * DT : 0;
-        out.thins += cam.thin > 0.5 && thin <= 0.5;
-        thin = cam.thin;
+        for (int k = 0; k < RideCamera::thinMost; ++k) {
+            out.thins += cam.thinned[k].share > 0.5 && thin[k] <= 0.5;
+            thin[k] = cam.thinned[k].share;
+        }
         out.goneLongest = std::max(out.goneLongest, out.goneFor);
         out.inTree += cam.blocked(cam.eye, cam.eye + Vec3{0.01, 0, 0}, c) > 0.35;
         const auto see = [&](const Vec3& p) { const Spot q = inPicture(cam, p); return std::fabs(q.x) < 0.95 && std::fabs(q.y) < 0.95 && clearOfSnow(c, cam.eye, p); };
@@ -258,6 +261,12 @@ int main(int argc, char** argv) {
         check(astride < 1 && late < 0.25 * double(s.size()) * DT, r.name + ": depends on the frame rate");
     }
 
+    for (const Reel& r : reels) for (int style = 0; style < RideCamera::StyleCount; ++style) {
+        const Seen& v = seen[size_t(&r - reels.data()) * styles + size_t(style)];
+        if (report && v.covered > 0) std::printf("%-21s %-20s rider hidden by trees: %.2f%% on average, all of them %.2f%% of the time, %.2f s at most, a tree thinned %.1f times a minute\n", r.name.c_str(), RideCamera::nameOf(style), 100 * v.covered / v.n, 100 * v.gone / v.n, v.goneLongest, v.thins / (v.n / 3600));
+        if (report && v.way > 0) std::printf("%-21s %-20s among trees the rider stands in front of %.0f%% of the way ahead\n", r.name.c_str(), RideCamera::nameOf(style), 100 * v.bodied / v.way);
+        check(style == RideCamera::Steady || (v.gone < 0.025 * v.n && v.goneLongest < 1.5), r.name + ", " + RideCamera::nameOf(style) + ": trees hide the rider");
+    }
     if (only) { if (!failures) std::printf("camera: all good\n"); return failures > 0; }  // the rest is about other levels
 
     // Among trees it looks past the side the chest faces: to the right of a regular rider, to the left of a goofy one, the
@@ -396,12 +405,6 @@ int main(int argc, char** argv) {
             check(flight < 0.75 || lowest[1] < lowest[0] - 0.2, who + "nothing of the height shows");
             check(fastest[1] < std::max(60.0, 1.15 * fastest[0]), who + "the view tilts too fast");
         }
-    }
-    for (const Reel& r : reels) for (int style = 0; style < RideCamera::StyleCount; ++style) {
-        const Seen& v = seen[size_t(&r - reels.data()) * styles + size_t(style)];
-        if (report && v.covered > 0) std::printf("%-21s %-20s rider hidden by trees: %.2f%% on average, all of them %.2f%% of the time, %.2f s at most, a tree thinned %.1f times a minute\n", r.name.c_str(), RideCamera::nameOf(style), 100 * v.covered / v.n, 100 * v.gone / v.n, v.goneLongest, v.thins / (v.n / 3600));
-        if (report && v.way > 0) std::printf("%-21s %-20s among trees the rider stands in front of %.0f%% of the way ahead\n", r.name.c_str(), RideCamera::nameOf(style), 100 * v.bodied / v.way);
-        check(style == RideCamera::Steady || (v.gone < 0.025 * v.n && v.goneLongest < 1.5), r.name + ", " + RideCamera::nameOf(style) + ": trees hide the rider");
     }
     if (!failures) std::printf("camera: all good\n");
     return failures > 0;

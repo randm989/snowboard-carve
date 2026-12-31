@@ -280,7 +280,7 @@ EXPORT(foldLies) const double* foldLies() {
     return out;
 }
 // Once a picture, after pose(). Eye, target, lens in degrees, roll, how tight the
-// terrain is, trees and hidden ground ahead, then the tree to draw thinner: x, y, how much.
+// terrain is, trees and hidden ground ahead, which way is up, then the trees to draw thinner: x, y, how much of each.
 EXPORT(cameraAt) const double* cameraAt(double dt) {
     camera.style = menu.settings.camera; camera.goofy = menu.settings.goofy;
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
@@ -290,7 +290,11 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     lift.look(camera, sim.s.pos, *course, dt);
     const ScenePlayer::View seen = menu.through({camera.eye, camera.target, camera.overhead, camera.fov, camera.roll}, rideView());  // a scene has its own
     const Vec3 shake = blasts.shake(), eye = seen.eye + shake, target = seen.target + shake * 1.6;
-    const double v[] = {eye.x, eye.y, eye.z, target.x, target.y, target.z, seen.fov, seen.roll, camera.closed, camera.crowd, camera.hidden, camera.thinX, camera.thinY, menu.telling() ? 0 : camera.thin, seen.overhead.x, seen.overhead.y, seen.overhead.z};
+    double v[14 + 3 * RideCamera::thinMost] = {eye.x, eye.y, eye.z, target.x, target.y, target.z, seen.fov, seen.roll, camera.closed, camera.crowd, camera.hidden, seen.overhead.x, seen.overhead.y, seen.overhead.z};
+    for (int i = 0; i < RideCamera::thinMost; ++i) {
+        const RideCamera::Thinned& t = camera.thinned[size_t(i)];
+        v[14 + 3 * i] = t.x, v[15 + 3 * i] = t.y, v[16 + 3 * i] = menu.telling() ? 0 : t.share;
+    }
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
@@ -626,6 +630,14 @@ EXPORT(railShape) const double* shapeOfRail(int i) {  // how many numbers, then 
     static std::vector<double> all;
     all.assign(1, 0);
     for (const Vec3& p : railShape(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    all[0] = double(all.size() - 1);
+    return all.data();
+}
+EXPORT(bends) int bends(int i) { return course->features[size_t(i)].bend != nullptr; }
+EXPORT(bentDeck) const double* deckOfBent(int i) {  // the same, of the deck of a box that bends
+    static std::vector<double> all;
+    all.assign(1, 0);
+    for (const Vec3& p : bentDeck(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); }, 0.01)) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
     all[0] = double(all.size() - 1);
     return all.data();
 }

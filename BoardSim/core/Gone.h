@@ -112,7 +112,7 @@ public:
         camera.overhead = unit(over_ * (1 - in) + (up * std::max(0.05, 1 - std::fabs(steep)) - (out * -1.0) * steep) * in);
         camera.fov = fov_ + ((kind == Pit ? 60 - 16 * ease((filmed_ - 0.8) / 1.2) : 52) - fov_) * in;
         camera.roll *= std::exp(-dt / 0.2);
-        camera.thin = 0;
+        camera.unthin();
     }
 
 private:

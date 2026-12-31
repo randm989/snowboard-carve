@@ -519,16 +519,27 @@ void ATestCourse::BuildPaths()
 /** The top of a feature, with a rim that drops to the snow to make its sides. */
 void ATestCourse::BuildFeature(const board::Feature& Feature)
 {
-	if (Feature.kind == board::Feature::Rail)
+	if (Feature.kind == board::Feature::Rail || Feature.bend)
 	{
-		const std::vector<board::Vec3> Corners = board::railShape(Feature, [this](double X, double Y) { return Course->hill(X, Y); });
-		FSheet Metal;
-		for (size_t Index = 0; Index + 2 < Corners.size(); Index += 3)
+		const auto Hill = [this](double X, double Y) { return Course->hill(X, Y); };
+		const auto Lay = [this](const std::vector<board::Vec3>& Corners, UMaterialInterface* Material, uint8 Tone, bool bShade)
 		{
-			const auto At = [&](size_t Which) { const board::Vec3& Corner = Corners[Index + Which]; return ToWorld(Corner.x, Corner.y, Corner.z); };
-			Metal.FlatTriangle(At(0), At(1), At(2));
+			FSheet Metal;
+			for (size_t Index = 0; Index + 2 < Corners.size(); Index += 3)
+			{
+				const auto At = [&](size_t Which) { const board::Vec3& Corner = Corners[Index + Which]; return ToWorld(Corner.x, Corner.y, Corner.z); };
+				Metal.FlatTriangle(At(0), At(1), At(2), Tone);
+			}
+			Metal.Commit(AddSurface(bShade), Material);
+		};
+		Lay(board::railShape(Feature, Hill), URideLook::Material(ELook::Metal, this), 0, true);
+		if (Feature.kind == board::Feature::Box && GetDefault<URideLook>()->Metal.IsNull())
+		{
+			if (UMaterialInterface* Grey = GetDefault<URideLook>()->Prop.LoadSynchronous())
+			{
+				Lay(board::bentDeck(Feature, Hill, 0.001), Grey, static_cast<uint8>(255.0 * board::deckTone), false);
+			}
 		}
-		Metal.Commit(AddSurface(true), URideLook::Material(ELook::Metal, this));
 		return;
 	}
 	const bool bRock = Feature.kind == board::Feature::Rock;

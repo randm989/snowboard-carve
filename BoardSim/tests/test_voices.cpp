@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
     for (int s = 0; s < int(Say::Count); ++s) if (said[s]) std::printf("  %s %d", nameOf(Say(s)), said[s]);
     std::printf("\n");
     check(lines > 0, "people speak on an ordinary ride");
-    check(most < 5, "and not all the time");
+    check(most < 9, "and not all the time");
     check(repeats == 0, "nobody says the same thing twice within 20 s");
 
     // A fall with somebody near.

@@ -47,6 +47,42 @@ inline std::array<PaintStrip, 3> lipPaint(const Feature& f) {
 inline PaintStrip boxDeck(const Feature& f) { return {f.x0 + 0.12, f.x1 - 0.12, f.y0 + 0.16, f.y1 - 0.16}; }
 inline constexpr double deckTone = 0.42;  // pale enough for the ink pass to leave it grey
 
+// The same on a box that bends: three corners to a triangle, `above` over its metal.
+template <class Hill> std::vector<Vec3> bentDeck(const Feature& f, Hill hill, double above, double in = 0.16) {
+    std::vector<Vec3> all;
+    const double end = in > 0 ? 0.12 : 0;
+    const int along = std::max(2, int(std::ceil((f.x1 - f.x0) / 0.5))), across = 4;
+    // The deck is cut at the same places as the metal under it, or the metal shows through where the box twists.
+    const auto at = [&](int i, int j) { const double x = std::clamp(f.x0 + (f.x1 - f.x0) * i / along, f.x0 + end, f.x1 - end), y = f.middle(x) + (f.halfAt(x) - in) * (2.0 * j / across - 1); return Vec3{x, y, hill(x, y) + f.metalTop(x, y) + above}; };
+    for (int i = 0; i < along; ++i) for (int j = 0; j < across; ++j) for (const Vec3& p : {at(i, j), at(i, j + 1), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)}) all.push_back(p);
+    return all;
+}
+
+// The metal of a box that bends: its top, sides 0.25 m high or down to the snow, and legs where it stands higher than that.
+template <class Hill> std::vector<Vec3> bentBox(const Feature& f, Hill hill, double above) {
+    std::vector<Vec3> all = bentDeck(f, hill, above, 0);
+    const auto quad = [&](const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d) { for (const Vec3& p : {a, b, c, b, d, c}) all.push_back(p); };  // seen from the side where a, b, d, c go round against the clock
+    const int along = std::max(2, int(std::ceil((f.x1 - f.x0) / 0.5)));
+    const auto top = [&](int i, int side) { const double x = f.x0 + (f.x1 - f.x0) * i / along, y = f.middle(x) + side * f.halfAt(x); return Vec3{x, y, hill(x, y) + f.metalTop(x, y) + above}; };
+    const auto low = [&](Vec3 p) { p.z = std::max(p.z - 0.25, hill(p.x, p.y) - 0.1); return p; };
+    for (int i = 0; i < along; ++i) {
+        quad(top(i + 1, -1), low(top(i + 1, -1)), top(i, -1), low(top(i, -1)));
+        quad(top(i, 1), low(top(i, 1)), top(i + 1, 1), low(top(i + 1, 1)));
+        quad(low(top(i, 1)), low(top(i, -1)), low(top(i + 1, 1)), low(top(i + 1, -1)));
+    }
+    quad(top(0, -1), low(top(0, -1)), top(0, 1), low(top(0, 1)));
+    quad(top(along, 1), low(top(along, 1)), top(along, -1), low(top(along, -1)));
+    const int legs = std::max(2, int((f.x1 - f.x0) / 3 + 0.5) + 1);
+    for (int i = 0; i < legs; ++i) for (int side : {-1, 1}) {
+        const double x = f.x0 + 0.4 + (f.x1 - f.x0 - 0.8) * i / (legs - 1), y = f.middle(x) + side * (f.halfAt(x) - 0.2), ground = hill(x, y) - 0.1, high = hill(x, y) + f.metalTop(x, y) - 0.2, r = 0.06;
+        if (high < ground + 0.25) continue;
+        const Vec3 a{x - r, y - r, 0}, b{x - r, y + r, 0}, c{x + r, y + r, 0}, d{x + r, y - r, 0};
+        const auto up = [&](Vec3 p, double z) { p.z = z; return p; };
+        for (const auto& [p, q] : {std::pair{a, b}, {b, c}, {c, d}, {d, a}}) quad(up(p, high), up(p, ground), up(q, high), up(q, ground));
+    }
+    return all;
+}
+
 // A rail as it is drawn: one round tube, or two side by side when it is wide, on posts. Three corners to a triangle, and
 // cross(b - c, a - c) points out of the metal. `hill` gives the height of the snow.
 template <class Hill> std::vector<Vec3> railShape(const Feature& f, Hill hill) {
@@ -63,16 +99,18 @@ template <class Hill> std::vector<Vec3> railShape(const Feature& f, Hill hill) {
             add(b, at(b, i), at(b, i + 1), b - a);
         }
     };
-    const double middle = (f.y0 + f.y1) / 2, r = f.bar < 0.2 ? f.bar / 2 : 0.045, out = f.bar / 2 - r;
+    if (f.bend && f.kind == Feature::Box) return bentBox(f, hill, -0.014);
+    const double r = f.bar < 0.2 ? f.bar / 2 : 0.045, out = f.bar / 2 - r;
     const int parts = std::max(1, int(std::ceil(f.x1 - f.x0)));  // it follows the hill, a metre at a time
     for (int which = 0; which < (out > 0.01 ? 2 : 1); ++which) {
-        const double y = middle + (which ? out : -out);
-        const auto top = [&](int i) { const double x = f.x0 + (f.x1 - f.x0) * i / parts; return Vec3{x, y, hill(x, middle) + f.height - r}; };
+        const auto on = [&](double x) { const double y = f.middle(x) + (which ? out : -out) * f.halfAt(x) / f.metalHalf(); return Vec3{x, y, hill(x, f.bend ? y : f.middle(x)) + f.metalTop(x, y) - r}; };
+        const auto top = [&](int i) { return on(f.x0 + (f.x1 - f.x0) * i / parts); };
         for (int i = 0; i < parts; ++i) tube(top(i), top(i + 1), {0, 1, 0}, {0, 0, 1}, r);
         const int posts = std::max(2, int((f.x1 - f.x0) / 2.5 + 0.5) + 1);
         for (int i = 0; i < posts; ++i) {
             const double x = f.x0 + 0.3 + (f.x1 - f.x0 - 0.6) * i / (posts - 1);
-            tube({x, y, hill(x, middle) - 0.15}, {x, y, hill(x, middle) + f.height - r}, {0, 1, 0}, {1, 0, 0}, 0.03);
+            const Vec3 head = on(x);
+            tube({x, head.y, head.z + r - f.metalTop(x, head.y) - 0.15}, head, {0, 1, 0}, {1, 0, 0}, 0.03);
         }
     }
     return all;

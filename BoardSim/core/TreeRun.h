@@ -12,11 +12,12 @@
 namespace board {
 
 // Something in the floor of a tree run, a stretch of it that goes up and down. `at` is how far along it is, in metres: the lip of
-// a jump, a small smooth one or one that kicks, the middle of a dip, the first crest of three humps. A small one has a `size` of less than 1.
+// a jump, the middle of a dip, the first crest of three humps. The jumps: a small smooth one; a kicker with a step behind its lip; a ledge
+// to drop off; a gap; a table top; and a step up onto higher snow. A small one has a `size` of less than 1.
 struct Piece {
-    enum Kind { Hop, Kick, Drop, Gap, Dip, Humps } kind = Hop;
+    enum Kind { Hop, Kick, Drop, Gap, Table, Up, Dip, Humps } kind = Hop;
     double at = 0, size = 1;
-    bool jump() const { return kind <= Gap; }
+    bool jump() const { return kind <= Up; }
     bool shows() const { return jump() && kind != Hop; }  // the wood stands back from its landing
 };
 
@@ -33,10 +34,10 @@ struct TreeRunShape {
     double lip = 0.95;        // how far the kicker stands above the snow around
     double ramp = 6.5, into = 13;  // length of the kicker, and of the way down into the dip before it
     // The kicker from the bottom of the dip, and the landing behind it from the snow around. Both have the same slope at the lip.
-    Rise kicker{ramp, lip + dig + dip, 1.5, 0.35, 1.8}, beyond{ramp * lip / (lip + dig + dip), lip, 0.40, 0.40, 2.0};
-    Rise hop{4.0, 0.88, 0.45, 0.46, 2.2};  // a small jump on the floor
-    double hopInto = 3;       // the hollow before that
-    double eased = 29;         // from the lip of a jump to where the floor is as it was
+    // Riders come at one jump at 35 km/h and at 70, and fly 4 m or 14. So its landing falls away at one slope for `lands` m from the lip, whoever
+    // comes, and only then goes back to where the run would be (Josh, 2026-12-31: every one of them was overcleared, and they felt like rollers).
+    double lands = 19, eased = 47;
+    double lastLands = 17, lastEased = 29;  // behind the kicker at the end, where there is less room
     double drop = 1.1;        // how far one that leaves another run falls away at once
     double reach = 4.6;       // nothing changes further out than this
 
@@ -68,48 +69,64 @@ struct TreeRunShape {
     // rider who strays off the line sinks in and doesn't climb a wall. The last kicker stands clear of it.
     double trodden(double out, double slope, double left, double wide = 0) const { return packed(out, slope, wide) * (1 - kick(left)); }
 
+    // One jump, against the floor it stands on. The run up is `run` m long, curved most of the way, and ends in a sharp lip `high` above the floor.
+    // Behind that the snow steps down by `notch`, and goes on to the top of the landing, `gap` m past the lip and `top` high.
+    struct Shape { double run, high, notch, gap, top; };
+    static Shape shapeOf(Piece::Kind k) {
+        switch (k) {
+            case Piece::Kick: return {5.5, 1.25, 0.50, 2.0, 0.62};
+            case Piece::Drop: return {4.0, 0.35, 0.85, 2.0, -0.55};
+            case Piece::Gap: return {4.8, 1.10, 0.85, 5.2, 0.66};
+            case Piece::Table: return {4.8, 1.22, 0, 4.4, 0.98};
+            case Piece::Up: return {5.5, 1.10, 0.20, 5.0, 1.25};
+            default: return {4.5, 0.95, 0.20, 1.8, 0.66};
+        }
+    }
+    static double runUp(double run, double high, double left) {  // `left` metres before the lip
+        const double t = run - left, soft = 0.7 * run, up = high / (run - soft / 2);
+        return t <= 0 ? 0 : t < soft ? up * t * t / (2 * soft) : up * (t - soft / 2);
+    }
+    // How far the end of a landing lies below the floor. The snow has to go on down on its way back up to that, or whoever stops there is stuck.
+    static double under(double grade, double back) { return std::max(0.15, std::min(1.3, 0.55 * back * (grade - 0.085))); }
+    static double fallsAway(const Shape& j, double past, double ends, double back, double low) {
+        if (past >= back) return 0;
+        const double slope = (j.top + low) / (ends - j.gap), landing = j.top - slope * (past - j.gap);
+        if (past > ends) { const double t = (past - ends) / (back - ends), h = t * t * (3 - 2 * t); return -low * (1 - h) - slope * (back - ends) * t * (1 - t) * (1 - t) * std::exp(-6 * t); }
+        const double foot = j.high - j.notch, deck = past < 0.7 ? j.high - j.notch * smooth(0, 0.7, past) : foot + (j.top - foot) * smooth(0.7, j.gap, past);
+        if (past < j.gap - 1) return deck;
+        // The top of the landing is round, so that a board that comes down on it isn't bent.
+        const double t = std::min(1.0, (past - j.gap + 1) / 2), knuckle = past < j.gap ? deck : j.top;
+        return knuckle * (1 - t * t * (3 - 2 * t)) + landing * t * t * (3 - 2 * t);
+    }
+
     // The floor `left` metres before the lip of the kicker at the end, against the snow around. Behind the lip it falls away.
     double floorAt(double left, double grade = 0) const {
-        if (left < 0) return landing(beyond, 0.45, -left, 2, std::min(grade, 0.15));
+        if (left < 0) return fallsAway({ramp, lip, 0.4, 2.0, lip - 0.45}, -left, lastLands, lastEased, 0.12 + under(std::min(grade, 0.15), lastEased - lastLands));
         if (left > ramp) return -dig - dip * ease((ramp + into - left) / into);
-        return -dig - dip + kicker.at(-left);
+        return -dig - dip + runUp(ramp, lip + dig + dip, left);
     }
     // A line begins with a drop off the run it leaves, and only slowly comes back up to where it would be (Josh, 2026-12-30: like a drop-in).
     double startAt(double in) const { return in <= 0 ? 0 : -drop * smooth(3, 9, in) * (1 - smooth(9, 42, in)); }
-    double behind() const { return eased; }
+    double behind() const { return lastEased; }
     // How much wider the landing is than the kicker, and how much of the rest of the run is still there.
     double widens(double left) const { return left < 0 ? 1.9 * ease(-left / 4) : 0; }
     double fades(double left) const { return left < 0 ? 1 - ease((-left - 5) / (behind() - 5)) : 1; }
-    // Behind a lip the snow falls away along the landing, `under` metres lower than the jump began, and comes back so gently that it still
-    // goes downhill. So every landing is higher and longer than its kicker, and a rider comes down along it (Josh, 2026-12-30).
-    double landing(const Rise& r, double under, double past, double longer, double grade) const {
-        const double fast = std::max(0.0, std::min(1.3, (grade - 0.09) / 0.08)), ends = r.back() + longer + 5 * fast;  // a steeper run is ridden faster
-        return r.at(past) - (past > 0 ? (under + 0.8 * fast) * smooth(0.5, ends, past) * (1 - smooth(ends, eased, past)) : 0);
-    }
     // How much of the way there the kicker is all that counts, 0 to 1.
     double kick(double left) const { return ease((ramp + into - left) / 6); }
-    // What a small jump adds to the floor, `left` metres before its lip, on a run that drops `grade` a metre. Steeper ones
-    // are ridden faster and get lower ones, so everybody lands before the next bend.
-    double hopAt(double left, double grade) const {
-        const double hollow = 0.10, from = hop.run + hopInto;
-        if (left < -eased || left > from) return 0;
-        const double z = left > hop.run ? -hollow * ease((from - left) / hopInto) : landing(hop, 0.6, -left, 1.5, 0) - hollow * ease(left / hop.run) * (left > 0);
-        return z * std::max(0.5, std::min(1.0, 0.08 / std::max(0.01, grade)));
-    }
-    // The other pieces. A drop rises a little, so that nobody sees over it, and then falls away lower than it began. A gap has the
-    // snow scooped out behind its lip, and the back of a second bump to come down on.
-    Rise edge{4.5, 0.70, 0.45, 0.38, 2.0}, cleft{5.5, 1.3, 1, 0.38, 2.0, 2.4, 0.4}, pop{5.5, 1.4, 1, 0.38, 2.0};
     static double smooth(double from, double to, double x) { return ease((x - from) / (to - from)); }
-    double before(const Piece& p) const { return p.kind == Piece::Hop ? hop.run + hopInto : p.kind == Piece::Kick ? pop.run : p.kind == Piece::Drop ? edge.run + 2 : p.kind == Piece::Gap ? cleft.run + 3 : p.kind == Piece::Dip ? 6 : 3; }
+    double before(const Piece& p) const { return p.jump() ? shapeOf(p.kind).run : p.kind == Piece::Dip ? 6 : 3; }
     double after(const Piece& p) const { return p.jump() ? eased : p.kind == Piece::Dip ? 6 : 14.5; }
     // What a piece adds to the floor, `left` metres before its place, on a run that drops `grade` a metre.
     double pieceAt(const Piece& p, double left, double grade) const {
-        if (p.kind == Piece::Hop) return p.size * hopAt(left, grade);
         if (left > before(p) || left < -after(p)) return 0;
-        const double past = -left, big = p.size * std::max(0.75, std::min(1.0, 0.13 / std::max(0.01, grade)));
-        if (p.kind == Piece::Kick) return big * landing(pop, 0.7, past, 2, grade);
-        if (p.kind == Piece::Drop) return big * landing(edge, 1.3, past, 2.5, grade);
-        if (p.kind == Piece::Gap) return big * landing(cleft, 0.65, past, 2, grade);
+        const double past = -left, big = p.size * std::max(0.75, std::min(1.0, 0.13 / std::max(0.01, grade))) * std::max(0.75, std::min(1.0, grade / 0.105));  // lower where a run is steep, and where few come fast
+        if (p.jump()) {
+            Shape j = shapeOf(p.kind);
+            if (p.kind == Piece::Up && grade < 0.14) j = {5.0, 0.85, 0.06, 5.0, 1.10};  // nobody has the speed for a higher one there
+            const double by = p.kind == Piece::Drop ? p.size * std::max(0.6, std::min(1.5, grade / 0.125)) : big;  // a steep run can drop away further
+            j.high *= by; j.notch *= by; j.top *= by;
+            return past <= 0 ? runUp(j.run, j.high, left) : fallsAway(j, past, lands, eased, under(grade, eased - lands) + (p.kind == Piece::Drop ? 0.25 * by : 0));
+        }
         if (p.kind == Piece::Dip) { const double c = std::cos(3.14159265358979 * past / 12); return -0.46 * p.size * c * c; }
         double z = 0;  // no two humps alike, nor as far apart
         for (const auto& [crest, half, high] : {std::array<double, 3>{0, 3.0, 0.30}, {5.4, 2.8, 0.43}, {11.4, 3.1, 0.34}})
@@ -117,9 +134,8 @@ struct TreeRunShape {
         return big * z;
     }
     double widens(const Piece& p, double left) const {
-        return !p.jump() ? 0 : p.kind == Piece::Hop ? hopWidens(left) : left < 2 && left > -after(p) ? 1.2 * ease((2 - left) / 3) * ease((left + after(p)) / 8) : 0;
+        return !p.jump() ? 0 : left < 2 && left > -after(p) ? (p.kind == Piece::Hop ? 1.0 : 1.4) * ease((2 - left) / 3) * ease((left + after(p)) / 20) : 0;
     }
-    double hopWidens(double left) const { return left < 2 && left > -eased ? 1.0 * ease((2 - left) / 3) * ease((left + eased) / 8) : 0; }
     static double ease(double t) {
         t = std::max(0.0, std::min(1.0, t));
         return t * t * (3 - 2 * t);
@@ -143,7 +159,7 @@ struct Winding {
         w.off.assign(size_t(std::max(0, n)), 0);
         const auto luck = [&] { seed = seed * 1664525u + 1013904223u; return double(seed >> 8) / 16777216.0; };
         double at = 0, slope = 0, way = luck() < 0.5 ? -1 : 1, since = 0;
-        int bends = 0, lately = -1;
+        int bends = 0, lately = -1, earlier = -1;
         double quiet = 0;  // m since anything went up or down
         const double pi = 3.14159265358979, whole = 4 / (3 * pi);  // the mean of sin^3 over a bend
         from = std::max(0, from);
@@ -172,13 +188,14 @@ struct Winding {
             if (last) { for (; i < n; ++i) w.off[size_t(i)] = at; break; }
             if (hopEvery > 0 && since > hopEvery && i + 3.2 * mean + 15 < to) {
                 Piece::Kind kind = Piece::Hop;
-                if (chaos > 0) {  // never the same twice in a row
-                    static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Gap, Piece::Humps, Piece::Kick};
-                    int pick = int(4 * luck());
-                    if (pick == lately) pick = (pick + 1) % 4;
+                if (chaos > 0) {  // never the same as one of the last two
+                    static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Gap, Piece::Table, Piece::Humps, Piece::Up, Piece::Kick};
+                    int pick = int(6 * luck());
+                    while (pick == lately || pick == earlier) pick = (pick + 1) % 6;
+                    earlier = lately;
                     kind = kinds[lately = pick];
                 }
-                const int straight = chaos > 0 ? 17 : 14;
+                const int straight = kind == Piece::Humps ? 17 : 24;  // room to land
                 w.pieces.push_back({kind, double(i + (kind == Piece::Humps ? 3 : 7)), chaos > 0 ? chaos * (0.8 + 0.4 * luck()) : 1});
                 for (int j = 0; j < straight && i < n; ++j, ++i) w.off[size_t(i)] = at += slope;
                 since = quiet = 0;

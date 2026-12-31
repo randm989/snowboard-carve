@@ -118,7 +118,7 @@ private:
     std::vector<double> lanes_;                                        // the lane, metre by metre from lanes0_
     double lanes0_ = 0, aim_ = 8, most_ = 0.1, shift_ = 0;
     size_t first_ = 0;
-    bool quiet_ = false, metal_ = false, braking_ = false, taking_ = false, swerving_ = false, room_[2] = {true, true};
+    bool quiet_ = false, metal_ = false, bent_ = false, braking_ = false, taking_ = false, swerving_ = false, room_[2] = {true, true};
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
@@ -171,10 +171,11 @@ private:
         quiet_ = metal_ = s.airborne;
         if (!s.airborne && !c_.mountain && c_.resting(Ground{}, s).surface.hold <= 0) quiet_ = metal_ = true;  // also with only an end of the board on it
         quiet_ |= leaping(x_, 6, 12);  // over a gap, and until the board has settled
+        bent_ = false;  // on metal that bends the body has to lean along
         for (double t : {0.0, 0.15, 0.3}) {
             const int f = c_.featureAt(x_ + s.vel.x * t, y_ + s.vel.y * t);
             if (f >= 0 && c_.features[size_t(f)].ridden()) quiet_ = true;
-            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) metal_ = true;
+            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) { metal_ = true; bent_ |= !s.airborne && c_.features[size_t(f)].bend; }
         }
     }
 
@@ -403,7 +404,7 @@ private:
         const double was = told_[(tick_ + 1) % told_.size()];
         before = std::atan(pushOf(edge, slide, loose, way));
         const double reach = o_.quickFeet > 0 ? 0.8 : 0.4;
-        wantLean_ = metal_ ? 0 : (clamp(goal, body - reach, body + reach) + 0.3 * clamp(s.balancedLean * s.travel - was, -0.3, 0.3)) / 0.9;
+        wantLean_ = bent_ ? clamp(s.balancedLean * s.travel, -0.5, 0.5) / 0.9 : metal_ ? 0 : (clamp(goal, body - reach, body + reach) + 0.3 * clamp(s.balancedLean * s.travel - was, -0.3, 0.3)) / 0.9;
         if (!lost) wantLean_ = clamp(wantLean_, -0.14, 0.14);  // a neutral stick lets the ends swap
         wantLean_ = clamp(wantLean_, -1, 1);
         const double want = edge * s.travel;

@@ -172,7 +172,8 @@ out = shader(ink, INK, F3,
 edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
 finish(ink)
 
-# DrawnIn in the collection says which tree is drawn thin, so that the rider behind it shows, and how thin.
+# DrawnIn to DrawnIn3 in the collection say which trees are drawn thin, so that the rider behind them shows, and how thin. As many as RideCamera::thinMost.
+THINNED = ["DrawnIn", "DrawnIn1", "DrawnIn2", "DrawnIn3"]
 shared_path = HOME + "/PC_Look"
 if unreal.EditorAssetLibrary.does_asset_exist(shared_path):
     shared = unreal.load_asset(shared_path)
@@ -224,7 +225,7 @@ rows = [one for one in known if re.fullmatch(r"Fold\d+", str(one.get_editor_prop
 if len(rows) != ROWS * WIDE:  # made for rows of another size, and they have to stand together
     known = [one for one in known if one not in rows]
 names = [str(one.get_editor_property("parameter_name")) for one in known]
-for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * WIDE)]:
+for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * WIDE)] + THINNED:
     if name not in names:
         one = unreal.CollectionVectorParameter()
         one.set_editor_property("parameter_name", name)
@@ -554,6 +555,12 @@ def swayed(owner, pulled, reach, foot):
 SNAP = "struct FSnap\n{\n" + text("snap.hlsl") + "\n};\nFSnap Trunk;\n"
 
 
+def thinned(owner, foot):
+    """How thin the tree at Foot is drawn, 0 for most. For the corners, as only they know which tree they belong to."""
+    return shader(owner, "".join(f"if (T{k}.w > 0.0 && distance(Foot.xy, T{k}.xy) < 30.0) {{ return T{k}.w; }}\n" for k in range(len(THINNED))) + "return 0.0;", F1,
+                  Foot=foot, **{f"T{k}": node(owner, "CollectionParameter", collection=shared, parameter_name=name) for k, name in enumerate(THINNED)})
+
+
 def bent(owner, foot):
     """How far over the tree at Foot is, in x, and from how many metres up it folds, in y. 0 for one that stands."""
     return shader(owner, "float2 Fold = float2(0.0, 0.0);\n" + "".join(f"if (B{k}.w > 0.0 && distance(Foot.xy, B{k}.xy) < 30.0) {{ Fold = B{k}.zw; }}\n" for k in range(8)) + "return Fold;", F2,
@@ -564,7 +571,7 @@ GROW = "struct FGrow\n{\n" + text("grow.hlsl") + "\n};\nFGrow K;\n"
 
 
 def tree(name, thin):
-    """The material of the trees. With thin, of the one between the camera and the rider: AScenery puts it in that tree's place."""
+    """The material of the trees. With thin, of those between the camera and the rider: AScenery puts it in their place."""
     wood = material(name, used_with_instanced_static_meshes=True, tangent_space_normal=not grown, blend_mode=unreal.BlendMode.BLEND_MASKED if thin else unreal.BlendMode.BLEND_OPAQUE)
 
     def placed(source):
@@ -574,11 +581,7 @@ def tree(name, thin):
         return made
 
     foot = placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)))
-    drawn = node(wood, "CollectionParameter", collection=shared, parameter_name="DrawnIn")  # x and y in cm, 1, and how thin
-    spot = node(wood, "ComponentMask", r=True, g=True, b=True, a=False)
-    edit.connect_material_expressions(drawn, "", spot, "")
-    share = node(wood, "ComponentMask", r=False, g=False, b=False, a=True)
-    edit.connect_material_expressions(drawn, "", share, "")
+    share = thinned(wood, foot)
     where = node(wood, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
     reach = minus(wood, where, foot)
     pulled = node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))
@@ -607,14 +610,17 @@ return Trunk.SnapPlaced((Reach + Pulled) / 100.0, Reach / 100.0, Fold.x, Fold.y)
     if thin:
         limb = node(wood, "VertexInterpolator")
         edit.connect_material_expressions(shader(wood, "return Reach / length(Up);", F3, Reach=reach, Up=upward), "", limb, "")
+        drawn = node(wood, "VertexInterpolator")
+        edit.connect_material_expressions(share, "", drawn, "")
+        share = drawn
         edit.connect_material_property(shader(wood, GROW + "return K.Held(Limb) < Share * 0.84 ? 0.0 : 1.0;", F1, Limb=limb, Share=share), "", P.MP_OPACITY_MASK)
-    else:  # the tree that is drawn thin elsewhere shrinks to nothing, but keeps its shadow
+    else:  # a tree that is drawn thin elsewhere shrinks to nothing, but keeps its shadow
         pulled = shader(wood, """
     #if SHADOW_DEPTH_SHADER
     return Pulled;
     #else
-    return Share > 0.0 && length(Off.xy) < 30.0 ? -Reach : Pulled;
-    #endif""", F3, Pulled=pulled, Off=minus(wood, foot, spot), Reach=reach, Share=share)
+    return Share > 0.0 ? -Reach : Pulled;
+    #endif""", F3, Pulled=pulled, Reach=reach, Share=share)
     folded(wood, pulled)
     # Frost that cloud and wind have built up on the side the wind comes from, as in treeMaterial of BoardSim/rig/main.js.
     rime = node(wood, "ComponentMask", r=True, g=False, b=False, a=False)
@@ -660,9 +666,8 @@ return (across * Corner.x + upward * Corner.y) * K.BulbReach(away / 100.0, Dusk)
 folded(bulbs, swayed(bulbs, moved, minus(bulbs, where, foot), foot))
 paint = node(bulbs, "VertexInterpolator")  # worked out at the corners, as only they know which tree they belong to
 edit.connect_material_expressions(shader(bulbs, BULBS + """
-float hides = length(Foot.xy - Drawn.xy) < 30.0 ? Drawn.w : 0.0; // on the tree that is drawn thin
-return K.BulbColour(Number.x, Foot.xy / 100.0) * K.BulbGlow(Number.x, Foot.xy / 100.0, Seconds) * (1.0 - 0.8 * hides);""", F3,
-                                        Foot=foot, Number=number, Seconds=node(bulbs, "Time"), Drawn=node(bulbs, "CollectionParameter", collection=shared, parameter_name="DrawnIn")), "", paint, "")
+return K.BulbColour(Number.x, Foot.xy / 100.0) * K.BulbGlow(Number.x, Foot.xy / 100.0, Seconds) * (1.0 - 0.8 * Hides); // on a tree that is drawn thin""", F3,
+                                        Foot=foot, Number=number, Seconds=node(bulbs, "Time"), Hides=thinned(bulbs, foot)), "", paint, "")
 laid = dict(Paint=paint, Corner=corner, Dusk=dusk)
 edit.connect_material_property(shader(bulbs, BULBS + "return K.BulbPaint(Paint, length(Corner), Dusk).rgb;", F3, **laid), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(shader(bulbs, BULBS + "return K.BulbPaint(Paint, length(Corner), Dusk).a;", F1, **laid), "", P.MP_OPACITY)

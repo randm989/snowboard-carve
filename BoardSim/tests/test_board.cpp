@@ -439,9 +439,9 @@ int main() {
         for (size_t i = 0; i < c.charges().size(); ++i) if (c.charges()[i].lid > 0) c.blow(i);  // the way into a cavern is ridden once its lid has fallen in
         double kink = 0, step = 0; bool in = true;
         for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
-            if (c.kicker() > 0 && std::fabs(x - c.kicker()) < 0.05) continue;  // its lip is sharp on purpose
-            if (std::any_of(c.ways().begin(), c.ways().end(), [x](const Way& w) { return w.kicker > 0 && std::fabs(x - w.kicker) < 0.05; })) continue;
-            const auto near = [x](const Piece& p) { return std::fabs(x - p.at) < 0.05; };
+            if (c.kicker() > 0 && x > c.kicker() - 0.05 && x < c.kicker() + 0.8) continue;  // its lip is sharp on purpose, and the snow steps down behind it
+            if (std::any_of(c.ways().begin(), c.ways().end(), [x](const Way& w) { return w.kicker > 0 && x > w.kicker - 0.05 && x < w.kicker + 0.8; })) continue;
+            const auto near = [x](const Piece& p) { return x > p.at - 0.05 && x < p.at + 0.8; };
             if (std::any_of(c.pieces().begin(), c.pieces().end(), near) || std::any_of(c.ways().begin(), c.ways().end(), [&](const Way& w) { return std::any_of(w.pieces.begin(), w.pieces.end(), near); })) continue;
             if (std::any_of(c.features.begin(), c.features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && std::hypot((f.x0 + f.x1) / 2 - x, (f.y0 + f.y1) / 2 - y) < 3; })) continue;  // the well round a trunk is steep, with a point in the middle
             const auto small = [&](double px, double py) { return std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(px, py, 0.2); }); };

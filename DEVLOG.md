@@ -1042,6 +1042,15 @@ The boardercross runs had rollers, but no way to pump them for speed. The design
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
 
+## A busy day at the resort
+
+**What.** Green runs now have about 30 people on them, and it thins out to two or three on a black. Two in three are larger than life: angry, panicked, frustrated, stoked, impatient, hungry, drunk or nice, and each rides the way they talk.
+
+**Why.** The designer's favorite moment on the hill was a stranger flying past, yelling that they couldn't stop. It did more for the place than everybody being polite.
+
+- Thirty people spread over a run still feel like five. They had to be packed closer around the player: about ten within 60 m ahead.
+- The first packed runs were unfair, mostly because of people sitting in the snow after a fall. Now they scramble out of the way when somebody comes down at them.
+- Mood reads from posture long before it reads from words. Arms in the air, a hanging head or a hand on the belly show from 30 m away.
 ## No more pointing it straight down (31 December)
 
 The designer rode the seven whitebox runs. The winding ones were fun, but almost every jump sailed past its landing, and three runs could be ridden straight from top to bottom without a single turn.
@@ -1060,6 +1069,22 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The trees go by the distance to the nearest run, not by fixed places, so the woods close up again by themselves when a run is moved or narrowed. From 90 m out nothing was added.
 - A tree run has no marks, so its line is the gap in the trees. Nothing is planted between a rider and the track 20 m ahead, and the track is in sight as often as before.
 - The cost is light: on some runs a tenth or more of the snow that used to lie in the sun is now in shade.
+
+**Park Avenue again: jumps that aren't rollers, and metal that bends.** The designer liked its street and disliked its jumps: all alike, and every one overcleared without the jump button. Two reasons. The sizes came from scripted riders at 10 to 14 m/s, while a real good rider arrives at about 20, and a landing of 5 m can't catch that. Now table tops, gaps, step ups and step downs stand side by side and share one landing of 42 m or more that gets steeper as it goes. Boxes and rails can swing, hump and slope down as a landing.
+
+- The first curvy boxes had black holes in them. In a hard bend they lean almost 30 degrees, and their low side had sunk into the snow. Now a bend lifts itself.
+- A log that lies down the hill, scattered by chance, had landed where the street and the alley cross. A third of the test riders ended there, and it looked like the new jumps' fault.
+- Thicker woods from another branch arrived the same night and closed in on the side lanes, so those got wider.
+
+## Jumps between trees that nobody could land on
+
+**What.** The jumps in the tree runs got sharp lips, five kinds (kicker, ledge, gap, table top, step up) and landings 19 m long.
+
+**Why.** The designer said they were all rollers and flew far past every one, without using the jump button. The test riders had called the same jumps fine.
+
+- The test riders came at 27 to 34 km/h, the designer at up to 52. At 50 km/h a rider flew 7 to 9 m, and the landings were over after 5 to 10. Every jump is now flown at 30 to 70 km/h, and the landing test asks for 18 m that go on downhill.
+- Making a landing longer was easy. Finding room for it wasn't: the lines bend every 15 m or so, and a straight landing ran into the trees outside the next bend. The lines are now straightened behind some of their bends.
+- Higher lips stopped slow riders dead on gentle ground: on one line 22 of 24 test riders stalled below a step up. Jumps are lower there now.
 
 ## Adding to these notes
 
