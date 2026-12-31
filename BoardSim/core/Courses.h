@@ -1154,7 +1154,7 @@ private:
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left, r.kicker > 0 ? fallAt(r.kicker) : 0);
         double wide = dig_.widens(left);
-        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
+        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 49) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
         d.height = dig_.across(out, slope, floor, wide);
         d.hold = share * dig_.hold(out);
         d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);
@@ -1449,7 +1449,7 @@ private:
     void openLandings() {
         const auto hides = [&](const Run& r, double lip, const Feature& f) {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-            return x > lip - 5 && x < lip + 17 && std::fabs(y - r.line(x)) < 5.0;
+            return x > lip - 5 && x < lip + 24 && std::fabs(y - r.line(x)) < 5.0;
         };
         features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             return f.kind == Feature::Trunk && std::any_of(run_.begin(), run_.end(), [&](const Run& r) {

@@ -767,27 +767,36 @@ public:
     // What goes up and down along a line: a jump, a drop, a gap or some humps on each of its longer straights, where it is carved and
     // not too steep to land, and hollows in the bends between.
     std::vector<Piece> piecesOf(const Trail& t, const std::vector<double>& share, int lip) const {
-        static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Gap, Piece::Humps, Piece::Kick};
+        static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Table, Piece::Gap, Piece::Up, Piece::Kick};
         std::vector<Piece> pieces;
         const uint32_t seed = luckOf(t);
-        int straight = 0, last = 14, before = -1;
-        const auto dips = [&](int to) {
-            for (int i = last + 20; i < to - 16; i += 22) if (share[size_t(i)] > 0.9) pieces.push_back({Piece::Dip, double(i), 0.6 + 0.35 * grow::chance(i, 3, seed)});
+        int last = 14, before = -1, earlier = -1;
+        const auto dips = [&](int from, int to) {
+            for (int i = from; i < to - 16; i += 22) if (share[size_t(i)] > 0.9) pieces.push_back({Piece::Dip, double(i), 0.6 + 0.35 * grow::chance(i, 3, seed)});
         };
-        for (int i = 30; i < lip - 45; ++i) {
-            straight = share[size_t(i)] > 0.9 && std::fabs(bend(t, i, 5)) < 0.028 ? straight + 1 : 0;
-            if (straight < 11 || i - last < 24) continue;
-            const Trail::Point &a = t.points[size_t(i - 12)], &b = t.points[size_t(i)];
-            if (const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 12; grade < 0.06 || grade > 0.25) continue;
-            int pick = int(4 * grow::chance(i, 1, seed));
-            if (pick == before) pick = (pick + 1) % 4;
+        // Whether the line runs straight enough from `back` m before i to `on` m past it.
+        const auto straight = [&](int i, int back, int on, double most) {
+            for (int j = i - back; j <= i + on; ++j) if (share[size_t(j)] < 0.9 || std::fabs(bend(t, j, 5)) > most) return false;
+            return true;
+        };
+        for (int i = 32; i < lip - 52; ++i) {
+            if (i - last < 24) continue;
+            const Trail::Point &a = t.points[size_t(i)], &b = t.points[size_t(i + 20)];
+            const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 20;
+            const bool jump = i - last > 42 && grade > 0.085 && grade < 0.27 && straight(i, 6, int(runShape.lands), 0.045);
+            // Humps lie where there is no room to land.
+            const bool humps = !jump && i - last > 56 && grade > 0.06 && grade < 0.25 && straight(i, 4, 12, 0.03);
+            if (!jump && !humps) continue;
+            dips(last + 24, i);
+            if (humps) { pieces.push_back({Piece::Humps, double(i), 0.7 + 0.35 * grow::chance(i, 2, seed)}); last = i - 16; continue; }
+            int pick = int(5 * grow::chance(i, 1, seed));
+            while (pick == before || pick == earlier) pick = (pick + 1) % 5;
+            earlier = before;
             before = pick;
-            const int at = i - (kinds[pick] == Piece::Humps ? 10 : 6);
-            dips(at);
-            pieces.push_back({kinds[pick], double(at), 0.7 + 0.35 * grow::chance(i, 2, seed)});
-            last = i + 6;
+            pieces.push_back({kinds[pick], double(i), 0.85 + 0.3 * grow::chance(i, 2, seed)});
+            last = i;
         }
-        dips(lip - 30);
+        dips(last + 24, lip - 30);
         return pieces;
     }
     static uint32_t luckOf(const Trail& t) { return grow::hash(int(t.points.front().x), int(t.points.size()), 97); }
@@ -1888,7 +1897,7 @@ inline void Mountain::layRocks() {
         for (int i = 40, last = 0; i < lip - 30; ++i) {
             const double k = bend(t, i, 4);
             if (i - last < 30 || std::fabs(k) < 0.045 || std::fabs(k) < std::fabs(bend(t, i + 1, 4)) || carvedAt(t.points[size_t(i)].x, t.points[size_t(i)].y) < 0.6) continue;
-            if (std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && i > p.at - 4 && i < p.at + 26; })) continue;  // nobody can dodge one before they have landed
+            if (std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && i > p.at - 6 && i < p.at + 30; })) continue;  // nobody can dodge one before they have landed
             last = i;
             const Trail::Point &a = t.points[size_t(i - 1)], &b = t.points[size_t(i + 1)];
             const double l = std::hypot(b.x - a.x, b.y - a.y), side = k > 0 ? 1 : -1, big = 0.8 + 0.8 * grow::chance(i, 5, seed);
@@ -1904,7 +1913,7 @@ inline void Mountain::openLandings() {
         const Trail& t = trails[n];
         if (t.groomed || !glades::has(t.name)) continue;
         const auto land = [&](int lip) {
-            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 13); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});
+            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 24); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});
         };
         for (const Piece& p : pieces_[n]) if (p.shows()) land(int(p.at));
         land(endsOf(t.points).lip);
