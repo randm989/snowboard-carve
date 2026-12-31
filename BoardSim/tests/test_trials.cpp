@@ -6,6 +6,10 @@
 #include "../core/Snow.h"
 #include "Pilot.h"
 #include "rides.h"
+#include <algorithm>
+#include <atomic>
+#include <thread>
+#include <vector>
 #include <cstdio>
 using namespace board;
 
@@ -70,6 +74,8 @@ int main() {
     }
 
     // ---------- every mix: ride, fall, get up ----------
+    // Each mix is a world of its own, so all the processors share them. What they found is told in order afterwards.
+    std::vector<int> mixes;
     for (int bits = 0; bits < 1 << Trials::Count; ++bits) {
         if (bits >> Trials::Triggers & 1) continue;  // only felt in the hand, so the ride is the same
         if (bits >> Trials::Flips & 1 && bits != 1 << Trials::Flips) continue;  // nobody here flips
@@ -81,7 +87,13 @@ int main() {
         if (bits >> Trials::Hands & 1 && bits != 1 << Trials::Hands) continue;  // nobody here puts one down, tested in test_hands
         if (bits >> Trials::Push & 1 && bits != 1 << Trials::Push) continue;  // nobody here stops, tested in test_push
         if (bits >> Trials::Fast & 1 && bits != 1 << Trials::Fast) continue;  // nobody here gets that fast
-        const Trials t = mixed(bits);
+        mixes.push_back(bits);
+    }
+    struct Found { int up = 0, tries = 0; bool sound = true; };
+    std::vector<Found> found(mixes.size());
+    std::atomic<size_t> next{0};
+    const auto work = [&] { for (size_t m; (m = next++) < mixes.size();) {
+        const Trials t = mixed(mixes[m]);
         int up = 0, tries = 0;
         bool sound = true;
         for (int kind = 0; kind < 4; ++kind) for (int wait : {4, 200}) {  // asking to get up while still falling, and once down
@@ -100,6 +112,14 @@ int main() {
             ++tries;
             up += stood;
         }
+        found[m] = {up, tries, sound};
+    } };
+    std::vector<std::thread> workers;
+    for (unsigned i = 0; i < std::max(1u, std::thread::hardware_concurrency()); ++i) workers.emplace_back(work);
+    for (std::thread& w : workers) w.join();
+    for (size_t m = 0; m < mixes.size(); ++m) {
+        const Trials t = mixed(mixes[m]);
+        const auto [up, tries, sound] = found[m];
         std::string name;
         for (int i = 0; i < Trials::Count; ++i) if (!t.on[i]) name += std::string(name.empty() ? "without " : " or ") + Trials::about(i).key;
         CHECK(up == tries && sound, "%s: %d of %d fell and got up again", name.empty() ? "everything on" : name.c_str(), up, tries);

@@ -1,25 +1,34 @@
 #!/usr/bin/env bash
-# Compiles and runs every core test at once, and says which failed. From anywhere:
-#   BoardSim/check.sh              all of them, except those that passed before with exactly the same code
-#   BoardSim/check.sh board pose   only these
-#   BoardSim/check.sh --all        all of them, whatever passed before
+# Compiles and runs core tests, and says which failed and whether that was known. From anywhere:
+#   BoardSim/check.sh              the few that touch what you changed since claude/next-clean: use this one
+#   BoardSim/check.sh board pose   only these; levels:gully is that one run
+#   BoardSim/check.sh --must       those a version may never go out without: saves, best times and settings
+#   BoardSim/check.sh --all        every one. Slow: GitHub does it for each combined version, so no thread has to
+#   BoardSim/check.sh --again ...  the same, but also those that passed before with exactly the same code
 # Passes are remembered in BoardSim/build, and the output of each test is left there too.
+# It ends well when all that fails is in tests/known-failures.txt.
 set -u
 cd "$(dirname "$0")/.."
 out=BoardSim/build/check
 mkdir -p "$out"
+export results=$(mktemp -d)  # what each test of this run said
 export out flags="-std=c++20 -O2 -pthread -IBoardSim/core -IBoardSim/tests"
-export again=; [ "${1:-}" = --all ] && { again=1; shift; }
+export again=; [ "${1:-}" = --again ] && { again=1; shift; }
 
 one() {
-    local t=$1 began=$SECONDS key
+    local t=${1%%:*} arg= f=${1/:/+} began=$SECONDS key
+    [ "$1" = "$t" ] || arg=${1#*:}
     # What the compiler sees, comments and all the headers included, and the data that tests read.
     key=$( { echo "$flags"; g++ --version; g++ $flags -E -P "BoardSim/tests/test_$t.cpp"; cat BoardSim/data/mountain.bin BoardSim/data/scenes/* Levels/*.json; } 2>/dev/null | sha256sum | cut -c1-32)
-    if [ -z "$again" ] && [ "$(cat "$out/$t.passed" 2>/dev/null)" = "$key" ]; then echo "same    $t"; return; fi
-    rm -f "$out/$t.passed"
-    if ! g++ $flags "BoardSim/tests/test_$t.cpp" -o "$out/$t" > "$out/$t.txt" 2>&1; then echo "BROKEN  $t does not compile: $out/$t.txt"; return 1; fi
-    if "$out/$t" > "$out/$t.txt" 2>&1; then echo "$key" > "$out/$t.passed"; echo $((SECONDS - began)) > "$out/$t.seconds"; echo "pass    $t  $((SECONDS - began)) s"
-    else echo "FAILED  $t (exit $?): $out/$t.txt"; tail -5 "$out/$t.txt" | sed 's/^/        /'; return 1; fi
+    if [ -z "$again" ] && [ "$(cat "$out/$f.passed" 2>/dev/null)" = "$key" ]; then echo "same    $1"; touch "$results/$f.ok"; return; fi
+    echo "not yet" > "$out/$f.passed"
+    if ! g++ $flags "BoardSim/tests/test_$t.cpp" -o "$out/$f" > "$out/$f.txt" 2>&1; then
+        echo "BROKEN  $t does not compile: $out/$f.txt"; { echo "does not compile"; cat "$out/$f.txt"; } > "$results/$f.failed"; return 1; fi
+    if "$out/$f" $arg > "$out/$f.txt" 2>&1; then
+        echo "$key" > "$out/$f.passed"; touch "$results/$f.ok"; echo $((SECONDS - began)) > "$out/$f.seconds"; echo "pass    $1  $((SECONDS - began)) s"
+    else
+        local code=$?
+        { echo "stopped early (exit $code)"; cat "$out/$f.txt"; } > "$results/$f.failed"; echo "FAILED  $1 (exit $code): $out/$f.txt"; return 1; fi
 }
 export -f one
 
@@ -27,11 +36,21 @@ export -f one
 hides=$(for h in BoardSim/core/*.h; do echo "#include \"${h##*/}\""; done | g++ $flags -Wshadow -fsyntax-only -x c++ - 2>&1 | grep -E "\[-Wshadow\]|error:" | sort -u)
 [ -n "$hides" ] && { echo "HIDES   rename these, or Windows won't build:"; echo "$hides" | sed 's/^/        /'; }
 
-names=("$@")
-if [ ${#names[@]} = 0 ]; then for f in BoardSim/tests/test_*.cpp; do f=${f##*/test_}; names+=("${f%.cpp}"); done; fi
+which() { python3 BoardSim/tests/which.py "$@"; }
+case "${1:-}" in
+    '') picked=$(which touched) || exit 1 ;;
+    --all) picked=$(which part 1 1) ;;
+    --must) picked=$(which must) ;;
+    *) picked=$(printf '%s\n' "$@") ;;
+esac
+mapfile -t names < <(printf '%s' "$picked")
+[ ${#names[@]} = 0 ] && { echo "No test touches this change."; exit $(( ${#hides} > 0 )); }
+echo "Running: ${names[*]}"
 # The slowest start first, by how long each took last time, so that none is left running alone at the end.
-mapfile -t names < <(for t in "${names[@]}"; do echo "$(cat "$out/$t.seconds" 2>/dev/null || echo 999) $t"; done | sort -rn | cut -d' ' -f2)
+mapfile -t names < <(for t in "${names[@]}"; do echo "$(cat "$out/${t/:/+}.seconds" 2>/dev/null || echo 999) $t"; done | sort -rn | cut -d' ' -f2)
 printf '%s\n' "${names[@]}" | xargs -P "$(nproc 2>/dev/null || echo 4)" -I{} bash -c 'one {}'
-failed=$?
-[ $failed = 0 ] && echo "All ${#names[@]} good, $SECONDS s" || echo "Some failed, $SECONDS s"
-exit $(( failed != 0 || ${#hides} > 0 ))
+echo
+which verdict "$results"
+result=$?
+echo "$SECONDS s"
+exit $(( result == 1 || ${#hides} > 0 ))

@@ -2,7 +2,7 @@
 # Gathers finished branches into one checked batch, so the PC that builds the game gets one version, not many.
 #   .github/gather.sh <branch> [<branch> ...]
 # Starts a local branch `batch` at origin/claude/next-clean and merges the branches in the order given. One that
-# conflicts, holds something that may not be public, or breaks the core tests is left out and named at the end.
+# conflicts, holds something that may not be public, or breaks a test that touches it is left out and named at the end.
 # Pushes nothing. When it is good:  git push origin batch:claude/next-clean
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -30,7 +30,7 @@ for branch; do
 	fi
 done
 
-if [ ${#in[@]} -gt 0 ] && ! bash "$tools/core-tests.sh" >"$tools/tests"; then
+if [ ${#in[@]} -gt 0 ] && ! bash "$tools/core-tests.sh" touched "$start" >"$tools/tests"; then
 	echo "The tests fail with all of them in, so they go in one at a time."
 	try=("${in[@]}") in=()
 	git reset -q --hard "$start"
@@ -39,7 +39,7 @@ if [ ${#in[@]} -gt 0 ] && ! bash "$tools/core-tests.sh" >"$tools/tests"; then
 		if ! merge "$branch"; then
 			git merge --abort 2>/dev/null
 			out+=("$branch: conflicts once another branch is left out")
-		elif bash "$tools/core-tests.sh" >"$tools/tests"; then
+		elif bash "$tools/core-tests.sh" touched "$start" >"$tools/tests"; then
 			in+=("$branch")
 		else
 			out+=("$branch: $(grep '::error' "$tools/tests" | sed 's/::error file=//' | tr '\n' ' ')")
