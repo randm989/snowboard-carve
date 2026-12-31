@@ -1383,12 +1383,13 @@ private:
             for (int j = 0; j * Thicket::step < 2 * halfWidth - 6; ++j) {
                 const double tx = 28 + Thicket::step * (i + sameChance(i, j + 4000)), ty = 3 - halfWidth + Thicket::step * (j + sameChance(i, j + 14000));
                 if (std::fabs(ty) + 0.4 >= halfWidth || past(tx, ty) || std::fabs(ty - l_.line(tx)) < l_.half(tx) + 2) continue;
-                const double near = Thicket::near(offRuns(tx, ty));
+                const double back = offRuns(tx, ty), near = Thicket::near(back);
                 bool young = false;
                 if (near <= 0 || sameChance(i, j + 24000) >= near * Thicket::share * Thicket::clump(tx, ty) * treesAt(tx, ty, young) * (byTreeRun(tx, ty) ? Thicket::inTreeRuns : 1)) continue;
                 if (inView(tx, ty) || atBoulder(tx, ty) || !stand.room(tx, ty)) continue;
                 stand.add(tx, ty);
                 features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock}); features.back().young = young;
+                features.back().grown = !young && sameChance(i, j + 34000) < 0.8 * (Thicket::taller(back) - 1);
             }
     }
     bool byTreeRun(double x, double y) const {

@@ -1336,7 +1336,7 @@ private:
             for (int i = in(o.x - o.r, treeOffX, treeNX / wide); i <= in(o.x + o.r, treeOffX, treeNX / wide); ++i)
                 for (int j = in(o.y - o.r, treeOffY, treeNY / wide); j <= in(o.y + o.r, treeOffY, treeNY / wide); ++j) kept[size_t(i) * size_t(treeNY / wide + 1) + size_t(j)].push_back(int(n));
         }
-        const auto put = [&](double x, double y, uint32_t luck) {
+        const auto put = [&](double x, double y, uint32_t luck, double taller = 1) {
             const int i = treeSquare(x) + treeOffX, j = treeSquare(y) + treeOffY;
             if (i < 0 || j < 0 || i >= treeNX || j >= treeNY) return;
             for (const int n : kept[size_t(i / wide) * size_t(treeNY / wide + 1) + size_t(j / wide)]) if (const Opening& o = openings_[size_t(n)]; std::hypot(o.x - x, o.y - y) < o.r) return;
@@ -1354,6 +1354,7 @@ private:
                 bool chosen = false;
                 areasAt(x, y, [&](const auto& area, double share) { if (!chosen && (least -= share) < 0) { chosen = true; area.tree(x, y, luck, t.kind, t.size); } });
             }
+            t.size *= float(taller);
             t.turn = float((luck >> 18) & 255) / 256.0f;
             trees_[size_t(i) * size_t(treeNY) + size_t(j)].push_back(t);
         };
@@ -1422,23 +1423,23 @@ private:
         for (const Trail& t : trails) reach(t.points, t.groomed);
         const double step = Thicket::step;
         const int rows = int((length + beyond) / step), columns = int(2 * (halfWidth + beyond) / step);
-        struct Seed { double x, y; uint32_t luck; };
+        struct Seed { double x, y; uint32_t luck; double taller; };
         std::vector<std::vector<Seed>> seeds(static_cast<size_t>(rows));
         grow::spread()(rows, [&](int i) {
             for (int j = 0; j < columns; ++j) {
                 const double x = (i + grow::chance(i, j, 131)) * step, y = (j + grow::chance(i, j, 132)) * step - halfWidth - beyond;
-                const double near = Thicket::near(double(off[size_t((x + beyond) / cell) * size_t(ny) + size_t((y + halfWidth + beyond) / cell)]));
+                const double back = double(off[size_t((x + beyond) / cell) * size_t(ny) + size_t((y + halfWidth + beyond) / cell)]), near = Thicket::near(back);
                 if (near <= 0) continue;
                 const double luck = grow::chance(i, j, 133) / (near * Thicket::share * Thicket::clump(x, y));
                 if (luck >= 1 || groomed(x, y) > 0.02) continue;
                 const Near n = nearest(x, y, 9);
                 if (n.trail >= 0 && (n.away < 3 || inView(trails[size_t(n.trail)], n.point, x, y))) continue;
-                if (luck < grow::ease((forest(x, y) - 0.10) / 0.35)) seeds[size_t(i)].push_back({x, y, grow::hash(i, j, 134)});
+                if (luck < grow::ease((forest(x, y) - 0.10) / 0.35)) seeds[size_t(i)].push_back({x, y, grow::hash(i, j, 134), Thicket::taller(back)});
             }
         });
         Thicket stand;
         for (const auto& square : trees_) for (const Tree& t : square) if (off[size_t((double(t.x) + beyond) / cell) * size_t(ny) + size_t((double(t.y) + halfWidth + beyond) / cell)] < Thicket::none + cell) stand.add(double(t.x), double(t.y));
-        for (const auto& row : seeds) for (const Seed& s : row) if (stand.room(s.x, s.y)) { stand.add(s.x, s.y); put(s.x, s.y, s.luck); }
+        for (const auto& row : seeds) for (const Seed& s : row) if (stand.room(s.x, s.y)) { stand.add(s.x, s.y); put(s.x, s.y, s.luck, s.taller); }
     }
     // Whether a tree at a spot would stand between a rider on a line and the track they are about to ride. A line is found by the gap in
     // the trees, as nothing marks it.

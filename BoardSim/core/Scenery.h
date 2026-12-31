@@ -1845,11 +1845,11 @@ public:
                 for (int j = 0; j * Thicket::step < Thicket::none; ++j) {
                     const int a = i * 2 + (side > 0), b = j + 5000;
                     const double x = from + Thicket::step * (i + chance(a, b)), off = course.halfWidth + 2.5 + Thicket::step * (j + chance(a, b + 1000)), y = side * off;
-                    const double near = Thicket::near(course.offRuns(x, y)), some = near * Thicket::share * Thicket::clump(x, y), luck = chance(a, b + 2000);
+                    const double back = course.offRuns(x, y), near = Thicket::near(back), some = near * Thicket::share * Thicket::clump(x, y), luck = chance(a, b + 2000);
                     if (luck >= some || byLift(x, y, 3) || luck >= some * std::min(1.0, wooded(countryAt(x, y), x, off - hillSide, side > 0)) || !stand.room(x, y)) continue;
                     stand.add(x, y);
                     const double pick = chance(a, b + 3000);
-                    trees.push_back({x, y, drawnLand(x, y) - 0.1, 2 * pi * chance(a, b + 4000), 0.8 + 0.5 * chance(a, b + 5000), pick > 0.975 ? 4 : pick < 0.2 ? 3 : int(3 * chance(a, b + 6000))});
+                    trees.push_back({x, y, drawnLand(x, y) - 0.1, 2 * pi * chance(a, b + 4000), (0.8 + 0.5 * chance(a, b + 5000)) * Thicket::taller(back), pick > 0.975 ? 4 : pick < 0.2 ? 3 : int(3 * chance(a, b + 6000))});
                 }
     }
 
