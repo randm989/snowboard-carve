@@ -1769,7 +1769,7 @@ inline void Mountain::findLinks() {
         }
         for (size_t i = 0; i < l.points.size(); i += 3) {
             const Trail::Point& q = l.points[i];
-            const double half = linkHalf + 5 * (1 - grow::ease(double(std::min(i, l.points.size() - 1 - i)) / 70));  // wider where it leaves and joins
+            const double half = linkHalf + std::max(9 * (1 - grow::ease((double(i) - 30) / 80)), 5 * (1 - grow::ease(double(l.points.size() - 1 - i) / 70)));  // wider where it joins, and widest where it leaves, to be seen from the run
             const int r = int(half / grid) + 2, ci = int((q.x + beyond) / grid), cj = int((q.y + halfWidth + beyond) / grid);
             for (int n = std::max(0, ci - r); n <= std::min(nx_ - 1, ci + r); ++n) for (int j = std::max(0, cj - r); j <= std::min(ny_ - 1, cj + r); ++j) {
                 float& g = groomed_[size_t(n) * size_t(ny_) + size_t(j)];

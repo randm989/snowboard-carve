@@ -22,7 +22,7 @@ inline Layout knuckles() {
     l.moguls = {{54, 232, -25, 25, 20, 11, 1.5, 0.3, 3.0, 8.5, 118.7}, {282, 404, -24, 24, 19, 10.5, 1.25, 0.3, 3.0, 8, 122},
                 {484, 546, -24, 24, 20, 11, 1.85, 0.35, 3.0, 8.5, 124}, {602, 650, -24, 24, 20, 11, 1.5, 0.35, 3.0, -8.5, 136}, {728, 834, -23, 3.5, 20, 11, 1.8, 0.35, 2.8, 3.5, 106}};
     // Trees beside the lane, on the outside of its bends, so that it turns round them and the way straight down passes 4 m or more from each.
-    for (auto [x, y] : {std::pair{295.0, -3.0}, {306, -1.5}, {312, 13.5}, {318, 1.5}, {331, -9}, {340, 9}, {354, 9.5}, {362, -13.5}, {369, -2.8}, {380, 3.5}, {391, 6}, {398, -9}}) l.tree(x, y);
+    for (auto [x, y] : {std::pair{295.0, -3.0}, {306, -1.5}, {312, 13.5}, {318, 1.5}, {331, -9}, {340, 9}, {354, 14.5}, {362, -13.5}, {369, -2.8}, {380, 3.5}, {391, 6}, {398, -9}}) l.tree(x, y);
     // Everybody comes out of the second half of the steep field at 30 m/s and more, whatever they do. So the hill eases there, and the snow is cut up, to brake on.
     l.patches.push_back({562, 602, -24, 24, surfaces::chopped, 0.95, 4});
     // Rocks on the inside of the lane's bends in the first field.
