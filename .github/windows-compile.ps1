@@ -1,7 +1,7 @@
 # Compiles the ride and its tests with Microsoft's compiler, without running them. It finds what g++ lets through and
 # the Unreal build on Windows does not. Run from a Visual Studio prompt at the repository root.
 $bad = 0
-$common = '/nologo', '/c', '/std:c++20', '/permissive-', '/EHsc', '/Zc:__cplusplus', '/D_USE_MATH_DEFINES', '/D_CRT_SECURE_NO_WARNINGS',
+$common = '/nologo', '/c', '/bigobj', '/std:c++20', '/permissive-', '/EHsc', '/Zc:__cplusplus', '/D_USE_MATH_DEFINES', '/D_CRT_SECURE_NO_WARNINGS',
 	'/IBoardSim/core', '/IBoardSim/tests', "/Fo$env:RUNNER_TEMP\"
 # Unreal turns these into errors: names that hide other names, and mixing bool with other numbers under |.
 $strict = '/we4456', '/we4457', '/we4458', '/we4459', '/we4805'
