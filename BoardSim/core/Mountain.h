@@ -1134,7 +1134,7 @@ private:
         double z = 9 * grow::noise(wx / 620, wy / 400, 61) + 2.6 * grow::noise(wx / 170, wy / 150, 62) + 0.5 * grow::noise(x / 48, y / 48, 24) + 0.08 * grow::noise(x / 21, y / 21, 25);
         // Lips: the slope eases off for some thirty metres and then falls away.
         const double along = (wx + 45 * grow::noise(x / 200, y / 90, 63)) / 118, t = along - std::floor(along), where = grow::ease(1.8 * grow::noise(x / 260, y / 170, 64) + 0.25);
-        z += 2.3 * where * (0.4 + 0.6 * std::max(chuteAt(y), grow::ease((x - 750) / 200))) * (grow::ease(t / 0.8) - grow::ease((t - 0.84) / 0.13)) * grow::ease((x - 300) / 200) * (1 - grow::ease((x - 1500) / 300));
+        z += 2.3 * where * (1 - peak::runout(peak::uOf(x, y), peak::vOf(x, y))) * (0.4 + 0.6 * std::max(chuteAt(y), grow::ease((x - 750) / 200))) * (grow::ease(t / 0.8) - grow::ease((t - 0.84) / 0.13)) * grow::ease((x - 300) / 200) * (1 - grow::ease((x - 1500) / 300));
         // Steep chutes cut into the headwall, with a spur left between them for each worn line.
         const double row = bowlRow(x, y), chute = chuteAt(y);
         z -= 20 * chute * grow::ease((row - 370) / 130) * (1 - grow::ease((row - 640) / 700));
@@ -1346,7 +1346,7 @@ private:
                 deep_[size_t(i) * size_t(ny_) + size_t(j)] = float((surfaces::medium.depth + std::max(0.0, std::min(0.5, most) - surfaces::medium.depth) * gathers) * stays * clear);
             }
         for (int i = 0; i < nx_; ++i) for (int j = 0; j < ny_ && yAt(j) < -1800; ++j)  // what the wind took from one side of the peak lies on the other, steep as it is
-            if (const double lies = peak::blown(peak::uOf(xAt(i), yAt(j)), peak::vOf(xAt(i), yAt(j))); lies >= 0) deep_[size_t(i) * size_t(ny_) + size_t(j)] = float(lies);
+            if (const double lies = peak::blown(peak::uOf(xAt(i), yAt(j)), peak::vOf(xAt(i), yAt(j))); lies >= 0) { float& deep = deep_[size_t(i) * size_t(ny_) + size_t(j)]; deep += float((lies - double(deep)) * peak::fromFace(peak::uOf(xAt(i), yAt(j)))); }
     }
 
     // Wells round the trees that stand in deep snow, drifts behind those the wind reaches, and pillows

@@ -79,9 +79,14 @@ inline double scoured(double u, double v) {
 }
 // And how much blown snow lies there, m. Below 0: as much as there was.
 inline double blown(double u, double v) {
-    const double in = ease((u - edge(v) - 0.5) / 3) * (1 - ease((u - 930) / 50)) * ease((half(u) + 20 - std::fabs(v)) / 14);
+    const double in = ease((u - edge(v) - 0.5) / 3) * ease((half(u) + 20 - std::fabs(v)) / 14);
     return in <= 0.02 ? -1 : in * (0.16 + 0.14 * gully(u, v)) * (1 - scoured(u, v));
 }
+
+// Where the face has run out and the bowl begins, 0 to 1. People come in here faster than anywhere else on the mountain, so the bowl has none of its lips
+// here, and the snow changes slowly.
+inline double runout(double u, double v) { return ease((u - 880) / 50) * (1 - ease((u - 1160) / 120)) * ease((80 - std::fabs(v)) / 40); }
+inline double fromFace(double u) { return 1 - ease((u - 900) / 160); }
 
 // Whether a spot is on the way down, where nothing lies buried that nobody could see.
 inline bool ridden(double x, double y) { const double u = uOf(x, y); return u > -40 && u < 920 && std::fabs(vOf(x, y)) < 40; }
