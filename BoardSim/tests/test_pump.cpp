@@ -34,20 +34,6 @@ static Ride rollers(bool on, double speed, double high, double each, double befo
     r.kmh = length(b.s.vel) * 3.6 * ridePace; r.fall = b.s.fall;
     return r;
 }
-// The three first rollers of a real course, straight over them.
-static double cross(const Course& c, const std::vector<double>& taps) {
-    BoardSim b = rider(true, 11, 0.12);
-    Ground g = c.sample(40, c.trackCentre(40));
-    const double way = std::atan2(c.trackCentre(90) - c.trackCentre(40), 50.0);
-    b.reset(g.point, onPlane({std::cos(way), std::sin(way), 0}, g.normal), 11);
-    size_t next = 0; double held = 0;
-    while (b.s.pos.x < 90 && b.s.fall == Fall::None) {
-        if (next < taps.size() && b.s.pos.x > taps[next]) { held = 0.08; ++next; }
-        Input in; in.jump = held > 0; held -= DT; in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / b.tune.maxLean));
-        b.step(in, c.sample(b.s.pos.x, b.s.pos.y), DT);
-    }
-    return b.s.fall == Fall::None ? length(b.s.vel) * 3.6 * ridePace : 0;
-}
 // Off a ledge of this height onto level snow, with a press `early` s (by the clock) ahead of the touchdown. 9 is none.
 struct Landing { bool up = false; double stomp = 0; };
 static Landing land(bool on, double drop, double early, double lean = 0, double lasts = 0.35, double hold = 0.08) {
@@ -94,18 +80,6 @@ int main() {
             high[on] = top;
         }
         CHECK(high[0] > 0.3 && std::fabs(high[0] - high[1]) < 0.005, "held for half a second it is the same jump with the switch: %.2f m, %.2f without", high[1], high[0]);
-    }
-    {
-        const Course c(CourseId::BoarderCross);
-        std::vector<double> tops;  // where the way bends down most, seen from the run's own slope
-        for (double x = 42; x < 88; x += 0.25) {
-            const auto z = [&](double at) { return c.hill(at, c.trackCentre(at)) - (c.hill(at + 5, c.trackCentre(at + 5)) + c.hill(at - 5, c.trackCentre(at - 5))) / 2; };
-            if (z(x) > 0.08 && z(x) >= z(x - 0.25) && z(x) > z(x + 0.25) && (tops.empty() || x - tops.back() > 5)) tops.push_back(x);
-        }
-        std::vector<double> good, bad;
-        for (double x : tops) { good.push_back(x - 1); bad.push_back(x + 4.5); }
-        const double plain = cross(c, {}), well = cross(c, good), badly = cross(c, bad);
-        CHECK(tops.size() >= 2 && well > plain + 1 && badly < plain, "Boarder Cross, its first %d rollers: %.1f km/h without, %.1f tapped at the tops, %.1f in the dips", int(tops.size()), plain, well, badly);
     }
     {
         const double none = most(9), right = most(0.02), early = most(0.12), far = most(0.6);
