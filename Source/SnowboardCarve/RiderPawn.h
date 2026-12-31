@@ -21,6 +21,7 @@
 #include "LightLevel.h"
 #include "RideCamera.h"
 #include "RideClips.h"
+#include "RideClock.h"
 #include "RideFilm.h"
 #include "RideMeasure.h"
 #include "RiderPose.h"
@@ -67,9 +68,9 @@ public:
 	const FRideInput& GetRideInput() const { return RideInput; }
 	double GetMaxLean() const { return Sim.tune.maxLean; }
 	int32 GetCourseNumber() const { return CourseNumber; }
-	double GetRideTime() const { return RideTime; }
+	double GetRideTime() const { return Timer.time; }
 	bool HasDualSense() const { return DualSense.IsPlayStation(); }
-	double GetFinishTime() const { return FinishTime; }
+	double GetFinishTime() const { return Timer.finish; }
 	const board::LessonView& GetLesson() const { return Lessons.view(); }
 	/** After a fall: what would have saved it, once worked out. The line is empty when nothing would. */
 	const board::Coach& GetCoach() const { return Coach; }
@@ -203,9 +204,8 @@ private:
 	TUniquePtr<FRideMeasure> Measure; // only with -measure
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
-	double RideTime = 0.0;
+	board::RideClock Timer;
 	std::string FoundTrail; // what to say about the worn line last found
-	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
 	bool bFellBefore = false;
 	TUniquePtr<FLevelFolder> OwnLevels = MakeUnique<FLevelFolder>();

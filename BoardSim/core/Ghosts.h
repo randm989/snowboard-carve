@@ -81,8 +81,10 @@ public:
 
     // After each step of the ride.
     void step(const State& s, const Input& in, bool goofy, double dt) {
+        const double was = me_.x;
         me_ = s.pos;
         if (!course_ || !keep_) return;
+        if (const double line = course_->startLine(); line > 0 && was <= line && s.pos.x > line && s.pos.x - was < 5) { now_.tape.clear(); now_.finished = false; }  // a race begins here, for the clock as well
         if (!now_.finished) {
             now_.tape.note(s, in, goofy);
             if (!course_->mountain && s.fall == Fall::None && s.pos.x > course_->length) { now_.finished = true; offer(); }

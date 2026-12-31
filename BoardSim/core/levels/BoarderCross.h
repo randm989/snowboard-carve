@@ -19,8 +19,8 @@ inline Layout boarderCross() {
     l.length = std::floor(road.drop());
     l.wild = {9, 0, 0, 8.1};
     const auto x = [&](double along) { return road.x(along); };
-    // Degrees along the run: steep out of the gate, eased off into each turn, where the pull is, and steeper again out of it.
-    const Curve steep{{0, 24}, {24, 24}, {48, 12}, {76, 11.5}, {92, 12}, {107, 12}, {113, 17}, {134, 18}, {150, 12}, {178, 9}, {206, 10}, {228, 12.5}, {269, 12}, {275, 17}, {294, 17.5}, {310, 9.5}, {324, 7.5}, {342, 8}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 13}, {643, 12}, {649, 18}, {677, 18.5}, {694, 11}, {710, 8.5}, {786, 8.5}, {808, 12.5}, {846, 12.5}, {870, 9.5}, {910, 9.5}, {930, 13.5}, {1001, 13}, {1007, 19}, {1028, 17}, {1054, 10}, {1074, 8}};
+    // Degrees along the run: a few metres to stand on behind the start line, then a drop, eased off into each turn, where the pull is, and steeper again out of it.
+    const Curve steep{{0, 8}, {3.5, 8}, {7, 25}, {25, 25}, {48, 12}, {76, 11.5}, {92, 12}, {107, 12}, {113, 17}, {134, 18}, {150, 12}, {178, 9}, {206, 10}, {228, 12.5}, {269, 12}, {275, 17}, {294, 17.5}, {310, 9.5}, {324, 7.5}, {342, 8}, {388, 9}, {412, 12.5}, {460, 12.5}, {482, 9}, {522, 9.5}, {546, 13}, {643, 12}, {649, 18}, {677, 18.5}, {694, 11}, {710, 8.5}, {786, 8.5}, {808, 12.5}, {846, 12.5}, {870, 9.5}, {910, 9.5}, {930, 13.5}, {1001, 13}, {1007, 19}, {1028, 17}, {1054, 10}, {1074, 8}};
     std::vector<Curve::Key> pitch, half, flat, left, right, wall;
     for (double s = 0; s <= road.length(); s += 4) {
         if (!pitch.empty() && x(s) < pitch.back().x + 0.5) continue;
@@ -82,7 +82,9 @@ inline Layout boarderCross() {
     }
     // Race day: an arch over the start, a flag on the inside of every turn, and people along the top of the walls, where the view is.
     const auto put = [&](Sight::Kind kind, double s, double off, double yaw = 0, double scale = 1) { const Vec3 p = spot(s, off); l.sights.push_back({kind, p.x, p.y - l.line(p.x), road.heads(s) + yaw, scale}); };
-    put(Sight::StartArch, 12, 0, 0, 1.6);
+    l.startLine = 4.5;  // at the edge of the drop
+    put(Sight::StartArch, l.startLine, 0, 0, 1.6);
+    for (int side : {-1, 1}) l.sights.push_back({Sight::Feather, l.length, side * 12.0, side < 0 ? 3.14159265358979 : 0, 1.6});  // at both ends of the finish line. An arch would stand in the way of whoever comes in wide
     for (const Turn& t : turns) {
         const int in = road.heads(t.at + 9) > road.heads(t.at - 9) ? 1 : -1;
         for (double s : {t.at - 24, t.at, t.at + 24}) put(Sight::Feather, s, in * (l.half(x(s)) + 1.5), in < 0 ? 3.14159265358979 : 0, 1.25);

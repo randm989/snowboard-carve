@@ -343,6 +343,7 @@ private:
         l_.treeless = all.flag("treeless", false);
         l_.remote = all.flag("remote", false);
         l_.marked = all.flag("poles", false);
+        one(all, "race", [&](Part& p) { const double at = p.number("start", 5, 1, 60); l_.startLine = road_ ? road_->x(at) : at; own_.level.race = true; });
         l_.wild = {8, 0.3, 0.3, double(l_.seed % 97) / 7, true, 0};
         one(all, "ground", [&](Part& p) { l_.wild = {p.number("woodsEdge", 8, 0, 20), p.number("across", 0.3, 0, 1.5), p.number("along", 0.3, 0, 1.5), p.number("luck", l_.wild.luck, 0, 1000), p.flag("clumps", true), p.number("benches", 0, 0, 1)}; });
         double most = 0;

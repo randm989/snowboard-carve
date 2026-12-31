@@ -309,7 +309,7 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 		}
 	}
 	// Nobody has the ground changed under them at speed.
-	if (bLevelWaits && !Ui.placing() && (Ui.paused() || Sim.s.fall != board::Fall::None || FinishTime > 0.0))
+	if (bLevelWaits && !Ui.placing() && (Ui.paused() || Sim.s.fall != board::Fall::None || Timer.finish > 0.0))
 	{
 		RebuildHere();
 		LevelNote = "Level reloaded";
@@ -321,7 +321,7 @@ void ARiderPawn::RebuildHere()
 {
 	const board::Standing Stood = LastStretch.leave(Sim.s, *Course->GetCourse());
 	const board::LiveRide Stretch = LastStretch;
-	const double Rode = RideTime;
+	const double Rode = Timer.time;
 	const board::CourseId Id = static_cast<board::CourseId>(CourseNumber - 1);
 	CourseNumber = 0; // so that it is built again
 	Raise(Id, 1.0);
@@ -346,7 +346,7 @@ void ARiderPawn::RebuildHere()
 	if (!bPractice)
 	{
 		Sim.s = There;
-		RideTime = Rode;
+		Timer.returned(Hill, Sim.s, Rode);
 		LastStretch = Stretch;
 		const board::Vec3 Along = board::length(There.vel) > 1.0 ? board::onPlane(There.vel, There.up) : board::onPlane({1, 0, 0}, There.up);
 		PreviousPosition = ToUnreal(There.pos);
@@ -570,7 +570,8 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 		const board::FilmScript::Play& Play = Shoot->Script.play;
 		Stand = MakeUnique<board::StandIn>(*Course->GetCourse(), board::StandIn::Way{Play.level, static_cast<unsigned>(Play.seed), Play.speed, Play.weave, Play.wave, 0.0, Play.goofy});
 	}
-	Accumulator = FallTime = RideTime = FinishTime = 0.0;
+	Accumulator = FallTime = 0.0;
+	Timer.reset();
 	RideInput = FRideInput();
 	Hands = board::Input();
 	Pose(StepSeconds, 1.0); // so that a menu has the new start behind it
@@ -663,7 +664,7 @@ void ARiderPawn::MeetFriends()
 	ShareMission();
 	// A guest's own last ride gets its number from the host a moment after the new start, and may lie right here. Over a slow
 	// connection that moment has passed, and then it waits like all other snow: nothing moves the ground under somebody who rides.
-	const bool bJustPlaced = RideTime < 0.25 && Sim.s.fall == board::Fall::None && !Sim.s.airborne;
+	const bool bJustPlaced = Timer.time < 0.25 && Sim.s.fall == board::Fall::None && !Sim.s.airborne;
 	board::Vec3& Place = Sim.s.pos;
 	const board::Mountain* Mountain = Course->GetCourse()->mountain;
 	const bool bRiding = !bJustPlaced && !Sim.s.seated; // up in a chair the snow can change
@@ -891,8 +892,8 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.course = Course->GetCourse();
 	View.input = Hands;
 	View.stick = &LeanAim;
-	View.time = RideTime;
-	View.finish = FinishTime;
+	View.time = Timer.time;
+	View.finish = Timer.finish;
 	View.lesson = &Lessons.view();
 	View.mission = &Missions->view();
 	View.advice = Coach.advice().line;
@@ -1108,7 +1109,7 @@ void ARiderPawn::HoldStill(double DeltaSeconds)
 
 board::WholeRide ARiderPawn::GetWholeRide()
 {
-	return {Sim.s, Course->GetSnow()->GetSnow(), Lessons, Animator, RideTime};
+	return {Sim.s, Course->GetSnow()->GetSnow(), Lessons, Animator, Timer.time};
 }
 
 void ARiderPawn::SaveSpot()
@@ -1217,16 +1218,13 @@ void ARiderPawn::ReturnToSpot()
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
 	Course->GetLife()->Restored();
-	Course->GetRiders()->Restored(Sim.s, RideTime);
+	Course->GetRiders()->Restored(Sim.s, Timer.time);
 	Coach.reset();
 	Feel.reset();
 	Motors.reset();
 	Sound->Reset();
 	Accumulator = FallTime = 0.0;
-	if (Sim.s.pos.x <= Course->GetCourse()->length)
-	{
-		FinishTime = 0.0;
-	}
+	Timer.returned(*Course->GetCourse(), Sim.s, Timer.time);
 	KeepNewRide(Lessons.current() >= 0 || IsTogether());
 }
 
@@ -1644,10 +1642,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Pose(DeltaSeconds, Accumulator / StepSeconds); // no clock and no finish up here
 		return;
 	}
-	if (Sim.s.rising)
-	{
-		RideTime += DeltaSeconds; // getting up costs time
-	}
+	Timer.step(*Course->GetCourse(), Sim.s, DeltaSeconds, !Missions->chosen()); // getting up costs time
 	if (Sim.s.fall != board::Fall::None)
 	{
 		Coach.goofy = Ui.settings.goofy;
@@ -1658,14 +1653,9 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	}
 	else
 	{
-		RideTime += DeltaSeconds;
 		if (Course->GetCourse()->mountain)
 		{
 			FoundTrail = AMountainStream::LookForTrail(Sim.s);
-		}
-		if (FinishTime == 0.0 && !Missions->chosen() && Sim.s.pos.x > Course->GetCourse()->length)
-		{
-			FinishTime = RideTime;
 		}
 	}
 	Pose(DeltaSeconds, Accumulator / StepSeconds);
@@ -1711,7 +1701,7 @@ bool ARiderPawn::StepLift(double Now)
 	}
 	if (!bWas)
 	{
-		FinishTime = FallTime = 0.0;
+		Timer.finish = FallTime = 0.0;
 		Course->GetRiders()->EndRide();
 		Coach.reset();
 	}
@@ -1727,7 +1717,7 @@ bool ARiderPawn::StepLift(double Now)
 	}
 	if (Lift->arrived())
 	{
-		RideTime = FinishTime = 0.0;
+		Timer.reset();
 		bPartWay = true; // not from the start line, so no best time
 		LeanAim.reset(Sim.s.vel);
 		Helper.reset();
@@ -2142,7 +2132,7 @@ void ARiderPawn::TickFilm()
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	if (Shoot->Script.hud >= 0)
 	{
-		RideTime = Shoot->GetTime();
+		Timer.time = Shoot->GetTime();
 		ui::MenuInput Nothing;
 		Nothing.hasPad = true;
 		Ui.update(Nothing, GetRideView(), Seconds);

@@ -1,7 +1,7 @@
 // One of everything that a level can have, for test_own_levels. Not meant to be a good ride.
 {
   "format": 1, "name": "Everything", "author": "Nobody", "about": "All of it", "note": "For testing.", "rating": "freeride", "light": "low sun", "people": 0,
-  "length": 1800, "side": 70, "luck": 3, "remote": true, "treeless": false, "poles": true, "startOff": 1,
+  "length": 1800, "side": 70, "luck": 3, "remote": true, "treeless": false, "poles": true, "race": {"start": 6}, "startOff": 1,
   "pitch": [[0, 9], [100, 12], [1700, 12], [1800, 8]],
   "line": [[0, 0], [150, 3], [300, 0]],
   "width": 30, "flat": 12, "bankLeft": 6, "bankRight": 6, "shoulder": 10, "tilt": [[0, 0], [60, 2], [100, 0]], "heap": 0, "chop": 0.02,

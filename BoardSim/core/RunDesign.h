@@ -128,19 +128,19 @@ private:
         static constexpr const char* names[] = {
             "length", "side", "startY", "pitch", "line", "half", "flat", "bankLeft", "bankRight", "wall", "shoulder", "heaped",
             "tilt", "route", "cut", "chop", "woods", "glades", "rocks", "carved", "kicker", "pieces", "seed", "besides",
-            "beside", "marked", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "pillows", "ledges", "tables", "jumps", "pipes",
+            "beside", "marked", "startLine", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "pillows", "ledges", "tables", "jumps", "pipes",
             "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "straight", "heaves", "heaveHalf", "seaFrom", "seaTo", "seaWash", "trench", "snaps",
             "poles", "dyes", "brinks", "notches", "sights", "wild", "islands", "bits", "ways", "cuts", "cabin", "remote",
             "treeless", "overhead", "traces", "models", "fatal"};
         static const Layout fresh;
         const auto all = [](const Layout& it) {
             const auto& [length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
-                route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
+                route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
                 sights_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, overhead_, traces_, models_, fatal_] = it;
             return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
-                route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
+                route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
                 sights_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, overhead_, traces_, models_, fatal_);
