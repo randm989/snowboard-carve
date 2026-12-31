@@ -1886,7 +1886,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 			Watch.overhead = View.overhead;
 			Watch.fov = View.fov;
 			Watch.roll = View.roll;
-			Watch.thin = 0.0;
+			Watch.unthin();
 		}
 	}
 	board::ScenePlayer::View Seen{Watch.eye, Watch.target, Watch.overhead, Watch.fov, Watch.roll};
@@ -1907,7 +1907,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 		Player->GetViewportSize(Width, Height);
 	}
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
-	Course->GetScenery()->ThinTree(*Course->GetCourse(), Watch.thinX, Watch.thinY, Ui.telling() ? 0.0 : Watch.thin);
+	Course->GetScenery()->ThinTrees(*Course->GetCourse(), Watch.thinned, !Ui.telling());
 	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(board::RideCamera::lens(Seen.fov, Aspect)) / 2.0) * Aspect))));
 }
 
