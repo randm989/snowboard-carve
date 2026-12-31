@@ -398,6 +398,7 @@ struct State {
     double coil = 0;          // how far down for a jump, 0 to 1
     double held = 0;          // how long the button has been down, s; it, beat, stomp and touched only with Tuning::pumps
     double tail = 0;          // how far the tail, whichever end that is now, is bent for an ollie, 0 to 1
+    double owed = 0;          // speed that a press has brought so far, before it is clear whether it is a tap, m/s
     double stomp = 0;         // how well the last landing was stomped, 0 to 1, fading
     double touched = 9;       // since the last landing, s
     double reach = 0;         // how fast the legs are straightening after snow that falls away, m/s in the ride's own time
@@ -731,7 +732,7 @@ private:
         s.leanTarget = s.lean; s.pitchTarget = s.pitch;
         s.leanRate = s.pitchRate = s.leanGoes = s.pitchGoes = s.feetGoes = s.twistGoes = s.shiftyGoes = s.sideUsual = s.spring = s.spin = s.spent = s.tuck = 0;
         s.arms = s.over = s.flip = s.bow = s.swung = {};
-        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = s.reach = s.tail = 0;
+        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = s.reach = s.tail = s.owed = 0;
         s.beat = 0;
         s.catching = false;
         s.rolling = {};
@@ -828,7 +829,7 @@ private:
         standOn(n, ground.bends, real);
         if (fresh) { s.grace = 0; s.used = s.up; }
         if (tune.pumps > 0) {
-            if (rode && !fresh) s.vel = s.vel + pumped(in, n - stood, (s.coil - bent) / dt);
+            if (rode && !fresh) pump(in, n - stood, (s.coil - bent) / dt);
             if (rode) s.touched += real;
             s.stomp = std::max(0.0, s.stomp - real / tune.stompTime);
             if (rode && s.touched < tune.stompLate && in.jump && s.held <= 1.5 * real) s.stomp = std::max(s.stomp, 0.7);
@@ -1173,7 +1174,7 @@ private:
     // which presses the board down that much harder, and the body comes undone, turning against a board that
     // the surface holds. Returns the push, m/s^2. What it is worth is settled where the board leaves the ground.
     double legs(const Input& in, const Surface& under, double dt, double real) {
-        if (s.fall != Fall::None) { s.coil = s.spring = s.wind = s.spin = 0; s.bow = s.flip = {}; s.held = s.stomp = s.reach = s.tail = 0; s.beat = 0; return 0; }
+        if (s.fall != Fall::None) { s.coil = s.spring = s.wind = s.spin = 0; s.bow = s.flip = {}; s.held = s.stomp = s.reach = s.tail = s.owed = 0; s.beat = 0; return 0; }
         if (tapped(in, real)) { letGo(in); return 0; }
         if (in.jump) {
             s.spring = s.spin = 0;
@@ -1248,6 +1249,19 @@ private:
         return turns * (tune.pumps * tune.pumpReach * folds);
     }
 
+    // Until a press has lasted longer than a tap it may still be one, and counts as one. Once it has, it was the start of a jump, and
+    // what it did to the speed by then is taken back: nobody means to pump by getting down for a jump.
+    void pump(const Input& in, const Vec3& turns, double folds) {
+        const Vec3 gives = pumped(in, turns, folds);
+        const double speed = length(s.vel);
+        s.vel = s.vel + gives;
+        if (!in.jump || speed < 0.1) { s.owed = 0; return; }
+        const Vec3 way = s.vel * (1 / std::max(0.1, length(s.vel)));
+        if (s.held < tune.tapMost) { s.owed += dot(gives, way); return; }
+        s.vel = s.vel - way * s.owed;
+        s.owed = 0;
+    }
+
     // Legs that have just begun to fold at the touchdown give with it, and have all their way still to go. Folded up already they have none left.
     void stompOn(const Input& in, double real) {
         if (tune.pumps <= 0) return;
@@ -1275,7 +1289,7 @@ private:
     void leaveGround() {
         s.airborne = true;
         s.airTime = 0;
-        s.load = 0;
+        s.load = s.owed = 0;
         s.vel = s.vel + s.up * (s.spring - s.plunge);
         s.yawRate += s.spin;
         s.hopped = s.spring > 0;
