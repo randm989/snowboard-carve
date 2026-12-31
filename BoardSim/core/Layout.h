@@ -791,6 +791,12 @@ struct Layout {
         return true;
     }
 
+    // Whether a crew looks after this run and may paint on it. Josh, 2026-12-30: painted lines are for courses that are officially marked. Lines between
+    // trees are made by boarders, and wild ground shows its edges by itself, so nothing is painted there, whatever `dyes` holds.
+    bool official() const {
+        for (const Curve::Key& k : carved.keys()) if (k.value > 0) return false;
+        return !remote && !treeless && snow.depth < 0.1;  // at least mostly packed, as moguls under a lift are
+    }
     // Paint. x and y are places on the hill, and every line is black. One across the way has to be about twice as wide as one along it, as
     // riders see it almost edge on.
     // From place to place, for the edge of a cliff or anything else.
@@ -942,7 +948,7 @@ struct Layout {
     }
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
 
-    // Makes the last way show from up the run: painted lines down both sides of its mouth, and tall old firs that split it from the run and stand across from there.
+    // Makes the last way show from up the run: tall old firs that split it from the run and stand across from there. No crew marks a way through the woods, so nothing is painted.
     void mouth() { mouth(ways.back()); }
     void mouth(const Way& w) {
         for (double x = w.x0; x < w.x1; x += 1) {
@@ -950,12 +956,6 @@ struct Layout {
             if (std::fabs(apart) < half(x) + wide + 2.4) continue;
             for (int i = 0; i < 3; ++i) { tree(x + 5.0 * i, w.line(x + 5.0 * i) - hand * (w.half(x + 5.0 * i) + 1.6)); features.back().grown = true; }
             for (int i = 0; i < 2; ++i) { tree(x - 3 + 6.0 * i, w.line(x - 3 + 6.0 * i) + hand * (wide + 2.2)); features.back().grown = true; }
-            for (double side_ : {-1.0, 1.0}) {
-                const auto edge = [&](double at) { return w.line(at) + side_ * (wide + 0.2); };
-                double from = x + 3;
-                while (from > std::max(w.x0, x - 18) && std::fabs(edge(from - 1) - line(from - 1)) > half(from - 1) - 1.5) from -= 1;
-                paintAlong(from, x + 4, edge, 0.4);
-            }
             return;
         }
     }

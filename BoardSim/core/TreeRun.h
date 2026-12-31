@@ -91,8 +91,6 @@ struct TreeRunShape {
     // shows from the way up as a chute to drop into. How high `past` metres behind the lip, and its shape across, `out` from the middle.
     double shoulder(double past) const { return past <= 0 ? 0 : stands * smooth(0.5, 3, past) * (1 - smooth(6, 11, past)); }
     double shoulderAt(double out) const { const double t = std::fabs(std::fabs(out) - 3.5) / 1.25; return t < 1 ? (1 - t * t) * (1 - t * t) : 0; }
-    // A line is painted down both sides of it, on that snow: through these places past the lip, and how far out from the middle.
-    static constexpr double flagged[] = {2.5, 5.5, 8.5}, flaggedOut = 3.4;
     // How much of the way there the kicker is all that counts, 0 to 1.
     double kick(double left) const { return ease((ramp + into - left) / 6); }
     // What a small jump adds to the floor, `left` metres before its lip, on a run that drops `grade` a metre. Steeper ones

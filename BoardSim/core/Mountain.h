@@ -798,7 +798,6 @@ public:
                 }
         }
     }
-    std::vector<Dye> landings;  // lines painted down both sides of the landings between trees
     TreeRunShape runShape;
     double runSpeed = 8;  // that the banks are built for on an ordinary slope, m/s
 
@@ -928,7 +927,7 @@ private:
     void putArrows();
     std::vector<std::vector<Piece>> pieces_;  // of each trail
     void layRocks();
-    void flagLandings();
+    void openLandings();
     std::vector<Opening> openings_;
     struct View { Trail::Point from, to; };
     std::vector<View> arrowViews_;  // from the line above each arrow to it
@@ -1142,7 +1141,7 @@ private:
         layPlaces();
         putArrows();
         layRocks();
-        flagLandings();
+        openLandings();
         layLifts();
         for (const Trail& t : trails) {  // room to land after a kicker
             if (t.groomed || t.points.size() < 120) continue;
@@ -1858,25 +1857,13 @@ inline void Mountain::layRocks() {
     }
 }
 
-// Lines painted down both sides of every landing between trees, so that it is seen before the lip.
-inline void Mountain::flagLandings() {
-    landings.clear();
+// No trunk beside a landing between trees: its branches would hide it from the way up.
+inline void Mountain::openLandings() {
     for (size_t n = 0; n < trails.size(); ++n) {
         const Trail& t = trails[n];
         if (t.groomed || !glades::has(t.name)) continue;
         const auto land = [&](int lip) {
-            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 13); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});  // branches would hide it
-            for (double out : {-TreeRunShape::flaggedOut, TreeRunShape::flaggedOut}) {
-                Dye line{{}, 0.25};
-                for (double past : TreeRunShape::flagged) {
-                    const int i = lip + int(past + 0.5);
-                    if (i < 1 || i + 1 >= int(t.points.size())) continue;
-                    const Trail::Point &a = t.points[size_t(i - 1)], &p = t.points[size_t(i)], &b = t.points[size_t(i + 1)];
-                    const double l = std::hypot(b.x - a.x, b.y - a.y), fx = (b.x - a.x) / l, fy = (b.y - a.y) / l;
-                    if (const Trail::Point q{p.x - fy * out, p.y + fx * out}; !onRun(q.x, q.y) && !solidAt(q.x, q.y)) line.through.push_back({q.x, q.y, 0});
-                }
-                if (line.through.size() > 1) landings.push_back(line);
-            }
+            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 13); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});
         };
         for (const Piece& p : pieces_[n]) if (p.shows()) land(int(p.at));
         land(endsOf(t.points).lip);
