@@ -1007,6 +1007,7 @@ The boarder cross that follows the real guides got three harder ones after it, e
 - The bridge was as fast as the jump until its snow was left uncombed. Now the clock has a reason to like the jump.
 - With the jump off to one side, riders who stayed in the middle hit the side of it. It has to reach past the middle, so that whoever doesn't choose gets the jump.
 - Every gap can be cleared from a standstill 60 m above it. The one that couldn't lay 45 m below another, so it was made narrower.
+- The first try in the real game cleared the first gap at 86 km/h, landed past the end of the slope and crumpled. The landings were measured for the speed of test riders, not for somebody who never brakes. They are half as long again now, steepest where the fast ones come down, and stand up to 94 km/h on Mind the Gap.
 - The painted edges of the course hung down into the gaps like string. They stop at the edge now.
 
 ## Adding to these notes
