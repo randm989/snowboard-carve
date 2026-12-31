@@ -1206,10 +1206,12 @@ private:
         s.coil = part ? std::min(now, std::max(s.coil, tune.hopBends)) : now;
     }
 
-    // What the bent tail adds to the push while the legs straighten, m/s^2: all that went into bending it, spread over their way.
+    // What the bent tail adds to the push, m/s^2: all that went into bending it. It snaps back over the second half of the way the legs
+    // have, so that the board leaves the snow about when it would in a full hop, and not further back on a kicker.
     double tailSprings() const {
+        if (s.coil > 0.5) return 0;
         const double bent = tune.tailBend * s.tail;
-        return tune.tailHard * bent * bent / (2 * tune.jumpReach);
+        return tune.tailHard * bent * bent / tune.jumpReach;
     }
 
     // Whether the legs are busy with a tap. While the button is down nobody knows yet whether it will be one, so they fold the same way.
