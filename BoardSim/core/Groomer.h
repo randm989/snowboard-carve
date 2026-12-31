@@ -79,6 +79,7 @@ public:
     }
     // How many people are still on the hill, 0 to 1.
     double busy() const {
+        if (hours_ < 0) return 1;  // nobody has said what time it is
         const double h = hourOfDay();
         return h < 6.5 || h > 18.5 ? 0.12 : h > 16 ? 1 - 0.88 * (h - 16) / 2.5 : 1;
     }

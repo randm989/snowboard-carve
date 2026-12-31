@@ -20,7 +20,7 @@
 namespace board {
 
 struct VoiceTuning {
-    double between = 14;   // s of quiet after a line, before somebody has something to say about nothing much
+    double between = 8;    // s of quiet after a line, before somebody has something to say about nothing much
     double soon = 2.5;     // s before somebody says something that matters: a bump, a close shave, a pass
     double now = 0.7;      // s before an answer, a cheer or a word to somebody who fell
     double each = 25;      // s before the same person says something about nothing much again
@@ -31,6 +31,7 @@ struct VoiceTuning {
     double half = 2.6;
     double high = 0.95;    // s in the air that somebody remarks on
     double chatty = 1;     // times as talkative
+    double aloud = 13;     // m within which people let slip what is on their mind
 };
 
 class Voices {
@@ -49,7 +50,7 @@ public:
         double busy = 0;                // s until it is probably over
         double left = 0;                // s until even a long one is over
     };
-    static constexpr double longest = 4.6;  // s, a little more than any recording
+    static constexpr double longest = 6;  // s, a little more than any recording
     static constexpr double gain = 0.9;  // against the other sounds
     static constexpr int slotCount = 2;  // an answer may start before the question has quite died away
     Slot slots[slotCount];
@@ -69,6 +70,7 @@ public:
         landed_ = -1;
         asked_ = helper_ = answering_ = -1;
         spoke_.clear();
+        mused_.clear();
         fresh_ = true;
     }
 
@@ -88,6 +90,7 @@ public:
         }
         fresh_ = false;
         passing(riders);
+        musing(riders);
         for (const Riders::Event& e : riders.events) heard(riders, e);
         if (answering_ >= 0 && (answerIn_ -= dt) <= 0) {
             if (const auto* p = find(riders, answering_)) speak(*p, Say::Reply, true);
@@ -110,7 +113,7 @@ private:
     double landed_ = -1, spun_ = 0, flown_ = 0;  // s since a landing, and what it was
     int asked_ = -1, helper_ = -1, answering_ = -1;
     double answerIn_ = 0, lesson_;
-    std::map<int, double> spoke_, warned_;       // when each person last did
+    std::map<int, double> spoke_, warned_, mused_;  // when each person last did
     std::map<int, double> used_;                 // when each line was last heard
     uint32_t luck_;
 
@@ -164,7 +167,7 @@ private:
                 const auto off = [&](const Riders::Person& p) { return std::fabs(me_.pos.x - p.sim.s.pos.x - 27); };
                 for (const auto& p : riders.people()) {
                     const double above = me_.pos.x - p->sim.s.pos.x;
-                    if (p->doing == Riders::Doing::Ride && above > 10 && above < 50 && std::fabs(p->sim.s.pos.y - me_.pos.y) < 15 && (!first || off(*p) < off(*first))) first = p.get();
+                    if (p->doing == Riders::Doing::Ride && above > 10 && above < 50 && std::fabs(p->sim.s.pos.y - me_.pos.y) < 15 && (!first || off(*p) - (p->manner == Manner::Nice ? 20 : 0) < off(*first) - (first->manner == Manner::Nice ? 20 : 0))) first = p.get();
                 }
                 helper_ = first ? first->id : -1;
                 riders.stopFor(helper_);
@@ -205,6 +208,26 @@ private:
             if (random() < 0.75 * tune.chatty) speak(*p, side < 0 ? Say::OnLeft : Say::OnRight, true);
         }
     }
+
+    // What people say to nobody in particular, just as the player comes by. Those with the most on their mind go first.
+    void musing(const Riders& riders) {
+        if (quiet_ > 0 || me_.fall != Fall::None) return;
+        const Riders::Person* best = nullptr;
+        double most = 0;
+        for (const auto& p : riders.people()) {
+            if (p->part || p->pupil || p->teacher || p->doing == Riders::Doing::Fallen || p->doing == Riders::Doing::Help) continue;
+            const double d = away(*p);
+            if (d > tune.aloud) continue;
+            const auto last = mused_.find(p->id);
+            if (last != mused_.end() && clock_ - last->second < 45) continue;
+            const double score = (loud(p->manner) ? 2 : 1) * (1.2 - d / tune.aloud);
+            if (score > most) { most = score; best = p.get(); }
+        }
+        if (!best) return;
+        mused_[best->id] = clock_;
+        if (loud(best->manner) || random() < 0.4) maybe(*best, Say::Mutter, 0.9);
+    }
+    static bool loud(Manner m) { return m >= Manner::Angry && m < Manner::Teacher; }
 
     void heard(Riders& riders, const Riders::Event& e) {
         const auto* p = find(riders, e.who);
