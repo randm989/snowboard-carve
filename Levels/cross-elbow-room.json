@@ -1,13 +1,13 @@
 {
   // A whitebox: only the structure. Rebuilt on 31 December after Josh rode it: walls that run into each other hold the speed down, so that
   // whoever jumps off a lip comes down on its slope. No rollers, because nobody can pump them. Every straight is a jump or a steep drop.
-  // The run in one sentence: twelve tight walls with hardly a straight between them, so how you leave one is how you enter the next.
+  // The run in one sentence: thirteen tight walls with hardly a straight between them, so how you leave one is how you enter the next.
   "format": 1,
   "name": "Elbow Room",
   "whitebox": true,
   "author": "Heelside",
   "about": "Tight, linked turns",
-  "note": "Twelve tight walls that run into each other. Leave one badly and you pay for it in the next.",
+  "note": "Thirteen tight walls that run into each other. Leave one badly and you pay for it in the next.",
   "rating": "black",
   "light": "midday",
   "people": 0,
