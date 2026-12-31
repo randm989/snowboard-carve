@@ -470,7 +470,7 @@ public:
             if (!trails[t].groomed) continue;
             const std::vector<Trail::Point>& p = trails[t].points;
             const Nature& like = natureOf(trails[t].name);
-            BitChooser choose(unsigned(t) + 72, like.mix);
+            BitChooser choose(unsigned(t) + 72 + (trails[t].name == "Last Light" ? 3000 : 0), like.mix);  // dealt anew there: a ledge had come to lie right behind a lip
             int side = t % 2 ? 1 : -1;
             size_t row = 150;  // where the next line begins
             for (size_t i = 70; i + 32 < p.size(); ) {
