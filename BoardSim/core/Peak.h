@@ -19,14 +19,16 @@ inline double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t
 
 // The way down, as u and v: along the top, over the cornice where it is low, right of the first band of rock and of the teeth below it, left of the second band.
 struct Spot { double u, v; };
-inline constexpr Spot line[] = {{4, 0}, {40, 0}, {75, 2}, {105, 10}, {126, 17}, {160, 19}, {215, 20}, {270, 20}, {318, 17}, {362, 17}, {405, 15}, {450, 10}, {500, 5}, {560, 1}, {640, 0}, {720, 0}, {800, 0}, {860, -4}};
+inline constexpr Spot line[] = {{4, 0}, {40, 0}, {75, 2}, {105, 10}, {126, 17}, {160, 19}, {215, 20}, {270, 20}, {318, 17}, {362, 17}, {405, 15}, {450, 10}, {500, 3}, {545, -6}, {590, -9}, {635, 0}, {680, 9}, {725, 7}, {770, -3}, {815, -3}, {860, 0}, {900, -2}};
 
-// How high the crest stands, against the top of Long Way Home.
+// How high the crest stands, against the top of Long Way Home. The upper half keeps the shape it always had. From the second band of rock on
+// the face doesn't lean back any more: it goes down in three steps, each a short breath and then a drop steeper than the last.
+inline constexpr double lifted = 42;  // so much higher does it all stand, to have that much to fall
 inline double crest(double u) {
-    static constexpr double at[][2] = {{-400, -110}, {-42, 218}, {-26, 226}, {14, 222}, {60, 211}, {122, 195.5}, {190, 151.5}, {400, 29}, {450, 8}, {600, -76}, {680, -108}, {760, -132}, {900, -230}};
+    static constexpr double at[][2] = {{-460, -165}, {-42, 218}, {-26, 226}, {14, 222}, {60, 211}, {122, 195.5}, {190, 151.5}, {400, 29}, {450, 8}, {580, -62}, {600, -70}, {672, -113.5}, {690, -122}, {776, -173.5}, {796, -182}, {960, -286}};
     int i = 0;
-    while (i < 11 && u > at[i + 1][0]) ++i;
-    return at[i][1] + (at[i + 1][1] - at[i][1]) * (u - at[i][0]) / (at[i + 1][0] - at[i][0]);
+    while (i < 14 && u > at[i + 1][0]) ++i;
+    return lifted + at[i][1] + (at[i + 1][1] - at[i][1]) * (u - at[i][0]) / (at[i + 1][0] - at[i][0]);
 }
 inline double rounded(double u) { double z = 0; for (int k = -4; k <= 4; ++k) z += crest(u + 3 * k) * (5 - std::abs(k)); return z / 25 - 12.8; }  // everything below the summit lies that much lower since it begins with a drop
 // Narrow at the top, wide at the cornice, wider on the face.
@@ -37,13 +39,25 @@ inline double onFace(double u, double v) { return ease((u - 128) / 40) * (1 - ea
 inline double rib(double u, double v) { const double d = (v + 34 + 5 * std::sin(u / 38)) / 13; return onFace(u, v) * std::exp(-d * d); }
 inline double gully(double u, double v) { const double d = (v - 25 + 6 * std::sin(u / 47)) / 16; return onFace(u, v) * std::exp(-d * d); }
 
+// The lower half, 0 to 1, and how uneven it is: a gully that swings from side to side down its middle, a sharp rib along its left and a rounded one on its right.
+inline double below(double u, double v) { return ease((u - 455) / 110) * (1 - ease((u - 830) / 80)) * ease((half(u) + 14 - std::fabs(v)) / 30); }
+inline double middle(double u) { return 10 * std::sin((u - 640) / 29); }
+inline double folds(double u, double v) {
+    const double in = below(u, v), m = middle(u);
+    if (in <= 0) return 0;
+    const double g = (v - m) / 11, l = std::fabs(v - m + 27) / 13, r = (v - m - 27) / 13, far = (std::fabs(v - m) - 48) / 12;
+    return in * (-2.4 * std::exp(-g * g) + 2.6 * std::exp(-l * std::sqrt(l * l + 0.12)) + 2.0 * std::exp(-r * r) - 1.6 * std::exp(-far * far));
+}
+// The steps don't run straight across. On one side they come sooner, on the other later.
+inline double askew(double u, double v) { return ease((u - 500) / 120) * (6 * std::sin(v / 21 + 0.9) + 3 * std::sin(v / 9.5 + u / 60)); }
+
 // The ground once the peak stands on it. It only ever adds, and nothing where the ground is as high already.
 inline double raised(double x, double y, double z) {
     const double u = uOf(x, y), v = vOf(x, y);
-    if (u < -330 || u > 880 || std::fabs(v) > 420) return z;
+    if (u < -430 || u > 1010 || std::fabs(v) > 500) return z;
     const double out = std::fabs(v) - half(u), over = out > 5 ? out : out < -5 ? 0 : (out + 5) * (out + 5) / 20;
     const double dish = 1.5 * ease((std::fabs(v - (u > 60 ? 0.12 * (u - 60) : 0)) - 3) / 12) * (1 - ease((u - 95) / 25));  // the top is hollow along its middle, so that nobody slides off its sides
-    const double top = rounded(u) + dish - 0.84 * over + 3.2 * rib(u, v) - 3.0 * gully(u, v), d = top - z, soft = 14;
+    const double top = rounded(u + askew(u, v)) + folds(u, v) + dish - 0.84 * over + 3.2 * rib(u, v) - 3.0 * gully(u, v), d = top - z, soft = 14;
     return d >= soft ? top : d <= -soft ? z : z + (d + soft) * (d + soft) / (4 * soft);
 }
 
@@ -65,11 +79,11 @@ inline double scoured(double u, double v) {
 }
 // And how much blown snow lies there, m. Below 0: as much as there was.
 inline double blown(double u, double v) {
-    const double in = ease((u - edge(v) - 0.5) / 3) * (1 - 0.3 * ease((u - 560) / 90)) * (1 - ease((u - 840) / 50)) * ease((half(u) + 20 - std::fabs(v)) / 14);
+    const double in = ease((u - edge(v) - 0.5) / 3) * (1 - ease((u - 930) / 50)) * ease((half(u) + 20 - std::fabs(v)) / 14);
     return in <= 0.02 ? -1 : in * (0.16 + 0.14 * gully(u, v)) * (1 - scoured(u, v));
 }
 
 // Whether a spot is on the way down, where nothing lies buried that nobody could see.
-inline bool ridden(double x, double y) { const double u = uOf(x, y); return u > -40 && u < 880 && std::fabs(vOf(x, y)) < 40; }
+inline bool ridden(double x, double y) { const double u = uOf(x, y); return u > -40 && u < 920 && std::fabs(vOf(x, y)) < 40; }
 
 }  // namespace board::peak

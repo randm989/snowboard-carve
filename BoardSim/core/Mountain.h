@@ -537,15 +537,10 @@ public:
             }
         }
         // Two bands of rock on the face of the peak: right of the first, left of the second, or off them. Between the two stand the teeth, see PlaceMaker::cornice.
-        // Further down three ways: on the left a row of lips that ends over a drop where the hill breaks away for the last time, on the right behind a fin of rock
-        // two small steps, and between them nothing but steep snow.
+        // Further down the ground itself does it, see peak::folds. Above the last drop there are three ways: on the left a ledge at the end of the sharp rib,
+        // on the right behind a fin of rock two small steps, and between them nothing but steep snow.
         if (std::any_of(trails.begin(), trails.end(), [](const Trail& t) { return t.name == peak::name; })) {
-            for (auto [u, v, high] : {std::array{578.0, -20.0, 1.05}, {616, -21, 1.15}, {654, -22, 1.25}}) {
-                Bit b{Bit::Lip, peak::xAt(u, v), peak::yAt(u, v)};
-                b.high = high; b.half = 3; b.yaw = peak::way;
-                bits.add(b);
-            }
-            for (auto [u, v, high, half, form] : {std::array{765.0, -23.0, 1.8, 8.0, 0.0}, {764, 31, 0.9, 7, 0}, {794, 32, 1.0, 7, 0}, {296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
+            for (auto [u, v, high, half, form] : {std::array{812.0, -25.0, 1.8, 8.0, 0.0}, {811, 31, 0.9, 7, 0}, {841, 32, 1.0, 7, 0}, {296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
                 Bit b{Bit::Ledge, peak::xAt(u, v), peak::yAt(u, v)};
                 b.high = high; b.half = half; b.yaw = peak::way; b.form = int(form);
                 bits.add(b);
@@ -1061,6 +1056,26 @@ private:
     }
     static double canyon(double x) { return bowlMiddle + 130 * std::sin((x - 1450) / 215) * grow::ease((x - 1450) / 300) * (1 - grow::ease((x - 2500) / 300)); }
     static double chuteAt(double y) { return 0.5 - 0.5 * std::cos((y - bowlMiddle) / 310 * 6.2831853); }
+    // The Big Empty: nothing stands on it, so the ground has to be the ride. Folds lie slantwise across the hill and lean the board now left, now right, and every
+    // 110 to 170 m the snow has broken away: it eases off, and then falls steeply for some twenty metres. A break is tall in one spot and runs out to nothing
+    // in another, so that there is always a big way, a small one and one round it.
+    static double emptyMiddle(double x) { return -1835 - 135 * grow::ease((x - 1080) / 300) + 125 * grow::ease((x - 1520) / 220); }
+    static double wild(double x, double y) {
+        const double off = y - emptyMiddle(x), beside = grow::ease((165 - std::fabs(off)) / 60), in = grow::ease((x - 260) / 70) * (1 - grow::ease((x - 1760) / 100)) * beside;
+        if (beside <= 0 || x < 260 || x > 2150) return 0;
+        const double vale = -20 * beside * std::min((x - 260) / 1300, 1.0) * (1 - grow::ease((x - 1600) / 550));  // it all lies in a shallow vale that gets deeper on the way, or there would be too little fall for so many drops
+        const double down = x * 0.94 + off * 0.34, across = off * 0.94 - x * 0.34;
+        double z = 4.6 * grow::noise(down / 150, across / 40, 81) + 0.7 * grow::noise(x / 34, off / 21, 82);
+        static constexpr double breaks[] = {330, 452, 600, 716, 868, 1010, 1130, 1284, 1420, 1566, 1690}, tall[] = {1, 1, 1, 1, 1, 1, 1, 0.45, 1, 1, 0.5};
+        for (int i = 0; i < 11; ++i) {
+            const double edge = breaks[i] + 34 * grow::noise(off / 62, i * 3.7, 83) + 9 * grow::noise(off / 17, i * 5.3, 84), a = x - edge, before = i ? breaks[i] - breaks[i - 1] - 24 : 70;
+            if (a < -before || a > 24) continue;
+            const double high = tall[i] * (0.8 + 5.4 * grow::ease(0.5 + 1.5 * grow::noise(off / 44, i * 2.9 + 0.4, 85)));
+            const double fall = std::max(0.0, std::min(1.0, a / 24));
+            z += high * (std::min(1.0, (a + before) / before) - (1 - (1 - fall) * (1 - fall)));
+        }
+        return in * z + vale;
+    }
     static double bowlShape(double x, double y) {
         if (lower(x) >= 1) return 0;
         const double wx = x + 70 * grow::noise(x / 500, y / 500, 11), wy = y + 60 * grow::noise(x / 420, y / 420, 12);
@@ -1076,7 +1091,7 @@ private:
         z += 8 * crest * crest * (1.6 - 0.6 * crest) * grow::ease((x - 1500) / 220) * (1 - grow::ease((x - 2150) / 350));
         z -= 15 * (1 - grow::ease((off - 6) / 34)) * grow::ease((x - 1420) / 260) * (1 - grow::ease((x - 2480) / 320));
         z += 100 * grow::ease((-y - 2620 - 60 * grow::noise(x / 300, 4, 26)) / 380);
-        return z * evenAt(x) ;
+return (z + wild(x, y)) * evenAt(x);
     }
 
     // To the right a forest of giants stands on long rolling ground.
@@ -2018,7 +2033,7 @@ inline void Mountain::carveRuns() {
         const bool leaves = size_t(which) >= trails.size();  // a way out: short, plain and without a kicker
         const Trail& t = leaves ? cuts[size_t(which) - trails.size()] : trails[size_t(which)];
         const int n = int(t.points.size());
-        if (t.groomed || (n < 120 && !leaves)) return;
+        if (t.groomed || t.name == peak::name || (n < 120 && !leaves)) return;  // nobody dug a kicker into the foot of the peak
         const Ends ends = leaves ? Ends{0, n + 60} : endsOf(t.points);
         std::vector<double> plain(static_cast<size_t>(n)), level(plain), share(plain), wood(plain), turn(plain);
         const auto smooth = [&](std::vector<double>& v, int r) {  // the mean over r points to each side
