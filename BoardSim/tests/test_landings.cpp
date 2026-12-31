@@ -62,7 +62,13 @@ int main() {
             CHECK(stays && air > least && air < 1.5 && drop < 2.2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
         // The jumps of a race are shaped for a rider who jumps off them. Whoever only glides comes down on top of them.
-        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, std::tan(j.yaw), c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5, {11.0, 12.5, 14.0}, level.race);
+        // One over a ravine has to be reached with speed, which the hill above it gives. Whoever is slower goes round.
+        for (const FlowJump& j : c.jumps()) {
+            const double least = c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5;
+            const bool ravine = c.inNotch(j.lip + 0.45 * j.shape.gap, j.y);
+            if (ravine) look("jump", j.shape.run + 1, j.lip, j.y, std::tan(j.yaw), least, {14.5, 16.0, 17.5}, level.race);
+            else look("jump", j.shape.run + 1, j.lip, j.y, std::tan(j.yaw), least, {11.0, 12.5, 14.0}, level.race);
+        }
         const auto carved = [&](const Curve& line, const std::vector<Piece>& pieces, double kicker) {
             const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
             // How high the way up is and how high the way down, against the slope around it, and how long.

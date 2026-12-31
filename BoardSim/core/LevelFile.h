@@ -153,6 +153,15 @@ private:
             for (Curve::Key& k : keys) k.value = turned(k.value);
             return keys.empty() ? without : Curve(keys);
         }
+        // [number, number, ...], or none.
+        std::vector<double> numbers(const char* key, double least, double most) {
+            std::vector<double> all;
+            const Json* v = get(key, Json::List);
+            if (!v) return all;
+            if (v->list.size() < 2 || v->list.size() > 12) f.fail(v->line, at(key) + " needs 2 to 12 numbers");
+            for (const Json& one : v->list) { if (one.kind != Json::Number) { f.fail(one.line, at(key) + " should hold only numbers"); break; } all.push_back(f.within(one, at(key), one.number, least, most)); }
+            return all;
+        }
         std::string words(const char* key, size_t most, const char* without = "") {
             const Json* v = get(key, Json::Text);
             if (!v) { if (!without && !j.find(key)) f.fail(j.line, (name.empty() ? "the level" : name) + " needs \"" + key + "\""); return without ? without : ""; }
@@ -186,6 +195,10 @@ private:
             }
         }
     };
+    void bent(Part& p, double x, double y, double len, double wide, double bar, double high) {
+        std::vector<double> heights = p.numbers("heights", 0.1, 3);
+        l_.bent(x, y, len, wide, bar, p.numbers("swings", -12, 12), heights.empty() ? std::vector<double>{high} : heights, p.number("jumpGap", 0, 0, 8), p.number("speed", 17, 4, 40));
+    }
 
     static std::string plain(const std::string& s) {  // what a language model likes to write, in letters that the game has
         static const std::pair<const char*, const char*> all[] = {{"\xE2\x80\x98", "'"}, {"\xE2\x80\x99", "'"}, {"\xE2\x80\x9C", "\""}, {"\xE2\x80\x9D", "\""}, {"\xE2\x80\x93", "-"}, {"\xE2\x80\x94", "-"}, {"\xE2\x80\xA6", "..."}, {"\xC3\xA9", "e"}};
@@ -417,15 +430,16 @@ private:
             l_.tabletop(x - run, x, deck, landing, y, wide, high);
             l_.tables.back().side = p.number("sideLeft", 6, 2, 25);
             l_.tables.back().right = p.number("sideRight", 6, 2, 25);
-            for (double at : {x - 0.3, x + deck + 0.3}) l_.paintAcross(at, y, wide / 2);
+            for (double at : {x - 0.3, x + deck + 0.3}) l_.paintAcross(at, y, wide / 2 - 0.4);  // or its end runs down the side
         });
         every(all, "kickers", 40, [&](Part& p) { const double x = p.x(); straight(p, x); const double y = mid(x) + p.off(), run = p.number("runUp", 5, 2, 20), high = p.number("height", 0.6, 0.1, 3); if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m"); l_.jump(x, y, run, high, p.number("width", 4, 1.5, 30)); });
         every(all, "boxes", 40, [&](Part& p) {
             straight(p, p.x(), 6);
-            const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 9, 2, 40), wide = p.number("width", 3, 0.4, 10), high = p.number("height", 0.2, 0.1, 1.5);
+            const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 9, 2, 60), wide = p.number("width", 3, 0.4, 10), high = p.number("height", 0.2, 0.1, 1.5);
+            if (p.has("swings") || p.has("heights")) { bent(p, x, y, len, wide, 0, high); return; }
             if (p.has("jumpGap")) l_.jumpToBox(x, y, 6 + 4 * high, high + 0.1, p.number("jumpGap", 2, 0.5, 8), len, wide, high); else l_.box(x, y, len, wide, high);
         });
-        every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 40), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
+        every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 60), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); if (p.has("swings") || p.has("heights")) { bent(p, x, y, len, 0, bar, high); return; } l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
         every(all, "rockBeds", 20, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); if (b - a > 40) fail(p.j.line, p.name + " is longer than 40 m"); else l_.rockBed(a, b, y0, y1); });
         every(all, "pipes", 5, [&](Part& p) {
             Pipe q{p.x("from"), p.number("to", none, 0, l_.length + 120), 0, p.number("floor", 3.2, 1, 12), p.number("radius", 6, 2, 15), p.number("steep", 70, 20, 85) / 57.29577951308232, p.number("grow", 25, 5, 100), p.number("sink", 30, 5, 100), p.number("deck", 5, 1, 20)};

@@ -12,7 +12,7 @@ inline Layout bigParkTwo() {
     Layout l;
     l.length = 2835;
     l.side = 78;
-    l.pitch = {{0, 24}, {24, 24}, {44, 7.5}, {74, 7.5}, {87, 11.5}, {100, 11.5}, {111, 33}, {152, 33}, {174, 8}, {213, 4}, {239, 9.1}, {296, 9.1}, {312, 8.1}, {328.4, 34}, {360, 34}, {382, 8},
+    l.pitch = {{0, 24}, {24, 24}, {44, 7.5}, {74, 7.5}, {87, 11.5}, {100, 11.5}, {111, 31}, {135, 36}, {162, 37}, {186, 8}, {213, 4}, {239, 9.1}, {296, 9.1}, {312, 8.1}, {328.4, 34}, {360, 34}, {382, 8},
                {425, 4}, {451, 9.1}, {508, 9.1}, {524, 8.1}, {540.4, 35}, {596, 35}, {618, 8}, {660, 5.5}, {750, 8.5}, {1010, 8.5}, {1100, 9}, {1380, 9}, {1420, 7}, {1600, 7},
                {1680, 9}, {1930, 9}, {1981, 8}, {2007, 12}, {2064, 12}, {2080, 11}, {2096.4, 35}, {2152, 35}, {2174, 8}, {2192, 5}, {2260, 5.5}, {2290, 8.5}, {2560, 8.5}, {2630, 6},
                {2664, 14}, {2758, 14}, {2790, 7}};
@@ -30,8 +30,8 @@ inline Layout bigParkTwo() {
 
     // Three stages, and a fourth near the end. First the medium jumps, then the big ones, then the hip with its long left side.
     struct Big { double lip, y, run, high, deck, landing, width, left; };
-    for (const Big& b : {Big{90.9, -6, 12.8, 3.1, 11, 24, 9, 6}, {302.9, 6, 15, 3.1, 15, 32, 9, 6}, {514.9, -6, 15, 3.1, 15, 32, 9, 6},
-          {100.3, 18, 14.3, 5, 14.2, 30, 11, 6}, {312.3, -18, 15, 5, 18.2, 42, 12, 6}, {524.3, 18, 15, 5, 18.2, 42, 12, 6},
+    for (const Big& b : {Big{90.9, -6, 12.8, 3.1, 11, 42, 9, 6}, {302.9, 6, 15, 3.1, 15, 32, 9, 6}, {514.9, -6, 15, 3.1, 15, 32, 9, 6},
+          {100.3, 18, 14.3, 3.9, 14.2, 44, 11, 6}, {312.3, -18, 15, 5, 18.2, 42, 12, 6}, {524.3, 18, 15, 5, 18.2, 42, 12, 6},
           {2070.9, -8, 15, 3.1, 15, 32, 9, 13}, {2080.3, 16, 15, 5, 18.2, 42, 12, 6}}) {
         l.tabletop(b.lip - b.run, b.lip, b.deck, b.landing, b.y, b.width, b.high);
         l.tables.back().side = b.left;
@@ -39,7 +39,7 @@ inline Layout bigParkTwo() {
         for (double x : {b.lip, b.lip + b.deck}) l.paintAcross(x, b.y, b.width / 2);
     }
     // The ridges to go left or right of.
-    l.ribs.push_back({158, 250, -6, 1.5, 6, 6, 0, 0, 0});
+    l.ribs.push_back({170, 250, -6, 1.5, 6, 6, 0, 0, 0});
     l.ribs.push_back({370, 462, 6, 1.5, 6, 6, 0, 0, 1});
     // Walls to ride up and turn on, and walls to fly over.
     for (auto [x, side] : {std::pair{1130.0, -1}, {1222.0, 1}, {1314.0, -1}}) l.quarters.push_back({x, x + 66, side * 13.0, -side, 3.4, 52 / 57.29577951308232, 2.5, 9, 0, 18, 20});
@@ -48,7 +48,7 @@ inline Layout bigParkTwo() {
     // hill falls away under them. The one at 624 m has no such spot: the lane has just come down a steep pitch there, so its lip is lower.
     const auto easy = [&](std::initializer_list<double> at, const Rise& shape, double side, double y = -42) { for (double x : at) { l.flowJump(x, y, 6, shape); l.jumps.back().side = side; } };
     easy({86, 298, 510, 1815, 1910}, {20, 3.6, 0.9, 0.23, 10}, 10);
-    easy({235, 447}, {16, 2.6, 0.8, 0.22, 9}, 10);
+    easy({239, 447}, {16, 2.6, 0.8, 0.22, 9}, 10);
     easy({624}, {16, 2.1, 0.8, 0.20, 10.5}, 8);
     easy({1450, 1530}, {18, 2.9, 0.8, 0.22, 11}, 10, 42);
     easy({2066}, {26, 3.7, 0.8, 0.18, 12}, 10);
@@ -80,7 +80,7 @@ inline Layout bigParkTwo() {
     l.ways.push_back({"the-easy-lane", "The Easy Lane", "Small jumps all the way. It goes over the run wherever that winds, so look uphill.", 30, 2825,
                // Beside the jumps it keeps to one side. Where the run winds it goes over it, again and again, and comes out on the other side.
                {{30, -20}, {56, -42}, {600, -42}, {640, -45}, {690, -51}, {748, -42}, {815, 0}, {888, 36}, {945, 0}, {1004, -36}, {1066, 0}, {1135, 42}, {1550, 42}, {1610, 32}, {1672, 0}, {1735, -34}, {1785, -42},
-                {2085, -42}, {2140, -38}, {2185, -24}, {2232, 0}, {2288, 36}, {2352, 0}, {2414, -36}, {2478, 0}, {2542, 36}, {2620, 42}, {2825, 42}}, {{0, 8}, {500, 8}, {570, 18}, {690, 18}, {760, 10}, {1080, 10}, {1140, 8}, {2100, 8}, {2160, 18}, {2215, 18}, {2255, 11}, {2560, 10}, {2780, 8}, {2825, 14}}});
+                {2085, -42}, {2140, -38}, {2185, -24}, {2232, 0}, {2288, 36}, {2352, 0}, {2414, -36}, {2478, 0}, {2542, 36}, {2620, 42}, {2825, 42}}, {{0, 8}, {500, 8}, {570, 18}, {690, 18}, {760, 10}, {1080, 10}, {1140, 8}, {2100, 8}, {2160, 18}, {2215, 18}, {2255, 11}, {2560, 10}, {2750, 8}, {2790, 17}, {2825, 22}}});
     l.sections = {{0, "Pick a size", "Medium's just left of you, big's on the right. Easy lane's far left."},
                   {148, "Left or right", "Left of the ridge is the big one. Right is medium, or the rail."},
                   {374, "Left or right", "Medium's left now, big's right. Start your turn early."},

@@ -415,7 +415,8 @@ int main(int argc, char** argv) {
         // One More goes with them: 7 of 20 here, while in its mission 56 of 100 are down clean and all of them get there.
         const bool late = j.level->id == CourseId::OnceMore || j.level->id == CourseId::ValleyRoad || j.level->id == CourseId::Runout;
         // The Track is the hardest of all, and here nobody keeps to its track or gets up. In its mission 50 to 70 of 100 reach the end.
-        if (expert < (j.level->id == CourseId::NightTrail ? 0 : late ? 0.15 : j.level->id == CourseId::OldTracks ? 0.65 : j.level->id == CourseId::Park ? 0.45 : 0.8) * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
+        // These riders never choose a jump or look at metal, so in a park they run into the sides of both.
+        if (expert < (j.level->id == CourseId::NightTrail ? 0 : late ? 0.15 : j.level->id == CourseId::OldTracks ? 0.65 : j.level->id == CourseId::Park || j.level->id == CourseId::ParkAvenue ? 0.45 : 0.8) * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
         if (idle > std::max(1, seeds / 20) && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
         const bool needsEdge = j.level->id == CourseId::Park || j.level->id == CourseId::BoarderCross;
         if (needsEdge && leaned > 0.65 * seeds) { ++failed; std::printf("FAIL  a rider who never uses an edge finishes %d of %d\n", leaned, seeds); }

@@ -629,6 +629,14 @@ EXPORT(railShape) const double* shapeOfRail(int i) {  // how many numbers, then 
     all[0] = double(all.size() - 1);
     return all.data();
 }
+EXPORT(bends) int bends(int i) { return course->features[size_t(i)].bend != nullptr; }
+EXPORT(bentDeck) const double* deckOfBent(int i) {  // the same, of the deck of a box that bends
+    static std::vector<double> all;
+    all.assign(1, 0);
+    for (const Vec3& p : bentDeck(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); }, 0.01)) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    all[0] = double(all.size() - 1);
+    return all.data();
+}
 EXPORT(boxDeck) const double* deckOfBox(int i) {  // x0, x1, y0, y1, tone
     const PaintStrip d = boxDeck(course->features[size_t(i)]);
     out[0] = d.x0; out[1] = d.x1; out[2] = d.y0; out[3] = d.y1; out[4] = deckTone;
