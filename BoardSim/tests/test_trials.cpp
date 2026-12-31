@@ -152,7 +152,11 @@ int main() {
     step(ui::Options);
     step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Cross);  // round to Main menu, How to ride, the board, and Settings above them
     step(ui::Up); step(ui::Up); step(ui::Cross);                // Back, and New features above it
-    step(ui::Down); step(ui::Cross);
+    step(ui::Cross);
+    CHECK(menu.trials().on[Trials::Ends] && menu.trials().off() == out - 1, "it opens on what is being tried out, and switches that on");
+    step(ui::Cross);
+    for (int i = Trials::Ends; i > Trials::Falls; --i) step(ui::Up);
+    step(ui::Cross);
     CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "Settings switches the second, from the pause menu");
     menu.draw(view, 16.0 / 9);
     friends.stage = ui::FriendsView::Hosting;
