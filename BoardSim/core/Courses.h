@@ -547,11 +547,7 @@ public:
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
         for (const Rollers& r : l_.rollers) z += r.at(x, y);
-        for (const Mound& m : l_.mounds) {
-            if (std::fabs(x - m.x) >= m.length) continue;
-            const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, away = u * u + v * v;
-            if (away < 1) z += m.height * (1 - away) * (1 - away);
-        }
+        for (const Mound& m : l_.mounds) z += m.at(x, y);
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         if (!l_.ribs.empty()) z += Rib::all(l_.ribs, x, y - l_.route(x));
         if (!l_.pillows.empty()) z += Pillow::all(l_.pillows, x, y).up;
@@ -848,7 +844,26 @@ public:
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
-        return grey;
+        return !mountain && l_.official() ? std::max(grey, sided(x, y)) : grey;
+    }
+    // How dark the sides of what was built or piled up on a groomed run are drawn. White on white, a landing, a wall or a pile hardly shows from
+    // above. The steeper a side the darker, and the one on the right a little more; the top and the floor stay paper.
+    double sided(double x, double y) const {
+        const double d = 0.5;
+        double most = 0;
+        const auto side = [&](const auto& shape) {
+            const double along = (shape(x + d, y) - shape(x - d, y)) / (2 * d), across = (shape(x, y + d) - shape(x, y - d)) / (2 * d);
+            most = std::max(most, std::hypot(along, across) + 0.3 * std::max(0.0, -across));
+        };
+        for (const Mound& m : l_.mounds) if (std::fabs(x - m.x) < m.length + d && std::fabs(y - m.y) < m.width + d) side([&](double a, double b) { return m.at(a, b); });
+        for (const Table& t : l_.tables) if (x > t.x0 - d && x < t.foot + d && std::fabs(y - t.y) < t.half + std::max(t.side, t.right) + d) side([&](double a, double b) { return stands(t, a, b); });
+        for (const FlowJump& j : l_.jumps) if (std::fabs(x - j.lip) < j.shape.run + j.shape.back() + j.half && std::fabs(y - j.y) < j.shape.run + j.shape.back() + j.half) side([&](double a, double b) { return stands(j, a, b); });
+        const double off = y - l_.line(x) - l_.wall(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
+        if (bank > 0) {
+            const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
+            if (rise > 0) most = std::max(most, bank * (rise < wide ? rise / wide : std::exp(-(rise - wide) / l_.shoulder)));
+        }
+        return 0.65 * ease((most - 0.06) / 0.32);
     }
 
     Ground sample(double x, double y) const {

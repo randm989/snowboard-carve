@@ -110,6 +110,8 @@ inline Layout parkAvenue() {
     l.mouth();
     l.crossing("back-alleys", "The Back Alleys", "Cuts every corner. Look uphill where it crosses the street.", 1275, 1835, {{1330, -58}, {1390, -32}, {1480, -22}, {1520, 14}, {1570, 38}, {1650, 46}, {1690, 78}, {1740, 98}}, 5);
     l.mouth();
+    // Both leave where the snow is wide and white, so the first of each has its sides painted.
+    for (const Way& w : l.ways) if (!w.sign || w.half(w.x0) < 6) for (double side : {-1.0, 1.0}) l.paintAlong(w.x0 + 4, w.x0 + 52, [&](double x) { return w.line(x) + side * w.half(x); });
     l.tunnel(885, -8);
     l.bits.back().half = 2.8;
     // Small jumps on the uphill side of the crossings, and whatever else fits between them.

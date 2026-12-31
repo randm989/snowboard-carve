@@ -149,7 +149,14 @@ struct Rollers {
 // A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
-struct Mound { double x, y, length, width, height; };
+struct Mound {
+    double x, y, length, width, height;
+    double at(double px, double py) const {
+        if (std::fabs(px - x) >= length) return 0;
+        const double u = (px - x) / length, v = (py - y) / width, away = u * u + v * v;
+        return away < 1 ? height * (1 - away) * (1 - away) : 0;
+    }
+};
 // A tree that shakes as the rider comes, then folds at the trunk and lies across the way (Snaps.h). The crown is about 7 m long.
 struct Snap {
     double x, y;

@@ -80,7 +80,7 @@ inline Layout bigParkTwo() {
     l.ways.push_back({"the-easy-lane", "The Easy Lane", "Small jumps all the way. It goes over the run wherever that winds, so look uphill.", 30, 2825,
                // Beside the jumps it keeps to one side. Where the run winds it goes over it, again and again, and comes out on the other side.
                {{30, -20}, {56, -42}, {600, -42}, {640, -45}, {690, -51}, {748, -42}, {815, 0}, {888, 36}, {945, 0}, {1004, -36}, {1066, 0}, {1135, 42}, {1550, 42}, {1610, 32}, {1672, 0}, {1735, -34}, {1785, -42},
-                {2130, -42}, {2170, -32}, {2226, 0}, {2288, 36}, {2352, 0}, {2414, -36}, {2478, 0}, {2542, 36}, {2620, 42}, {2825, 42}}, {{0, 8}, {500, 8}, {570, 18}, {690, 18}, {760, 10}, {1080, 10}, {1140, 8}, {2130, 8}, {2170, 13}, {2250, 11}, {2560, 10}, {2780, 8}, {2825, 14}}});
+                {2085, -42}, {2140, -38}, {2185, -24}, {2232, 0}, {2288, 36}, {2352, 0}, {2414, -36}, {2478, 0}, {2542, 36}, {2620, 42}, {2825, 42}}, {{0, 8}, {500, 8}, {570, 18}, {690, 18}, {760, 10}, {1080, 10}, {1140, 8}, {2100, 8}, {2160, 18}, {2215, 18}, {2255, 11}, {2560, 10}, {2780, 8}, {2825, 14}}});
     l.sections = {{0, "Pick a size", "Medium's just left of you, big's on the right. Easy lane's far left."},
                   {148, "Left or right", "Left of the ridge is the big one. Right is medium, or the rail."},
                   {374, "Left or right", "Medium's left now, big's right. Start your turn early."},
@@ -111,7 +111,7 @@ inline Layout bigParkTwo() {
     for (auto [from, to] : {std::pair{116.0, 160.0}, {332.0, 376.0}, {546.0, 600.0}, {1130.0, 1190.0}, {1318.0, 1376.0}, {2100.0, 2160.0}, {2670.0, 2730.0}})
         for (double x = from; x < to; x += 8.6) stand(Sight::Crowd, x, 1, 4.2 + 0.4 * std::sin(x));
     for (double at : {750.0, 1010.0, 1675.0, 2415.0}) for (double x = at - 22; x < at + 24; x += 8.8) stand(Sight::Crowd, x, 1, 4.5);  // where a bank turns the riders
-    for (const Table& t : l.tables) for (double x : {t.lip - 9, t.lip, t.knuckle + 10}) for (int side : {-1, 1}) l.sights.push_back({Sight::Feather, x, t.y - l.line(x) + side * (t.half + 3.4), side < 0 ? pi : 0, 1.25});  // cloth on a thin pole: nobody is hurt by one
+    for (const Table& t : l.tables) for (double x : {t.lip - 9, t.lip, t.knuckle + 10}) for (int side : {-1, 1}) if (x > t.lip - 1 || side * t.y > 0) l.sights.push_back({Sight::Feather, x, t.y - l.line(x) + side * (t.half + 3.4), side < 0 ? pi : 0, 1.25});  // cloth on a thin pole: nobody is hurt by one
     for (auto [from, to] : {std::pair{345.0, 372.0}, {1225.0, 1285.0}, {1750.0, 1800.0}, {2110.0, 2150.0}}) for (double x = from; x < to; x += 8.6) stand(Sight::Crowd, x, -1, 5 + 0.5 * std::sin(x));
     for (auto [x, side] : {std::pair{168.0, 1}, {384.0, -1}, {610.0, 1}, {1200.0, 1}, {1830.0, 1}, {2168.0, 1}, {2745.0, 1}}) stand(Sight::Judges, x, side, 7);
     for (double x : {60.0, 78.0, 96.0, 270.0, 288.0, 306.0, 484.0, 502.0, 520.0, 1100.0, 1410.0, 1430.0, 1730.0, 2036.0, 2054.0, 2072.0, 2620.0, 2640.0, 2800.0, 2822.0}) for (int side : {-1, 1}) stand(Sight::Feather, x, side, 2.8, side < 0 ? pi : 0);
