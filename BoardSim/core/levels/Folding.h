@@ -11,12 +11,12 @@ inline Layout folding() {
     Layout l;
     l.length = 2620;
     // Steeper just past each gap, so that what is flown over it lands downhill.
-    l.pitch = {{0, 23}, {32, 24}, {62, 12}, {90, 11}, {440, 11}, {560, 12}, {752, 12}, {764, 22}, {782, 21}, {812, 9.5}, {870, 11.5}, {928, 12}, {940, 23}, {960, 21}, {992, 9}, {1050, 11}, {1435, 11}, {1460, 8}, {1486, 9.5},
-               {1500, 20}, {1514, 18}, {1540, 7}, {1585, 7.5}, {1615, 11}, {2130, 11}, {2196, 12}, {2210, 16}, {2226, 15}, {2256, 10}, {2310, 12}, {2324, 16}, {2342, 15}, {2372, 10}, {2430, 11}, {2520, 11}, {2620, 7}};
+    l.pitch = {{0, 23}, {32, 24}, {62, 12}, {90, 11}, {440, 11}, {560, 12}, {736, 12}, {748, 22}, {766, 21}, {796, 9.5}, {870, 11.5}, {928, 12}, {940, 23}, {960, 21}, {992, 9}, {1050, 11}, {1435, 11}, {1460, 8}, {1486, 9.5},
+               {1500, 20}, {1514, 18}, {1540, 7}, {1585, 7.5}, {1615, 11}, {2130, 11}, {2196, 12}, {2208, 20}, {2224, 19}, {2254, 8.5}, {2310, 12}, {2322, 20}, {2338, 19}, {2372, 10}, {2430, 11}, {2520, 11}, {2620, 7}};
     // On the slope that stands on end it swings with the ways beside it. Where the land bends or rolls over it lies straight, or that would bend across the turns.
-    l.line = {{0, 0}, {80, 0}, {165, 12}, {255, -12}, {345, 11}, {425, 0}, {590, 0}, {675, -10}, {756, 10}, {845, 0}, {932, -10}, {1005, 0}, {1095, 0}, {1830, 0}, {1900, -13}, {1980, 13}, {2050, -8}, {2110, 0}, {2620, 0}};
+    l.line = {{0, 0}, {80, 0}, {165, 12}, {255, -12}, {345, 11}, {425, 0}, {590, 0}, {665, -10}, {740, 10}, {845, 0}, {932, -7}, {1005, 0}, {1095, 0}, {1830, 0}, {1900, -13}, {1980, 13}, {2050, -8}, {2110, 0}, {2620, 0}};
     l.half = {{0, 17}, {110, 13}, {500, 13}, {530, 14}, {565, 13}, {600, 6}, {775, 6}, {800, 9}, {832, 9}, {856, 6}, {948, 6}, {975, 9}, {1008, 9}, {1032, 6}, {1070, 7}, {1104, 15}, {1420, 14}, {1452, 13}, {1482, 6}, {1530, 6}, {1575, 13}, {1830, 13}, {1890, 11}, {2040, 11}, {2100, 14}, {2140, 13},
-              {2170, 4.5}, {2370, 4.5}, {2430, 14}, {2520, 15}, {2620, 20}};
+              {2170, 4.5}, {2348, 4.5}, {2380, 9}, {2430, 14}, {2520, 15}, {2620, 20}};
     l.flat = {{0, 8}, {545, 8}, {600, 4}, {1040, 4}, {1100, 8}, {1452, 8}, {1482, 4}, {1530, 4}, {1575, 8}, {1890, 5}, {2040, 5}, {2100, 8}, {2175, 4}, {2370, 4}, {2430, 8}};
     l.bankLeft = l.bankRight = {{0, 0.18}, {520, 0.18}, {560, 0.08}, {600, 0.2}, {1040, 0.2}, {1100, 0.1}, {1420, 0.15}, {1580, 0.15}, {1640, 0.1}, {1810, 0.1}, {1870, 0.24}, {2070, 0.24}, {2130, 0.05}, {2410, 0.05}, {2490, 0.3}};
     l.woods = {{0, 0.7}, {60, 0.9}, {2070, 0.8}, {2140, 0.45}, {2410, 0.45}, {2490, 0.8}, {2620, 0.5}};
@@ -24,12 +24,12 @@ inline Layout folding() {
     // On end: the slope stands up ahead like a map, and all three ways up it can be read from the foot of it. Over two gaps in the middle,
     // or by one of two ways that wind around the middle and each other like the strands of a rope: left of it, across, and back. Where they cross
     // anybody can change their mind.
-    l.ways.push_back({"weave", "The Weave", "Narrow, and all quick turns. No gaps.", 500, 1125, {{500, -5}, {545, -14}, {595, -24}, {660, -29}, {730, -27}, {800, 0}, {868, 24}, {905, 28}, {937, 22}, {985, 0}, {1048, -23}, {1082, -22}, {1125, -7}}, {{500, 7}, {600, 8}, {745, 8}, {772, 13}, {845, 14}, {872, 13.5}, {900, 11}, {940, 10}, {960, 13}, {1020, 14}, {1046, 11}, {1070, 8}, {1080, 8}, {1125, 11}}});  // wide where they cross, so that no trees stand in the narrow end between two ways
-    l.ways.push_back({"long-side", "The Long Side", "Wide and easy. Take a look around.", 500, 1125, {{500, 5}, {545, 15}, {595, 28}, {665, 34}, {735, 35}, {802, 2}, {866, -26}, {900, -31}, {926, -30}, {986, -2}, {1046, 24}, {1085, 22}, {1125, 7}}, {{500, 7}, {600, 11}, {750, 10}, {784, 14}, {845, 14.5}, {876, 13}, {900, 12}, {940, 12}, {958, 14.5}, {1022, 14}, {1052, 11}, {1085, 10}, {1125, 11}}});
+    l.ways.push_back({"weave", "The Weave", "Narrow, and all quick turns. No gaps.", 500, 1125, {{500, -5}, {545, -14}, {595, -24}, {660, -29}, {728, -27}, {790, 0}, {862, 23}, {905, 28}, {937, 22}, {985, 0}, {1048, -23}, {1082, -22}, {1125, -7}}, {{500, 7}, {600, 8}, {745, 8}, {772, 13}, {845, 15}, {880, 15}, {900, 11}, {940, 10}, {960, 13}, {1020, 14}, {1046, 11}, {1070, 8}, {1080, 8}, {1125, 11}}});  // wide where they cross, so that no trees stand in the narrow end between two ways
+    l.ways.push_back({"long-side", "The Long Side", "Wide and easy. Take a look around.", 500, 1125, {{500, 5}, {545, 15}, {595, 28}, {665, 34}, {733, 34}, {788, 0}, {856, -27}, {900, -33}, {922, -30}, {986, -2}, {1046, 24}, {1085, 22}, {1125, 7}}, {{500, 7}, {600, 11}, {746, 10}, {764, 14}, {785, 16}, {845, 15}, {880, 15}, {904, 11}, {940, 12}, {958, 14.5}, {1022, 14}, {1052, 11}, {1085, 10}, {1125, 11}}});
     // On the ceiling: a hole in it, with where they came from a long way below. Or around it.
-    l.ways.push_back({"past-the-hole", "Past the Hole", "Tight, but there's snow all the way.", 1405, 1605, {{1405, 5}, {1455, 15}, {1500, 19}, {1545, 15}, {1605, 4}}, {{1405, 7}, {1460, 6}, {1500, 4.5}, {1540, 5}, {1605, 8}}});
+    l.ways.push_back({"past-the-hole", "Past the Hole", "Tight, but there's snow all the way.", 1385, 1625, {{1385, -10}, {1415, -7}, {1440, 4}, {1470, 16}, {1500, 19}, {1530, 15}, {1560, 3}, {1590, -9}, {1625, -7}}, {{1385, 8}, {1430, 8}, {1470, 6.5}, {1500, 5}, {1535, 6.5}, {1560, 9}, {1625, 8}}});
     // In the canyon the floor has two gaps in it, and the sides are coming up: past the first on the left wall, across, and past the second on the right one.
-    l.ways.push_back({"the-wall", "The Wall", "Up the left side, across, up the right. No gaps.", 2095, 2440, {{2095, -4}, {2145, -15}, {2190, -20}, {2214, -19}, {2257, 0}, {2300, 19}, {2330, 20}, {2385, 14}, {2440, 4}}, {{2095, 8}, {2150, 11}, {2210, 9}, {2257, 11}, {2304, 9}, {2370, 11}, {2440, 8}}});
+    l.ways.push_back({"the-wall", "The Wall", "Up the left side, across, up the right. No gaps.", 2095, 2440, {{2095, -4}, {2145, -15}, {2190, -20}, {2214, -19}, {2257, 0}, {2300, 19}, {2330, 20}, {2385, 14}, {2440, 4}}, {{2095, 8}, {2140, 12}, {2176, 13}, {2204, 9}, {2257, 11}, {2304, 11}, {2370, 11}, {2440, 8}}});
 
     // What parts the three ways up has to show from far below, so at its foot stand a rock and a thick stand of firs on either side of the middle.
     for (int side : {-1, 1}) {
@@ -41,13 +41,14 @@ inline Layout folding() {
     // the firs stand close along every lane. The ways cross early, because riders come out of a turn later than the lane does. From the lip above, a crossing shows as three lanes going in and three coming out.
     for (int k : {0, 1}) {
         const Way w = l.ways[size_t(k)];
-        for (auto [from, to] : {std::pair{874.0, 916.0}, {1052.0, 1086.0}}) l.part(w, from, to);
-        for (auto [from, to] : {std::pair{735.0, 790.0}, {945.0, 975.0}}) l.part(w, from, to, 0.5);
+        l.part(w, k ? 890 : 880, 924, 0.5, k ? 4.0 : 4.5);
+        l.part(w, 1052, 1086);
+        for (auto [from, to] : {std::pair{722.0, 772.0}, {945.0, 975.0}}) l.part(w, from, to, 0.5);
     }
 
     // The gaps, each as wide as the run is there.
     const Rise leap{10.5, 1.45, 0.5, 0.45, 3};
-    for (auto [x, gap] : {std::pair{756.0, 4.4}, {932.0, 6.2}, {1492.0, 4.8}, {2200.0, 4.8}, {2314.0, 5.6}}) {
+    for (auto [x, gap] : {std::pair{740.0, 4.4}, {932.0, 6.2}, {1492.0, 4.8}, {2200.0, 4.8}, {2314.0, 5.6}}) {
         l.flowJump(x, l.line(x), x > 2000 ? 9 : 12, leap);
         for (double back : {32.0, 24.0, 16.0, 8.0}) for (double side : {-1.0, 1.0}) l.poles.push_back({x - back, l.line(x - back) + side * (6.4 + 0.06 * back)});  // a lip is one thin line from here, so poles lead up to it
         l.notches.push_back({x, gap, 14, x > 2000 ? 1.0 : 2.5});
@@ -79,7 +80,7 @@ inline Layout folding() {
         on(weave, Bit::Lip, 640.0 + 26 * k, 4.5, 0.4 + 0.1 * k, 1.8);
         if (k < 2) on(weave, Bit::Lip, 902.0 + 24 * k, 4, 0.5 + 0.12 * k, 2);
         on(l.line, Bit::Lip, 1035.0 + 20 * k, 3.5, 0.45 + 0.12 * k, 1.8);
-        l.flowJump(2464 + 42 * k, -6.5, 9, {6, 0.55 + 0.17 * k, 0.35, 0.18, 3});
+        l.flowJump(2464 + 42 * k, -6.5, 9, {6, 0.55 + 0.17 * k, 0.35, 0.16, 3, 0, 0, 1.5});
     }
     for (int k = 0; k < 5; ++k) { const double at[] = {640, 712, 880, 950, 1062}; on(easy, Bit::Hump, at[k], k % 2 ? 4.5 : -4.5, 0.6 + 0.1 * k, 3.2); }
 

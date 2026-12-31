@@ -15,7 +15,7 @@ inline Layout longWay() {
     l.side = 65;
     // Never one slope for long: it leans in, lets go, and leans in again. It is steep above each place where a way parts and not at it, so that a rider looks down on both. The steepest parts are where jumps land.
     l.pitch = {{0, 24}, {26, 24}, {66, 11}, {95, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {545, 13}, {590, 13}, {690, 11}, {790, 14}, {900, 9}, {950, 12}, {978, 12}, {1005, 7}, {1110, 8.5}, {1160, 10.5}, {1176, 10.5}, {1183, 17}, {1190, 17}, {1210, 7},
-               {1268, 7}, {1278, 10.5}, {1291, 10.5}, {1298, 17}, {1305, 17}, {1324, 7}, {1370, 8}, {1392, 14}, {1420, 14}, {1448, 7}, {1540, 7.5}, {1602, 12.9}, {1626.8, 12.9}, {1627.6, 4.5}, {1630.2, 4.5}, {1633, 25}, {1645, 25}, {1690, 8}, {1702, 11}, {1722, 11}, {1748, 6}, {1800, 6.5}, {1900, 7.8}, {2000, 7.4}, {2110, 7.8},
+               {1268, 7}, {1278, 10.5}, {1291, 10.5}, {1298, 17}, {1305, 17}, {1324, 7}, {1370, 8}, {1392, 14}, {1420, 14}, {1448, 7}, {1540, 7.5}, {1602, 12.9}, {1626.8, 12.9}, {1627.6, 4.5}, {1630.2, 4.5}, {1633, 25}, {1645, 25}, {1690, 8}, {1702, 11}, {1722, 11}, {1748, 6}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
                {2220, 6.5}, {2295, 7}, {2325, 15}, {2352, 15}, {2382, 7.5}, {2440, 11}, {2540, 11.5}, {2650, 9.5}, {2760, 9}, {2790, 15}, {2820, 15}, {2850, 7.5}, {2870, 7.5}, {2985, 10.5}, {3001, 10.5}, {3008, 20}, {3030, 20}, {3054, 7}, {3180, 9.5}, {3290, 8}, {3400, 5}};
     // Where the run lies in the valley, and the turns on top of that. Each is a little longer or shorter than the last.
     const Curve valley{{0, 0}, {200, 2}, {430, 32}, {900, 32}, {1060, -26}, {1430, -26}, {1580, 12}, {1700, 12}, {1830, -4}, {2280, -4}, {2440, 26}, {2820, 26}, {2960, 16}, {3090, 14}, {3230, 0}, {3400, 0}};
@@ -52,7 +52,7 @@ inline Layout longWay() {
         {"old", "The Old Growth", "No track in here. Pick your own gaps.", 2380, 2880,
          {{2380, 12}, {2460, -20}, {2560, -26}, {2700, -26}, {2800, -20}, {2880, 6}}, 21, surfaces::powder},
         {"rail", "The Lost Handrail", "Flat base, dead straight.", 2550, 2690, {{2550, -28}, {2602, -38}, {2645, -38}, {2690, -30}}, 3, surfaces::powder, false, 0, false},
-        {"step", "The Step Off", "Big air. Clear the second poles, land on the slope.", 2845, 3130,
+        {"step", "The Step Off", "Big air. Clear the second line, land on the slope.", 2845, 3130,
          {{2845, 16}, {2895, -14}, {2942, -37}, {2985, -30}, {3025, -30}, {3075, -39}, {3130, -14}}, 9},
     };
 
@@ -77,10 +77,6 @@ inline Layout longWay() {
     l.flowJump(1290, 36, 10, {10.5, 1.4, 1.5, 0.3, 2});
     l.rail(1384, 15.5, 12, 0.4, 0.6);
     l.box(1384, 24.5, 12, 2.4, 0.3);
-    for (double s : {-1.0, 1.0}) {
-        for (auto [px, py, w] : {std::array{1096.0, 19.0, 2.3}, {1096, 28, 1.3}, {1384, 15.5, 1.3}, {1384, 24.5, 2}})
-            l.poles.push_back({px, py + s * w});
-    }
     // The road crosses the whole hill. A long rise ends at its near edge, and what falls away on its far side is the landing.
     l.flowJump(1627, -21, 7, {22, 0.95, 2.5, 0.8, 0.8});
     l.pipes.push_back({1870, 2275, 40, 3, 5.5, 0.92, 40, 45, 3});
@@ -131,7 +127,7 @@ inline Layout longWay() {
     l.sights.push_back({Sight::OldTree, 2800, l.half(2800) + 7, 0.6, 1.3});
     // One more goes round and over the run on the bench, the way the elk do.
     const auto elk = Layout::strand(478, 152, {26, -25});
-    l.wander(Layout::parted({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -16}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}}, {elk}, 0.3));
+    l.wander(Layout::parted({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -5}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}}, {elk}, 0.3));
     l.weave("elk-path", "Elk Path", "Where the elk go. Out to the right, over the run, and around the other side.", elk, 8);
     for (const Way& w : std::vector<Way>(l.ways)) if (w.sign && !w.carved && w.x0 != 300) l.mouth(w);  // big firs where each one parts. The deep snow leaves too slowly for that
     l.tunnel(2722, 8);
@@ -146,6 +142,8 @@ inline Layout longWay() {
     for (Bit& b : l.bits) if (b.kind == Bit::Beam && std::fabs(b.x - 1882) < 1) b.y -= 1.5;  // whoever stopped just above it slid straight into its end
     l.strew(l.ways.back(), 34, 8);
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.kind == Bit::Beam && (std::fabs(b.x - 824) < 2 || std::fabs(b.x - 1328) < 2 || std::fabs(b.x - 1907) < 2); }), l.bits.end());  // they lay where the hill leans
+    l.features.erase(std::remove_if(l.features.begin(), l.features.end(), [](const Feature& f) { return f.kind == Feature::Trunk && f.x0 > 535 && f.x1 < 553 && f.y0 > 68 && f.y1 < 84; }), l.features.end());  // riders on Elk Path were thrown into these three
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return std::fabs(b.x - 828) < 1.5; }), l.bits.end());  // the next one is the same
     return l;
 }
 

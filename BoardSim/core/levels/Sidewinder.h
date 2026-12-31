@@ -60,7 +60,7 @@ inline Layout sidewinder() {
     l.flowJump(2520, 17, 6, {9, 1.25, 2, 0.5, 2});
     l.flowJump(2610, 17, 7, {10, 1.6, 3, 0.5, 2});
     // Where the two halves meet.
-    for (double x = 2295; x < 2740; x += 27) l.poles.push_back({x, -2.5});
+    l.paintAlong(2295, 2740, [](double) { return -2.5; });
 
     l.sections = {{0, "The top", "Easy turns. Stay off the edge."},
                   {150, "The ledges", "Look at the snow, not at the drop."},

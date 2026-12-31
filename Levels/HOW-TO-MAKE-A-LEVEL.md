@@ -39,7 +39,7 @@ That's 10 degrees steep, 26 m wide, groomed, with woods on both sides.
 
 - **Say what the level is about in one sentence**, and let everything serve it. One idea, shown gently first, then again, then harder, beats ten ideas.
 - **Something every ten seconds.** Riders do 10 to 19 m/s, so about every 100 to 150 m there should be a change: a feature, a bend, a steeper bit, a view.
-- **Let people see it coming**, from about 40 m away. Straight-down steepness hardly shows. Trees, banks, poles, a lip with poles and the shadows of trees do.
+- **Let people see it coming**, from about 40 m away. Straight-down steepness hardly shows. Trees, banks, a black line painted along a lip and the shadows of trees do.
 - **Make it wind.** Real runs rarely go straight. Swing `winding` by 15 to 40 m, hold a direction for 60 to 150 m, then turn. No two swings alike. **On steep, narrow runs swing far less**: at 18 degrees and more, and under 18 m wide, move at most about 20 m across in 120 m down, or nobody makes the turns.
 - **Straighten out for jumps, boxes, rails, gaps and arches.** Give `winding` two places with the same value, from 50 m before the lip to 40 m after the landing.
 - **Land on a slope.** Put the landing where the hill is steep, at least 12 degrees: raise `pitch` just after the lip and ease it off 30 m later.
@@ -80,6 +80,7 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 | `pitch` | How steep, in degrees (-15 to 50). *Changes down the hill.* Without it: 10 |
 | `width` | How wide the run is, from edge to edge (6 to 320). *Changes down the hill.* Without it: 26 |
 | `winding` | `{"path": [[x, off], ...]}`: how far the whole run swings to the right (up to 120 either way). It can't go further across than down: 100 m of swing needs well over 100 m of hill. Also `dig` (0 to 1, how deep the run is cut into the hillside where it crosses it; without it 0.7) and `hold` (0 to 1, how much the ground leans to hold you in the turns; without it 1) |
+| `route` | For a run that really winds: draw the way down first and hang everything else on it. `{"legs": [[metres along the run, degrees off straight down, metres the bend takes], ...], "start": 0, "banks": 28, "dig": 0.9}`. Each bend says where its middle is, which way the run heads after it (-65 to 65, right is above 0) and how long it takes. **With a route, every `x` in the file is metres along the run**, `off` is square to it, and `length` is measured along it too. `banks` (0 to 50 degrees) raises the outside of the bends by itself. A corner sharper than 14 m round is refused. Gaps, cliffs, tabletops, kickers, boxes and rails point straight down the hill, so they need a place where the run does too. See `the-gully-route.json` |
 | `line` | Bends only the run, not what lies beside it (-100 to 100). *Changes down the hill.* `winding` is nearly always the one you want |
 | `startOff` | Where the rider starts, metres to the right of the middle |
 | `side` | How far the hill goes on beyond the middle, each way (20 to 150). Without it, enough for the run and its woods. Set it to 60 to 100 when a river or a trail goes further out |
@@ -108,11 +109,12 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 | `rocks` | Boulders beside the run (0 to 0.3). *Changes down the hill.* |
 | `treeless` | `true` for a place above the trees |
 | `remote` | `true` for no lift, no huts and nobody's fences |
-| `poles` | `true` for poles along the edges of the run |
+| `poles` | `true` for a black line painted on the snow along both edges of the run |
 | `trees` | Single trees: `[[x, off], ...]` |
 | `boulders` | `[{"x": 200, "off": 12, "size": 1.2}]` (0.4 to 5) |
-| `markers` | Single poles: `[[x, off], ...]` |
-| `gates` | Pairs of poles at the run's edges: `[x, x, ...]` |
+| `lines` | Black lines painted on the snow, as the crews of real courses do, to show a lip or an edge: `[{"points": [[x, off], [x, off]], "width": 0.3}]`. Between its points a line follows the bends of the run. One across the run needs a `width` of about 0.6 to be seen. Nobody feels it |
+| `markers` | Short dabs of black paint on the snow, to show where something is: `[[x, off], ...]` |
+| `gates` | Short painted lines at both edges of the run: `[x, x, ...]` |
 | `islands` | A stand of trees that splits the run: `[{"x": 170, "side": "left", "length": 60, "width": 14, "gap": 9}]`. `gap` is the way left open on its far side |
 | `hedges` | Rows of trees right along both edges: `[{"from": 100, "to": 200, "apart": 3.6}]` |
 
@@ -136,7 +138,7 @@ For all of them `x` is the lip, or where the box or rail begins. The run up is a
 
 | Name | What it is |
 |---|---|
-| `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` takes them away), `sides` (how many metres its sides take to come down, 1 to 15. Without it 3; a tall jump needs 7 or more) |
+| `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` leaves out the black line along the lip), `sides` (how many metres its sides take to come down, 1 to 15. Without it 3; a tall jump needs 7 or more) |
 | `tabletops` | A park jump with a flat deck: `[{"x": 300, "off": 0, "runUp": 12, "height": 2, "deck": 7, "landing": 18, "width": 7}]`. Here `landing` is its length in metres. `sideLeft` and `sideRight` (2 to 25, without them 6) are how far its sides take to come down: make one 12 or so and you have a hip, to land on sideways |
 | `kickers` | A small ramp with nothing behind it: `[{"x": 200, "off": 0, "runUp": 5, "height": 0.6, "width": 4}]` |
 | `boxes` | Metal, so ride it flat: `[{"x": 200, "off": 0, "length": 9, "width": 3, "height": 0.2}]`. With `"jumpGap": 2` there is a kicker that far in front of it |
@@ -187,6 +189,7 @@ A `lip` needs a `height` of 1.05 to 1.25 for 0.6 to 0.8 s of air at the usual 10
 | Name | What it is |
 |---|---|
 | `sideTrails` | A second way that leaves the run and comes back: `[{"name": "The Log Road", "hint": "Soft snow, and nobody in it.", "from": 180, "to": 420, "path": [[180, -6], [240, -34], [420, -8]], "width": 12, "snow": "medium", "sign": true}]`. `path` is where it goes, as places `[x, off]`. Take it at least 25 m out, or there are no trees between the two |
+| `sideTrails` with a `route` | A short cut: `{"name": "Straight On", "from": 318, "to": 652, "through": [398, 520], "width": 12}` goes from one place on the route to another. `through` lists places it passes on the way, `[]` for none, or `[x, off]` for one beside the run. It works best when it leaves and comes back in the middle of a bend, where the run itself points straight down |
 | `treeTrails` | A tight, winding way through the trees beside the run: `[{"name": "The Needle", "hint": "Quick feet.", "from": 200, "to": 460, "path": [[200, 8], [250, 40], [400, 40], [460, 6]], "woodsFrom": 240, "woodsTo": 400, "kicker": 430, "every": 14, "sharp": 0.1, "chaos": 0.6, "exits": [320]}]`. The other names are those of `treeRun`. The order down the hill is `from`, `woodsFrom`, `woodsTo`, `kicker`, `to`. `exits` are ways back to the run |
 | `treeRun` | The run itself becomes such a way: `{"from": 120, "to": 420, "kicker": 440, "every": 14, "sharp": 0.1, "hops": 34, "room": 2.4, "chaos": 0.6, "luck": 1}`. A turn about `every` that many metres (9 to 40), `sharp` 0.02 to 0.14, a small jump every `hops` metres (0 for none), `room` is half the width of the way (1.8 to 6), `chaos` 0 to 1. `kicker` can be left out. `room` takes the place of `width` there, and `winding` bends it like everything else. For riders who are only okay, `"every": 24, "sharp": 0.045, "room": 3.4, "chaos": 0.4` is a kind one. **It has to be ridden slowly**: ease `pitch` to about 4 or 5 degrees from 60 m before it until it ends, or nobody gets down |
 | `crossings` | A trail that comes in on one side, crosses the run and leaves on the other: `[{"name": "Lee Side", "hint": "", "from": 200, "to": 400, "path": [[260, -30], [340, 30]], "width": 14}]` |

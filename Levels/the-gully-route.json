@@ -46,8 +46,8 @@
 
   "rollers": [{"x": 226, "count": 2, "spacing": 11, "height": 0.45}, {"x": 938, "count": 2, "spacing": 12, "height": 0.55}],
   "jumps": [
-    {"x": 540, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1346, "width": 10, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false}
+    {"x": 540, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1346, "width": 10, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8}
   ],
   "hints": [
     {"x": 0, "name": "The top", "hint": "Drop in, then ride the banks."},

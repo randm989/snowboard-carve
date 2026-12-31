@@ -78,7 +78,7 @@ inline Layout parkAvenue() {
 
     for (Table& t : l.tables) {
         t.right = 6;
-        for (double x : {t.lip, t.knuckle}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, t.y + s * (t.half + 0.5)});
+        for (double x : {t.lip, t.knuckle}) l.paintAcross(x, t.y, t.half);
     }
     l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1888, 22}, {1948, 31}, {2066, 0}, {2196, -31}, {2320, 0}, {2448, 29}, {2540, 27}, {2610, 14}, {2670, 0}}, {{1835, 7}, {1910, 9}, {1965, 10}, {2010, 14}, {2110, 14}, {2170, 10}, {2230, 10}, {2275, 14}, {2365, 14}, {2420, 10}, {2600, 10}, {2670, 8}}});
     l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3912, 32}, {3950, 27}, {3990, 29}, {4030, 38}, {4085, 27}, {4150, 36}, {4230, 0}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
@@ -93,17 +93,17 @@ inline Layout parkAvenue() {
                   {3265, "One more crossing", "Off to the right. Line up a pipe on the way out."},
                   {3560, "Twin pipes", "Two pipes, side by side. Go over the ridge to swap."},
                   {3845, "The last crossing", "The big gap. Point it straight, or go round on the right."}};
-    // Poles along what white snow alone hides.
-    for (const Quarter& q : l.quarters) for (double x = q.x0 + 18; x < q.x1 - 10; x += 8) l.poles.push_back({x, q.y});
-    // A close row along the near edge of every ravine, to both sides of its jump. The hill falls away behind the last one and hides it, so
-    // there two more rows lead in to the jump from further up.
+    // Painted lines along what white snow alone hides.
+    for (const Quarter& q : l.quarters) l.paintAlong(q.x0 + 18, q.x1 - 10, [&](double) { return q.y; });
+    // A line along the near edge of every ravine, to both sides of its jump. The hill falls away behind the last one and hides it, so
+    // there two more lead in to the jump from further up.
     for (const Notch& n : l.notches) for (double side : {-1.0, 1.0}) {
-        for (double y = 8.4; y < 17; y += 1.7) l.poles.push_back({n.x - 0.8, side * y});
-        if (n.x > 3900) for (double d = 1; d < 8; ++d) l.poles.push_back({n.x - 0.8 - 5.5 * d, side * (7.6 + 1.25 * d)});
+        l.paint({{n.x - 0.8, side * 8.4, 0}, {n.x - 0.8, side * 12.5, 0}, {n.x - 0.8, side * 16.9, 0}}, 0.6);
+        if (n.x > 3900) l.paintAlong(n.x - 39.3, n.x - 6.3, [&](double x) { return side * (7.6 + 1.25 * (n.x - 0.8 - x) / 5.5); });
     }
     // An arrow where the ridge between the pipes begins.
-    for (double d = 0; d < 5; ++d) for (double side : {-1.0, 1.0}) if (d > 0 || side > 0) l.poles.push_back({3572 + 3 * d, side * 0.7 * d});
-    for (double x = 3600; x < 3785; x += 14) for (double y : {-19.5, 0.0, 19.5}) l.poles.push_back({x, y});
+    l.paint({{3584, -2.8, 0}, {3572, 0, 0}, {3584, 2.8, 0}});
+    for (double y : {-19.5, 0.0, 19.5}) l.paintAlong(3600, 3782, [&](double) { return y; });
     l.wander(way, 0.8, 1);
     // Where the street crosses the hill it takes a block at a time, and an alley cuts the corners: straight on where the street turns, and back over it at the next one.
     l.crossing("first-alley", "The Alley", "Straight on where the street turns. Over the street and down its other side.", 418, 750, {{462, 97}, {520, 68}, {585, 0}, {640, -62}, {690, -97}}, 6.5);

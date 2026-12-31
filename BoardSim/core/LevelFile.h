@@ -407,7 +407,7 @@ private:
             l_.tabletop(x - run, x, deck, landing, y, wide, high);
             l_.tables.back().side = p.number("sideLeft", 6, 2, 25);
             l_.tables.back().right = p.number("sideRight", 6, 2, 25);
-            for (double at : {x, x + deck}) for (double s : {-1.0, 1.0}) l_.poles.push_back({at, y + s * (wide / 2 + 0.5)});
+            for (double at : {x - 0.3, x + deck + 0.3}) l_.paintAcross(at, y, wide / 2);
         });
         every(all, "kickers", 40, [&](Part& p) { const double x = p.x(); straight(p, x); const double y = mid(x) + p.off(), run = p.number("runUp", 5, 2, 20), high = p.number("height", 0.6, 0.1, 3); if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m"); l_.jump(x, y, run, high, p.number("width", 4, 1.5, 30)); });
         every(all, "boxes", 40, [&](Part& p) {
@@ -434,10 +434,24 @@ private:
         every(all, "quarterPipes", 40, [&](Part& p) { const int side = p.pick("side", {"left", "right"}, -1) ? -1 : 1; quarter(p, side); });
         every(all, "spineJumps", 40, [&](Part& p) { quarter(p, 0); });
 
-        // Trees, rocks and poles.
+        // Trees, rocks and painted lines.
         places(all, "trees", 1500, [&](double x, double off) { l_.tree(x, mid(x) + off); });
         every(all, "boulders", 200, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off("off", none); l_.boulder(x, y, p.number("size", 1.2, 0.4, 5)); });
-        places(all, "markers", 300, [&](double x, double off) { l_.poles.push_back({x, mid(x) + off}); });
+        every(all, "lines", 200, [&](Part& p) {
+            std::vector<Vec3> through;
+            const double wide = p.number("width", 0.3, 0.1, 2);
+            places(p, "points", 60, [&](double x, double off) { through.push_back({x, mid(x) + off, 0}); });
+            if (through.size() < 2) { fail(p.j.line, p.name + " needs at least two \"points\", [[x, off], [x, off]]"); return; }
+            // Between them it keeps its place on the run, so it follows the bends.
+            std::vector<Vec3> bent;
+            for (size_t i = 0; i + 1 < through.size(); ++i) {
+                const Vec3 &a = through[i], &b = through[i + 1];
+                const int n = std::max(1, int(std::ceil(std::fabs(b.x - a.x) / 2)));
+                for (int k = i ? 1 : 0; k <= n; ++k) { const double x = a.x + (b.x - a.x) * k / n, off = a.y - mid(a.x) + (b.y - mid(b.x) - a.y + mid(a.x)) * k / n; bent.push_back({x, mid(x) + off, 0}); }
+            }
+            l_.paint(std::move(bent), wide);
+        });
+        places(all, "markers", 300, [&](double x, double off) { l_.paint({{x - 1, mid(x) + off, 0}, {x + 1, mid(x) + off, 0}}, 0.4); });
         if (const Json* v = all.get("gates", Json::List)) {
             if (v->list.size() > 100) fail(v->line, "\"gates\" has more than 100 in it");
             else for (const Json& g : v->list) if (g.kind != Json::Number) { fail(g.line, "\"gates\" is a list of metres down the hill"); break; } else l_.gate(within(g, "\"gates\"", g.number, 0, end_));

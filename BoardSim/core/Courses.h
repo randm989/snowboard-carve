@@ -227,6 +227,7 @@ public:
     std::vector<Feature> features;
     std::vector<Section> sections;    // in order down the hill
     std::vector<Pole> poles;
+    std::vector<Dye> dyes;  // lines painted on the snow. `dyeShape` in FeaturePaint.h has their shape
     Mountain* mountain = nullptr;     // set for the open mountain, which then gives all the ground
     Paths paths;                      // snow that is not part of the hill
     Meshes models;                    // and pieces from 3D model files
@@ -322,7 +323,7 @@ public:
         down_.assign(l_.snaps.size(), 0);
         rearm();
         openLandings();
-        putPoles();
+        paintLines();
         for (size_t i = 0; i < features.size(); ++i)
             for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
                 if (bins_.size() <= b) bins_.resize(b + 1);
@@ -346,6 +347,7 @@ public:
     }
     double liftTop() const { return l_.overhead != 0 ? l_.overhead : halfWidth + 5; }
     bool remote() const { return l_.remote || l_.treeless; }
+    bool official() const { return l_.official(); }  // the crew paints lines on it
     bool treeless() const { return l_.treeless; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
@@ -1420,27 +1422,24 @@ private:
             });
         }), features.end());
     }
-    void putPoles() {
+    void paintLines() {
         poles = l_.poles;
-        if (l_.marked)
-            for (double x = 14; x < length; x += 13.75)
-                for (double side : {-1.0, 1.0}) poles.push_back({x, l_.line(x) + side * (l_.half(x) - 1.5), Pole::Edge});
-        for (const Brink& b : l_.brinks) if (b.cliff())
-            for (double x = b.x0; x < b.x1; x += 9) if (b.share(x) > 0.15) poles.push_back({x, l_.line(x) + b.side * (l_.half(x) + b.off - 1.6), Pole::Edge});
-        // Down both sides of every landing between trees, so that it is seen before the lip.
-        const auto land = [&](const Run& r, double lip) {
-            for (double past : TreeRunShape::flagged) {
-                const double heads = (r.line(lip + past + 1) - r.line(lip + past - 1)) / 2, flat = 1 / std::sqrt(1 + heads * heads), x = lip + past * flat;
-                for (double out : {-TreeRunShape::flaggedOut, TreeRunShape::flaggedOut}) poles.push_back({x - out * heads * flat, r.line(x) + out * flat, Pole::Edge});
-            }
+        dyes.clear();
+        if (!l_.official()) return;
+        dyes = l_.dyes;
+        const auto along = [&](double x0, double x1, const auto& at, const auto& there) {  // only where `there` says so
+            std::vector<Vec3> line;
+            const auto done = [&] { if (line.size() > 1) dyes.push_back({line, 0.3}); line.clear(); };
+            for (double x = x0; x <= x1; x += 2) if (there(x)) line.push_back({x, at(x), 0}); else done();
+            done();
         };
-        for (const Run& r : run_) {
-            for (const Piece& p : r.pieces) if (p.shows()) land(r, p.at);
-            if (r.kicker > 0) land(r, r.kicker);
-        }
-        if (mountain) for (const auto& at : mountain->landings) poles.push_back({at.x, at.y, Pole::Edge});
+        if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, [](double) { return true; });
+        for (const Brink& b : l_.brinks) if (b.cliff())
+            along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15; });
         const double half = std::min(10.0, l_.half(length));
-        for (int i = -5; i <= 5; ++i) poles.push_back({length, l_.line(length) + i * half / 5, Pole::Finish});
+        // The finish is a chequered band.
+        const int squares = std::max(1, int(half));
+        for (int row = 0; row < 2; ++row) for (int i = -squares; i < squares; ++i) if ((i + row) & 1) { const double y = l_.line(length) + i + 0.5; dyes.push_back({{{length + row, y, 0}, {length + row + 1, y, 0}}, 1}); }
     }
 };
 

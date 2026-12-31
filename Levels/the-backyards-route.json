@@ -33,15 +33,15 @@
 
   "jumps": [
     // One across the hill in each of the yards that go sideways.
-    {"x": 118, "off": 0, "width": 10, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 352, "off": -3, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 482, "off": 3, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 724, "off": 0, "width": 10, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 858, "off": 0, "width": 10, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
+    {"x": 118, "off": 0, "width": 10, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 352, "off": -3, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 482, "off": 3, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 724, "off": 0, "width": 10, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 858, "off": 0, "width": 10, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
     // Beside a box or a rail, for whoever would rather fly.
-    {"x": 236, "off": 6, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 594, "off": -6, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1196, "off": 0, "width": 13, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false}
+    {"x": 236, "off": 6, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 594, "off": -6, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1196, "off": 0, "width": 13, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8}
   ],
   "boxes": [{"x": 224, "off": -7, "length": 10, "width": 2.4, "height": 0.3}, {"x": 940, "off": 7.5, "length": 12, "width": 2, "height": 0.35}],
   "rails": [{"x": 590, "off": 7.5, "length": 9, "height": 0.35, "bar": 0.5}, {"x": 958, "off": -7.5, "length": 9, "height": 0.35, "bar": 0.5}],

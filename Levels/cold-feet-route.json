@@ -48,13 +48,13 @@
     {"x": 1370, "off": -45}, {"x": 1420, "off": -60}
   ]}],
   "jumps": [
-    {"x": 172, "off": 4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 363, "off": -4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 564, "off": 4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 842, "off": -4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1076, "off": 4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1282, "off": 0, "width": 14, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1575, "off": 0, "width": 12, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false}
+    {"x": 172, "off": 4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 363, "off": -4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 564, "off": 4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 842, "off": -4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1076, "off": 4.5, "width": 8, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1282, "off": 0, "width": 14, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1575, "off": 0, "width": 12, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8}
   ],
   "rollers": [{"x": 1420, "count": 2, "spacing": 12, "height": 0.5}],
   "sideTrails": [

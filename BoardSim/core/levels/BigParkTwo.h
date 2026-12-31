@@ -36,7 +36,7 @@ inline Layout bigParkTwo() {
         l.tabletop(b.lip - b.run, b.lip, b.deck, b.landing, b.y, b.width, b.high);
         l.tables.back().side = b.left;
         l.tables.back().right = 6;
-        for (double x : {b.lip, b.lip + b.deck}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, b.y + s * (b.width / 2 + 0.5)});
+        for (double x : {b.lip, b.lip + b.deck}) l.paintAcross(x, b.y, b.width / 2);
     }
     // The ridges to go left or right of.
     l.ribs.push_back({158, 250, -6, 1.5, 6, 6, 0, 0, 0});
@@ -61,22 +61,21 @@ inline Layout bigParkTwo() {
     l.jumpToBox(1452, 0, 7.2, 0.4, 1.5, 12, 3, 0.3);
     l.jumpToBox(1570, -10, 7.6, 0.5, 1.5, 14, 2.4, 0.4);
     l.pipes.push_back({2640, 2790, 0, 3.2, 6, 72 / 57.29577951308232, 25, 30, 5});
-    // Poles stand in an arrow where each ridge begins, and along the top of what white snow alone hides.
+    // An arrow is painted where each ridge begins, and a line along the top of what white snow alone hides.
     const auto arrow = [&](double x, double y, double wide) {
-        l.poles.push_back({x, y});
-        for (int d = 1; d < 6; ++d) if (d * wide < 6) for (double s : {-1.0, 1.0}) l.poles.push_back({x + 2 * d, y + s * d * wide});
+        l.paint({{x + 10, y - 5 * wide, 0}, {x, y, 0}, {x + 10, y + 5 * wide, 0}});
     };
     for (const Rib& r : l.ribs) {
         arrow(r.x0 - 2, r.y0, 1);
-        for (double x = r.x0 + 12; x < r.x1 - 3; x += 4) l.poles.push_back({x, r.y0});
+        l.paintAlong(r.x0 + 12, r.x1 - 3, [&](double) { return r.y0; });
     }
     for (auto [x, way] : {std::pair{750.0, 1.0}, {880.0, -1.0}, {1010.0, 1.0}, {1675.0, 1.0}, {2290.0, -1.0}, {2415.0, 1.0}, {2540.0, -1.0}}) {  // the banks
-        for (double d = -14; d <= 14; d += 14) l.poles.push_back({x + d, -way * 4.5});
-        for (double d = -24; d <= 24; d += 8) l.poles.push_back({x + d, way * 9.5});
+        l.paintAlong(x - 14, x + 14, [&, w = way](double) { return -w * 4.5; });
+        l.paintAlong(x - 24, x + 24, [&, w = way](double) { return w * 9.5; });
     }
     for (const Quarter& q : l.quarters) {
         if (!q.faces) arrow(q.x0, q.y, 0.5);
-        for (double x = q.x0 + (q.faces ? 10 : 20); x < q.x1 - 9; x += q.faces ? 5 : 10) l.poles.push_back({x, q.y - 0.3 * q.faces});
+        l.paintAlong(q.x0 + (q.faces ? 10 : 20), q.x1 - 9, [&](double) { return q.y - 0.3 * q.faces; });
     }
     l.ways.push_back({"the-easy-lane", "The Easy Lane", "Small jumps all the way. It goes over the run wherever that winds, so look uphill.", 30, 2825,
                // Beside the jumps it keeps to one side. Where the run winds it goes over it, again and again, and comes out on the other side.

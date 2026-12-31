@@ -798,7 +798,6 @@ public:
                 }
         }
     }
-    std::vector<Trail::Point> landings;  // where thin poles mark the landings between trees
     TreeRunShape runShape;
     double runSpeed = 8;  // that the banks are built for on an ordinary slope, m/s
 
@@ -808,6 +807,7 @@ public:
     void trim();  // only those in the country beyond the ridges, for a mountain that has the others
     void planGlades();  // the tree runs beside the groomed ones, and the groomed runs that some of them need
     void relaySmuggler();
+    void bendRuns();
     void planPeak();    // the black run off the peak in place of a line of the bowl, and the end of East Ridge, so that it joins at a shallow angle
     void planSides();   // and the short runs beside the groomed ones, once everything else stands
     void planLower();   // only the runs below the shelf, for a mountain that has the upper trails
@@ -927,7 +927,7 @@ private:
     void putArrows();
     std::vector<std::vector<Piece>> pieces_;  // of each trail
     void layRocks();
-    void flagLandings();
+    void openLandings();
     std::vector<Opening> openings_;
     struct View { Trail::Point from, to; };
     std::vector<View> arrowViews_;  // from the line above each arrow to it
@@ -1141,7 +1141,7 @@ private:
         layPlaces();
         putArrows();
         layRocks();
-        flagLandings();
+        openLandings();
         layLifts();
         for (const Trail& t : trails) {  // room to land after a kicker
             if (t.groomed || t.points.size() < 120) continue;
@@ -1857,21 +1857,13 @@ inline void Mountain::layRocks() {
     }
 }
 
-// Thin poles down both sides of every landing between trees, so that it is seen before the lip.
-inline void Mountain::flagLandings() {
-    landings.clear();
+// No trunk beside a landing between trees: its branches would hide it from the way up.
+inline void Mountain::openLandings() {
     for (size_t n = 0; n < trails.size(); ++n) {
         const Trail& t = trails[n];
         if (t.groomed || !glades::has(t.name)) continue;
         const auto land = [&](int lip) {
-            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 13); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});  // branches would hide it
-            for (double past : TreeRunShape::flagged) {
-                const int i = lip + int(past + 0.5);
-                if (i < 1 || i + 1 >= int(t.points.size())) continue;
-                const Trail::Point &a = t.points[size_t(i - 1)], &p = t.points[size_t(i)], &b = t.points[size_t(i + 1)];
-                const double l = std::hypot(b.x - a.x, b.y - a.y), fx = (b.x - a.x) / l, fy = (b.y - a.y) / l;
-                for (double out : {-TreeRunShape::flaggedOut, TreeRunShape::flaggedOut}) if (const Trail::Point q{p.x - fy * out, p.y + fx * out}; !onRun(q.x, q.y) && !solidAt(q.x, q.y)) landings.push_back(q);
-            }
+            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 13); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 4.6});
         };
         for (const Piece& p : pieces_[n]) if (p.shows()) land(int(p.at));
         land(endsOf(t.points).lip);
@@ -2075,6 +2067,57 @@ inline void Mountain::relaySmuggler() {
     std::rotate(trails.begin() + long(at), trails.end() - 1, trails.end());
     finder.done();
 }
+// Parts of groomed runs that went dead straight for longest, drawn anew as one smooth curve through these places (Josh, 2026-12-30:
+// runs weave down the mountain). They were searched for: never flatter than about 4.5 degrees, no bend tighter than 30 m, and clear of what is there.
+namespace bends {
+struct Of { const char* run; double from, to; std::vector<Trail::Point> through; };  // x where it leaves the old way and joins it again
+inline std::vector<Of> all() {
+    return {
+        {"The Smuggler", 1500, 1950, {{1633, -883}, {1834, -909}}},  // two sweepers over the pass, and then
+        {"The Smuggler", 2020, 2750, {{2076, -1164}, {2196, -1239}, {2226, -1404}, {2388, -1390}, {2437, -1590}, {2636, -1544}}},  // tight and quick, where it is steepest
+        {"The Long Quiet", 465, 830, {{567, 1872}, {660, 2038}}},                                                                  // two long sweepers to begin with
+    };
+}
+}  // namespace bends
+inline void Mountain::bendRuns() {
+    for (const bends::Of& bend : bends::all()) {
+        const auto run = std::find_if(trails.begin(), trails.end(), [&](const Trail& t) { return t.name == bend.run; });
+        if (run == trails.end()) continue;
+        std::vector<Trail::Point>& p = run->points;
+        const auto at = [&](double x) { return size_t(std::lower_bound(p.begin(), p.end(), x, [](const Trail::Point& q, double v) { return q.x < v; }) - p.begin()); };
+        const size_t from = at(bend.from), to = at(bend.to);
+        if (from < 42 || to + 42 >= p.size()) continue;
+        std::vector<Trail::Point> keys{p[from - 25], p[from]};
+        keys.insert(keys.end(), bend.through.begin(), bend.through.end());
+        keys.push_back(p[to]);
+        keys.push_back(p[to + 25]);
+        std::vector<Trail::Point> way(p.begin(), p.begin() + long(from));
+        for (size_t i = 1; i + 2 < keys.size(); ++i) for (int j = 0; j < 200; ++j) {
+            const double t = j / 200.0;
+            const auto mix = [&](double a, double b, double c, double d) { return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); };
+            way.push_back({mix(keys[i - 1].x, keys[i].x, keys[i + 1].x, keys[i + 2].x), mix(keys[i - 1].y, keys[i].y, keys[i + 1].y, keys[i + 2].y)});
+        }
+        way.insert(way.end(), p.begin() + long(to), p.end());
+        // A point for each metre, with every joint rounded off. The ends of the run stay where they are.
+        std::vector<Trail::Point> evenly{way.front()};
+        double spare = 0;
+        for (size_t i = 1; i < way.size(); ++i) {
+            const double l = std::hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y);
+            double u = 1 - spare;
+            for (; u <= l; u += 1) evenly.push_back({way[i - 1].x + (way[i].x - way[i - 1].x) * u / l, way[i - 1].y + (way[i].y - way[i - 1].y) * u / l});
+            spare = l - (u - 1);
+        }
+        const size_t end = at(bend.to);
+        const size_t first = from - 40, last = std::min(evenly.size() - 2, evenly.size() - (p.size() - end) + 40);
+        for (int n = 0; n < 224; ++n) {
+            const std::vector<Trail::Point> was = evenly;
+            for (size_t i = first; i < last; ++i) evenly[i] = {(was[i - 1].x + 2 * was[i].x + was[i + 1].x) / 4, (was[i - 1].y + 2 * was[i].y + was[i + 1].y) / 4};
+        }
+        p = evenly;
+    }
+    settle();
+    deep_.clear();
+}
 inline void Mountain::planPeak() {
     const auto find = [&](const char* name) { return std::find_if(trails.begin(), trails.end(), [&](const Trail& t) { return t.name == name; }); };
     // It takes the place of the other line on that side of the bowl, and its number too, as much along the runs hangs on those.
@@ -2122,6 +2165,7 @@ inline void Mountain::planGlades() {
     finder.find({"The Far Acre", true, 0, shelf - 10, length - 40, -1, -1, 2640, 2640, 0, 0.13, 0, 0, {{3500, 2720}, {4300, 2670}, {5100, 2690}}});
     settle();
     deep_.clear();
+    bendRuns();
     for (const glades::Of& g : glades::all) if (!finder.glade(g.name, g.run, g.side, g.x, g.span)) if (const auto old = std::find_if(former.begin(), former.end(), [&](const Trail& t) { return t.name == g.name; }); old != former.end()) trails.push_back(*old);
     finder.done();
 }

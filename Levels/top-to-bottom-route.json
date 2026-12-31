@@ -43,10 +43,10 @@
   ],
   "rollers": [{"x": 150, "count": 2, "spacing": 12, "height": 0.45}, {"x": 1020, "count": 3, "spacing": 13, "height": 0.6}],
   "jumps": [
-    {"x": 338, "off": 0, "width": 10, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1236, "off": -5, "width": 9, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1412, "off": 5, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false},
-    {"x": 1716, "off": 0, "width": 13, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8, "poles": false}
+    {"x": 338, "off": 0, "width": 10, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1236, "off": -5, "width": 9, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1412, "off": 5, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
+    {"x": 1716, "off": 0, "width": 13, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8}
   ],
   "hints": [
     {"x": 0, "name": "The top", "hint": "Drop in. The first hairpin comes quickly."},

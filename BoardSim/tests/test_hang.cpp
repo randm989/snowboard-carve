@@ -86,8 +86,8 @@ int main() {
     std::printf("      in the air %.1f, %.1f, %.1f, %.1f s\n", most[0], most[1], most[2], most[3]);
     check(most[Over] > 3 * most[Easy], "whoever takes the holes flies far more than whoever goes around");
     bool marked = true;
-    for (const Charge& c : l.charges) if (c.pit > 0 && c.radius * c.across < 13) for (double side : {-1.0, 1.0}) marked &= std::any_of(l.poles.begin(), l.poles.end(), [&](const Pole& p) { return std::fabs(p.x - c.x) < 8 && (p.y - c.y) * side > c.radius * c.across; });
-    check(marked, "poles stand on both sides of each hole that has a way past, before it is there");
+    for (const Charge& c : l.charges) if (c.pit > 0 && c.radius * c.across < 13) for (double side : {-1.0, 1.0}) marked &= std::any_of(l.dyes.begin(), l.dyes.end(), [&](const Dye& d) { return std::any_of(d.through.begin(), d.through.end(), [&](const Vec3& p) { return std::fabs(p.x - c.x) < 8 && (p.y - c.y) * side > c.radius * c.across; }); });
+    check(marked, "a line is painted on both sides of each hole that has a way past, before it is there");
     std::printf(failed ? "%d FAILED\n" : "all good\n", failed);
     return failed != 0;
 }
