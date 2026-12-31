@@ -5,11 +5,7 @@
 # Take a line out with the change that mends it. Tests of a player's saves can't be listed: they always stop a version.
 #   test | what it says
 
-# There when this list was made, 2026-12-30. Nobody has looked into the causes yet, except for the Boarder Cross camera
-# lines, which came with the rebuilt course (version 175).
-camera | boarder-cross, Down the hill: too much snow already ridden
-camera | boarder-cross, Close behind: too much snow already ridden
-camera | boarder-cross, Into the turn: too much snow already ridden
+# There when this list was made, 2026-12-30. Nobody has looked into the causes yet.
 camera | big-park-two, Into the turn: too much snow already ridden
 camera | top-to-bottom, Centered on rider: keeps going up and down
 first_look | mountain: The Gorge: speeds up or slows down too abruptly
@@ -42,3 +38,9 @@ lift | mountain lift 2, goofy, straight to the top: 14 s, board 0.05 m clear of 
 lift | mountain lift 4, goofy: 255 s, board -0.18 m clear of the snow, jolt 0.61 m/s, 0.00 m off the seat, then 47 m down the hill
 omens | steady too: the snow comes up under 4 of them, and is flat again with 5 m to go
 trials | without the quick weight shift, the low stance and the faster ride, 5 of 10 old reference rides end where they used to
+
+# Came with the rebuilt Boarder Cross (version 175) and its new reference rides, 2026-12-30.
+pose | boarder cross, linked turns: the head jumped
+
+# Measures time, and GitHub's machines are too slow for it now and then; it passes on others. Not looked into.
+life | cheap enough

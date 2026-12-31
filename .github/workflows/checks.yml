@@ -65,7 +65,6 @@ jobs:
         shell: bash {0}
         run: |
           python3 BoardSim/tests/which.py verdict results; result=$?
-          echo "known=$result" >> "$GITHUB_OUTPUT"
           [ "${{ needs.core.result }}" = success ] || { echo "::error::Something new failed, or a machine didn't finish its share"; exit 1; }
           [ $result != 1 ]
   known:
@@ -75,7 +74,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: '[ "${{ needs.verdict.outputs.known }}" != 2 ] || { echo "::error::Only failures that were already known. The list is in Nothing new broke."; exit 1; }'
+      - run: '[ "${{ needs.verdict.outputs.known }}" = 0 ] || { echo "::error::${{ needs.verdict.outputs.known }} known failures are still there. The list is in Nothing new broke."; exit 1; }'
   windows:
     name: Microsoft's compiler
     runs-on: windows-2025-vs2026

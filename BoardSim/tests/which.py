@@ -149,6 +149,9 @@ def verdict(folder):
             o.write('```\n' + '\n'.join(page) + '\n```\n')
         for l in (stops + new)[:9]:
             print('::error::' + l)
+    if os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as o:
+            o.write(f'known={len(old)}\n')
     return 1 if new or stops else 2 if old else 0
 
 
