@@ -1030,7 +1030,7 @@ private:
             treesNear(x, y, 12, [&](const Fir& t) { kept += std::min(1.0, t.tall / 7) / 3; });
             return std::min(1.0, kept);
         };
-        gusts.update(course, rider_, way_, dt, shelter, [this](double x, double y, double within, auto use) { treesNear(x, y, within, use); },
+        gusts.update(course, rider_, way_, speed_, dt, shelter, [this](double x, double y, double within, auto use) { treesNear(x, y, within, use); },
             [&](const Fir& found, double power, const Vec3& way) {
                 rattled = std::max(rattled, power * clamp(1.1 - away(found.x, found.y, rider_) / 45, 0, 1));
                 if (away(found.x, found.y, rider_) > 32) return;
@@ -1232,7 +1232,7 @@ private:
         for (int line = 0; line < 2; ++line) {
             const double late = line * 0.1, from = ease((t - 0.38 - late) / 0.62), to = ease((t + 0.16 - late) / 0.6);
             if (to - from < 0.03) continue;
-            const double wide = (line ? 0.025 : 0.08) * (0.6 + 0.5 * s.size), wider = line ? 0.16 * s.size : 0;
+            const double wide = (line ? 0.025 : 0.08) * (0.6 + 0.5 * s.size / s.big) * s.big, wider = line ? 0.16 * s.size : 0;
             const int parts = 40;
             Vec3 a, b;
             for (int i = 0; i <= parts; ++i) {

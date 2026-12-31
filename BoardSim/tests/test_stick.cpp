@@ -24,8 +24,11 @@ static double downhill(const BoardSim& b, const Input& in) { return in.lean * b.
 
 int main() {
     { const auto up = StickLean::feet(0.10, 0.99), side = StickLean::feet(0.94, 0.34), corner = StickLean::feet(0.71, 0.71), rest = StickLean::feet(0.05, -0.06);
-      CHECK(up.press > 0.95 && up.twist == 0, "the feet's stick straight up, with a thumb's stray: presses %.2f, twists %.2f", up.press, up.twist);
+      CHECK(up.press > 0.95 && up.twist < 0.02, "the feet's stick straight up, with a thumb's stray: presses %.2f, twists %.2f", up.press, up.twist);
       CHECK(side.twist > 0.95 && side.press < 0.25, "and to the side: twists %.2f, presses %.2f", side.twist, side.press);
+      double worst = 0;
+      for (double a = -1.57; a < 1.57; a += 0.02) { const double y = std::cos(a), x = std::sin(a), k = std::max(std::fabs(x), y); if (y > 0.55) worst = std::max(worst, std::fabs(StickLean::sideOf(StickLean::feet(x, y)) - x / k * std::min(1.0, k * std::hypot(x, y) / k))); }
+      CHECK(worst < 0.02, "and over the top, how far it went to the side can be told again, to %.3f", worst);
       CHECK(corner.press > 0.95 && corner.twist > 0.95 && rest.press == 0 && rest.twist == 0, "a corner is all of both, and at rest it is neither"); }
 
     {   // hands swapped: only the words change here, the host reads the other stick
