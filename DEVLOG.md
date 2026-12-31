@@ -1059,6 +1059,12 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - A tree run has no marks, so its line is the gap in the trees. Nothing is planted between a rider and the track 20 m ahead, and the track is in sight as often as before.
 - The cost is light: on some runs a tenth or more of the snow that used to lie in the sun is now in shade.
 
+**Park Avenue again: jumps that aren't rollers, and metal that bends.** The designer liked its street and disliked its jumps: all alike, and every one overcleared without the jump button. Two reasons. The sizes came from scripted riders at 10 to 14 m/s, while a real good rider arrives at about 20, and a landing of 5 m can't catch that. Now table tops, gaps, step ups and step downs stand side by side and share one landing of 42 m or more that gets steeper as it goes. Boxes and rails can swing, hump and slope down as a landing.
+
+- The first curvy boxes had black holes in them. In a hard bend they lean almost 30 degrees, and their low side had sunk into the snow. Now a bend lifts itself.
+- A log that lies down the hill, scattered by chance, had landed where the street and the alley cross. A third of the test riders ended there, and it looked like the new jumps' fault.
+- Thicker woods from another branch arrived the same night and closed in on the side lanes, so those got wider.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

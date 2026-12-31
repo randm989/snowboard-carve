@@ -430,7 +430,7 @@ private:
             l_.tabletop(x - run, x, deck, landing, y, wide, high);
             l_.tables.back().side = p.number("sideLeft", 6, 2, 25);
             l_.tables.back().right = p.number("sideRight", 6, 2, 25);
-            for (double at : {x - 0.3, x + deck + 0.3}) l_.paintAcross(at, y, wide / 2);
+            for (double at : {x - 0.3, x + deck + 0.3}) l_.paintAcross(at, y, wide / 2 - 0.4);  // or its end runs down the side
         });
         every(all, "kickers", 40, [&](Part& p) { const double x = p.x(); straight(p, x); const double y = mid(x) + p.off(), run = p.number("runUp", 5, 2, 20), high = p.number("height", 0.6, 0.1, 3); if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m"); l_.jump(x, y, run, high, p.number("width", 4, 1.5, 30)); });
         every(all, "boxes", 40, [&](Part& p) {

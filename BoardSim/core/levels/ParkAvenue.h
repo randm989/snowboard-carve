@@ -99,7 +99,7 @@ inline Layout parkAvenue() {
 
     for (Table& t : l.tables) {
         t.side = t.right = t.half < 5 ? 2.5 : 6;
-        for (double x : {t.lip, t.knuckle}) l.paintAcross(x, t.y, t.half);
+        for (double x : {t.lip, t.knuckle}) l.paintAcross(x, t.y, t.half - 0.4);
     }
     l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1888, 22}, {1948, 31}, {2066, 0}, {2196, -31}, {2320, 0}, {2448, 29}, {2540, 27}, {2610, 14}, {2670, 0}}, {{1835, 7}, {1910, 9}, {1965, 10}, {2010, 14}, {2110, 14}, {2170, 10}, {2230, 10}, {2275, 14}, {2365, 14}, {2420, 10}, {2600, 10}, {2670, 8}}});
     l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3912, 32}, {3950, 27}, {3990, 29}, {4030, 38}, {4085, 27}, {4150, 36}, {4230, 0}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
