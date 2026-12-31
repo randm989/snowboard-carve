@@ -15,7 +15,7 @@ static int failed = 0;
 static void check(bool ok, const char* what) { std::printf("%s %s\n", ok ? "ok  " : "FAIL", what); failed += !ok; }
 static constexpr double DT = 1 / 120.0;
 
-struct Ride { double ink = 0, inkedAt = -1, down = 0, landsAt = -1, speed = 0; bool gone = false, spared = false; };
+struct Ride { double ink = 0, inkedAt = -1, down = 0, landsAt = -1, speed = 0; bool gone = false, spared = false, told = false; };
 // Over the edge of the second gap far too slowly for it, and on until they have been put somewhere.
 static Ride fall(const Course& c, bool taught, bool practicing) {
     auto missions = std::make_unique<Missions>();
@@ -37,7 +37,7 @@ static Ride fall(const Course& c, bool taught, bool practicing) {
         const bool goneNow = missions->gone.on();
         if (goneNow ? missions->gone.due() : lost.step(b.s, c, DT)) {
             const LessonStart to = goneNow ? missions->gone.back(c) : lost.back(c);
-            if (goneNow) { missions->putBack(); lost.clear(); }
+            if (goneNow) { missions->putBack(); lost.clear(); r.told = missions->view().since < 6; }
             r.landsAt = to.x; r.speed = to.speed; r.down = t;
             break;
         }
@@ -59,6 +59,7 @@ int main() {
     check(first.inkedAt > 15, "the ink is there well before the gap");
     check(first.gone && first.spared && first.ink > 0.99, "the first fall is free, and the ink closes over it");
     check(first.landsAt > n.x - 120 && first.landsAt < n.x - 30, "and puts them back above the gap");
+    check(first.told && !later.told, "only the free one is called free");
     check(later.gone && !later.spared && later.ink > 0.99 && later.landsAt >= 0 && later.landsAt < std::max(1.0, c.startLine()), "after that it is the start of the run, above the line");
     check(!practice.gone && practice.inkedAt < 0 && practice.landsAt > n.x - 120, "practicing, nothing is lost but the try");
     return failed;

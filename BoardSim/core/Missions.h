@@ -91,7 +91,7 @@ public:
     bool taught[3] = {};       // by Gone::Kind, from the host: the free one has been used up
     Vec3 foldedAt(const State& s) const { return gone.kind == Gone::Sky ? gone.at : s.pos; }
     // They stand above the place again, after a free one.
-    void putBack() { gone.clear(); view_.gone = view_.spared = view_.gonePast = false; view_.black = view_.deadly = 0; view_.since = 0; down_ = false; }
+    void putBack() { view_.since = view_.spared ? 0 : 1e9; gone.clear(); view_.gone = view_.spared = view_.gonePast = false; view_.black = view_.deadly = 0; down_ = false; }
 
     // ---------- a class ----------
     School school;             // the host tells it who holds what: goofy, device, stick, level and speaking

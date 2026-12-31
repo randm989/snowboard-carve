@@ -1471,7 +1471,7 @@ private:
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m, down);
-        else if (f && !m && !l && ended_ <= 0) drawFate(*f);
+        const bool fate = f && !m && !l && ended_ <= 0 && drawFate(*f);  // what it says about being gone stands where the run's own words would
         const bool race = raced(ride);
         if (race && ended_ <= 0 && settings.view != Settings::Nothing) drawClock(ride);
         const double lower = race ? 34 : 0;  // the words below the clock
@@ -1486,7 +1486,7 @@ private:
                 written_.push_back({w / 2 - wide / 2, 136, wide, 116});
             }
         }
-        if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
+        if (!m && !fate && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
             if (l) words = *l->fix ? l->fix : learning ? l->say : l->brief;
