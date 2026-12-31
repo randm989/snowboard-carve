@@ -456,7 +456,7 @@ public:
     Tuning tune;
     State s;
 
-    void reset(const Vec3& pos, const Vec3& heading, double speed = 0) {
+    void reset(Vec3 pos, Vec3 heading, double speed = 0) {  // copies: they are often taken from the state that it clears
         s = State{};
         s.pos = pos;
         s.heading = heading * (1.0 / length(heading));

@@ -540,7 +540,7 @@ public:
         // Further down the ground itself does it, see peak::folds. Above the last drop there are three ways: on the left a ledge at the end of the sharp rib,
         // on the right behind a fin of rock two small steps, and between them nothing but steep snow.
         if (std::any_of(trails.begin(), trails.end(), [](const Trail& t) { return t.name == peak::name; })) {
-            for (auto [u, v, high, half, form] : {std::array{812.0, -25.0, 1.8, 8.0, 0.0}, {811, 31, 0.9, 7, 0}, {841, 32, 1.0, 7, 0}, {296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
+            for (auto [u, v, high, half, form] : {std::array{812.0, -44.0, 1.8, 8.0, 0.0}, {811, 49, 0.9, 7, 0}, {841, 50, 1.0, 7, 0}, {296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
                 Bit b{Bit::Ledge, peak::xAt(u, v), peak::yAt(u, v)};
                 b.high = high; b.half = half; b.yaw = peak::way; b.form = int(form);
                 bits.add(b);
@@ -1116,13 +1116,14 @@ private:
         if (beside <= 0 || x < 260 || x > 2150) return 0;
         const double vale = -20 * beside * std::min((x - 260) / 1300, 1.0) * (1 - grow::ease((x - 1600) / 550));  // it all lies in a shallow vale that gets deeper on the way, or there would be too little fall for so many drops
         const double down = x * 0.94 + off * 0.34, across = off * 0.94 - x * 0.34;
-        double z = 4.6 * grow::noise(down / 150, across / 40, 81) + 0.7 * grow::noise(x / 34, off / 21, 82);
+        double z = 4.6 * grow::noise(down / 150, across / 40, 81) + 0.45 * grow::noise(x / 34, off / 24, 82);
+        static constexpr double foot = 31;  // how long the steep part takes to run out: a rider at 20 m/s is pressed down, not folded over the nose
         static constexpr double breaks[] = {330, 452, 600, 716, 868, 1010, 1130, 1284, 1420, 1566, 1690}, tall[] = {1, 1, 1, 1, 1, 1, 1, 0.45, 1, 1, 0.5};
         for (int i = 0; i < 11; ++i) {
-            const double edge = breaks[i] + 34 * grow::noise(off / 62, i * 3.7, 83) + 9 * grow::noise(off / 17, i * 5.3, 84), a = x - edge, before = i ? breaks[i] - breaks[i - 1] - 24 : 70;
-            if (a < -before || a > 24) continue;
+            const double edge = breaks[i] + 34 * grow::noise(off / 62, i * 3.7, 83) + 9 * grow::noise(off / 17, i * 5.3, 84), a = x - edge, before = i ? breaks[i] - breaks[i - 1] - foot : 70;
+            if (a < -before || a > foot) continue;
             const double high = tall[i] * (0.8 + 5.4 * grow::ease(0.5 + 1.5 * grow::noise(off / 44, i * 2.9 + 0.4, 85)));
-            const double fall = std::max(0.0, std::min(1.0, a / 24));
+            const double fall = std::max(0.0, std::min(1.0, a / foot));
             z += high * (std::min(1.0, (a + before) / before) - (1 - (1 - fall) * (1 - fall)));
         }
         return in * z + vale;
@@ -1287,6 +1288,13 @@ return (z + wild(x, y)) * evenAt(x);
                 return best;
             };
             const Trail::Point a = spot(w.from), b = spot(w.to);
+            // Where the snow at the bottom leans to one side, whoever comes in slowly slides out of the lane before a chair is there. So it is levelled across.
+            const double far_ = std::hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / far_, uy = (b.y - a.y) / far_, lean = (bare(a.x - 6 * uy, a.y + 6 * ux) - bare(a.x + 6 * uy, a.y - 6 * ux)) / 12;
+            if (std::fabs(lean) > 0.07) for (int i = int((a.x - 40) / Wear::cell); i <= int((a.x + 40) / Wear::cell); ++i) for (int j = int(std::floor((a.y - 40) / Wear::cell)); j <= int(std::floor((a.y + 40) / Wear::cell)); ++j) {
+                const double dx = (i + 0.5) * Wear::cell - a.x, dy = (j + 0.5) * Wear::cell - a.y, along = dx * ux + dy * uy, aside = dy * ux - dx * uy;
+                const double share = grow::ease((34 - std::fabs(along - 10)) / 14) * grow::ease((18 - std::fabs(aside)) / 12);
+                if (share > 0) cut_.tile(Wear::key(i >> 4, j >> 4)).height[Wear::slot(i, j)] -= float(0.75 * share * lean * aside);
+            }
             lifts.emplace_back(a.x, a.y, b.x, b.y, w.side, 6, 6, [this](double x, double y) { return hill(x, y); },
                                [this](double x, double y) {  // off the runs, and well away from any line
                                    if (solidAt(x, y)) return 0.0;
