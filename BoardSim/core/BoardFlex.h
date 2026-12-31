@@ -29,6 +29,8 @@ struct FlexTuning {
     double standsMost = 0.75; // rad, and no further
     double landed = 0.60;     // how much of that there is right after a landing
     double settles = 0.9;     // s until the weight has settled into the rest
+    double loads = 0.11;      // m the tail bends for an ollie
+    double pops = 0.22;       // rad the nose comes up with it, and stays for a moment off the snow
 };
 
 class BoardFlex {
@@ -46,7 +48,7 @@ public:
         twists_ = std::pow(board::Boards::at(s.board).torsion, -0.7);
         double toNose = 0, toTail = 0, toTwist = 0, toRock = 0, rough = 0;
         if (s.airborne) {
-            toRock = tune.tuck * s.feet - s.tuck;  // less what the ride tips itself
+            toRock = tune.tuck * s.feet - s.tuck - s.travel * tune.pops * s.tail;  // less what the ride tips itself
         } else {
             // Lying over the ground: each end follows what is under it.
             if (course) {
@@ -59,6 +61,9 @@ public:
             const double firm = std::max(0.0, 1 - s.sink / 0.04);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press) * firm;
             toRock = (tune.rocking * press + tune.lift * s.feet) * firm;
+            // Sat back for an ollie: the tail bends up and the nose comes off the snow.
+            (s.travel > 0 ? toTail : toNose) += tune.loads * s.tail;
+            toRock -= s.travel * tune.pops * s.tail;
             // Snow over the tip that leads pushes it back along the board, which bends it up.
             (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);

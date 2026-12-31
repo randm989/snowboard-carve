@@ -279,8 +279,17 @@ struct Tuning {
     // far side that is a pump, and right at a touchdown it is a stomp. Off unless switched on, see Trials.h.
     double pumps = 0;             // 1 with it
     double tapMost = 0.20;        // held for less than this it is a tap, s
+    // Held longer it is a jump, and how long says which: a small hop, a full one, and in the end one off the tail as well.
+    double hopMost = 0.50;        // held for less than this it is a small hop, s
+    double hopPush = 0.65;        // the share of the push that goes into that one
+    double hopBends = 0.75;       // and how far they get down for it at most
+    double tailFrom = 1.0;        // held for longer than this they sit back and bend the tail, s
+    double tailTime = 0.25;       // how long that takes, s
+    double tailBend = 0.15;       // how far the end of it comes up, m
+    double tailHard = 150;        // how stiff it is, for each kg of the rider, N/m. What it takes to bend comes back in the jump
     double pumpReach = 0.40;      // how far the body comes down to the board and goes up again, m
     double pumpDown = 0.30;       // how long the legs take to straighten again, s
+    double pumpHolds = 0.15;      // how much of the weight legs that straighten keep on snow that falls away under them, in g
     double stompHolds = 0.25;     // how much more load a landing on legs that are just folding can take, as a share
     double stompWide = 0.30;      // and how much further off balance the rider can be after it, as a share
     double stompTime = 1.0;       // until that is gone, s
@@ -388,8 +397,11 @@ struct State {
     double sideUsual = 0;     // the sideways push that has got through to the body, m/s^2
     double coil = 0;          // how far down for a jump, 0 to 1
     double held = 0;          // how long the button has been down, s; it, beat, stomp and touched only with Tuning::pumps
+    double tail = 0;          // how far the tail, whichever end that is now, is bent for an ollie, 0 to 1
+    double owed = 0;          // speed that a press has brought so far, before it is clear whether it is a tap, m/s
     double stomp = 0;         // how well the last landing was stomped, 0 to 1, fading
     double touched = 9;       // since the last landing, s
+    double reach = 0;         // how fast the legs are straightening after snow that falls away, m/s in the ride's own time
     double spring = 0;        // how fast the legs are straightening in one, m/s in the ride's own time, as is `spin`
     double wind = 0;          // how far the shoulders are twisted against the board for it, rad, positive right
     double spin = 0;          // turning speed the body has got out of coming undone, rad/s; the board joins in off the snow
@@ -410,6 +422,7 @@ struct State {
     bool hopped = false;      // the current or last time in the air began with the legs, not only with the ground
     double spun = 0;          // how far the board has turned since it last left the ground, kept after landing, rad, positive right
     int travel = 1;           // +1 nose first, -1 tail first
+    bool small = false;       // the jump let go last was a small hop
     int beat = 0;             // a tap of the jump button: 1 the legs are coming up, 2 they are going down again
     int stood = 0;            // which end led when it stood up. Until it is down and the feet are even again, forward and back stay that way round however far it spins
     Fall fall = Fall::None;
@@ -715,11 +728,11 @@ private:
     // What the ride keeps about edges, balance and snow goes back to rest, so that nothing old is left in it when it takes over.
     void calmDown(const Ground& g, double dt) {
         const double fades = std::exp(-dt / 0.12);
-        for (double* v : {&s.edge, &s.lean, &s.pitch, &s.feet, &s.lifted, &s.reared, &s.saving, &s.twist, &s.shifty, &s.wind, &s.coil, &s.low, &s.pile, &s.push, &s.handLeft, &s.handRight, &s.strain, &s.sideForce, &s.balancedLean, &s.upright, &s.press, &s.catchImpulse, &s.skid}) *v *= fades;
+        for (double* v : {&s.edge, &s.lean, &s.pitch, &s.feet, &s.lifted, &s.reared, &s.saving, &s.twist, &s.shifty, &s.wind, &s.coil, &s.tail, &s.low, &s.pile, &s.push, &s.handLeft, &s.handRight, &s.strain, &s.sideForce, &s.balancedLean, &s.upright, &s.press, &s.catchImpulse, &s.skid}) *v *= fades;
         s.leanTarget = s.lean; s.pitchTarget = s.pitch;
         s.leanRate = s.pitchRate = s.leanGoes = s.pitchGoes = s.feetGoes = s.twistGoes = s.shiftyGoes = s.sideUsual = s.spring = s.spin = s.spent = s.tuck = 0;
         s.arms = s.over = s.flip = s.bow = s.swung = {};
-        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = 0;
+        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = s.reach = s.tail = s.owed = 0;
         s.beat = 0;
         s.catching = false;
         s.rolling = {};
@@ -799,7 +812,7 @@ private:
         const bool fresh = s.load < 0;  // only just put here
         if (!s.airborne) {
             const double push = legs(in, ground.surface, dt, real);
-            const double raw = support(ground.surface, push - dot(gravity, n), -dot(s.vel, n), dt);
+            const double raw = support(ground.surface, push - dot(gravity, n), -dot(s.vel, n), dt) + follows(in, push - dot(gravity, n) - dot(s.vel, n) / dt, dt);
             if (s.load < 0) s.load = -dot(gravity, n);
             const double bump = 1 - smooth(-dot(s.vel, n) / 1.5);  // the raised nose can bend over a bump, but does nothing for a landing
             s.load += (raw - s.load) * (1 - std::exp(-dt / (tune.absorbTime * (1 + tune.noseSoaks * overFoot(-1) * bump))));
@@ -816,7 +829,7 @@ private:
         standOn(n, ground.bends, real);
         if (fresh) { s.grace = 0; s.used = s.up; }
         if (tune.pumps > 0) {
-            if (rode && !fresh) s.vel = s.vel + pumped(in, n - stood, (s.coil - bent) / dt);
+            if (rode && !fresh) pump(in, n - stood, (s.coil - bent) / dt);
             if (rode) s.touched += real;
             s.stomp = std::max(0.0, s.stomp - real / tune.stompTime);
             if (rode && s.touched < tune.stompLate && in.jump && s.held <= 1.5 * real) s.stomp = std::max(s.stomp, 0.7);
@@ -1161,21 +1174,22 @@ private:
     // which presses the board down that much harder, and the body comes undone, turning against a board that
     // the surface holds. Returns the push, m/s^2. What it is worth is settled where the board leaves the ground.
     double legs(const Input& in, const Surface& under, double dt, double real) {
-        if (s.fall != Fall::None) { s.coil = s.spring = s.wind = s.spin = 0; s.bow = s.flip = {}; s.held = s.stomp = 0; s.beat = 0; return 0; }
+        if (s.fall != Fall::None) { s.coil = s.spring = s.wind = s.spin = 0; s.bow = s.flip = {}; s.held = s.stomp = s.reach = s.tail = s.owed = 0; s.beat = 0; return 0; }
         if (tapped(in, real)) { letGo(in); return 0; }
         if (in.jump) {
             s.spring = s.spin = 0;
             s.flip = {};
             s.spent = clamp(in.twist, -1, 1);
-            s.coil += (1 - s.coil) * (1 - std::exp(-real / tune.jumpDown));
+            getDown(in, real);
+            if (tune.pumps > 0 && s.held > tune.tailFrom) s.tail = std::min(1.0, s.tail + real / tune.tailTime);
             s.wind += clamp(clamp(in.twist, -1, 1) * tune.windMost - s.wind, -tune.windSpeed * real, tune.windSpeed * real);
             const Vec3 bends = onPlane(in.flips, s.up) - s.bow;
             s.bow = s.bow + bends * std::min(1.0, tune.windSpeed * real / std::max(1e-9, length(bends)));
             return 0;
         }
         letGo(in);
-        if (s.coil <= 0) return 0;
-        const double push = tune.jumpPush * tune.gravity;
+        if (s.coil <= 0) { s.tail *= std::exp(-real / 0.10); return 0; }
+        const double push = (s.small ? tune.hopPush : 1) * tune.jumpPush * tune.gravity + tailSprings();
         s.spring += push * dt;
         const double left = std::max(0.0, 1 - s.spring * dt / (tune.jumpReach * s.coil));
         s.spin -= tune.windBack * tune.windSpin * s.wind * (1 - left) * std::min(1.0, under.hold + 2 * under.scrape);
@@ -1186,11 +1200,26 @@ private:
         return push;
     }
 
+    // Down for a jump. Until it is a full one they stop part of the way, which is as far as a tap gets.
+    void getDown(const Input& in, double real) {
+        const bool part = tune.pumps > 0 && in.jump && s.held < tune.hopMost - 1.5 * tune.jumpDown;
+        const double fades = std::exp(-real / tune.jumpDown), now = in.jump ? 1 - (1 - s.coil) * fades : s.coil * fades;
+        s.coil = part ? std::min(now, std::max(s.coil, tune.hopBends)) : now;
+    }
+
+    // What the bent tail adds to the push, m/s^2: all that went into bending it. It snaps back over the second half of the way the legs
+    // have, so that the board leaves the snow about when it would in a full hop, and not further back on a kicker.
+    double tailSprings() const {
+        if (s.coil > 0.5) return 0;
+        const double bent = tune.tailBend * s.tail;
+        return tune.tailHard * bent * bent / tune.jumpReach;
+    }
+
     // Whether the legs are busy with a tap. While the button is down nobody knows yet whether it will be one, so they fold the same way.
     bool tapped(const Input& in, double real) {
         if (tune.pumps <= 0) return false;
         if (in.jump) { s.held += real; s.beat = 0; return false; }
-        if (s.held > 0) { s.beat = s.held < tune.tapMost ? 1 : 0; s.held = 0; }
+        if (s.held > 0) { s.beat = s.held < tune.tapMost ? 1 : 0; s.small = s.held < tune.hopMost; s.held = 0; }
         if (s.beat == 0) return false;
         const double fades = std::exp(-real / tune.jumpDown);
         s.wind *= fades; s.bow = s.bow * fades;
@@ -1199,12 +1228,38 @@ private:
         return true;
     }
 
+    // Over a crest the snow falls away faster than the body does. Legs that are folded, or still folding, then let the board go down after
+    // it, and the body flies on above as it would have. It lasts until they are straight. Returns what that keeps on the snow, m/s^2.
+    double follows(const Input& in, double carried, double dt) {
+        if (tune.pumps <= 0) return 0;
+        const double misses = tune.pumpHolds * tune.gravity - carried;
+        if (!taps(in) || s.coil <= 0 || misses <= 0) { s.reach *= std::exp(-dt / tune.absorbTime); return 0; }
+        s.reach += misses * dt;
+        s.coil = std::max(0.0, s.coil - s.reach * dt / tune.pumpReach);
+        if (s.coil <= 0) s.reach = 0;
+        return misses;
+    }
+    bool taps(const Input& in) const { return s.beat != 0 || (in.jump && s.held < tune.tapMost); }
+
     // Speed from the legs. The body rides above snow that turns, so moving it toward the middle of the curve speeds it up, as
     // on a swing, and moving it away slows it down: up out of a hollow and down over a crest are right, the other way round
     // costs as much, and on an even slope neither does anything. `turns` is by how much the snow has turned in this step.
     Vec3 pumped(const Input& in, const Vec3& turns, double folds) const {
-        if (s.beat == 0 && !(in.jump && s.held < tune.tapMost)) return {};
+        if (!taps(in)) return {};
         return turns * (tune.pumps * tune.pumpReach * folds);
+    }
+
+    // Until a press has lasted longer than a tap it may still be one, and counts as one. Once it has, it was the start of a jump, and
+    // what it did to the speed by then is taken back: nobody means to pump by getting down for a jump.
+    void pump(const Input& in, const Vec3& turns, double folds) {
+        const Vec3 gives = pumped(in, turns, folds);
+        const double speed = length(s.vel);
+        s.vel = s.vel + gives;
+        if (!in.jump || speed < 0.1) { s.owed = 0; return; }
+        const Vec3 way = s.vel * (1 / std::max(0.1, length(s.vel)));
+        if (s.held < tune.tapMost) { s.owed += dot(gives, way); return; }
+        s.vel = s.vel - way * s.owed;
+        s.owed = 0;
     }
 
     // Legs that have just begun to fold at the touchdown give with it, and have all their way still to go. Folded up already they have none left.
@@ -1234,7 +1289,7 @@ private:
     void leaveGround() {
         s.airborne = true;
         s.airTime = 0;
-        s.load = 0;
+        s.load = s.owed = 0;
         s.vel = s.vel + s.up * (s.spring - s.plunge);
         s.yawRate += s.spin;
         s.hopped = s.spring > 0;
@@ -1358,7 +1413,8 @@ private:
         s.pos = s.pos + s.vel * dt;
         if (s.fall != Fall::None) { s.handLeft = s.handRight = s.handDown = 0; return; }
         // They can get down for the next jump already, but there is nothing to push or to turn against.
-        if (!tapped(in, real)) s.coil += ((in.jump ? 1 : 0) - s.coil) * (1 - std::exp(-real / tune.jumpDown));
+        if (!tapped(in, real)) getDown(in, real);
+        s.tail *= std::exp(-real / 0.10);
         if (!in.jump) { const double fades = std::exp(-real / tune.jumpDown); s.wind *= fades; s.bow = s.bow * fades; }
         if (s.coil < 0.01 && s.beat == 0) s.coil = 0;
         moveFeet(in, real);
