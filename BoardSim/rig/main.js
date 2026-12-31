@@ -81,15 +81,16 @@ kept.forEach((model, i) => { if (!model) return; const b = Uint8Array.from(atob(
 const look = await Look.load(renderer, sim);
 scene.add(look.patch, look.spray, look.flakes);
 let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or -1 before there are any
-// The one tree that hides the rider is drawn with a dry brush: its x and z, and how thin.
-const thinned = { value: new THREE.Vector3() };
+// The trees that hide the rider are drawn with a dry brush: x and z of each, and how thin. As many as RideCamera::thinMost.
+const thinned = { value: Array.from({ length: 4 }, () => new THREE.Vector3()) };
+const thinSource = `uniform vec3 thinned[4]; float ThinAt(vec2 foot) { for (int i = 0; i < 4; i++) if (thinned[i].z > 0.0 && distance(foot, thinned[i].xy) < 0.3) return thinned[i].z; return 0.0; }`;
 // Trees that sway in a gust: where they stand, and how far they lean. See core/Gusts.h.
 const shaken = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) };
 // Trees that fold: where they stand, how far over they are, and from how high up. See core/Snaps.h and Look/snap.hlsl.
 const bent = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) };
 const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   uniforms: { seconds: look.shared.seconds, wash: look.ink.uniforms.wash, night: look.ink.uniforms.night, thinned, shaken },
-  vertexShader: `attribute vec3 which; uniform float seconds, wash, night; uniform vec4 shaken[8]; uniform vec3 thinned; varying vec2 corner; varying vec3 paint;
+  vertexShader: `attribute vec3 which; uniform float seconds, wash, night; uniform vec4 shaken[8]; ${thinSource} varying vec2 corner; varying vec3 paint;
     #undef saturate
     ${HLSL} ${bulbSource}
     void main() {
@@ -98,7 +99,7 @@ const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
       vec4 p = viewMatrix * at; vec2 spot = vec2(-foot.z, foot.x);
       float away = length(p.xyz); p.xyz *= 1.0 - min(0.15, 0.5 * away) / away; // in front of the twig it hangs on
       p.xy += which.xy * BulbReach(away, BulbDusk(wash, night)); corner = which.xy;
-      paint = BulbColour(which.z, spot) * BulbGlow(which.z, spot, seconds) * (distance(foot.xz, thinned.xy) < 0.3 ? 1.0 - 0.8 * thinned.z : 1.0);
+      paint = BulbColour(which.z, spot) * BulbGlow(which.z, spot, seconds) * (1.0 - 0.8 * ThinAt(foot.xz));
       gl_Position = projectionMatrix * p;
     }`,
   fragmentShader: `uniform float wash, night; varying vec2 corner; varying vec3 paint;
@@ -165,7 +166,7 @@ const rimed = { value: 0 };
 const treeMaterial = (frost, grows) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
   s.uniforms.thinned = thinned; s.uniforms.rimed = rimed; s.uniforms.shaken = shaken; s.uniforms.snapped = bent;
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-uniform vec3 thinned; uniform float rimed; uniform vec4 shaken[8], snapped[8]; varying float vThin; varying vec3 vLimb;
+${thinSource} uniform float rimed; uniform vec4 shaken[8], snapped[8]; varying float vThin; varying vec3 vLimb;
 #undef saturate
 ${HLSL} ${snapSource}
 vec4 bentOf(vec3 foot) { for (int i = 0; i < 8; i++) if (snapped[i].w > 0.0 && distance(foot.xz, snapped[i].xy) < 0.3) return snapped[i]; return vec4(0.0); }
@@ -188,7 +189,7 @@ ${grows ? 'transformed += growTo.xyz * in_;' : ''}
 vLimb = position;
 #ifdef USE_INSTANCING
 vec3 foot = instanceMatrix[3].xyz;
-vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+vThin = ThinAt(foot.xz);
 for (int i = 0; i < 8; i++) if (distance(foot.xz, shaken[i].xy) < 0.3) { // a gust has it: the top goes furthest
   mat3 stands = mat3(instanceMatrix); float high = (stands * position).y;
   transformed += inverse(stands) * vec3(shaken[i].z, 0.0, shaken[i].w) * high * high;
@@ -644,11 +645,11 @@ function draw(s, dt) {
   passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } { const t = doubles(sim.bent(), 32); bent.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 2], t[i * 4 + 3])); } drawSwell(); look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
-  const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
-  camera.up.set(v[15], v[16], -v[14]);
+  const v = doubles(sim.cameraAt(dt), 26); // core/RideCamera.h
+  camera.up.set(v[12], v[13], -v[11]);
   camera.position.copy(conv(v[0], v[1], v[2]));
   camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
-  thinned.value.set(v[12], -v[11], v[13]);
+  thinned.value.forEach((t, i) => t.set(v[15 + 3 * i], -v[14 + 3 * i], v[16 + 3 * i]));
   const lens = sim.lens(v[6], camera.aspect); // half a screen is a narrow one
   if (Math.abs(camera.fov - lens) > 0.01) { camera.fov = lens; camera.updateProjectionMatrix(); }
   others.update(dt, camera); cabin.update(camera); look.indoors = cabin.room.visible && cabin.whole.visible; look.passSnow(sim, camera, dt);

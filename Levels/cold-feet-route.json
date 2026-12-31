@@ -62,7 +62,7 @@
     {"x": 1282, "off": -7, "width": 4, "runUp": 7, "height": 0.9, "crest": 0.4, "landing": 12, "foot": 3, "sides": 2, "gap": 4.5, "second": 0.9},
     {"x": 1575, "off": -1.2, "width": 8, "runUp": 11, "height": 1.8, "crest": 0.4, "landing": 10, "foot": 5, "sides": 4, "gap": 7, "second": 0.6, "notch": 0.2, "drop": {"base": 8, "from": 13, "full": 25, "steep": 29.0, "to": 42, "after": 25.0}},
     {"x": 1575, "off": 7, "width": 4, "runUp": 7, "height": 0.9, "crest": 0.4, "landing": 12, "foot": 3, "sides": 2, "gap": 4.5, "second": 0.9}
-  ]],
+  ],
   "rollers": [{"x": 1420, "count": 2, "spacing": 12, "height": 0.5}],
   "sideTrails": [
     {"name": "The River Road", "hint": "Down on the ice. Shorter, and nowhere to turn.", "from": 272, "to": 655, "through": [], "width": 13}

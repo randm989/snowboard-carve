@@ -210,7 +210,10 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	Pieces.Reset();
 	GiveModels();
 	Around = MakeUnique<board::Scenery>(Course);
-	ThinnedAt = FVector2D(UE_BIG_NUMBER, 0.0);
+	for (FVector2D& At : ThinnedAt)
+	{
+		At = FVector2D(UE_BIG_NUMBER, 0.0);
+	}
 	// Unreal leaves out each copy by where it stands before the material folds it. Whoever rides a ceiling looks up at trees that stand
 	// behind them, so where a fold can bring back land from far off, every copy is drawn. Then it no longer picks how detailed each tree
 	// is either, which SortTrees does instead.
@@ -957,71 +960,92 @@ void AScenery::HangLights(const board::Course& Course)
 	}
 }
 
-void AScenery::ThinTree(const board::Course& Course, double X, double Y, double Share)
+void AScenery::ThinTrees(const board::Course& Course, const std::array<board::RideCamera::Thinned, board::RideCamera::thinMost>& Trees, bool bShow)
 {
 	const URideLook* Look = GetDefault<URideLook>();
+	UMaterialParameterCollection* Shared = Look->Shared.LoadSynchronous();
+	UMaterialParameterCollectionInstance* Values = Shared ? GetWorld()->GetParameterCollectionInstance(Shared) : nullptr;
+	if (!Values)
+	{
+		return;
+	}
+	static const FName Names[] = {TEXT("DrawnIn"), TEXT("DrawnIn1"), TEXT("DrawnIn2"), TEXT("DrawnIn3")};
+	static_assert(UE_ARRAY_COUNT(Names) == board::RideCamera::thinMost && UE_ARRAY_COUNT(Thinned) == board::RideCamera::thinMost && UE_ARRAY_COUNT(ThinnedAt) == board::RideCamera::thinMost);
+	for (int32 Index = 0; Index < board::RideCamera::thinMost; ++Index)
+	{
+		const board::RideCamera::Thinned& Tree = Trees[Index];
+		const double Share = bShow && Tree.share > 0.01 && PlaceThinned(Course, Index, Tree.x, Tree.y) ? Tree.share : 0.0;
+		// Hides the real one. A look made before there were several has only the first name, and there the others stay as they are.
+		const bool bKnown = Values->SetVectorParameterValue(Names[Index], FLinearColor(static_cast<float>(Tree.x * 100.0), static_cast<float>(Tree.y * 100.0), 1.0f, static_cast<float>(Share)));
+		if (Thinned[Index])
+		{
+			Thinned[Index]->SetVisibility(bKnown && Share > 0.0);
+		}
+	}
+	Values->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course.mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
+}
+
+bool AScenery::PlaceThinned(const board::Course& Course, int32 Index, double X, double Y)
+{
+	TObjectPtr<UInstancedStaticMeshComponent>& Copy = Thinned[Index];
+	if (ThinnedAt[Index].Equals(FVector2D(X, Y), 0.05))
+	{
+		return Copy && Copy->GetInstanceCount() > 0;
+	}
+	const URideLook* Look = GetDefault<URideLook>();
 	UMaterialInterface* Strokes = Look->ThinTree.LoadSynchronous();
-	const bool bThin = Share > 0.01 && Strokes != nullptr;
-	if (bThin && !ThinnedAt.Equals(FVector2D(X, Y), 0.05))
+	if (!Strokes)
 	{
-		ThinnedAt = FVector2D(X, Y);
-		int32 Kind = INDEX_NONE;
-		FTransform Place;
-		const auto Found = [&](double TreeX, double TreeY) { return FMath::Square(TreeX - X) + FMath::Square(TreeY - Y) < 0.01; };
-		if (Course.mountain)
+		return false;
+	}
+	ThinnedAt[Index] = FVector2D(X, Y);
+	int32 Kind = INDEX_NONE;
+	FTransform Place;
+	const auto Found = [&](double TreeX, double TreeY) { return FMath::Square(TreeX - X) + FMath::Square(TreeY - Y) < 0.01; };
+	if (Course.mountain)
+	{
+		for (const board::Tree& Tree : Course.mountain->treesIn(board::Mountain::treeSquare(X), board::Mountain::treeSquare(Y)))
 		{
-			for (const board::Tree& Tree : Course.mountain->treesIn(board::Mountain::treeSquare(X), board::Mountain::treeSquare(Y)))
+			if (Found(Tree.x, Tree.y))
 			{
-				if (Found(Tree.x, Tree.y))
-				{
-					Kind = Tree.kind;
-					Place = FTransform(FRotator(0.0, Tree.turn * 360.0, 0.0), ToWorld(Tree.x, Tree.y, Course.mountain->hill(Tree.x, Tree.y)), FVector(Tree.size));
-				}
+				Kind = Tree.kind;
+				Place = FTransform(FRotator(0.0, Tree.turn * 360.0, 0.0), ToWorld(Tree.x, Tree.y, Course.mountain->hill(Tree.x, Tree.y)), FVector(Tree.size));
 			}
 		}
-		else
+	}
+	else
+	{
+		for (const board::TreePlace& Tree : Around->trees)
 		{
-			for (const board::TreePlace& Tree : Around->trees)
+			if (Found(Tree.x, Tree.y))
 			{
-				if (Found(Tree.x, Tree.y))
-				{
-					Kind = Tree.kind;
-					Place = FTransform(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
-				}
+				Kind = Tree.kind;
+				Place = FTransform(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
 			}
 		}
-		if (!Thinned)
-		{
-			Thinned = NewObject<UInstancedStaticMeshComponent>(this); // the same kind as the real ones, so that its material finds its place the same way
-			Thinned->SetupAttachment(RootComponent);
-			Thinned->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Thinned->SetCastShadow(false); // the real one still does
-			Thinned->SetForcedLodModel(1); // it is always close
-			Thinned->RegisterComponent();
-		}
-		Thinned->ClearInstances();
-		UStaticMesh* Mesh = Look->Trees.IsValidIndex(Kind) ? Look->Trees[Kind].LoadSynchronous() : nullptr; // bare trees hide too little to matter
-		if (Mesh)
-		{
-			Thinned->SetStaticMesh(Mesh);
-			for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
-			{
-				Thinned->SetMaterial(Slot, Strokes);
-			}
-			Thinned->AddInstance(Place, true);
-		}
 	}
-	const bool bShown = bThin && Thinned && Thinned->GetInstanceCount() > 0;
-	if (Thinned)
+	if (!Copy)
 	{
-		Thinned->SetVisibility(bShown);
+		Copy = NewObject<UInstancedStaticMeshComponent>(this); // the same kind as the real ones, so that its material finds its place the same way
+		Copy->SetupAttachment(RootComponent);
+		Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Copy->SetCastShadow(false); // the real one still does
+		Copy->SetForcedLodModel(1); // it is always close
+		Copy->RegisterComponent();
 	}
-	if (UMaterialParameterCollection* Shared = Look->Shared.LoadSynchronous())
+	Copy->ClearInstances();
+	UStaticMesh* Mesh = Look->Trees.IsValidIndex(Kind) ? Look->Trees[Kind].LoadSynchronous() : nullptr; // bare trees hide too little to matter
+	if (!Mesh)
 	{
-		UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
-		Values->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(X * 100.0), static_cast<float>(Y * 100.0), 1.0f, bShown ? static_cast<float>(Share) : 0.0f)); // hides the real one
-		Values->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course.mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
+		return false;
 	}
+	Copy->SetStaticMesh(Mesh);
+	for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+	{
+		Copy->SetMaterial(Slot, Strokes);
+	}
+	Copy->AddInstance(Place, true);
+	return true;
 }
 
 void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees)

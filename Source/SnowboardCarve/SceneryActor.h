@@ -5,6 +5,7 @@
 #include "Cabin.h"
 #include "GameFramework/Actor.h"
 #include "Gusts.h"
+#include "RideCamera.h"
 #include "Scenery.h"
 #include "Snaps.h"
 #include "SceneryActor.generated.h"
@@ -53,8 +54,8 @@ public:
 	void FoldTrees(const std::array<board::Snaps::Bent, board::Snaps::most>& Trees);
 	/** Folds the land round a rider at X, in metres. Call once a frame, also on courses that lie still. See BoardSim/core/Fold.h. */
 	void Bend(const board::Folding& Fold, double X, double Y);
-	/** Draws the tree at X, Y (metres) in broken strokes, by Share from 0 to 1, so that the rider behind it shows. Call once a frame. */
-	void ThinTree(const board::Course& Course, double X, double Y, double Share);
+	/** Draws the trees that hide the rider in broken strokes: RideCamera::thinned, once a frame. */
+	void ThinTrees(const board::Course& Course, const std::array<board::RideCamera::Thinned, board::RideCamera::thinMost>& Trees, bool bShow);
 	/** The light now. It changes all the time on the open mountain, where the day goes by. */
 	const board::Daylight& GetDaylight() const { return Day; }
 	/** The time of board::hoursAt, on every course. -hours=17.5 holds it. */
@@ -144,6 +145,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Strings; // of lights, one for each kind of tree, made when first needed
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bulbs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;
-	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Thinned; // stands in for the tree that hides the rider
-	FVector2D ThinnedAt = FVector2D(UE_BIG_NUMBER, 0.0);		   // metres
+	/** Puts the stand-in of this number where the tree at X, Y (metres) is. False if that is no tree with branches. */
+	bool PlaceThinned(const board::Course& Course, int32 Index, double X, double Y);
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Thinned[4]; // stand in for the trees that hide the rider
+	FVector2D ThinnedAt[4] = {};						 // metres
 };
