@@ -122,7 +122,7 @@ struct Feature {
 // above 0 to the right. `line` is then for Layout::wander. Turns are eased, each over `bend` m around its key, so a short one is tight.
 // Real roads up a mountain go 60 to 75 degrees off, and that is about as far as a level can.
 struct Road {
-    struct Leg { double from, heading, bend = 40; };
+    struct Leg { double from, heading, bend = 40, ramp = 0; };  // `ramp`: the share of the bend in which it tightens and lets go again, and between those it's as tight all along. 0 is one soft swing
     Curve line;
     explicit Road(const std::vector<Leg>& legs, double end, double y0 = 0) {
         double x = 0, y = y0, last = -1;
@@ -150,7 +150,8 @@ private:
         double h = legs[0].heading;
         for (size_t i = 1; i < legs.size(); ++i) {
             const double t = std::max(0.0, std::min(1.0, (s - legs[i].from) / legs[i].bend + 0.5));
-            h += (legs[i].heading - legs[i - 1].heading) * t * t * (3 - 2 * t);
+            const double a = legs[i].ramp, k = 2 * a * (1 - a);
+            h += (legs[i].heading - legs[i - 1].heading) * (a <= 0 ? t * t * (3 - 2 * t) : t < a ? t * t / k : t > 1 - a ? 1 - (1 - t) * (1 - t) / k : (t - a / 2) / (1 - a));
         }
         return h;
     }
@@ -550,6 +551,7 @@ struct Layout {
     // Across the line the snow is flat out to `flat`, curves up to `half` and rounds off into
     // a shoulder over the next `shoulder` metres or so. The bank is its slope at `half`, for each side.
     Curve flat{0.0}, bankLeft{0.0}, bankRight{0.0};
+    Curve bowl{0.0};              // above 0 the bank is that many metres wide from its foot to its top, steeper all the way up like a berm, and the middle of the line keeps its height
     Curve wall{0.0};              // how far right of the line the banks have their middle, so the line can climb one
     double shoulder = 12;         // short makes a wall with a top, long makes a valley
     Curve heaped{0.0};            // snow heaped on the hill from side to side, m: walls and cliffs, which `pitch` can't make
@@ -927,14 +929,33 @@ struct Layout {
     }
 
     // Where something lies that is `along` m down a road and `off` m to the right of its middle, square to it.
+    // How high a bank is and how steep, `off` m to the right of the middle of the banks.
+    struct Banked { double up = 0, slope = 0; };
+    Banked banked(double x, double off) const {
+        const double bank = off < 0 ? bankLeft(x) : bankRight(x);
+        if (bank == 0) return {};
+        const double foot = flat(x), rise = std::fabs(off) - foot, wide = bowl(x) > 0 ? bowl(x) : half(x) - foot, curl = bowl(x) > 0 ? 0.85 * wide : wide;
+        if (rise <= 0) return {};
+        if (rise < curl) return {bank * rise * rise / (2 * curl), bank * rise / curl};
+        if (rise < wide) return {bank * (rise - curl / 2), bank};
+        const double over = std::exp(-(rise - wide) / shoulder);
+        return {bank * (wide - curl / 2 + shoulder * (1 - over)), bank * over};
+    }
+    // A run `half` m to each side as it is in a bend, `bend` 0 to 1: pinched to `pinch` of its width, with a berm over `share` of it from the outside in.
+    struct Berm { double half, wall, bowl; };  // `wall` towards the inside of the bend
+    static Berm berm(double half, double flat, double bend, double share, double pinch) {
+        const double h = half * (1 - (1 - pinch) * bend);
+        return {h, bend * (h * (2 * share - 1) + flat), std::max(2.0, (half - flat) * (1 - bend) + 2 * share * h * bend)};
+    }
+
     struct Spot { double x, y; };
     static Spot spotOn(const Road& road, double along, double off) { const double h = road.heads(along); return {road.x(along) - off * std::sin(h), road.y(along) + off * std::cos(h)}; }
 
     // Lays the whole level along a road. Lay everything out as if the run went straight, with every x measured along the road, and call this: the road is
     // then what all of it hangs on, however far across the hill it goes. Steepness is what a rider on the run feels. Jumps, rollers and what lies in the
     // snow turn with the road; whatever can only point straight down (parks, gaps, cliffs) has to stand where the road does too.
-    // `banks` is how steep the outside of a tight bend is at the most (its tangent), on top of the banks there are.
-    void follow(const Road& road, double dig = 0.9, double banks = 0.55) {
+    // `banks` is how steep the outside of a tight bend is at the most (its tangent), on top of the banks there are. With a `share` they are berms (see `berm`).
+    void follow(const Road& road, double dig = 0.9, double banks = 0.55, double share = 0, double pinch = 1) {
         const double end = road.length();
         const Curve middle = line;
         const auto along = [&](const Curve& of) {
@@ -942,21 +963,24 @@ struct Layout {
             for (double s = 0; s <= end; s += 2) if (keys.empty() || road.x(s) > keys.back().x + 0.5) keys.push_back({road.x(s), of(s)});
             return Curve::through(keys);
         };
-        std::vector<Curve::Key> bent, aside, wide, lefts, rights;
+        std::vector<Curve::Key> bent, aside, wide, lefts, rights, bowls;
         for (double s = 0; s <= end; s += 2) {
             const Spot at = spotOn(road, s, middle(s));
             if (bent.empty() || at.x > bent.back().x + 0.5) bent.push_back({at.x, at.y - road.line(at.x)});
             // The wall comes up a little before its bend and goes a little after it.
             const double turning = (road.heads(s + 11) - road.heads(s - 11)) / 22, bend = std::min(1.0, std::fabs(turning) / 0.030);
-            aside.push_back({s, wall(s) + (turning > 0 ? 0.35 : -0.35) * half(s) * bend * std::min(1.0, banks / 0.5)});
-            wide.push_back({s, half(s) * (1 + 0.15 * bend)});
+            const Berm b = share > 0 ? berm(half(s), flat(s), bend, share, pinch) : Berm{half(s) * (1 + 0.15 * bend), 0.35 * half(s) * bend * std::min(1.0, banks / 0.5), 0};
+            aside.push_back({s, wall(s) + (turning > 0 ? b.wall : -b.wall)});
+            wide.push_back({s, b.half});
+            bowls.push_back({s, b.bowl});
             lefts.push_back({s, std::max(bankLeft(s), turning > 0 ? banks * bend : 0)});
             rights.push_back({s, std::max(bankRight(s), turning < 0 ? banks * bend : 0)});
         }
         const Curve half0 = half;
         half = Curve::through(wide); bankLeft = Curve::through(lefts); bankRight = Curve::through(rights);
         if (banks > 0) wall = Curve::through(aside);
-        for (Curve* c : {&pitch, &half, &flat, &bankLeft, &bankRight, &wall, &heaped, &tilt, &chop, &woods, &glades, &rocks}) *c = along(*c);
+        if (share > 0) bowl = Curve::through(bowls);
+        for (Curve* c : {&pitch, &half, &flat, &bankLeft, &bankRight, &wall, &bowl, &heaped, &tilt, &chop, &woods, &glades, &rocks}) *c = along(*c);
         line = Curve::through(bent);
         // What stands somewhere is put there below, and not moved by `wander`.
         std::vector<Way> ways0; std::vector<Feature> features0; std::vector<Ledge> ledges0; std::vector<Mound> mounds0; std::vector<Table> tables0; std::vector<FlowJump> jumps0;

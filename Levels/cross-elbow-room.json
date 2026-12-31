@@ -1,40 +1,45 @@
 {
-  // A whitebox: only the structure. Rebuilt on 31 December after Josh rode it: walls that run into each other hold the speed down, so that
-  // whoever jumps off a lip comes down on its slope. No rollers, because nobody can pump them. Every straight is a jump or a steep drop.
-  // The run in one sentence: thirteen tight walls with hardly a straight between them, so how you leave one is how you enter the next.
+  // A whitebox: only the structure. Rebuilt again on 31 December after Josh rode it: turns closer together and narrower, each of them a berm that takes up
+  // four fifths of the run, shelves where one turn goes over into the next, and one straight with rollers to pump: a quick tap of jump at the top of each.
+  // The run in one sentence: sixteen tight berms with nothing between them, so how you leave one is how you enter the next.
   "format": 1,
   "name": "Elbow Room",
   "whitebox": true,
   "author": "Heelside",
   "about": "Tight, linked turns",
-  "note": "Thirteen tight walls that run into each other. Leave one badly and you pay for it in the next.",
+  "note": "Sixteen tight berms that run into each other. Leave one badly and you pay for it in the next.",
   "rating": "black",
   "light": "midday",
   "people": 0,
   "race": {"start": 4.5},
 
-  "length": 1129,
+  "length": 1421,
   "side": 60,
   "route": {
     // [where along the run, degrees off straight down after it, metres it takes]
     "legs": [
-      [124, 50, 54], [180, -54, 58], [238, 54, 58], [297, -56, 60], [423, 52, 58], [481, -54, 58],
-      [577, 54, 70], [641, -54, 58], [770, 54, 60], [829, -54, 58], [887, 54, 58], [945, -50, 58],
-      [1072, 0, 46]
+      [131, 42, 56], [187, -46, 56], [250, 48, 58], [304, -48, 50], [364, 46, 58], [482, -46, 50],
+      [533, 48, 52], [597, -48, 64], [651, 0, 44], [758, 46, 50], [818, -48, 58], [900, 48, 58],
+      [1018, -48, 50], [1068, 48, 50], [1128, -48, 58], [1182, 44, 50], [1242, -42, 58], [1365, 0, 44]
     ],
-    "banks": 42
+    "banks": 34, "bankShare": 0.8, "pinch": 0.78, "steady": true
   },
   "pitch": [
-    [0, 8], [3.5, 8], [7, 27], [26, 27], [36, 8], [52, 8], [60, 8], [73, 36],
-    [89, 36], [101, 9], [145, 9], [155, 9], [203, 9], [213, 9], [261, 9], [271, 9],
-    [321, 9], [329, 8], [345, 8], [355, 8], [370, 34], [386, 34], [398, 9], [446, 9],
-    [456, 9], [504, 9], [515, 35], [537, 35], [546, 7], [606, 7], [616, 9], [664, 9],
-    [672, 8], [688, 8], [699, 8], [712, 40], [732, 40], [744, 9], [794, 9], [804, 9],
-    [852, 9], [862, 9], [910, 9], [920, 9], [968, 9], [976, 8], [993, 8], [1002, 8],
-    [1015, 38], [1041, 38], [1053, 9], [1089, 9], [1101, 9], [1129, 6]
+    [0, 8], [3.5, 8], [7, 27], [26, 27], [36, 8], [52, 8], [58, 8], [72, 34],
+    [95, 34], [107, 9], [153, 9], [163, 9], [205, 9], [208, 3.4], [214, 3.4], [216, 30],
+    [223, 30], [227, 9], [231, 9], [273, 9], [283, 9], [319, 9], [322, 3.4], [328, 3.4],
+    [330, 30], [337, 30], [341, 9], [345, 9], [387, 9], [395, 8], [411, 8], [415, 8],
+    [429, 34], [449, 34], [461, 9], [501, 9], [511, 9], [549, 9], [552, 3.4], [558, 3.4],
+    [560, 30], [567, 30], [571, 9], [575, 9], [623, 9], [633, 8], [667, 8], [677, 9.5],
+    [729, 9.5], [737, 9], [773, 9], [776, 3.4], [782, 3.4], [784, 30], [791, 30], [795, 9],
+    [799, 9], [841, 9], [852, 33], [866, 33], [875, 7], [923, 7], [931, 8], [947, 8],
+    [954, 8], [968, 32], [985, 32], [997, 9], [1037, 9], [1047, 9], [1083, 9], [1086, 3.4],
+    [1092, 3.4], [1094, 30], [1101, 30], [1105, 9], [1109, 9], [1151, 9], [1161, 9], [1197, 9],
+    [1200, 3.4], [1206, 3.4], [1208, 30], [1215, 30], [1219, 9], [1223, 9], [1265, 9], [1273, 8],
+    [1290, 8], [1297, 8], [1307, 34], [1335, 34], [1347, 9], [1381, 9], [1393, 9], [1421, 6]
   ],
-  "width": [[0, 26], [40, 18], [1089, 18], [1129, 26]],
-  "flat": [[0, 8], [1129, 8]],
+  "width": [[0, 26], [40, 18], [1381, 18], [1421, 26]],
+  "flat": [[0, 5], [1421, 5]],
   "bankLeft": 7, "bankRight": 7,
   "shoulder": 3,
   "poles": true,
@@ -43,18 +48,19 @@
   "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 3, "clumps": false},
 
   "jumps": [
-    {"x": 51, "off": 0, "width": 20, "runUp": 11, "height": 2, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 11, "second": 2.2},
-    {"x": 344, "off": 0, "width": 20, "runUp": 11, "height": 2.1, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 5, "second": 3.3},
-    {"x": 687, "off": 0, "width": 20, "runUp": 11, "height": 2.1, "crest": 0.4, "landing": 13, "foot": 5, "sides": 8, "gap": 8, "second": 2.1},
-    {"x": 992, "off": 0, "width": 20, "runUp": 12, "height": 2.3, "crest": 0.4, "landing": 13, "foot": 5, "sides": 8, "gap": 11, "second": 2.1}
+    {"x": 51, "off": 0, "width": 20, "runUp": 11, "height": 2, "crest": 0.4, "landing": 7, "foot": 5, "sides": 8, "gap": 8.5, "second": 1.9},
+    {"x": 410, "off": 0, "width": 20, "runUp": 11, "height": 2.1, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 5, "second": 2.7},
+    {"x": 946, "off": 0, "width": 20, "runUp": 11, "height": 2.1, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 6.6, "second": 2.1},
+    {"x": 1289, "off": 0, "width": 20, "runUp": 12, "height": 2.3, "crest": 0.4, "landing": 11, "foot": 5, "sides": 8, "gap": 7.5, "second": 2.1}
   ],
+  "rollers": [{"x": 677, "count": 4, "spacing": 13, "height": 0.5}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Jump at the lip. The slope behind it is steep."},
-    {"x": 89, "name": "Four in a row", "hint": "No straight between them. Look for the next wall."},
-    {"x": 319, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
-    {"x": 388, "name": "The way down", "hint": "High in. The second wall lets you out into a steep drop."},
-    {"x": 536, "name": "Two more", "hint": "Get your speed back under you."},
-    {"x": 734, "name": "Four again", "hint": "High in, low out."},
-    {"x": 966, "name": "Last one", "hint": "Jump it. The line is right there."}
+    {"x": 95, "name": "Five in a row", "hint": "The whole turn is a wall. Watch for the shelf."},
+    {"x": 385, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
+    {"x": 667, "name": "Pump it", "hint": "Tap jump at the top of each roller."},
+    {"x": 783, "name": "The way down", "hint": "High in. The wall lets you out into a steep drop."},
+    {"x": 987, "name": "Five more", "hint": "High in, low out. Two shelves."},
+    {"x": 1263, "name": "Last one", "hint": "Jump it. The line is right there."}
   ]
 }

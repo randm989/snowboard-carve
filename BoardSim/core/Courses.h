@@ -89,7 +89,7 @@ inline constexpr Level levels[] = {
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 2},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 3},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: big banked turns that run into each other, jumps, and one steep drop.", levels_::boarderCross, Rating::Blue, false, 5, true},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: banked turns that run into each other, jumps, shelves to drop off, and rollers to pump.", levels_::boarderCross, Rating::Blue, false, 6, true},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 2},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
@@ -542,11 +542,8 @@ public:
         if (mountain) return mountain->hill(x, y);
         double z = -dropTo(x) - l_.tilt(x) * (y - l_.route(x)) + rim(y > 0 ? y - terrace(x, y) : y);
         if (const double dug = l_.cut(x); dug > 0) z += dug * levelled(x, y);
-        const double off = y - l_.line(x) - l_.wall(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
-        if (bank != 0) {
-            const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
-            if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (wide / 2 + l_.shoulder * (1 - std::exp(-(rise - wide) / l_.shoulder)));
-        }
+        z += l_.banked(x, y - l_.line(x) - l_.wall(x)).up;
+        if (l_.bowl(x) > 0) z -= l_.banked(x, -l_.wall(x)).up;
         const Dug d = dugAt(x, y);
         if (d.hold > 0) z += d.hold * d.height - (d.trodden > 0 ? d.trodden * laidAt(x, y, nullptr).depth : 0);
         if (!uneven_.empty()) z += natural(x, y);
@@ -868,11 +865,7 @@ public:
         for (const Mound& m : l_.mounds) if (std::fabs(x - m.x) < m.length + d && std::fabs(y - m.y) < m.width + d) side([&](double a, double b) { return m.at(a, b); });
         for (const Table& t : l_.tables) if (x > t.x0 - d && x < t.foot + d && std::fabs(y - t.y) < t.half + std::max(t.side, t.right) + d) side([&](double a, double b) { return stands(t, a, b); });
         for (const FlowJump& j : l_.jumps) if (std::fabs(x - j.lip) < j.shape.run + j.shape.back() + j.half && std::fabs(y - j.y) < j.shape.run + j.shape.back() + j.half) side([&](double a, double b) { return stands(j, a, b); });
-        const double off = y - l_.line(x) - l_.wall(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
-        if (bank > 0) {
-            const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
-            if (rise > 0) most = std::max(most, bank * (rise < wide ? rise / wide : std::exp(-(rise - wide) / l_.shoulder)));
-        }
+        most = std::max(most, l_.banked(x, y - l_.line(x) - l_.wall(x)).slope);
         return 0.65 * ease((most - 0.06) / 0.32);
     }
 

@@ -83,7 +83,7 @@ private:
     double end_ = 0;   // m from the start to the finish, as the file measures it: along its route, if it has one
     std::unique_ptr<Road> road_;
     bool laid_ = false;  // on that route
-    double banks_ = 0, dig_ = 0;
+    double banks_ = 0, dig_ = 0, share_ = 0, pinch_ = 1;
     std::vector<Way> cuts_;  // trails that go their own way from one place of the route to another, across the bends between
     explicit LevelFile(OwnLevel& own) : own_(own), l_(own.layout) {}
 
@@ -318,7 +318,7 @@ private:
         one(all, "route", [&](Part& p) {
             const Json* v = p.get("legs", Json::List);
             const double first = p.number("start", 0, -65, 65);
-            banks_ = tangent(p.number("banks", 28, 0, 50)); dig_ = p.number("dig", 0.9, 0, 1);
+            banks_ = tangent(p.number("banks", 28, 0, 50)); dig_ = p.number("dig", 0.9, 0, 1); share_ = p.number("bankShare", 0, 0, 0.9); pinch_ = p.number("pinch", 1, 0.5, 1); const double ramp = p.flag("steady", false) ? 0.24 : 0;
             if (!v || v->list.empty() || v->list.size() > 80) { fail(p.j.line, "route needs \"legs\", a list of 1 to 80 bends: [[metres along the run, degrees off straight down, metres the bend takes], ...]"); return; }
             std::vector<Road::Leg> legs{{0, first}};
             double last = 0;
@@ -326,10 +326,10 @@ private:
                 if (b.kind != Json::List || b.list.size() != 3 || b.list[0].kind != Json::Number || b.list[1].kind != Json::Number || b.list[2].kind != Json::Number) { fail(b.line, "route: each bend is [metres along the run, degrees off straight down, metres the bend takes]"); return; }
                 const double at = within(b.list[0], "route: the middle of a bend", b.list[0].number, 0, end_), to = within(b.list[1], "route: where it heads after a bend", b.list[1].number, -65, 65), over = within(b.list[2], "route: the length of a bend", b.list[2].number, 10, 600);
                 if (at - over / 2 < last - 0.5) { fail(b.line, "route: the bend at " + say(at) + " m begins before the one above it has ended"); return; }
-                const double tight = over / (1.5 * std::max(1e-6, std::fabs(to - legs.back().heading) / 57.29578));
+                const double tight = over / ((ramp > 0 ? 1 / (1 - ramp) : 1.5) * std::max(1e-6, std::fabs(to - legs.back().heading) / 57.29578));
                 if (tight < 14) fail(b.line, "route: the bend at " + say(at) + " m is a sharp corner, " + say(std::round(tight)) + " m round. Let it take at least " + say(std::ceil(over * 14 / tight)) + " m");
                 last = at + over / 2;
-                legs.push_back({at, to, over});
+                legs.push_back({at, to, over, ramp});
             }
             for (const char* no : {"winding", "treeRun", "treeTrails", "crossings", "islands", "pillows", "spines", "drops", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
             if (fine()) road_ = std::make_unique<Road>(legs, end_);
@@ -553,7 +553,7 @@ private:
             for (double x = 0; x < l_.length && fine(); x += 4) if (std::fabs(way(x + 2) - way(x - 2)) / 4 > 1.2) fail(p.j.line, "winding: the run goes more across the hill than down it at about " + say(x) + " m. Make that swing smaller, or longer");
             if (fine()) l_.wander(way, dig, hold);
         });
-        if (road_ && fine()) { l_.follow(*road_, dig_, banks_); laid_ = true; for (double s = 0; s <= end_; s += 0.5) while (double(own_.alongs.size()) <= road_->x(s)) own_.alongs.push_back(s); for (const Way& w : cuts_) { l_.ways.push_back(w); l_.lower(w); } }
+        if (road_ && fine()) { l_.follow(*road_, dig_, banks_, share_, pinch_); laid_ = true; for (double s = 0; s <= end_; s += 0.5) while (double(own_.alongs.size()) <= road_->x(s)) own_.alongs.push_back(s); for (const Way& w : cuts_) { l_.ways.push_back(w); l_.lower(w); } }
         double wide = 0;
         for (double x = 0; x <= l_.length; x += 4) wide = std::max(wide, std::fabs(mid(x)));
         most_ = l_.side + wide;

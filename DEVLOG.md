@@ -1093,6 +1093,17 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Making a landing longer was easy. Finding room for it wasn't: the lines bend every 15 m or so, and a straight landing ran into the trees outside the next bend. The lines are now straightened behind some of their bends.
 - Higher lips stopped slow riders dead on gentle ground: on one line 22 of 24 test riders stalled below a step up. Jumps are lower there now.
 
+## Race courses that are turns all the way down
+
+**What.** All four Boarder Cross runs were laid out again. Turns follow each other with nothing between them, each one a berm that takes up four fifths of the run, on a track that is narrower there. Between some of them lies a shelf: level snow, then a drop. Each has one row of rollers to pump.
+
+**Why.** The designer rode the first three and liked them, but hit the knuckle on every jump, and found the turns too far apart and the banks only at the edge.
+
+- The knuckle had a surprising reason. In 15 of 16 jumps the button was let go 0.15 to 0.5 s before the lip, so the hop was half over by the time the snow ended. The test riders had always timed it perfectly. Now they let go early too, half of them with a small hop, and a script moved each landing until all of them came down softly.
+- With the first try at the new berms, not one test rider in 24 got down the three tight courses. Two changes fixed most of it: turns that swing 12% less far across, and 6 m of snow below each shelf before the next wall begins. Making the walls longer or steeper hadn't helped.
+- Pumping now pays by itself. Four rollers, half a metre high and 13 m apart: tapped near each top, a rider leaves them about 6 km/h faster than they came and never leaves the snow. Tapped in the dips, they come out no faster than they went in. There is no bonus in the code, only the rider's weight.
+- A never-braking rider still gets down Elbow Room only every second time. That is on purpose.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
