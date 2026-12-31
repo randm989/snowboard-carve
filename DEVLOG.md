@@ -1042,6 +1042,14 @@ The boardercross runs had rollers, but no way to pump them for speed. The design
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
 
+## Woods as thick as at Lake Tahoe (31 December)
+
+The designer grew up riding among the trees at Tahoe and found ours sparse. Counting said the same: 100 to 180 trunks a hectare beside our runs, against 340 to 620 in surveys of the woods round Lake Tahoe. Now it is about 435 beside the big mountain's groomed runs.
+
+- The trees go by the distance to the nearest run, not by fixed places, so the woods close up again by themselves when a run is moved or narrowed. From 90 m out nothing was added.
+- A tree run has no marks, so its line is the gap in the trees. Nothing is planted between a rider and the track 20 m ahead, and the track is in sight as often as before.
+- The cost is light: on some runs a tenth or more of the snow that used to lie in the sun is now in shade.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
