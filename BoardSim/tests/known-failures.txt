@@ -10,8 +10,6 @@ camera | big-park-two, Into the turn: too much snow already ridden
 camera | top-to-bottom, Centered on rider: keeps going up and down
 first_look | mountain: The Gorge: speeds up or slows down too abruptly
 groomer | 54 cats at six, every one on a groomed run
-lift | mountain lift 2, goofy, straight to the top: 14 s, board 0.05 m clear of the snow, jolt 0.55 m/s, 0.00 m off the seat, then 28 m down the hill, FELL
-lift | mountain lift 4, goofy: 255 s, board -0.18 m clear of the snow, jolt 0.61 m/s, 0.00 m off the seat, then 47 m down the hill
 omens | steady too: the snow comes up under 4 of them, and is flat again with 5 m to go
 trials | without the quick weight shift, the low stance and the faster ride, 5 of 10 old reference rides end where they used to
 
