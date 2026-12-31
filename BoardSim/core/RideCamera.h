@@ -65,6 +65,8 @@ public:
     double lowUp = 0.60, lowBack = 3.3, lowFoot = 0.24;
     double highUp = 3.7, highBack = 4.2, highFoot = 0.30;
     double wideAloft = 5;      // degrees more of a lens
+    // At the edge of a tall cliff the eye comes up before the rider gets there, and off it, it looks down past them at how far that is.
+    double cliffUp = 5.4, cliffBack = 4.6, cliffFoot = 0.02, cliffSoon = 2.4;  // s before the edge
     // The lens from top to bottom, in degrees, for a picture of this shape (width / height). Half a screen is too narrow to
     // see where a turn leads, or so wide that the sides are stretched. Ordinary screens keep what they have.
     static double lens(double degrees, double aspect) {
@@ -120,7 +122,8 @@ public:
         style_ = style;
         judge(s, course, 1e9);
         for (Need* n : {&woods_, &over_way_}) { n->held = n->wanted; n->at = {n->held, 0}; n->since = 0; }
-        aloft_ = low_ = high_ = {};
+        aloft_ = low_ = high_ = edge_ = {};
+        over_edge_ = false;
         flight_ = 0;
         chest_ = {faces(s), 0};
         swingTo_ = swingFor(s.pos, course, 0);
@@ -294,6 +297,13 @@ private:
         // depend on the frame rate.
         hidden += (std::max(0.0, seen[1] - seen[0]) / all - hidden) * (1 - std::exp(-dt / 0.06));
         // Beside a drop that nobody comes back from, the edge and the run along it must stay in sight.
+        cliff_ = 0;
+        if (s.fall == Fall::None) for (const Ledge& e : course.ledges()) if (e.crag && e.height > 5) {
+            const double to = e.lip(s.pos.y) - s.pos.x, there = ease(e.tall(s.pos.y) / 3 - 0.4);
+            if (to > 0 && s.vel.x > 2) cliff_ = std::max(cliff_, 0.6 * there * ease(1.3 * (1 - to / (s.vel.x * cliffSoon))));
+            else if (to <= 0 && s.airborne && s.pos.x < e.x + 60) cliff_ = std::max(cliff_, over_edge_ ? 1.0 : there);
+            over_edge_ = to <= 0 && s.airborne && s.pos.x < e.x + 60 && cliff_ > 0.3;
+        }
         exposed = 0;
         for (const Brink& b : course.brinks()) if (b.lost) exposed = std::max(exposed, b.share(s.pos.x) * ease((24 - std::fabs(b.side * (s.pos.y - course.trackCentre(s.pos.x)) - course.trackHalf(s.pos.x) - b.off)) / 6));
         over_way_.wanted = over_way_.coming = std::max(ease((hidden - 0.2) / 0.45), exposed);
@@ -320,6 +330,8 @@ private:
         const double under = style == Above ? 0 : ease((flight_ - hopIs) / (jumpIs - hopIs)) * down * (1 - over);
         low_.to(soar * under, under > low_.at ? 0.32 : 0.90, dt);
         high_.to(soar * over, over > high_.at ? 0.50 : 0.55, dt);
+        const double edge = soar * cliff_ * (s.airborne ? down : 1);
+        edge_.to(edge, edge > edge_.at ? 0.45 : 0.75, dt);
 
         const Shot shot = now();
         if (up && flat > 0.5) {
@@ -454,6 +466,9 @@ private:
     void tell() { closed = woods_.at.at; raised = over_way_.at.at; }
     bool under_ = false;
     Spring low_, high_;  // how much of the two views of a jump it has now
+    Spring edge_;        // and of the one off a tall cliff
+    double cliff_ = 0;   // how much of that it should have
+    bool over_edge_ = false;
     double flight_ = 0;  // s from the lip to the landing, 0 on the snow
     // How long until the rider comes down, if nothing changes.
     static double leftInAir(const State& s, const Course& course) {
@@ -479,7 +494,11 @@ private:
         is.back = mix(mix(is.back, lowBack, low), highBack, high);
         is.up = mix(mix(is.up, std::min(is.up, lowUp), low), std::max(is.up, highUp), high);
         is.foot = mix(mix(is.foot, std::min(is.foot, lowFoot), low), highFoot, high);
-        is.fov += wideAloft * std::max(low, high);
+        const double edge = edge_.at;
+        is.back = mix(is.back, cliffBack, edge);
+        is.up = mix(is.up, std::max(is.up, cliffUp), edge);
+        is.foot = mix(is.foot, std::min(is.foot, cliffFoot), edge);
+        is.fov += wideAloft * std::max({low, high, edge});
         return is;
     }
 

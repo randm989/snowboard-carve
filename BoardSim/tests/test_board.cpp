@@ -449,7 +449,7 @@ int main() {
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             if (c.inRiver(x, y, 1)) continue;  // cut into the hill on purpose; test_river looks at it
             if (c.cavern().any() && x > c.cavern().x0 && x < c.cavern().x2 && std::fabs(y - c.trackCentre(x)) > c.trackHalf(x) - 1) continue;  // the rock walls of a cavern
-            const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 4.5; });
+            const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return x > l.x - l.turns - 4.5 && x < l.x + 4.5; });
             if (std::any_of(c.notches().begin(), c.notches().end(), [x](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 1; })) continue;  // cut out on purpose; test_lost looks at them
             if (std::any_of(c.pillows().begin(), c.pillows().end(), [&](const Pillow& p) { return p.at(x - 0.1, y) > 0 || p.at(x + 0.1, y) > 0; })) continue;  // they drop off on purpose; test_pillows rides them
             if (std::any_of(c.heaves().begin(), c.heaves().end(), [x](const Heave& h) { return h.sharp && x > h.up.first() - 1 && x < h.up.last() + 1; })) continue;  // a kicker and its landing, which have edges; test_once_more looks at them
