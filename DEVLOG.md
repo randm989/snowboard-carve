@@ -1061,6 +1061,9 @@ The designer rode the seven whitebox runs. The winding ones were fun, but almost
 - **Crossroads, Hang Time and No Take-Backs are new from top to bottom.** Bends run into each other the whole way, and the second way down is the first one mirrored: where the run swings right, it swings left, so the two keep crossing. A scripted rider who does nothing used to get down. Now none of twelve does, on any of them.
 - **The ride logs settled what speed to build for.** The designer's own rides cross a lip at 65 to 85 km/h, faster than the scripted riders that jumps were sized by, and lose 4 to 7 km/h in the last second before it.
 - **Squeezing an old run only goes so far.** One got a quarter narrower without trouble. In the others even the best scripted riders started to fall, because their bends and landings were drawn for the old width. They stay until new routes replace them.
+- **The longest run got a new route**: six stretches that each ride to their own beat, and eight ways off it that come back somewhere else. It is a fifth longer than a straight line down; the old one was a twelfth.
+- A mistake on the way: one bracket too many kept a reworked run from loading for a whole version. Our riders had been sent down a simple slope in its place, and passed. Riding the real one showed that its way beside the river hardly worked either. Now a test reads every level file and rides every way on every new run.
+- Side ways that swing far inside a wide bend can't work: the hill follows the run, so there it folds up into something much steeper. Within about 50 m they ride well.
 - A mistake on the way: the first try at the second ways had corners in them, and hardly any test rider got through. Letting a small script try different swings and widths fixed all sixteen in a few minutes.
 ## Woods as thick as at Lake Tahoe (31 December)
 
