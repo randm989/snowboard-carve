@@ -261,7 +261,7 @@ public:
         if (l_.paths.empty() && !remote() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-                return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - (liftTop() - halfWidth + 3) * (x - length - 46) / (length + 58))) < 5;
+                return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - (liftTop() - halfWidth + 3) * (x - length - 46) / (length + 66))) < 5;
             }), features.end());
         for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
         for (const PlacedModel& p : l_.models) if (p.shape) {
@@ -314,9 +314,9 @@ public:
         if (!mountain && !remote()) {
             const auto stand = [this](double x, double y) { return std::min(1.0, std::fabs(y - l_.line(x)) / 7.5); };
             if (!l_.paths.empty()) { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
-            else if (l_.overhead == 0) lift_.emplace_back(length + 46, halfWidth - 3, -12, liftTop(), 1, 5, 4, snow);
+            else if (l_.overhead == 0) lift_.emplace_back(length + 46, halfWidth - 3, -20, liftTop(), 1, 5, 4, snow);
             else {
-                lift_.emplace_back(length + 46, halfWidth - 3, -12, liftTop(), 1, 5, 4, snow, stand, 7.2);
+                lift_.emplace_back(length + 46, halfWidth - 3, -20, liftTop(), 1, 5, 4, snow, stand, 7.2);
                 for (const Lift::Tower& t : lift_[0].towers) features.push_back({Feature::Boulder, t.x - 0.4, t.x + 0.4, t.y - 0.4, t.y + 0.4, 3, surfaces::rock, 0, -1, false, false});  // Scenery draws them with the lift
             }
         }
@@ -1224,10 +1224,17 @@ private:
     // Drop per metre. After the finish the hill levels off and then climbs to a crest, to bring riders to rest.
     double fallAt(double x) const {
         const double level = 1 - ease((x - length - 5) / 35), up = (0.2 * ease((x - length - 30) / 30) + 0.25 * ease((x - length - 55) / 30)) * (1 - ease((x - length - 102) / 18));
-        return std::tan(l_.pitch(x) * steepness_ / 57.29578) * level - up;
+        const double fall = std::tan(l_.pitch(x) * steepness_ / 57.29578) * level - up;
+        return x < 0 ? fall - (fall - gentle(fall)) * ease(-x / crest) : fall;
     }
+    // Above the start of a run that drops in the hill rounds off to a gentle top, where the lift can let people off. The start itself stays as steep as it is.
+    static constexpr double crest = 10;
+    double gentle(double fall) const { return levelOf(id).story || remote() || !l_.paths.empty() ? fall : std::min(fall, 0.14); }
     double dropTo(double x) const {
-        if (x <= 0) return fallAt(0) * x;
+        if (x <= 0) {
+            const double fall = fallAt(0), t = std::min(1.0, -x / crest);
+            return fall * x + (fall - gentle(fall)) * (crest * t * t * t * (1 - t / 2) + std::max(0.0, -x - crest));
+        }
         const size_t i = size_t(x);
         if (i + 1 >= drop_.size()) return drop_.back() + fallAt(x) * (x - double(drop_.size() - 1));
         const double t = x - double(i);  // the exact slope at whole metres, so steps in height or slope never show
