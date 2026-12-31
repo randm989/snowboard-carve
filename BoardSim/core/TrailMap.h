@@ -38,7 +38,8 @@ public:
         }
         for (int i = 0; i < nx_; ++i) for (int j = 0; j < ny_; ++j) {
             const double t = i * grid / Mountain::length, y = j * grid - Mountain::halfWidth;
-            rise_[at(i, j)] = float((rise_[at(i, j)] - smooth[size_t(i)]) * relief + peaks(t, y));
+            const double high = (rise_[at(i, j)] - smooth[size_t(i)]) * relief + peaks(t, y);
+            rise_[at(i, j)] = float(high > 90 ? 90 + 0.5 * (high - 90) : high);  // only the horn is taller than that, and it would stick out of the picture
         }
     }
 
