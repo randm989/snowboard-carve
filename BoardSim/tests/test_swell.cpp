@@ -24,14 +24,14 @@ static Ride ride(CourseId id, const Skill& skill, unsigned seed, double speed) {
     r.x = sim.s.pos.x;
     return r;
 }
-static int down(CourseId id, const char* who, const Skill& skill, double speed) {
+static int down(CourseId id, const char* who, const Skill& skill, double speed, unsigned riders = 16) {
     const double far_ = Course(id).length;
     std::vector<std::future<Ride>> all;
-    for (unsigned seed = 1; seed <= 16; ++seed) all.push_back(std::async(std::launch::async, ride, id, std::cref(skill), seed, speed));
+    for (unsigned seed = 1; seed <= riders; ++seed) all.push_back(std::async(std::launch::async, ride, id, std::cref(skill), seed, speed));
     int through = 0;
     double seconds = 0;
     for (auto& one : all) { const Ride r = one.get(); if (r.fall == Fall::None && r.x >= far_) { ++through; seconds += r.seconds; } else std::printf("      %s: %s at %.0f m\n", who, r.fall == Fall::None ? "stuck" : "falls", r.x); }
-    std::printf("%s: %d of 16 down, %.0f s\n", who, through, seconds / std::max(1, through));
+    std::printf("%s: %d of %u down, %.0f s\n", who, through, riders, seconds / std::max(1, through));
     return through;
 }
 
@@ -63,7 +63,7 @@ int main() {
     CHECK(least > 0.8, "the hill falls only %.1f degrees at %.0f m", least, where);
     CHECK(down(CourseId::Groundswell, "expert", skills::expert, 0) >= 15, "too hard for the best");
     CHECK(down(CourseId::Groundswell, "expert, fast", skills::expert, 15) >= 13, "too hard at speed");
-    CHECK(down(CourseId::Groundswell, "middling", skills::intermediate, 0) >= 12, "too hard for most");
+    CHECK(down(CourseId::Groundswell, "middling", skills::intermediate, 0, 64) >= 48, "too hard for most");  // 53 of 64 get down without the thick woods beside it, 52 with them. Of 16, it is luck whether 12 do
 
     // The mountain that tips: on its feet, over once and over twice, and each wall is still before anybody is on it.
     const Course tips(CourseId::Lopsided);

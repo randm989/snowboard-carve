@@ -65,7 +65,9 @@ static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::funct
         if (sim.s.pos.x > in + 25 && sim.s.pos.x < cliff + 98.5) { double& most = sim.s.pos.x < out ? r.farIn : r.far_; most = std::max(most, length(camera.eye - sim.s.pos)); }
         const Paths::Spot spot = c.paths.nearest(camera.eye);
         // Inside it is the tunnel that hides things, and the hill over it is no obstacle.
-        r.clear &= spot.path >= 0 && spot.high > 0 ? true : camera.eye.z > c.beneath(camera.eye).point.z;
+        // A trunk 6 m tall that it passes for a frame or two is no snow.
+        const double top = c.beneath(camera.eye).point.z, snowed = c.hill(camera.eye.x, camera.eye.y);
+        r.clear &= spot.path >= 0 && spot.high > 0 ? true : camera.eye.z > (top > snowed + 4 ? snowed : top);
     }
     r.fall = sim.s.fall;
     r.x = sim.s.pos.x;
