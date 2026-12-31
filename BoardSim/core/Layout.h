@@ -1252,7 +1252,7 @@ struct Layout {
         if (most > 0.005) b.dish = Curve({{0, 0}, {3, 0.12 / b.half}, {len - 3, 0.12 / b.half}, {len, 0}});
         const double first = b.up(0), wide = 2 * b.half;
         if (gap > 0) jump(x, y, std::max(5.0, 9 * first), first + 0.1, wide + 1.6);
-        else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 14 * first), x, y - b.half - 0.5, y + b.half + 0.5, first + 0.02, surfaces::groomed});
+        else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 18 * first), x, y - b.half - 0.5, y + b.half + 0.5, first + 0.02, surfaces::groomed});
         const double begins = x + std::max(gap, 0.15), reach = out + (bar > 0 ? Feature::baseHalf : 0);
         features.push_back({bar > 0 ? Feature::Rail : Feature::Box, begins, begins + len, y - reach, y + reach, tall, surfaces::metal, bar});
         features.back().bend = std::make_shared<const MetalLine>(std::move(b));

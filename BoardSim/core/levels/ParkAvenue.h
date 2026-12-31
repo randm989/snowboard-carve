@@ -86,7 +86,7 @@ inline Layout parkAvenue() {
     l.notches.push_back({2450 - 11 + 1.2, 4.8, 14, 4});
 
     // The yard of the ironworks: hardly steep, so that nobody comes to the metal too fast, but for one row down a steep bank. What stands on it follows `wander`.
-    for (const Curve::Key& k : {Curve::Key{2570, 6}, {2640, 8.5}, {2920, 8}, {2950, 6}, {3098, 6}, {3106, 18}, {3136, 21}, {3150, 7}, {3270, 7}, {3330, 8.5}, {3500, 8}, {3570, 9}, {3600, 14}, {3780, 14}, {3815, 7},
+    for (const Curve::Key& k : {Curve::Key{2570, 6}, {2640, 8.5}, {2920, 8}, {2950, 7}, {3098, 7}, {3106, 18}, {3136, 21}, {3150, 7}, {3270, 7}, {3330, 8.5}, {3500, 8}, {3570, 9}, {3600, 14}, {3780, 14}, {3815, 7},
                                 {3880, 7}, {3900, 17}, {3950, 17}, {3984, 14}, {4002, 34}, {4050, 38}, {4066, 36}, {4094, 4}, {4170, 5}, {4420, 7}}) pitch.push_back(k);
     l.pitch = pitch;
 
@@ -162,7 +162,7 @@ inline Layout parkAvenue() {
     metal(Box, 3102, -11, 24, 3.4, {}, {1.7, 1.5, 0.9, 0.15}, 5.5);                        // down the bank: a real jump with a landing of metal
     metal(Rail, 3106, -5, 28, 0.6, {}, {0.4, 0.8, 0.8, 0.3});                             // the long handrail
     metal(Box, 3102, 6.2, 26, 3.4, {0, 1.8}, {1.7, 1.5, 0.9, 0.15}, 5);                     // the same landing with a turn in it
-    metal(Rail, 3180, -6, 40, 0.8, {0, -0.8, 0.8, 0}, {0.4});                               // a snake of rail
+    metal(Rail, 3180, -6, 40, 1.0, {0, -0.8, 0.8, 0}, {0.65});                               // a snake of rail
     metal(Box, 3182, 6, 22, 2.6, {}, {0.3, 0.3, 1.3, 1.3, 0.3});                            // up a step and down again
     metal(Box, 3180, 12.5, 34, 2.4, {0, 1.1, -1.1, 0}, {0.75, 1.1, 0.75});                    // a snake over a hump
     // And one more yard before the finish, where the last gap has let everybody go.
