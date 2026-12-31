@@ -114,8 +114,8 @@ def part(n, of):
     shares = [[0, []] for _ in range(of)]
     for t in sorted(tests, key=lambda t: -seconds[t]):
         least = min(shares, key=lambda s: s[0])
-        # The longest one can't be shared out, so give it a machine with little else.
-        least[0] += seconds[t] * (3 if seconds[t] > 600 else 1)
+        # The longest ones can't be shared out, so give each a machine with little else.
+        least[0] += seconds[t] * (3 if seconds[t] > 600 or t == 'trials' else 1)  # that one uses all the processors
         least[1].append(t)
     return shares[n - 1][1]
 

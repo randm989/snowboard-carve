@@ -1,6 +1,6 @@
 # How long each test takes on GitHub's machines, compiling included. Slow ones run only on the combined version.
 # Made from the runs of 2026-12-30. A test that isn't here counts as 60.
-trials 1058
+trials 400
 together 748
 riders 483
 camera 477
@@ -21,7 +21,7 @@ marks 115
 slide 112
 blasts 106
 omens 101
-lift 99
+lift 200
 school 97
 found 87
 outing 87
