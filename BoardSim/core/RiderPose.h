@@ -399,6 +399,7 @@ private:
     double toeing_ = 0, heeling_ = 0, linking_ = 0, leaned_ = 0, rolling_ = 0;  // how much of a toe and a heel turn the body is in, and how quickly turn follows turn
     std::array<double, 2> trail_{}, grab_{};  // how far each hand, left and right, has gone to the snow and to the board
     double leads_ = 1, leans_ = 1;            // 1 when the left foot leads, and when they lean over the toes, else -1
+    double reared_ = 0;                       // how far the board stands up on its tail (or its nose, negative) as drawn, rad
     double stoop_ = 0, short_ = 0;            // how far the body bends down for the snow, 0 to 1, and how much too far off the hand still was, m
     double sit_ = 0;  // how far into a chairlift, 0 to 1
     // The back foot while it pushes. How far it is out, how much of the body goes with it, and the foot itself: where it is from its place on
@@ -668,6 +669,7 @@ private:
             (i ? f.right : f.left) = h;
         }
         reachOut(f, s, face, look, dt);  // before a fall has its say, which takes the arms over
+        onOneEnd(f, s, face, dt);
         // In a slow fall the knees and hips fold toward the snow and both arms reach for it, straight down from the shoulders or behind them.
         const double catching = guard * gently;
         if (catching > 0) {
@@ -718,6 +720,44 @@ private:
     // A hand held out on purpose. In a carve the one on the low side goes down to the snow, and the body gets as low as
     // that takes. In the air it takes hold of the board between the feet: the front hand of the heel edge, the back one of the
     // toe edge, with the body folded up over it. `look` is where the eyes point.
+    // Up on the tail or the nose. A little way up is the usual ride with the board tipped. Halfway up the body
+    // stands tall over that end with the other knee drawn up and the arms wide. At the limit the hips hang out
+    // past the end, the chest is folded over and one hand is down by the snow.
+    void onOneEnd(Figure& f, const board::State& s, double face, double dt) {
+        const double goes = s.fall != board::Fall::None || s.airborne ? 0 : s.reared;
+        reared_ += (goes - reared_) * (1 - std::exp(-dt / (s.fall != board::Fall::None ? 0.12 : 0.045)));
+        const double up = std::fabs(reared_);
+        if (up < 0.002) { reared_ = 0; return; }
+        const double end = reared_ > 0 ? -face : face, out = 0.62;
+        const double far = smooth((up - 0.60) / 0.50), tall = smooth(up / 0.5) * (1 - far);
+        const double sway = 0.04 * std::sin(clock_ * 5.1) + 0.03 * std::sin(clock_ * 7.7);
+        f.boardSide -= reared_ * face;
+        f.board = f.board + Vec3{end * out * (1 - std::cos(up)), 0, out * std::sin(up)};
+        const auto to = [&](const Figure& g, double much) {
+            f.hips = f.hips + (g.hips - f.hips) * much;
+            for (const auto part : {&Figure::hipsForward, &Figure::hipsSide, &Figure::hipsTurn, &Figure::chestForward, &Figure::chestSide, &Figure::chestTurn,
+                                    &Figure::headForward, &Figure::headSide, &Figure::headTurn, &Figure::knees}) f.*part += (g.*part - f.*part) * much;
+            f.left = f.left + (g.left - f.left) * much;
+            f.right = f.right + (g.right - f.right) * much;
+        };
+        const double turned = f.headTurn;
+        Figure stands;
+        stands.hips = {end * (out - 0.26), -0.02, 0.98};
+        stands.hipsForward = 0.20; stands.chestForward = 0.12; stands.hipsSide = -end * 0.10; stands.chestSide = end * 0.10;
+        stands.headTurn = turned; stands.knees = 0.30;
+        stands.left = {0.50, 0.08, 0.10 + sway}; stands.right = {-0.50, 0.08, 0.10 - sway};
+        Figure hangs;
+        hangs.hips = {end * (out + 0.22), -0.04, 0.46};
+        hangs.hipsForward = 0.95; hangs.hipsTurn = end * 0.95; hangs.chestForward = 0.70; hangs.chestTurn = end * 0.40;
+        hangs.headForward = -0.75; hangs.headTurn = 0; hangs.knees = 0.30;
+        const double fold = hangs.hipsForward + hangs.chestForward;
+        const Vec3 down{end * 0.24, 0.52 * std::sin(fold), -0.52 * std::cos(fold)}, high{-end * 0.52, -0.12 * std::sin(fold), 0.16 + sway};
+        hangs.left = end > 0 ? down : high; hangs.right = end > 0 ? high : down;
+        // Strength of the two in turn: the second is laid over what the first has made of the ride.
+        to(stands, std::min(1.0, tall + far));
+        to(hangs, far);
+    }
+
     void reachOut(Figure& f, const board::State& s, double face, double look, double dt) {
         const double ahead = s.travel * face, lean = s.lean * face, low = s.lean * s.travel > 0 ? 1 : 0;
         const bool lies = s.fall != board::Fall::None;
