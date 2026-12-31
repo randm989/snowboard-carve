@@ -79,8 +79,8 @@ int main(int count, char** given) {
         // One sent into a row of trees comes out with little left, and one beside it goes on.
         Course flat(CourseId::BunnyHill);
         const auto sent = [&](bool trees) {
-            Gusts g; g.clear(); Gusts::Gust one; one.at = {60, -30, 0}; one.way = {0, 1, 0}; one.peak = 1; one.life = 30; one.power.fill(0.8); g.gusts.push_back(one); g.tune.most = 0; int hits = 0;
-            for (int i = 0; i < 60 * 4; ++i) g.update(flat, {60, 0, 0}, {1, 0, 0}, 1 / 60.0, [&](double, double y) { return trees && y > -14 && y < -2 ? 0.6 : 0.0; },
+            Gusts g; g.clear(); Gusts::Gust one; one.at = {60, -30, 0}; one.way = {0, 1, 0}; one.peak = 1; one.life = 30; one.power.fill(0.8); g.gusts.push_back(one); g.tune.most = g.tune.mostWide = 0; int hits = 0;
+            for (int i = 0; i < 60 * 4; ++i) g.update(flat, {60, 0, 0}, {1, 0, 0}, 0, 1 / 60.0, [&](double, double y) { return trees && y > -14 && y < -2 ? 0.6 : 0.0; },
                 [&](double x, double y, double within, auto use) { struct T { double x, y, tall, wide; }; if (trees) for (int k = 0; k < 30; ++k) { const T t{48.0 + k % 10 * 2.6, -12.0 + 3 * (k / 10), 7, 1.5}; if (std::hypot(t.x - x, t.y - y) < within) use(t); } },
                 [&](const auto&, double, const Vec3&) { ++hits; });
             return std::pair<double, int>{g.gusts.empty() ? 0 : g.gusts[0].strongest(), hits};
@@ -88,10 +88,10 @@ int main(int count, char** given) {
         const auto stopped = sent(true), on = sent(false);
         // The ink in one is redrawn twelve times a second, at any frame rate, and is soon gone.
         for (int rate : {30, 60, 144}) {
-            Gusts g; g.clear(); Gusts::Gust one; one.at = {60, -30, 0}; one.way = {0, 1, 0}; one.peak = 1; one.life = 30; one.power.fill(0.8); g.gusts.push_back(one); g.tune.most = 0;
+            Gusts g; g.clear(); Gusts::Gust one; one.at = {60, -30, 0}; one.way = {0, 1, 0}; one.peak = 1; one.life = 30; one.power.fill(0.8); g.gusts.push_back(one); g.tune.most = g.tune.mostWide = 0;
             int drawings = 0; size_t most = 0; double last = -1, oldest = 0;
             for (int i = 0; i < rate * 4; ++i) {
-                g.update(flat, {60, 0, 0}, {1, 0, 0}, 1.0 / rate, [](double, double) { return 0.0; }, [](double, double, double, auto) {}, [](const auto&, double, const Vec3&) {});
+                g.update(flat, {60, 0, 0}, {1, 0, 0}, 0, 1.0 / rate, [](double, double) { return 0.0; }, [](double, double, double, auto) {}, [](const auto&, double, const Vec3&) {});
                 if (g.drawing() != last) { last = g.drawing(); ++drawings; }
                 most = std::max(most, g.swirls.size()); for (const Gusts::Swirl& s : g.swirls) oldest = std::max(oldest, g.drawing() - s.born);
             }
