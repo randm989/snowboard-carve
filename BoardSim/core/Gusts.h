@@ -17,6 +17,7 @@ struct GustTuning {
     int most = 2;            // at once
     double everyWide = 3.2;  // and the same two where the land is wide open
     int mostWide = 6;
+    double past = 7;         // s of rest, about, before the next one that sweeps right past the rider in wide open land
     double bends = 1.5;      // how readily one turns round a hump or along a gully, 1/s for each unit of slope
     double gather = 0.45;    // strength won over open snow, 1/s
     double tree = 0.65;      // share of its strength that a full-grown tree takes from the wind that meets it
@@ -39,6 +40,7 @@ public:
         double mean() const { double v = 0; for (double p : power) v += p; return v / lanes; }
         double kept = 0, look = 0;      // the share of it that the trees round here keep off, and s until it is worked out again
         double bend = 0;                // how fast it turns, rad/s
+        bool aimed = false;             // it makes for where the rider will be, until it is there
         double swirl = 0;               // s until it draws the next one
         double born = 0, run = 0;       // how strong it has been at most, and how far it has come, m
         std::array<double, lanes> due{};
@@ -70,10 +72,13 @@ public:
     void update(const Course& course, const Vec3& rider, const Vec3& way, double speed, double dt, Shelter shelter, Trees trees, Hit hit) {
         clock_ += dt;
         rider_ = rider;
+        ride_ = ride_ + (way * speed - ride_) * (1 - std::exp(-dt / 1.2));  // where the turns lead on the whole
+        rest_ -= dt;
         lookRound(course, way, dt, shelter);
         if ((wait_ -= dt / (tune.every + (tune.everyWide - tune.every) * wide_)) <= 0) {
             wait_ = random(0.6, 1.4);
-            if (sure_ || int(gusts.size()) < tune.most + int((tune.mostWide - tune.most) * wide_ + 0.5)) start(course, way, speed, shelter);
+            const int past = wide_ > 0.5 && rest_ <= 0 && tune.mostWide > 0;  // there is always room for one that sweeps past
+            if (sure_ || int(gusts.size()) < past + tune.most + int((tune.mostWide - tune.most) * wide_ + 0.5)) start(course, way, speed, shelter);
         }
         for (size_t i = 0; i < gusts.size();) {
             blow(gusts[i], course, dt, shelter, trees, hit);
@@ -112,7 +117,8 @@ private:
     std::vector<Float> floats_;
     std::array<Swing, shakes> swings_{};
     double wait_ = 0.3, clock_ = 0, wide_ = 0, wideAt_ = 0, look_ = 0;
-    Vec3 rider_;
+    Vec3 rider_, ride_;  // where the rider is, and how they move
+    double rest_ = 1;
     bool sure_ = false, fresh_ = true;
     uint32_t seed_ = 71, nextId_ = 0;
 
@@ -149,9 +155,12 @@ private:
         g.half = random(5.5, 9) * g.big;
         g.life = random(9, 15) + 6 * wide_;
         g.peak = random(0.6, 1);
+        g.aimed = random() < 0.3 + 0.7 * wide_ && rest_ <= 0;
+        for (const Gust& o : gusts) g.aimed = g.aimed && !o.aimed;
+        if (g.aimed) { g.peak = std::max(g.peak, 0.85); rest_ = tune.past * random(0.6, 1.4); }
         // It should cross the way in front of the rider, or now and then right over them, so it starts where that will be once it has grown.
         const double from = random(8, 38), grown = 2.5 + from / 9;
-        const Vec3 meet = rider_ + way * (speed * grown + (random() < 0.3 ? random(-4, 8) : random(18, 55 + 60 * wide_))) + Vec3{-way.y, way.x, 0} * (random(-14, 14) * (1 + 3.5 * wide_));
+        const Vec3 meet = rider_ + (g.aimed ? ride_ * (1 / std::max(3.0, length(ride_))) : way) * (speed * grown + (g.aimed ? 4 : random(18, 55 + 60 * wide_))) + Vec3{-way.y, way.x, 0} * (g.aimed ? 0 : random(-14, 14) * (1 + 3.5 * wide_));
         // Wind gathers where nothing is in its way, so of a few spots it takes the most open one.
         double least = 2;
         for (int i = 0; i < 4; ++i) {
@@ -195,7 +204,18 @@ private:
             const auto across = [&](double off) { return (course.hill(g.at.x + side.x * off, g.at.y + side.y * off) - course.hill(g.at.x - side.x * off, g.at.y - side.y * off)) / (2 * off); };
             g.bend = clamp(-tune.bends * (across(g.half) - across(60)), -0.5, 0.5) + 0.12 * std::sin(0.7 * g.age + g.half * 9);
         }
-        g.way = {g.way.x * std::cos(g.bend * dt) - g.way.y * std::sin(g.bend * dt), g.way.x * std::sin(g.bend * dt) + g.way.y * std::cos(g.bend * dt), 0};
+        double bend = g.bend;
+        if (g.aimed) {
+            // It is slower than the rider and can't chase them. So it stays ahead and slants over, to be on their line just as they come by.
+            const double pace = std::max(3.0, length(ride_)), ux = ride_.x / pace, uy = ride_.y / pace;
+            const double dx = g.at.x - rider_.x, dy = g.at.y - rider_.y, ahead = dx * ux + dy * uy, off = dy * ux - dx * uy;
+            double over = 0.5;  // the share of its way that goes across theirs
+            for (int i = 0; i < 4; ++i) over = clamp(std::fabs(off) * std::max(1.0, pace - going * std::sqrt(1 - over * over)) / (std::max(1.0, ahead) * going), 0, 0.98);
+            const double on = std::sqrt(1 - over * over), to = off > 0 ? -over : over, wx = ux * on - uy * to, wy = uy * on + ux * to;
+            bend = clamp(3 * std::atan2(g.way.x * wy - g.way.y * wx, g.way.x * wx + g.way.y * wy), -0.8, 0.8);
+            if (ahead < 2 || g.age > 14) g.aimed = false;
+        }
+        g.way = {g.way.x * std::cos(bend * dt) - g.way.y * std::sin(bend * dt), g.way.x * std::sin(bend * dt) + g.way.y * std::cos(bend * dt), 0};
         const std::array<double, lanes> was = g.power;
         for (int i = 0; i < lanes; ++i) {
             const double l = was[size_t(std::max(0, i - 1))], r = was[size_t(std::min(lanes - 1, i + 1))], here = was[size_t(i)];

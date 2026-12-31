@@ -246,7 +246,7 @@ static int ways(const char* only) {
             }
             const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
             const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
-            constexpr int rides = 12;
+            constexpr int rides = 48, notes = 12;  // of 12 it was luck how many get back: one way got 7 and then 10
             const bool tight = level.rating == Rating::Black || level.id == CourseId::TreeRun;
             const double goal = std::min(w.x1 + 30, c.length);  // one may lead all the way down
             std::atomic<int> back{0}, known{0};
@@ -268,15 +268,15 @@ static int ways(const char* only) {
                     }
                     if (b.s.fall != Fall::None && level.rating == Rating::Black) std::printf("      %s: %s at %.0f, %.1f from its middle, %.0f m/s\n", w.name, falls[int(b.s.fall)], b.s.pos.x, b.s.pos.y - lane(b.s.pos.x), length(b.s.vel));
                     back += b.s.fall == Fall::None && b.s.pos.x >= goal;
-                    known += seen;
+                    known += seen && seed < notes;
                 }
             });
             for (std::thread& t : crew) t.join();
             // The Mine Road's cuts drop straight down from a road that goes across the hill, and end on one that does. This rider comes at 12 m/s
             // and turns late: with the real top speed 28 of 40 got back and 34 were on it. The hint there says to slow down.
             const bool sharp = level.id == CourseId::MineRoad;
-            const bool ok = back >= (level.rating == Rating::Black || sharp ? 0.5 : 0.7) * rides && known >= (sharp ? 0.65 : 1) * rides;
-            std::printf("%s  %s: an expert gets back from it %d of %d times, and it is noticed %d\n", ok ? "pass" : "FAIL", w.name, int(back), rides, int(known));
+            const bool ok = back >= (level.rating == Rating::Black || sharp ? 0.5 : 0.7) * rides && known >= (sharp ? 0.65 : 1) * notes;
+            std::printf("%s  %s: an expert gets back from it %d of %d times, and it is noticed %d of %d\n", ok ? "pass" : "FAIL", w.name, int(back), rides, int(known), notes);
             bad += !ok;
         }
     }

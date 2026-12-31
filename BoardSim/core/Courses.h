@@ -1385,15 +1385,29 @@ private:
             for (int j = 0; j * Thicket::step < 2 * halfWidth - 6; ++j) {
                 const double tx = 28 + Thicket::step * (i + sameChance(i, j + 4000)), ty = 3 - halfWidth + Thicket::step * (j + sameChance(i, j + 14000));
                 if (std::fabs(ty) + 0.4 >= halfWidth || past(tx, ty) || std::fabs(ty - l_.line(tx)) < l_.half(tx) + 2) continue;
+                if (kept(tx, ty)) continue;
                 const double back = offRuns(tx, ty), near = Thicket::near(back);
                 if (!l_.tables.empty() && back < 4) continue;  // beside a park they are kept back a little, as riders come off jumps and metal off their line
                 bool young = false;
-                if (near <= 0 || sameChance(i, j + 24000) >= near * Thicket::share * Thicket::clump(tx, ty) * treesAt(tx, ty, young) * (byTreeRun(tx, ty) ? Thicket::inTreeRuns : 1)) continue;
+                if (near <= 0 || sameChance(i, j + 24000) >= near * l_.thick(tx) * Thicket::share * Thicket::clump(tx, ty) * treesAt(tx, ty, young) * (byTreeRun(tx, ty) ? Thicket::inTreeRuns : 1)) continue;
                 if (inView(tx, ty) || atBoulder(tx, ty) || !stand.room(tx, ty)) continue;
                 stand.add(tx, ty);
                 features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock}); features.back().young = young;
                 features.back().grown = !young && sameChance(i, j + 34000) < 0.8 * (Thicket::taller(back) - 1);
             }
+    }
+    // Where the thick woods leave room: close beside a side trail, whose riders come wide out of its bends, in the wedge where one parts
+    // from the run or comes back to it, and between the finish and the lift.
+    bool kept(double x, double y) const {
+        const double run = l_.line(x);
+        for (const Way& w : l_.ways) {
+            if (x < w.x0 - 10 || x > w.x1 + 30) continue;
+            const double way = w.line(x);
+            if (std::fabs(y - way) < w.half(x) + (w.carved ? Thicket::besideCarved : Thicket::beside)) return true;
+            if ((y - way) * (y - run) < 0 && std::fabs(way - run) - w.half(x) - l_.half(x) < Thicket::wedge) return true;
+        }
+        if (remote() || !l_.paths.empty()) return false;
+        return x > length - 70 && y > run && y < halfWidth + 5;
     }
     bool byTreeRun(double x, double y) const {
         return std::any_of(run_.begin(), run_.end(), [&](const Run& r) { return std::fabs(y - r.line(x)) < 25 && r.carved(x) > 0.5; });

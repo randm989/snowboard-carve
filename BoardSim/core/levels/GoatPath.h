@@ -19,6 +19,7 @@ inline Layout goatPath() {
     l.half = {{0, 12}, {45, 9}, {100, 8}, {135, 9.5}, {190, 7.5}, {240, 7.5}, {310, 10}, {355, 7.5}, {420, 7.5}, {485, 10}, {540, 7.5}, {600, 7}, {660, 7.5}, {716, 9}, {735, 7}, {800, 7}, {850, 8}, {880, 9}, {930, 14}, {960, 14}};
     l.tilt = {{0, 0}, {90, 0.04}, {180, -0.02}, {300, 0.04}, {420, -0.03}, {540, 0.03}, {700, -0.04}, {850, 0.02}, {940, 0}};
     l.woods = {{0, 0.5}, {50, 0.75}, {680, 0.75}, {700, 0.25}, {800, 0.25}, {830, 0.75}, {880, 0.75}, {940, 0.4}};
+    l.thick = {{0, 0.7}, {870, 0.7}, {890, 0}, {960, 0}};  // high up and rocky, and slides keep the end of the chute bare
     l.snow = mix(surfaces::groomed, surfaces::medium, 0.55);  // skied off in places, soft in others, never combed
     l.besides = 1;
     l.beside = surfaces::medium;

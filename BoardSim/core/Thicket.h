@@ -18,6 +18,7 @@ struct Thicket {
     static constexpr double full = 55, none = 90;  // m from a run: as thick as that up to here, and nothing added from there on
     static constexpr double apart = 1.9;     // between two trunks, m
     static constexpr double ahead = 20, branches = 1.9;  // how far down a tree run the track stays in sight, and how wide a tree is that would hide it
+    static constexpr double beside = 10, besideCarved = 6, wedge = 20;  // m beside a side trail, less if it is a tree run, and between it and the run where it parts or comes back, that get no more
     static double near(double off) { const double t = std::max(0.0, std::min(1.0, (off - full) / (none - full))); return 1 - t * t * (3 - 2 * t); }
     static double taller(double off) { const double t = std::max(0.0, std::min(1.0, (off - 8) / 20)); return 1 + 0.4 * t * t * (3 - 2 * t); }  // further in they have grown for longer
     static double clump(double x, double y) { return 1 + 0.35 * std::sin(x / 9.1 + 1.6 * std::sin(y / 12.7)) * std::sin(y / 7.3 + 1.4 * std::sin(x / 15.1)); }
