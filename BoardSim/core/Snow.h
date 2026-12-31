@@ -101,6 +101,7 @@ public:
         airborne_ = false;
         onFeet_ = 1;
         met_.assign(met_.size(), Met{});
+        pours_ = 0;
         rides_ = nears_ = carries_ = trodden_ = tips_ = tilts_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
@@ -190,6 +191,7 @@ public:
         if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
         else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
         if (s.fall == Fall::None && sink_ >= 0) breakRoll(s, course);
+        pour(dt);
         sink_ = sink;
         from_ = s.pos;
         still.mover = s.pos + s.up * 0.8;
@@ -682,20 +684,43 @@ private:
             const double lip = e.lip(s.pos.y);
             if (from_.x >= lip || s.pos.x < lip || s.pos.z > course.hill(lip - 0.3, s.pos.y) + 2.5) continue;
             const double big = std::min(1.0, e.tall(s.pos.y) / 6) * clamp(speed / 12, 0.4, 1);
-            const Vec3 edge{lip, s.pos.y, course.hill(lip - 0.3, s.pos.y)};
-            for (int i = int(320 * big); i > 0; --i) {
-                const double high = random(), back = random();
-                if (i % 4 == 0) {
-                    crumb(edge + Vec3{0.8 - 2.6 * back, random(-1.0, 1.0), 0.1}, s.vel * random(0.1, 0.7) + Vec3{0, random(-1.6, 1.6), random(0.6, 5.0)}, random(0.5, 1.5) * clump);
-                    while (grains.back().mist() || inky(grains.back())) grains.back().id = ++nextId_;
-                    continue;
-                }
-                // Fine snow stops within a metre or so, so what gets high starts fast.
-                sift(edge + Vec3{0.6 - 2.4 * back, random(-0.9, 0.9), 0.1 + 0.8 * high}, s.vel * random(0.0, 0.9) + Vec3{0, random(-5.0, 5.0), 20 * high * random(0.4, 1.0)}, random(10, 60) * clump);
-                while (inky(grains.back())) grains.back().id = nextId_ += 5;  // or it would look like broken rock
+            edge_ = {lip, s.pos.y, course.hill(lip - 0.3, s.pos.y)};
+            went_ = s.vel;
+            pours_ = 0.7 * big;
+            burst(int(220 * big));
+            // Lumps of it break off and fall beside the rider.
+            for (int i = int(26 * big); i > 0; --i) {
+                const double much = random() * random();
+                crumb(edge_ + Vec3{random(-0.6, 0.9), (i % 2 ? 1 : -1) * random(0.5, 2.2), random(-0.4, 0.1)}, s.vel * random(0.55, 0.98) + Vec3{0, random(-0.7, 0.7), random(-0.6, 1.6)}, (30 + 260 * much) * clump);
+                while (grains.back().mist() || inky(grains.back())) grains.back().id = ++nextId_;
             }
         }
     }
+    // The powder of it goes on coming for a moment, so the cloud stands there after the rider has gone.
+    void pour(double dt) {
+        if (pours_ <= 0) return;
+        pours_ -= dt;
+        due_ += 260 * dt;
+        const int now = int(due_);
+        due_ -= now;
+        went_ = went_ * std::exp(-2.5 * dt);
+        burst(now);
+    }
+    void burst(int count) {
+        for (int i = count; i > 0; --i) {
+            const double high = random(), back = random();
+            if (i % 5 == 0) {
+                crumb(edge_ + Vec3{0.8 - 2.6 * back, random(-1.0, 1.0), 0.1}, went_ * random(0.1, 0.7) + Vec3{0, random(-1.6, 1.6), random(0.6, 5.0)}, random(0.5, 1.5) * clump);
+                while (grains.back().mist() || inky(grains.back())) grains.back().id = ++nextId_;
+                continue;
+            }
+            // Fine snow stops within a metre or so, so what gets high starts fast.
+            sift(edge_ + Vec3{1.0 - 3.0 * back, random(-1.3, 1.3), 0.1 + 1.2 * high}, went_ * random(0.0, 1.0) + Vec3{0, random(-7.0, 7.0), 24 * high * random(0.4, 1.0)}, random(10, 70) * clump);
+            while (inky(grains.back())) grains.back().id = nextId_ += 5;  // or it would look like broken rock
+        }
+    }
+    Vec3 edge_, went_;      // where that was, and how fast it went
+    double pours_ = 0, due_ = 0;  // s that it still comes, and grains not yet thrown
 
     // How much the leading tip throws up as it ploughs through deep snow, 0 to 1.
     static double bow(const State& s) { return smooth(length(s.vel) / 9) * std::max(0.4 * smooth(4 * s.sink), smooth(s.buried / 0.05)); }

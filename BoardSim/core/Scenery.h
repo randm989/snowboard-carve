@@ -396,12 +396,13 @@ private:
 public:
     // ---------- shapes ----------
     // A flat triangle, turned to face the way `out` points.
-    static void face(Shape& s, Vec3 a, Vec3 b, Vec3 c, const Vec3& out, double tone) {
+    static void face(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& out, double tone) { face(s, a, b, c, out, tone, tone, tone); }
+    static void face(Shape& s, Vec3 a, Vec3 b, Vec3 c, const Vec3& out, double atA, double atB, double atC) {
         Vec3 n = cross(b - c, a - c);
         if (length(n) < 1e-9) return;
-        if (dot(n, out) < 0) { std::swap(b, c); n = n * -1; }
+        if (dot(n, out) < 0) { std::swap(b, c); std::swap(atB, atC); n = n * -1; }
         n = n * (1 / length(n));
-        for (const Vec3& p : {a, b, c}) {
+        for (const auto& [p, tone] : {std::pair{a, atA}, {b, atB}, {c, atC}}) {
             s.indices.push_back(unsigned(s.vertices.size()));
             s.vertices.push_back({float(p.x), float(p.y), float(p.z), float(n.x), float(n.y), float(n.z), float(tone)});
         }
@@ -1957,20 +1958,28 @@ public:
                 const double out = lip + 0.1 + 0.4 * e.face() * (1 - t) + std::min(1.0, tall / 3) * stands;
                 return Vec3{out, y, std::max(up, course.hill(out, y) - 0.4)};
             };
-            const auto side = [&](const Vec3& a, const Vec3& b, const Vec3& c, int luck) {
-                Vec3 n = cross(b - a, c - a);
-                if (length(n) < 1e-6) return;
-                n = n * ((n.x < 0 ? -1 : 1) / length(n));
-                const Vec3 mid = (a + b + c) * (1 / 3.0);
-                const double share = (e.y1 - mid.y) / (e.y1 - e.y0), foot = course.hill(e.lip(mid.y) + e.face() + 0.7, mid.y) - 0.5;
-                // Snow lies where a block sticks out, and in patches where the wind has packed it on: more of them toward the end that runs out in the slope.
-                const bool snow = n.z > 0.62 - 0.2 * share || (n.z > 0.05 && 0.7 * noise(mid.y / 2.1, mid.z / 1.3 + 340 + salt) + 0.3 * noise(mid.y / 0.7, mid.z / 0.6 + 380) > 0.68 - 0.17 * share);
-                face(cable, a, b, c, {1, 0, 0.3}, snow ? 0.95 : 0.05 + 0.26 * block(mid.y, mid.z - foot) + 0.09 * chance(luck, 2500 + salt));
+            // Snow lies where a block sticks out, and in patches where the wind has packed it on: more of them toward the end that runs out in the
+            // slope. It thins out at its rim, so it is worked out for every point and not for every face, which would look like cut paper.
+            std::vector<Vec3> at(size_t((columns + 1) * (rows + 1)));
+            std::vector<double> white(at.size());
+            const auto spot = [&](int i, int k) { return size_t(std::max(0, std::min(columns, i)) * (rows + 1) + std::max(0, std::min(rows, k))); };
+            for (int i = 0; i <= columns; ++i) for (int k = 0; k <= rows; ++k) at[spot(i, k)] = rock(i, k);
+            for (int i = 0; i <= columns; ++i) for (int k = 0; k <= rows; ++k) {
+                const Vec3 p = at[spot(i, k)];
+                Vec3 n = cross(at[spot(i + 1, k)] - at[spot(i - 1, k)], at[spot(i, k + 1)] - at[spot(i, k - 1)]);
+                n = n * ((n.x < 0 ? -1 : 1) / std::max(1e-9, length(n)));
+                const double share = (e.y1 - p.y) / (e.y1 - e.y0), packed = 0.7 * noise(p.y / 2.1, p.z / 1.3 + 340 + salt) + 0.3 * noise(p.y / 0.7, p.z / 0.6 + 380);
+                white[spot(i, k)] = std::max(smooth((n.z - 0.56 + 0.2 * share) / 0.16), smooth((n.z + 0.1) / 0.2) * smooth((packed - 0.64 + 0.17 * share) / 0.07));
+            }
+            const auto side = [&](size_t a, size_t b, size_t c, int luck) {
+                const Vec3 mid = (at[a] + at[b] + at[c]) * (1 / 3.0);
+                const double foot = course.hill(e.lip(mid.y) + e.face() + 0.7, mid.y) - 0.5, bare = 0.05 + 0.26 * block(mid.y, mid.z - foot) + 0.09 * chance(luck, 2500 + salt);
+                face(cable, at[a], at[b], at[c], {1, 0, 0.3}, bare + (0.95 - bare) * white[a], bare + (0.95 - bare) * white[b], bare + (0.95 - bare) * white[c]);
             };
             for (int i = 0; i < columns; ++i) {
                 if (std::max(e.tall(across(i)), e.tall(across(i + 1))) < 0.25) continue;
                 for (int k = 0; k < rows; ++k) {
-                    const Vec3 a = rock(i, k), b = rock(i + 1, k), c = rock(i, k + 1), d = rock(i + 1, k + 1);
+                    const size_t a = spot(i, k), b = spot(i + 1, k), c = spot(i, k + 1), d = spot(i + 1, k + 1);
                     if (chance(i, k + 40 * salt + 2700) < 0.5) side(a, b, c, 80 * i + 2 * k), side(b, d, c, 80 * i + 2 * k + 1);
                     else side(a, b, d, 80 * i + 2 * k), side(a, d, c, 80 * i + 2 * k + 1);
                 }

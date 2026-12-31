@@ -3,9 +3,11 @@
 //   test_kenny falls    and where those fall who ride the whole run
 // The riders of test_levels do nothing in the air, and come down here with the board as level as it left, on a hill that isn't. These lean forward until it
 // lies along the snow under them, as the game's hints say, and hold a flip back or hurry it along to be round in time.
+#include "Boards.h"
 #include "Courses.h"
 #include "Pilot.h"
 #include "StickLean.h"
+#include "Trials.h"
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -32,10 +34,11 @@ static double inAir(const Course& c, const State& s, bool flips) {
 }
 
 struct Flight { double air = 0, flew = 0, load = 0, flipped = 0, x = 0, y = 0; bool away = false; Fall fall = Fall::None; };
-static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed) {
+static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed, int deck = -1) {
     const double from = e.x - 55;
     const Ground at = c.sample(from, y);
     BoardSim b;
+    if (deck >= 0) { Trials().ride(b.tune); Boards::fit(b.tune, deck); }
     b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
     StickLean stick;
     stick.reset(b.s.heading);
@@ -116,6 +119,15 @@ int main(int n, char** v) {
             }
             CHECK(away >= 0.9 * all, "%.1f m at %.0f m, %s: %d of %d ride away, %.1f to %.1f s in the air, up to %.0f m, at most %.1f g", e.height, e.x, ways[how], away, all, least, most, far, load);
         }
+    }
+    for (int deck = 0; deck < Boards::Count; ++deck) for (Off how : {Glide, Hop, Flip}) {  // off the big one on every board
+        int all = 0, away = 0; double load = 0;
+        for (double off : {-0.2, 0.0, 0.2}) for (double speed : {8.0, 13.0, 18.0, 23.0}) for (unsigned seed : {1u, 3u}) {
+            const Flight f = fly(c, *big, big->middle() + 2 * off * big->half(), speed, how, seed, deck);
+            ++all; away += f.away; load = std::max(load, f.load);
+            if (tell && !f.away) std::printf("        from %.0f m/s, %+.1f: %s at %.0f, %.0f, flipped %.0f\n", speed, off, falls[int(f.fall)], f.x, f.y, f.flipped);
+        }
+        CHECK(away >= 0.8 * all, "%s board, %s: %d of %d ride away, at most %.1f g", Boards::at(deck).name, ways[how], away, all, load);
     }
     for (bool over : {false, true}) {
         constexpr int riders = 24;
