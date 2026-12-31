@@ -282,10 +282,15 @@ struct Ledge {
     double x, y0, y1, height, run = 14;
     double ends = 3.5;   // m that it takes to come down to nothing at each end
     bool crag = false;   // a tall one: broken rock in layers with a roll of blown snow over its edge, as Scenery::buildCliffs draws it, and not a row of boulders
+    double left = 0;     // the same as `ends` for the left end alone, where it is above 0
+    double turns = 0;    // how far up the hill the edge swings back at the right end, m, so that the rock goes round the corner
+    double middle() const { return left > 0 ? (y0 + left + y1 - ends) / 2 : (y0 + y1) / 2; }  // of the part that is as tall as it gets
+    double half() const { return y1 - middle(); }
     double face() const { return 0.35 + 0.22 * height; }  // how far the face reaches down the hill
-    double lip(double y) const { return x + 0.9 * std::sin(0.45 * y + x) + 0.35 * std::sin(1.3 * y + 2 * x); }
+    double lip(double y) const { return x + 0.9 * std::sin(0.45 * y + x) + 0.35 * std::sin(1.3 * y + 2 * x) - swings(y); }
+    double swings(double y) const { const double t = turns > 0 ? std::max(0.0, std::min(1.0, 1 - (y1 - y) / (0.35 * (y1 - y0)))) : 0; return turns * t * t; }
     double tall(double y) const {  // the face at y
-        const double in = std::min(y - y0, y1 - y) / ends, t = std::max(0.0, std::min(1.0, in));
+        const double in = std::min((y - y0) / (left > 0 ? left : ends), (y1 - y) / ends), t = std::max(0.0, std::min(1.0, in));
         return height * t * t * (3 - 2 * t);
     }
 };

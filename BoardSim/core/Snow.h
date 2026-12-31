@@ -189,6 +189,7 @@ public:
         // Somebody who has just got up sinks in over a moment, as their weight comes onto the board.
         if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
         else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
+        if (s.fall == Fall::None && sink_ >= 0) breakRoll(s, course);
         sink_ = sink;
         from_ = s.pos;
         still.mover = s.pos + s.up * 0.8;
@@ -668,6 +669,32 @@ private:
         // The air and the clumps' own weight hold a fast spray to a fan beside the board.
         launch(s, right, away, push / std::hypot(1.0, push / tune.fastest), half, away == side ? half : lip);
         return depth;
+    }
+
+    // Whether spray.hlsl paints it black.
+    static bool inky(const Grain& g) { const uint32_t id = g.id % 4095; return g.mist() ? id / 5 % 6 == 0 : id % 7 == 0; }
+    // Going off a tall cliff breaks the loose top off the roll of snow at its edge. It goes up as a cloud, which hangs there behind the rider.
+    void breakRoll(const State& s, const Course& course) {
+        const double speed = length(s.vel);
+        if (speed < 3 || length(s.pos - from_) > 1) return;
+        for (const Ledge& e : course.ledges()) {
+            if (!e.crag || s.pos.x < e.x - e.turns - 3 || s.pos.x > e.x + 3 || s.pos.y <= e.y0 || s.pos.y >= e.y1 || e.tall(s.pos.y) < 2) continue;
+            const double lip = e.lip(s.pos.y);
+            if (from_.x >= lip || s.pos.x < lip || s.pos.z > course.hill(lip - 0.3, s.pos.y) + 2.5) continue;
+            const double big = std::min(1.0, e.tall(s.pos.y) / 6) * clamp(speed / 12, 0.4, 1);
+            const Vec3 edge{lip, s.pos.y, course.hill(lip - 0.3, s.pos.y)};
+            for (int i = int(320 * big); i > 0; --i) {
+                const double high = random(), back = random();
+                if (i % 4 == 0) {
+                    crumb(edge + Vec3{0.8 - 2.6 * back, random(-1.0, 1.0), 0.1}, s.vel * random(0.1, 0.7) + Vec3{0, random(-1.6, 1.6), random(0.6, 5.0)}, random(0.5, 1.5) * clump);
+                    while (grains.back().mist() || inky(grains.back())) grains.back().id = ++nextId_;
+                    continue;
+                }
+                // Fine snow stops within a metre or so, so what gets high starts fast.
+                sift(edge + Vec3{0.6 - 2.4 * back, random(-0.9, 0.9), 0.1 + 0.8 * high}, s.vel * random(0.0, 0.9) + Vec3{0, random(-5.0, 5.0), 20 * high * random(0.4, 1.0)}, random(10, 60) * clump);
+                while (inky(grains.back())) grains.back().id = nextId_ += 5;  // or it would look like broken rock
+            }
+        }
     }
 
     // How much the leading tip throws up as it ploughs through deep snow, 0 to 1.

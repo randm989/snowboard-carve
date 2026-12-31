@@ -81,7 +81,7 @@ static Ride down(const Course& c, bool over, unsigned seed) {
     PilotOptions o;
     if (over) o.lane = [&](double x) {
         double y = c.trackCentre(x);
-        for (const Ledge& e : c.ledges()) if (e.x < 665) { const double k = std::max(0.0, std::min(1.0, x < e.x ? (x - e.x + 95) / 60 : (e.x + 90 - x) / 60)); y += ((e.y0 + e.y1) / 2 - y) * k * k * (3 - 2 * k); }
+        for (const Ledge& e : c.ledges()) if (e.x < 665) { const double k = std::max(0.0, std::min(1.0, x < e.x ? (x - e.x + 95) / 60 : (e.x + 90 - x) / 60)); y += (e.middle() - y) * k * k * (3 - 2 * k); }
         return y;
     };
     Pilot pilot(c, skills::expert, seed + 1, o);
@@ -109,7 +109,7 @@ int main(int n, char** v) {
             if (how == Flip && e.height < 2) continue;
             int all = 0, away = 0; double least = 9, most = 0, load = 0, far = 0;
             for (double off : {-0.2, 0.0, 0.2}) for (double speed : {5.0, 9.0, 13.0, 17.0, 20.0}) for (unsigned seed : {0u, 1u}) {
-                const Flight f = fly(c, e, (e.y0 + e.y1) / 2 + off * (e.y1 - e.y0), speed, how, seed);
+                const Flight f = fly(c, e, e.middle() + 2 * off * e.half(), speed, how, seed);
                 if (tell && !(f.away && (how != Flip || f.flipped > 290))) std::printf("        from %.0f m/s, %+.1f: %s at %.0f, %.0f, flipped %.0f\n", speed, off, falls[int(f.fall)], f.x, f.y, f.flipped);
                 ++all; away += f.away && (how != Flip || f.flipped > 290);
                 least = std::min(least, f.air); most = std::max(most, f.air); load = std::max(load, f.load); far = std::max(far, f.flew);

@@ -180,7 +180,7 @@ private:
         for (const FlowJump& j : c.jumps()) count("the jump at " + at_(j.lip), j.lip - 2, j.lip + 1, flat(j.y), flat(j.half));
         for (const Table& t : c.tables()) count("the tabletop at " + at_(t.lip), t.lip - 2, t.lip + 1, flat(t.y), flat(t.half));
         for (const Quarter& q : c.quarters()) count((q.faces ? "the quarter pipe at " : "the spine jump at ") + at_(q.x0), q.x0 + q.grow, q.x1 - q.sink, [&](double x) { return q.y + c.route(x) + q.lean * (x - (q.x0 + q.x1) / 2) + q.faces * 1.5; }, flat(q.faces ? 2.5 : 1.0));
-        for (const Ledge& e : c.ledges()) count("the cliff at " + at_(e.x), e.x - 1, e.x + 2, flat((e.y0 + e.y1) / 2), flat((e.y1 - e.y0) / 2 - 1));
+        for (const Ledge& e : c.ledges()) count("the cliff at " + at_(e.x), e.x - 1, e.x + 2, flat(e.middle()), flat(e.half() - 1));
         for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) count(std::string(f.kind == Feature::Box ? "the box at " : "the rail at ") + at_(f.x0), f.x0, f.x1, [&f](double x) { return f.middle(x); }, flat(f.bend ? f.metalHalf() : (f.y1 - f.y0) / 2));
         for (const Way& w : c.ways()) count(std::string(w.name), (w.x0 + w.x1) / 2 - 5, (w.x0 + w.x1) / 2 + 5, w.line, w.half);
         return s;

@@ -99,7 +99,7 @@ inline constexpr Level levels[] = {
     {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "A street that somebody began and never finished, right across the mountain and back. Gaps at the crossings, a tunnel, and two pipes side by side.", levels_::parkAvenue, Rating::Park, false, 1},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 2},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "The way the goats come down the crag. Narrow, never groomed, and there's a goat by every cliff to show you the way around.", levels_::goatPath, Rating::Black, false, 2},
-    {CourseId::KennysRun, "kennys-run", "Kenny's Run", "Sending it", "High up, steep and never groomed. It leads to the edge of Kenny's Cliff. Send it, or take the chute on the left.", levels_::kennysRun, Rating::Black},
+    {CourseId::KennysRun, "kennys-run", "Kenny's Run", "Sending it", "High up, steep and never groomed. It leads to the edge of Kenny's Cliff. Send it, or take the chute on the right.", levels_::kennysRun, Rating::Black},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls right under the chairlift. Everybody's watching.", levels_::knuckles, Rating::Black, false, 2},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
     {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from side to side. There's a crack to jump at the bottom.", levels_::spines, Rating::DoubleBlack, false, 1},
@@ -1223,7 +1223,7 @@ private:
         return in * std::min(0.66, 0.5 * ease((0.8 - up) / 0.7) + 0.95 * ease((down + 0.05) / 0.5) * (1 - 0.85 * ease((up - 0.55) / 0.4)) + 0.45 * ease(across / 0.6) * (1 - ease((up - 0.6) / 0.4)));
     }
     static double stands(const Ledge& e, double x, double y) {
-        if (y <= e.y0 || y >= e.y1 || x < e.x - e.run - 2 || x > e.x + e.face() + 2) return 0;
+        if (y <= e.y0 || y >= e.y1 || x < e.x - e.run - e.turns - 2 || x > e.x + e.face() + 2) return 0;
         const double past = x - e.lip(y);
         return e.tall(y) * (past < 0 ? ease(1 + past / e.run) : 1 - ease(past / e.face()));
     }

@@ -80,7 +80,7 @@ static bool drops(const Level& level) {
     const Course c(level.id);
     bool all = true;
     for (const Ledge& e : c.ledges()) {
-        const double y = (e.y0 + e.y1) / 2;
+        const double y = e.middle();
         std::printf("      %s, the %.1f m cliff at %.0f m:", level.name, e.height, e.x);
         int landed = 0;
         for (double v : {4.0, 6.0, 8.0, 10.0}) {
