@@ -219,6 +219,50 @@ int main() {
         }
         CHECK(out >= int(0.95 * double(m.cuts.size())), "%d of %zu ways out bring a rider to the run", out, m.cuts.size());
     }
+    CHECK(m.links.size() == 4, "%zu groomed ways from run to run", m.links.size());
+    for (const Mountain::Link& l : m.links) {
+        const std::vector<Trail::Point>& p = l.points;
+        const std::string name = m.trails[size_t(l.from)].name + " to " + m.trails[size_t(l.to)].name;
+        double least = 1, most = 0, tilt = 0, close = 1e9;
+        for (size_t i = 20; i + 20 < p.size(); i += 5) {
+            const double d = std::hypot(p[i + 10].x - p[i - 10].x, p[i + 10].y - p[i - 10].y), fx = (p[i + 10].x - p[i - 10].x) / d, fy = (p[i + 10].y - p[i - 10].y) / d;
+            const double fall = (m.hill(p[i - 10].x, p[i - 10].y) - m.hill(p[i + 10].x, p[i + 10].y)) / d;
+            least = std::min(least, fall); most = std::max(most, fall);
+            if (i > 70 && i + 70 < p.size()) tilt = std::max(tilt, std::fabs(m.hill(p[i].x - 5 * fy, p[i].y + 5 * fx) - m.hill(p[i].x + 5 * fy, p[i].y - 5 * fx)) / 10);
+        }
+        for (const Solid& o : m.solids) for (size_t i = 0; i < p.size(); i += 3) close = std::min(close, std::hypot(o.x - p[i].x, o.y - p[i].y) - std::hypot(o.halfLong, o.halfWide));
+        CHECK(p.size() > 230 && p.size() < 520 && least > 0.04 && most < 0.33 && tilt < 0.12 && close > 7, "%s: %zu m, falls %.2f to %.2f, tilts %.2f to the side, nothing solid within %.1f m", name.c_str(), p.size(), least, most, tilt, close);
+        int trunks = 0, there = 0;
+        for (const Trail::Point& q : p) trunks += m.trunkAt(q.x, q.y) != nullptr;
+        // Down the run, over, and on down the other.
+        const auto beside = [&](int trail, const Trail::Point& q) { const auto& r = m.trails[size_t(trail)].points; return std::min_element(r.begin(), r.end(), [&](const auto& a, const auto& b) { return std::hypot(a.x - q.x, a.y - q.y) < std::hypot(b.x - q.x, b.y - q.y); }); };
+        Trail whole;
+        whole.groomed = true;
+        const auto off = beside(l.from, p.front()), join = beside(l.to, p.back());
+        whole.points.assign(off - 80, off);
+        whole.points.insert(whole.points.end(), p.begin(), p.end());
+        whole.points.insert(whole.points.end(), join + 1, join + 90);
+        const std::vector<Trail::Point> sharp = whole.points;  // nobody turns on the spot where the two meet
+        for (size_t i = 12; i + 12 < sharp.size(); ++i) {
+            Trail::Point& q = whole.points[i] = {0, 0};
+            for (size_t k = i - 12; k <= i + 12; ++k) { q.x += sharp[k].x / 25; q.y += sharp[k].y / 25; }
+        }
+        for (double speed : {4.0, 5.0, 6.5, 8.0, 9.5, 11.0}) {
+            BoardSim sim;
+            TrailRider rider;
+            rider.start(whole);
+            const Trail::Point &a = whole.points[0], &b = whole.points[6];
+            const Ground g = m.sample(a.x, a.y);
+            sim.reset(g.point, onPlane({b.x - a.x, b.y - a.y, 0}, g.normal), speed);
+            int k = 0;
+            for (; k < 120 * 120 && !rider.finished() && sim.s.fall == Fall::None; ++k) sim.step(rider.ride(sim.s, sim.tune, 1.0 / 120), m.sample(sim.s.pos.x, sim.s.pos.y), m, 1.0 / 120);
+            there += rider.finished();
+            std::printf("      from %.0f m/s: %s after %.0f s at %.0f, %.0f, fall %d\n", speed, rider.finished() ? "over" : "stopped", k / 120.0, sim.s.pos.x, sim.s.pos.y, int(sim.s.fall));
+        }
+        CHECK(trunks == 0 && there == 6, "%s: %d of 6 get over, %d trees in the way", name.c_str(), there, trunks);
+        const bool signs = std::any_of(m.guides.begin(), m.guides.end(), [&](const Mountain::Guide& g) { return g.runs.size() == 2 && std::hypot(g.x - p[0].x, g.y - p[0].y) < 130 && (g.runs[0].trail == l.to || g.runs[1].trail == l.to); });
+        CHECK(signs, "%s: a sign says so", name.c_str());
+    }
     double wornOff = 0, freshOff = 0, wornTime = 0, freshTime = 0;
     for (size_t i = 0; i < m.trails.size(); ++i) {
         const Trail& t = m.trails[i];

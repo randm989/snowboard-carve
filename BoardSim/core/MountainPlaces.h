@@ -16,6 +16,8 @@ public:
         cornice();
         m_.guides.clear();
         junctions();
+        links();
+        combed_ = true;
         crossedSkis();
         frozenCreek();
         oldOne();
@@ -184,6 +186,65 @@ public:
         }
     }
 
+    // The ways from run to run. They go across the hill, so they are dug into it: level from side to side, with an even fall along them, and
+    // where they leave and join they lie on the run as it is. A sign stands in the fork, and the wood behind it is open, so that one sees both ways go.
+    void links() {
+        for (const Mountain::Link& l : m_.links) {
+            const std::vector<Trail::Point>& p = l.points;
+            const int n = int(p.size());
+            std::vector<double> z(p.size()), smooth(p.size());
+            for (int i = 0; i < n; ++i) z[size_t(i)] = m_.bare(p[size_t(i)].x, p[size_t(i)].y);
+            for (int i = 0; i < n; ++i) {
+                const int r = std::min({22, i, n - 1 - i});
+                double sum = 0, weight = 0;
+                for (int k = -r; k <= r; ++k) { const double w = 1 - std::abs(k) / (r + 1.0); sum += w * z[size_t(i + k)]; weight += w; }
+                smooth[size_t(i)] = sum / weight;
+            }
+            const double cell = Wear::cell, reach = Mountain::linkHalf + 15;
+            std::unordered_map<int64_t, std::pair<float, int>> nearest;  // the nearest point to each cell
+            for (int k = 0; k < n; ++k) for (int i = int(std::floor((p[size_t(k)].x - reach) / cell)); i <= int((p[size_t(k)].x + reach) / cell) + 1; ++i) for (int j = int(std::floor((p[size_t(k)].y - reach) / cell)); j <= int((p[size_t(k)].y + reach) / cell) + 1; ++j) {
+                const float d = float(std::hypot((i + 0.5) * cell - p[size_t(k)].x, (j + 0.5) * cell - p[size_t(k)].y));
+                if (d > reach) continue;
+                auto& best = nearest.try_emplace((int64_t(i) << 32) ^ uint32_t(j), d, k).first->second;
+                if (d < best.first) best = {d, k};
+            }
+            for (const auto& [key, best] : nearest) {
+                const int i = int(key >> 32), j = int(int32_t(key & 0xffffffff)), k = best.second;
+                const double x = (i + 0.5) * cell, y = (j + 0.5) * cell;
+                const Trail::Point &a = p[size_t(std::max(0, k - 3))], &b = p[size_t(std::min(n - 1, k + 3))];
+                const double long_ = std::hypot(b.x - a.x, b.y - a.y), u = ((x - p[size_t(k)].x) * (b.x - a.x) + (y - p[size_t(k)].y) * (b.y - a.y)) / long_;  // past that point
+                const double fall = (smooth[size_t(std::min(n - 1, k + 3))] - smooth[size_t(std::max(0, k - 3))]) / long_;
+                const double share = (1 - grow::ease((best.first - Mountain::linkHalf + 1) / (reach - Mountain::linkHalf + 1))) * grow::ease((std::min(k, n - 1 - k) - 14) / 50.0), was = plain(x, y, i, j);
+                if (share > 0) set(i, j, share * (smooth[size_t(k)] + fall * u - was), 0);
+            }
+            // The fork: the first place where the snow of the two has parted.
+            const std::vector<Trail::Point>& run = m_.trails[size_t(l.from)].points;
+            const auto beside = [&](const Trail::Point& q) { size_t best = 0; for (size_t i = 0; i < run.size(); ++i) if (std::hypot(run[i].x - q.x, run[i].y - q.y) < std::hypot(run[best].x - q.x, run[best].y - q.y)) best = i; return best; };
+            const size_t from = beside(p[0]);
+            for (int i = 30; i < n; ++i) {
+                const Trail::Point &a = p[size_t(i)], &b = run[beside(a)];
+                const double gap = std::hypot(a.x - b.x, a.y - b.y), wide = Mountain::groomedHalf(b.x);
+                if (gap < wide + Mountain::linkHalf + 3) continue;
+                Spot s;
+                double most = 1.5;  // room to the snow of both, where there is most of it between them
+                for (double t = wide / gap; t < 1; t += 0.5 / gap) {
+                    const double x = b.x + (a.x - b.x) * t, y = b.y + (a.y - b.y) * t;
+                    double room = 1e9;
+                    for (const Trail::Point& q : p) room = std::min(room, std::hypot(q.x - x, q.y - y) - Mountain::linkHalf);
+                    room = std::min(room, gap * t - wide);
+                    if (room > most) { most = room; s.x = x; s.y = y; s.good = true; }
+                }
+                if (!s.good) continue;
+                for (int k = 0; k < 40; k += 6) open({(a.x + b.x) / 2 + 0.7 * k, (a.y + b.y) / 2}, 9);
+                const Trail::Point &q = p[0], &up = run[from - 12], &down = run[from + 80], &off = p[size_t(std::min(n - 1, 80))];
+                const auto way = [&](int trail, const Trail::Point& to) { const double d = std::hypot(to.x - q.x, to.y - q.y); return Mountain::Onward{trail, (to.x - q.x) / d, (to.y - q.y) / d}; };
+                const double d = std::hypot(q.x - up.x, q.y - up.y);
+                sign({q.x, q.y, (q.x - up.x) / d, (q.y - up.y) / d, 0}, s, {way(l.from, down), way(l.to, off)});
+                break;
+            }
+        }
+    }
+
     // A sign with nothing on it. The names of the runs that lead on float over it, larger than any sign (GameUi::drawGuides).
     void guide(const Mountain::Junction& q, Spot s) {
         if (!s.good) return;
@@ -198,6 +259,10 @@ public:
             const double l = off(here + 80);
             g.runs.push_back({int(t), (p[here + 80].x - q.x) / l, (p[here + 80].y - q.y) / l});
         }
+        sign(q, s, std::move(g.runs));
+    }
+    void sign(const Mountain::Junction& q, Spot s, std::vector<Mountain::Onward> runs) {
+        Mountain::Guide g{s.x, s.y, 0, std::move(runs)};
         const auto right = [&](const Mountain::Onward& o) { return std::atan2(o.fy * q.fx - o.fx * q.fy, o.fx * q.fx + o.fy * q.fy); };
         std::sort(g.runs.begin(), g.runs.end(), [&](const Mountain::Onward& a, const Mountain::Onward& b) { return right(a) < right(b); });
         const double a = std::atan2(s.y - (q.y - 45 * q.fy), s.x - (q.x - 45 * q.fx)), size = 1.4;
@@ -258,7 +323,9 @@ public:
         const Wear::Tile* t = cut.tile(Wear::key(i >> 4, j >> 4));
         return m_.grown(x, y) + (t ? double(t->height[Wear::slot(i, j)]) : 0);
     }
+    bool combed_ = false;  // from here on nothing is dug into a groomed run: snowcats would have filled it
     void set(int i, int j, double more, double ice) {
+        if (combed_) { const double wild = 1 - grow::ease(1.5 * m_.groomed((i + 0.5) * Wear::cell, (j + 0.5) * Wear::cell)); more *= wild; ice *= wild; }
         if (std::fabs(more) < 1e-4 && ice <= 0) return;
         Wear::Tile& t = m_.cut_.tile(Wear::key(i >> 4, j >> 4));
         t.height[Wear::slot(i, j)] += float(more);

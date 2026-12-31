@@ -357,6 +357,15 @@ public:
     struct Onward { int trail; double fx, fy; };  // and which way it goes from there
     struct Guide { double x, y, z; std::vector<Onward> runs; };
     std::vector<Guide> guides;
+    // Groomed ways from one groomed run to the next, so that somebody halfway down can stay or switch. No runs of their own: they have no name
+    // and are worked out from the trails on loading. `from` and `to` are trails, and the points are about 1 m apart.
+    struct Link { int from, to; std::vector<Trail::Point> points; };
+    static constexpr double linkHalf = 7.5;
+    std::vector<Link> links;
+    bool onLink(double x, double y, double room) const {
+        for (const Link& l : links) for (size_t i = 0; i < l.points.size(); i += 3) if (std::hypot(l.points[i].x - x, l.points[i].y - y) < room) return true;
+        return false;
+    }
     SnowShapes shapes;           // what the last snowfall and the wind left
 
     // The bare mountain: no trails, no trees, no wear. plan() or load() adds those.
@@ -505,7 +514,7 @@ public:
         const auto onPeak = [&](const Bit& b) { return std::any_of(trails.begin(), trails.end(), [&](const Trail& t) { return t.name == peak::name && std::any_of(t.points.begin(), t.points.end(), [&](const Trail::Point& p) { return std::hypot(p.x - b.x, p.y - b.y) < 24; }); }); };
         const Bits laid = bits;
         bits = {};
-        for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; }) && !onPeak(b)) bits.add(b);
+        for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; }) && !onPeak(b) && !onLink(b.x, b.y, linkHalf + 6 + b.side())) bits.add(b);
         // Two bands of rock on the face of the peak: right of the first, left of the second, or off them. Between the two stand the teeth, see PlaceMaker::cornice.
         // Further down three ways: on the left a row of lips that ends over a drop where the hill breaks away for the last time, on the right behind a fin of rock
         // two small steps, and between them nothing but steep snow.
@@ -923,6 +932,7 @@ private:
     void carveRuns();
     void findCuts();
     void findJunctions();
+    void findLinks();
     void scourPeak();
     void openForks();
     std::vector<std::vector<Piece>> pieces_;  // of each trail
@@ -1134,6 +1144,7 @@ private:
             }
         }
         findJunctions();
+        findLinks();
         findCuts();
         carveRuns();
         scourPeak();
@@ -1735,6 +1746,37 @@ inline void Mountain::findJunctions() {
             float& g = groomed_[size_t(i) * size_t(ny_) + size_t(j)];
             g = std::max(g, float(1 - grow::ease((std::hypot(xAt(i) - q.x, yAt(j) - q.y) - q.wide) / 5)));
         }
+    }
+}
+// Where they go: from a run at x0 to another at x1. Chosen by measuring every pair of neighbours for the places where the hill between them falls 3 to 14
+// degrees along the way and hardly to its side, and where no line, lift or hidden place lies on it. Real ones are 240 to 480 m long.
+inline void Mountain::findLinks() {
+    links.clear();
+    struct Wish { const char *from, *to; double x0, x1; };
+    for (const Wish& w : {Wish{"The Smuggler", "Long Way Home", 787, 1245}, Wish{"The Long Quiet", "Slow Sunday", 889, 1060}, Wish{"Last Light", "The Far Acre", 4137, 4395}, Wish{"The Far Acre", "Last Light", 5122, 5468}}) {
+        const auto on = [&](const char* name) { for (size_t t = 0; t < trails.size(); ++t) if (trails[t].groomed && trails[t].name == name) return int(t); return -1; };
+        Link l{on(w.from), on(w.to), {}};
+        if (l.from < 0 || l.to < 0) continue;
+        const auto at = [&](int t, double x) { const auto& p = trails[size_t(t)].points; const auto i = std::lower_bound(p.begin(), p.end(), x, [](const Trail::Point& q, double v) { return q.x < v; }); return i == p.end() ? p.back() : *i; };
+        const auto lean = [&](int t, double x) { const Trail::Point a = at(t, x - 8), b = at(t, x + 8); return (b.y - a.y) / std::max(1.0, b.x - a.x); };
+        const Trail::Point a = at(l.from, w.x0), b = at(l.to, w.x1);
+        const double dx = b.x - a.x, dy = b.y - a.y, way = dy > 0 ? 1 : -1, s0 = lean(l.from, w.x0) + 0.35 * way, s1 = lean(l.to, w.x1) + 0.45 * way;
+        l.points.push_back(a);
+        for (double u = 0; u <= 1; u += 0.0005) {
+            const double h1 = u * u * (3 - 2 * u), h2 = u * (1 - u) * (1 - u), h3 = u * u * (u - 1);
+            const Trail::Point q{a.x + dx * u, a.y + dy * h1 + dx * (s0 * h2 + s1 * h3)};
+            if (std::hypot(q.x - l.points.back().x, q.y - l.points.back().y) >= 1) l.points.push_back(q);
+        }
+        for (size_t i = 0; i < l.points.size(); i += 3) {
+            const Trail::Point& q = l.points[i];
+            const double half = linkHalf + 5 * (1 - grow::ease(double(std::min(i, l.points.size() - 1 - i)) / 70));  // wider where it leaves and joins
+            const int r = int(half / grid) + 2, ci = int((q.x + beyond) / grid), cj = int((q.y + halfWidth + beyond) / grid);
+            for (int n = std::max(0, ci - r); n <= std::min(nx_ - 1, ci + r); ++n) for (int j = std::max(0, cj - r); j <= std::min(ny_ - 1, cj + r); ++j) {
+                float& g = groomed_[size_t(n) * size_t(ny_) + size_t(j)];
+                g = std::max(g, float(1 - grow::ease((std::hypot(xAt(n) - q.x, yAt(j) - q.y) - half) / 5)));
+            }
+        }
+        links.push_back(std::move(l));
     }
 }
 // The wind has packed the top of the peak and the rib on its face as hard as riders pack a line.
