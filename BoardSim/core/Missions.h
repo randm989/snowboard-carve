@@ -838,6 +838,10 @@ private:
             // Between trees nobody can pass. Whoever has dropped back is with them again where the trees hide it, further down or close behind.
             const double hidden = c.does == Cast::Learns || follows() ? s.pos.x - 11 : s.pos.x + 50 + 5 * double(i);
             if (course.trackHalf(x) < 4 && x < s.pos.x - 20 && length(s.vel) > 4 && s.fall == Fall::None && course.trackHalf(hidden) < 4) { riders.catchUp(ids_[i], hidden, length(s.vel)); continue; }
+            // Nor is there room to brake on that track: told to wait, they slide on for 150 m. So once trees hide them they stand nearer, where trees hide them too.
+            const double waitsAt = s.pos.x + 50 + 5 * double(i);
+            if (!duo && c.does != Cast::Teaches && p->halt && course.trackHalf(x) < 4 && x > waitsAt + 12 && length(who->sim.s.vel) > 1 && course.trackHalf(waitsAt) < 4
+                && screened(course, s.pos, who->sim.s.pos) && screened(course, s.pos, course.sample(waitsAt, course.trackCentre(waitsAt) + p->edge).point)) { riders.catchUp(ids_[i], waitsAt, 2); continue; }
             // Behind the player and out of sight, whoever has dropped back gets a little more out of every second.
             // Those who should be ahead of a quick one get a little of it in sight too, too little to be seen.
             const bool leads = c.does != Cast::Learns;
@@ -880,6 +884,18 @@ private:
         if ((told_ -= dt) > 0) return;
         told_ = 0.1;
         tell(s, riders);
+    }
+
+    // Whether at least two grown trees stand between two places, branches included.
+    static bool screened(const Course& course, const Vec3& from, const Vec3& to) {
+        const double dx = to.x - from.x, dy = to.y - from.y, all = dx * dx + dy * dy;
+        int between = 0;
+        for (const Feature& f : course.features) {
+            if (f.kind != Feature::Trunk || f.young) continue;
+            const double tx = 0.5 * (f.x0 + f.x1) - from.x, ty = 0.5 * (f.y0 + f.y1) - from.y, along = (tx * dx + ty * dy) / std::max(1.0, all);
+            if (along > 0 && along < 1 && std::hypot(tx - along * dx, ty - along * dy) < 1.2 && ++between == 2) return true;
+        }
+        return false;
     }
 
     // Land whose sides close from behind (Fold::zips). Like an avalanche it keeps close to whoever it is after, and it never opens again.

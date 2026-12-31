@@ -30,14 +30,14 @@
     "banks": 34
   },
   "pitch": [[0, 24], [24, 24], [50, 13], [270, 13], [300, 11], [340, 15], [500, 13], [580, 10.5], [640, 15.5], [880, 13.5], [990, 10.5], [1060, 16], [1300, 14], [1400, 12], [1500, 10], [1560, 7]],
-  "width": [[0, 26], [50, 17], [1400, 17], [1500, 26], [1560, 32]],
-  "flat": [[0, 14], [50, 5], [1400, 5], [1500, 16], [1560, 20]],
-  "bankLeft": [[0, 4], [50, 17], [1380, 17], [1480, 5], [1560, 3]],
-  "bankRight": [[0, 4], [50, 17], [1380, 17], [1480, 5], [1560, 3]],
+  "width": [[0, 20.8], [50, 13.6], [490, 13.6], [514, 19], [586, 19], [612, 13.6], [1296, 13.6], [1320, 19], [1392, 19], [1400, 17.3], [1418, 14.9], [1500, 20.8], [1560, 25.6]],
+  "flat": [[0, 11.2], [50, 4.0], [490, 4.0], [514, 17], [586, 17], [612, 4.0], [1296, 4.0], [1320, 17], [1392, 17], [1400, 13.0], [1418, 5.6], [1500, 12.8], [1560, 16.0]],
+  "bankLeft": [[0, 4], [50, 17], [1380, 17], [1480, 13.0], [1560, 3]],
+  "bankRight": [[0, 4], [50, 17], [1380, 17], [1480, 13.0], [1560, 3]],
   "shoulder": 5,
   "woods": [[0, 0.3], [60, 0.8], [1440, 0.8], [1530, 0.3]],
   "snowBeside": "powder",
-  "ground": {"woodsEdge": 3, "across": 0.1, "along": 0, "luck": 3, "clumps": false},
+  "ground": {"woodsEdge": 7, "across": 0.1, "along": 0, "luck": 3, "clumps": false},
 
   "sideTrails": [
     {"name": "Straight Through", "hint": "Cuts four bends. Steep, and it crosses the run twice.", "from": 318, "to": 652, "through": [398, 520], "width": 12},
@@ -46,8 +46,10 @@
 
   "rollers": [{"x": 226, "count": 2, "spacing": 11, "height": 0.45}, {"x": 938, "count": 2, "spacing": 12, "height": 0.55}],
   "jumps": [
-    {"x": 540, "width": 9, "runUp": 10, "height": 2.4, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8},
-    {"x": 1346, "width": 10, "runUp": 12, "height": 3, "crest": 0.4, "landing": 9, "foot": 8, "sides": 8}
+    {"x": 540, "off": -1.2, "width": 8, "runUp": 11, "height": 1.6, "crest": 0.4, "landing": 10, "foot": 5, "sides": 4, "gap": 8, "second": 2.2, "notch": 0, "drop": {"base": 8, "from": 13, "full": 25, "steep": 29.0, "to": 42, "after": 25.0}},
+    {"x": 540, "off": 7, "width": 4, "runUp": 7, "height": 0.9, "crest": 0.4, "landing": 12, "foot": 3, "sides": 2, "gap": 4.5, "second": 0.9},
+    {"x": 1346, "off": 1.2, "width": 8, "runUp": 11, "height": 1.9, "crest": 0.4, "landing": 10, "foot": 5, "sides": 4, "gap": 9, "second": 1.7, "notch": 0.9, "drop": {"base": 8, "from": 13, "full": 25, "steep": 29.0, "to": 42, "after": 25.0}},
+    {"x": 1346, "off": -7, "width": 4, "runUp": 7, "height": 0.9, "crest": 0.4, "landing": 12, "foot": 3, "sides": 2, "gap": 4.5, "second": 0.9}
   ],
   "hints": [
     {"x": 0, "name": "The top", "hint": "Drop in, then ride the banks."},

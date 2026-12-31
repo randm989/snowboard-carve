@@ -7,6 +7,7 @@
 #include "Lift.h"
 #include "Mountain.h"
 #include "Paths.h"
+#include "Thicket.h"
 #include "levels/Blasting.h"
 #include "levels/BoarderCross.h"
 #include "levels/BunnyHill.h"
@@ -345,6 +346,12 @@ public:
             }
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf, l_.straight);
         fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo, fold.seaWash = l_.seaWash;
+    }
+    // How far a spot is from the edge of the nearest run or way, m. 0 on them.
+    double offRuns(double x, double y) const {
+        double least = std::max(0.0, std::fabs(y - l_.line(x)) - l_.half(x));
+        for (const Way& w : l_.ways) if (x > w.x0 && x < w.x1) least = std::min(least, std::max(0.0, std::fabs(y - w.line(x)) - w.half(x)));
+        return least;
     }
     double liftTop() const { return l_.overhead != 0 ? l_.overhead : halfWidth + 5; }
     bool remote() const { return l_.remote || l_.treeless; }
@@ -1331,38 +1338,76 @@ private:
         uneven_ = round;
     }
 
+    // How likely a tree stands at a spot, 0 to 1, and whether it is a small one, as the front of the woods has them.
+    double treesAt(double tx, double ty, bool& young) const {
+        const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
+        double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
+        for (const Brink& b : l_.brinks) {  // the view is open, and so is the way along below and back up
+            const double below = b.lost ? b.face + 3 : !b.cliff() ? (tx > b.x1 - 70 ? 40.0 : b.face + 3) : 64;
+            if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < below && b.side * ty > b.side * l_.line(tx)) trees = 0;
+        }
+        for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
+        for (const Way& w : l_.cuts) if (tx > w.x0 - 1 && tx < w.x1 + 6 && std::fabs(ty - w.line(tx)) < Layout::clears(w, tx)) trees = 0;
+        young = false;
+        if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
+            const int hand = ty > l_.line(tx) ? 1 : -1, island = l_.islandAt(tx, out, hand);
+            const double back = out - l_.cove(tx, hand), thick = std::sin(tx / 13 + 1.7 * std::sin(ty / 9 + l_.wild.luck)) * std::sin(ty / 10 + 1.3 * std::sin(tx / 17));  // they stand in clumps
+            trees = island > 0 ? 0.95 : island < 0 ? 0 : back < 0 ? 0.07 : back < 7 && l_.half(tx) > 10 && tx < length - 80 ? std::max(0.75, trees) : std::min(0.97, trees * (1 + 0.55 * thick));
+            young = island < 0 || back < 0 || (island == 0 && back < 5 && sameChance(int(10 * tx), int(10 * ty)) < 0.6);
+        }
+        return inRiver(tx, ty, 0.8) ? 0 : trees;
+    }
     // Trees and rocks, on a loose grid so that none stand on top of each other.
     void plant() {
         if (mountain) return;  // it has its own forest
         unsigned seed = l_.seed;
         auto random = [&] { seed = seed * 1664525u + 1013904223u; return double(seed >> 8) / 16777216.0; };
+        const auto atBoulder = [&](double tx, double ty) { return std::any_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return f.kind == Feature::Boulder && tx > f.x0 - 0.6 && tx < f.x1 + 0.6 && ty > f.y0 - 0.6 && ty < f.y1 + 0.6; }); };
+        const auto past = [&](double tx, double ty) { return tx > length - 5 && std::fabs(ty - l_.line(length)) < 14; };  // room to stop past the finish
         for (double x = 28; x < length + 60; x += 7) {
             for (double y = -halfWidth + 3; y < halfWidth - 3; y += 7) {
                 const double tx = x + random() * 4.5, ty = y + random() * 4.5, kind = random();
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
-                if (ty + 0.3 >= halfWidth) continue;
-                if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
-                double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
-                for (const Brink& b : l_.brinks) {  // the view is open, and so is the way along below and back up
-                    const double below = b.lost ? b.face + 3 : !b.cliff() ? (tx > b.x1 - 70 ? 40.0 : b.face + 3) : 64;
-                    if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < below && b.side * ty > b.side * l_.line(tx)) trees = 0;
-                }
-                for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
-                for (const Way& w : l_.cuts) if (tx > w.x0 - 1 && tx < w.x1 + 6 && std::fabs(ty - w.line(tx)) < Layout::clears(w, tx)) trees = 0;
-                bool young = false;
-                if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
-                    const int hand = ty > l_.line(tx) ? 1 : -1, island = l_.islandAt(tx, out, hand);
-                    const double back = out - l_.cove(tx, hand), thick = std::sin(tx / 13 + 1.7 * std::sin(ty / 9 + l_.wild.luck)) * std::sin(ty / 10 + 1.3 * std::sin(tx / 17));  // they stand in clumps
-                    trees = island > 0 ? 0.95 : island < 0 ? 0 : back < 0 ? 0.07 : back < 7 && l_.half(tx) > 10 && tx < length - 80 ? std::max(0.75, trees) : std::min(0.97, trees * (1 + 0.55 * thick));
-                    young = island < 0 || back < 0 || (island == 0 && back < 5 && sameChance(int(10 * tx), int(10 * ty)) < 0.6);
-                }
-                if (inRiver(tx, ty, 0.8)) trees = 0;
-                if (kind > 1 - trees && std::any_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return f.kind == Feature::Boulder && tx > f.x0 - 0.6 && tx < f.x1 + 0.6 && ty > f.y0 - 0.6 && ty < f.y1 + 0.6; })) continue;
+                if (ty + 0.3 >= halfWidth || past(tx, ty)) continue;
+                bool young;
+                const double trees = treesAt(tx, ty, young);
+                if (kind > 1 - trees && atBoulder(tx, ty)) continue;
                 if (kind > 1 - trees) { features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock}); features.back().young = young; }
                 else if (out < 0 && kind < l_.rocks(tx)) features.push_back({Feature::Rock, tx - 1, tx + 1, ty - 0.8, ty + 0.8, 0.16, surfaces::rock});
             }
         }
         if (l_.wild.edge > 0) fringe();
+        if (l_.treeless || l_.paths.size() > 3) return;  // nor under a run that hangs in the sky
+        // More of them between those, up to what a wood has that nobody thins, for as far as a rider sees into it (see Thicket).
+        Thicket stand;
+        for (const Feature& f : features) if (f.kind == Feature::Trunk) stand.add((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2);
+        for (int i = 0; 28 + i * Thicket::step < length + 60; ++i)
+            for (int j = 0; j * Thicket::step < 2 * halfWidth - 6; ++j) {
+                const double tx = 28 + Thicket::step * (i + sameChance(i, j + 4000)), ty = 3 - halfWidth + Thicket::step * (j + sameChance(i, j + 14000));
+                if (std::fabs(ty) + 0.4 >= halfWidth || past(tx, ty) || std::fabs(ty - l_.line(tx)) < l_.half(tx) + 2) continue;
+                const double back = offRuns(tx, ty), near = Thicket::near(back);
+                bool young = false;
+                if (near <= 0 || sameChance(i, j + 24000) >= near * Thicket::share * Thicket::clump(tx, ty) * treesAt(tx, ty, young) * (byTreeRun(tx, ty) ? Thicket::inTreeRuns : 1)) continue;
+                if (inView(tx, ty) || atBoulder(tx, ty) || !stand.room(tx, ty)) continue;
+                stand.add(tx, ty);
+                features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock}); features.back().young = young;
+                features.back().grown = !young && sameChance(i, j + 34000) < 0.8 * (Thicket::taller(back) - 1);
+            }
+    }
+    bool byTreeRun(double x, double y) const {
+        return std::any_of(run_.begin(), run_.end(), [&](const Run& r) { return std::fabs(y - r.line(x)) < 25 && r.carved(x) > 0.5; });
+    }
+    // Whether a tree at a spot would stand between a rider on a tree run and the track they are about to ride. The line is found by
+    // the gap in the trees, as nothing marks it.
+    bool inView(double x, double y) const {
+        for (const Run& r : run_) {
+            if (std::fabs(y - r.line(x)) > 9 || r.carved(x) < 0.3) continue;
+            for (double from = x - Thicket::ahead + 1; from < x; from += 3) {
+                const double a = r.line(from), b = r.line(from + Thicket::ahead);
+                if (std::fabs(a + (b - a) * (x - from) / Thicket::ahead - y) < Thicket::branches) return true;
+            }
+        }
+        return false;
     }
     // What a crew that clears a run leaves standing: small firs along the front of the woods, and where the run is wide a few
     // trees together out on it, always to one side, with more room on the other.
