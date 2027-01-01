@@ -290,6 +290,19 @@ struct Ledge {
     double left = 0;     // the same as `ends` for the left end alone, where it is above 0
     double turns = 0;    // how far up the hill the edge swings back at the right end, m, so that the rock goes round the corner
     double spill = 0;    // above 0 there is no rock in it, but snow that takes this many metres to come down. With a height below 0 it is dug out instead: a chute between two cliffs
+    // A little kicker on its edge, as a few amateurs make one with a shovel: a heap of snow patted down, not quite even and not quite straight, and a hole on
+    // either side of it where the snow came from. So high at its lip, m, above 0 if there is one, and its middle at `kickAt`.
+    double kick = 0, kickAt = 0;
+    static constexpr double kickLong = 2.4, kickHalf = 1.15;
+    double wedge(double past, double y) const {  // `past` the lip, which is where it ends too
+        const double b = y - kickAt - 0.12 * std::sin(1.7 * past), side = std::fabs(b);
+        if (kick <= 0 || past < -kickLong - 0.9 || side > 3.2) return 0;
+        const auto soft = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+        const double u = std::max(0.0, 1 + std::min(0.0, past) / kickLong), cut = 1 - soft((side - kickHalf) / 0.45);
+        const double heap = kick * u * u * cut * (1 + 0.07 * std::sin(2.9 * b + 0.8) + 0.05 * b);  // a little taller at one side
+        const double c = (side - 2.25) / 0.8, d = (past + (b < 0 ? 1.5 : 1.9)) / 1.0, r = c * c + d * d;
+        return heap - (past < 0 && r < 1 ? 0.5 * kick * (1 - r) * (1 - r) : 0);
+    }
     double middle() const { return left > 0 ? (y0 + left + y1 - ends) / 2 : (y0 + y1) / 2; }  // of the part that is as tall as it gets
     double half() const { return y1 - middle(); }
     double face() const { return spill > 0 ? spill : 0.35 + 0.22 * height; }  // how far the face reaches down the hill
@@ -547,6 +560,7 @@ struct Photographer {
     double x0, x1, y0, y1;            // a rider in here is theirs to take
     double passes;                    // whoever goes by without a jump is taken at this x
     double shape = 0.8;               // of the picture, its width over its height
+    double closer = 0;                // m from top to bottom of a second picture of the same jump, of the rider alone. 0 for none
 };
 
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real

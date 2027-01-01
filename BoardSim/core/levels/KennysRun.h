@@ -28,7 +28,7 @@ inline Layout kennysRun() {
     l.length = out + 110;
     // Down to the edge the hill falls by as much as the ridge comes up, and a little more, so that what is ridden hardly goes down at all.
     std::vector<Curve::Key> falls{{-20, 9}, {0, 9}, {6, 6.6}, {edge - rise - 1.5, 6.2}};
-    for (double x = edge - rise; x < edge; x += 3.4) { const double t = (x - edge + rise) / rise; falls.push_back({x, std::atan(0.1 + tall * 6 * t * (1 - t) / rise) * 57.29578}); }
+    for (double x = edge - rise; x < edge; x += 3.4) { const double t = (x - edge + rise) / rise; falls.push_back({x, std::atan(0.127 + tall * 6 * t * (1 - t) / rise) * 57.29578}); }
     for (const Curve::Key& k : std::vector<Curve::Key>{{edge - 0.5, 7}, {edge + 1, 36}, {edge + 8, 45}, {edge + 22, 48}, {edge + 34, 46}, {edge + 54, 40}, {edge + 84, 33}, {edge + 114, 26}, {edge + 148, 19},
                                                        {250, 15.5}, {285, 18}, {315, 16}, {345, 17}, {375, 13}, {405, 9}, {in - 10, 7}, {in + 20, 7.5}, {in + 90, 7.5}, {in + 110, 6.5}, {in + 150, 6.5}, {in + 165, 8}, {out - 18, 8}, {out - 1, 11}, {out + 12, 11}, {out + 34, 7}, {900, 6}}) falls.push_back(k);
     l.pitch = Curve(falls);
@@ -47,6 +47,7 @@ inline Layout kennysRun() {
 
     // The ridge: its edge runs across the whole hill, cliff after cliff, lower down the hill the further left.
     l.ledges.push_back({edge, -16, 14, tall, rise, 4, true, 5, 4});
+    l.ledges.back().kick = 0.32;  // a tiny one that somebody dug. It costs a rider at this pace a good metre per second
     l.ledges.push_back({edge + 7, -55, -27.5, 8, rise, 4, true, 6, 6});
     l.ledges.push_back({edge + 20, -84, -63, 5.5, rise, 4, true});
     l.ledges.push_back({edge + 8, 34, 57, 6.5, rise, 4, true, 5, 5});
@@ -68,7 +69,7 @@ inline Layout kennysRun() {
     l.breakUp(200, 350, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
 
     // Somebody with a camera, below the next cliff on the right and looking up at all of this one: its edge from end to end, its foot and the snow they land in.
-    l.photographers.push_back({edge + 46, 42, {{edge, -14, 0.5}, {edge, 12, 0.5}, {edge + 3, -10, 0}, {edge + 3, 8, 0}, {edge + 16, 0, 0}}, edge - 6, edge + 30, -24, 39, edge + 12, 1});
+    l.photographers.push_back({edge + 46, 42, {{edge, -14, 0.5}, {edge, 12, 0.5}, {edge + 3, -10, 0}, {edge + 3, 8, 0}, {edge + 16, 0, 0}}, edge - 6, edge + 30, -24, 39, edge + 12, 1, 7});
 
     l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, let go just before the edge. Easy way's the chute on either side."},
                   {edge + 6, "The powder", "Bottomless in here. Sit back and let it run."},
