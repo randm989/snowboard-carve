@@ -404,7 +404,7 @@ The model itself is not in this repository.
 
 `pastLean = false` is the way it was before: holding an edge pushes back harder the more it carries, and scrubbing chatters. It is a switch in `core/Trials.h`.
 
-`core/DualSense.h` packs that into the PS5 controller's USB reports. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. It needs the cable: Bluetooth uses different reports. A PS4 controller on a cable works too, with rumble but no push in the triggers.
+`core/DualSense.h` packs that into the PS5 controller's reports, for a cable or for Bluetooth, where the same bytes get a header and a checksum. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. A PS4 controller works too, with rumble but no push in the triggers, and so does a Switch Pro one (`core/SwitchPad.h`). Its triggers only click, so they work as the foot keys do: a tap gives a little edge, holding gives more, and tapping on keeps it there. Xbox controllers, and the many that say they are one, come through Unreal, or through XInput in a split screen. `core/PadSeats.h` says which player has which: each controller has a number of its own, so one that drops out comes back to the same player.
 
 `core/Rumble.h` is the two vibration motors. A thing that happens is one hit: a blip for a track, however many lie close together, and one knock when the land starts to move, with nothing while it goes on. Only danger goes on for as long as it lasts: lost balance, a catch, a buried nose.
 

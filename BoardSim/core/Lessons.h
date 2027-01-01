@@ -19,7 +19,7 @@
 
 namespace board {
 
-enum class Device { Keyboard, PlayStation, Xbox };
+enum class Device { Keyboard, PlayStation, Xbox, Nintendo };
 
 // What went wrong, found by looking back from the end of a failed try.
 enum class Fault {
@@ -807,8 +807,8 @@ protected:  // School.h teaches with the same eyes and words
 
     // ---------- words ----------
     std::string fill(const char* text, Side side) const {
-        static const char* const names[3][4] = {  // twist left, right, foot left, right
-            {"Q", "E", "J", "L"}, {"right stick", "right stick", "L2", "R2"}, {"right stick", "right stick", "LT", "RT"}};
+        static const char* const names[4][4] = {  // twist left, right, foot left, right
+            {"Q", "E", "J", "L"}, {"right stick", "right stick", "L2", "R2"}, {"right stick", "right stick", "LT", "RT"}, {"right stick", "right stick", "ZL", "ZR"}};
         static const StickLean byBoard = [] { StickLean b; b.onScreen = false; return b; }();
         const StickLean& hand = stick ? *stick : byBoard;
         const char* const* keys = names[int(device)];
@@ -841,7 +841,7 @@ protected:  // School.h teaches with the same eyes and words
             std::string said = word == "edge" ? foot(side) : word == "other" ? foot(-side) : word == "lean" ? lean(sideOf(side))
                              : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_)
                              : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "rear" ? feet(true) : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "jump" ? std::string(device == Device::Keyboard ? "[Space]" : device == Device::PlayStation ? "[Cross]" : "[A]")
-                             : word == "wind" ? wind(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
+                             : word == "wind" ? wind(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : device == Device::Xbox ? "[B]" : "[A]") : twist(backWay_);
             if (capital) said[0] = char(said[0] - 32);
             out += said;
             if (!*c) break;
