@@ -41,6 +41,9 @@ struct TreeRunShape {
     double drop = 1.1;        // how far one that leaves another run falls away at once
     double reach = 4.6;       // nothing changes further out than this
 
+    // For big turns that are held for seconds: a wider floor, and a bank that stands as high all along the outside of each.
+    void bigTurns(double floor) { tread = floor; straight = 0.010; bent = 0.032; share = 2.4; lift = 1.05; bend = 1.2; reach = 5.2; }
+
     // How much of a bend it is, 0 to 1.
     double bends(double sharp) const { return ease((std::fabs(sharp) - straight) / (bent - straight)); }
     // Slope of the bank for a bend of `sharp` 1/m taken at a speed.

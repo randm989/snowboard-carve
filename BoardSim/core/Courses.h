@@ -92,7 +92,7 @@ inline constexpr Level levels[] = {
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: banked turns that run into each other, jumps, hard drops, and rollers to pump.", levels_::boarderCross, Rating::Blue, false, 7, true},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 2},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Off the run, into the trees. Seven big banked turns and a kicker back out.", levels_::treeRun, Rating::Blue, false, 3},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
     {CourseId::Park, "park", "The Backyards", "Flat bases and landings", "Down through the neighbors' backyards. Boxes on the left, jumps on the right, and a wall to ride on each side below.", levels_::park, Rating::Park, false, 4},
     {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Contest day, crowd and all. Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane starts on the left.", levels_::bigParkTwo, Rating::Park, false, 1},
@@ -243,6 +243,7 @@ public:
         if (which == CourseId::Mountain) mountain = &theMountain();
         length = l_.length;
         halfWidth = l_.side;
+        if (l_.tread > 0) dig_.bigTurns(l_.tread);
         run_.push_back({l_.line, l_.carved, l_.kicker, l_.pieces, surfaces::groomed});
         for (const Way& w : l_.ways) if (w.carved) { const double from = parts(w); run_.push_back({w.line, {{from - 4, 0}, {from + 16, 1}}, w.kicker, w.pieces, w.snow}); }
         for (const Way& w : l_.cuts) run_.push_back({w.line, {{w.x0, 0}, {w.x0 + 5, 1}, {w.x1 - 8, 1}, {w.x1, 0}}, 0, {}, w.snow});
@@ -1153,7 +1154,17 @@ private:
         Dug d;
         const double share = r.kicker > 0 && x > r.kicker + dig_.behind() ? 0 : r.carved(x);
         if (share <= 0) return d;
-        const double e = 2, b = r.line(x);
+        const double e = 2;
+        // Where the run goes more across the hill than down it, the nearest spot on it lies further up or down.
+        if (const double head = (r.line(x + e) - r.line(x - e)) / (2 * e); std::fabs(head) > 0.5) {
+            if (std::fabs(y - r.line(x)) > 3 * dig_.reach) return d;
+            double foot = x;
+            for (int i = 0; i < 4; ++i) { const double way = (r.line(foot + 1) - r.line(foot - 1)) / 2; foot += 0.8 * ((x - foot) + (y - r.line(foot)) * way) / (1 + way * way); }
+            const double lean = (r.line(foot + 1) - r.line(foot - 1)) / 2, much = ease((std::fabs(head) - 0.5) / 0.3);
+            const double off = ((y - r.line(foot)) - lean * (x - foot)) / std::sqrt(1 + lean * lean);
+            if (much > 0) { x += much * (foot - x); y += much * (r.line(x) + off * std::sqrt(1 + lean * lean) - y); }
+        }
+        const double b = r.line(x);
         if (std::fabs(y - b) > 2 * dig_.reach) return d;
         const double a = r.line(x - e), c = r.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
         const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = r.kicker > 0 ? (r.kicker - x) / flat : 1e4;  // sharp is positive for a bend to the right
