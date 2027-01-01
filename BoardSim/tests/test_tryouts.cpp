@@ -1,5 +1,6 @@
-// Three tries that start switched off: balancing on the tail or nose, landing with the board levelled, and a hand that saves. See Trials.h.
+// Three tries, of which the first starts switched on: balancing on the tail or nose, landing with the board levelled, and a hand that saves. See Trials.h.
 #include "../core/Courses.h"
+#include "../core/Glides.h"
 #include "../core/Helper.h"
 #include "../core/Pilot.h"
 #include "../core/StickLean.h"
@@ -16,6 +17,7 @@ static double within(double v) { return std::max(-1.0, std::min(1.0, v)); }
 static BoardSim with(std::initializer_list<Trials::Which> tries, double slope, double speed) {
     BoardSim b;
     Trials t;
+    t.on[Trials::Ends] = t.on[Trials::Level] = t.on[Trials::Saves] = false;
     for (const Trials::Which w : tries) t.on[w] = true;
     t.ride(b.tune);
     b.reset({}, onPlane({1, 0, 0}, {std::sin(slope), 0, std::cos(slope)}), speed);
@@ -50,7 +52,7 @@ static Tail onEnd(bool on, double way, double slope, double lean, double want) {
         Ground g;
         g.point = {b.s.pos.x, 0, 0};
         if (b.s.pos.x > 3) { g.normal = {std::sin(slope), 0, std::cos(slope)}; g.point.z = -(b.s.pos.x - 3) * std::tan(slope) - 1.5; }
-        const double high = b.s.reared * way;
+        const double high = b.s.reared * way / (way < 0 ? b.tune.rearNose : 1);
         Input in;
         if (since == 0) in.fore = -way * lean;
         else if (want > 0) { in.fore = -way * within(0.6 - (high - want)); in.feet = -way * within(0.75 - 2.5 * (high - want)); }
@@ -152,9 +154,38 @@ static int falls(std::initializer_list<Trials::Which> tries, const Course& c, in
     return down;
 }
 
+// Along the long box of The Backyards with hands that don't push the sticks all the way: back or up on both (`way` 1 or -1), and a twist.
+struct Boxed { bool up = true; double high = 0, times[5] = {}, crooked = 0; };
+static Boxed boxed(const Course& c, int level, double way, double twist) {
+    const Feature* box = nullptr;
+    for (const Feature& f : c.features) if (f.kind == Feature::Box && (!box || f.x1 - f.x0 > box->x1 - box->x0)) box = &f;
+    const double x = box->x0 + 0.3, y = box->middle(x);
+    BoardSim b = with({Trials::Ends}, 0, 0);
+    b.tune.assist = Helper::assistOf(level);
+    const Ground g = c.sample(x, y);
+    b.reset({x, y, g.point.z + box->height}, onPlane({1, 0, 0}, g.normal), 7);
+    Helper helper; helper.level = level;
+    StickLean sticks; sticks.reset(b.s.heading);
+    Glide glide;
+    Boxed r;
+    for (double t = 0; t < 4 && b.s.pos.x < box->x1 - 0.3 && b.s.fall == Fall::None; t += DT) {
+        const StickLean::Feet feet = StickLean::feet(t > 0.5 && t < 1 ? twist : 0, t > 0.15 ? -0.75 * way : 0);
+        Input raw;
+        raw.twist = feet.twist; raw.feet = feet.press; raw.fore = t > 0.15 ? -0.8 * way : 0;
+        const Input aimed = sticks.aim(raw, b.s, 0.185, DT);
+        b.step(helper.help(raw, aimed, b.s, c.beneath(b.s), b.tune, DT), c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+        glide.step(b.s, c.beneath(b.s).surface, DT);
+        r.times[glide.kind()] += DT;
+        if (glide.crooked() && glide.kind() >= Glide::TailButter) r.crooked += DT;
+        r.high = std::max(r.high, std::fabs(b.s.reared));
+    }
+    r.up = b.s.fall == Fall::None;
+    return r;
+}
+
 int main() {
     const Tuning plain;
-    CHECK(plain.rears == 0 && plain.levels == 0 && plain.handSaves == 0 && !Trials().on[Trials::Ends] && !Trials().on[Trials::Level] && !Trials().on[Trials::Saves], "all three start switched off");
+    CHECK(plain.rears == 0 && plain.levels == 0 && plain.handSaves == 0 && Trials().on[Trials::Ends] && !Trials().on[Trials::Level] && !Trials().on[Trials::Saves], "the balance starts on, and the other two switched off");
 
     const Butter none = butter(false, 0.7), little = butter(true, 0.3), good = butter(true, 0.7), much = butter(true, 1), saved = butter(true, 1, 0, 6, 1.6), deep = butter(true, 0.7, 0.4);
     CHECK(none.nose == 0 && none.up, "switched off the nose stays down");
@@ -167,6 +198,15 @@ int main() {
     CHECK(holds.up && holds.held > 1.5, "or held there: %.1f s", holds.held);
     CHECK(nose.up && nose.landed < -0.2 * plain.rearNose && nose.held > 1.5, "the same on the nose, from %.0f degrees: %.1f s", -nose.landed * 57.3, nose.held);
     CHECK(!over.up, "but landing far too far back is still a fall");
+    const Course park(CourseId::Park);
+    for (const int hands : {Helper::Medium, Helper::Expert}) {
+        const Boxed flat = boxed(park, hands, 0, 0), tail = boxed(park, hands, 1, 0), front = boxed(park, hands, -1, 0), crooked = boxed(park, hands, 1, 0.7);
+        const char* name = Helper::nameOf(hands);
+        CHECK(flat.up && flat.high < 0.03 && flat.times[Glide::FiftyFifty] > 1 && flat.times[Glide::TailButter] + flat.times[Glide::NoseButter] == 0, "%s: straight along a box is a 50-50 and nothing else", name);
+        CHECK(tail.up && tail.high > 0.35 && tail.times[Glide::TailButter] > 0.7 && tail.times[Glide::NoseButter] == 0, "%s: both sticks most of the way back is a tail butter on it, %.0f degrees up", name, tail.high * 57.3);
+        CHECK(front.up && front.times[Glide::NoseButter] > 0.7 && front.times[Glide::TailButter] == 0, "%s: both up is a nose butter, %.0f degrees", name, front.high * 57.3);
+        CHECK(crooked.up && crooked.crooked > 0.4 && crooked.times[Glide::NoseButter] == 0, "%s: and twisted it is a crooked one, for %.1f s", name, crooked.crooked);
+    }
     CHECK(deep.up && deep.nose < 0.1, "in deep snow the tail sinks instead");
 
     for (const int hands : {Helper::Medium, Helper::Expert}) for (const double way : {1.0, -1.0}) {

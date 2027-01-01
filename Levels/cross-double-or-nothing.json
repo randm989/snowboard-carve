@@ -14,35 +14,35 @@
   "people": 0,
   "race": {"start": 4.5},
 
-  "length": 1867,
+  "length": 1938,
   "side": 60,
   "route": {
     // [where along the run, degrees off straight down after it, metres it takes]
     "legs": [
-      [59, 39, 50], [111, -40, 54], [174, 42, 60], [224, 0, 40], [383, 33, 74], [438.5, -33, 37, 0.1],
-      [475.5, 33, 37, 0.1], [512.5, -33, 37, 0.1], [549.5, 33, 37, 0.1], [586.5, -33, 37, 0.1], [626, 0, 42], [783, -40, 62],
-      [841, 30, 54], [958, -40, 62], [1010, 0, 42], [1116, 44, 50], [1169, -40, 56], [1233, 42, 60],
-      [1283, 0, 40], [1453, 39, 72], [1517, -30, 56], [1635, 40, 62], [1690, -35, 48], [1810, 0, 46]
+      [59, 39, 50], [111, -40, 54], [197, 42, 68], [251, 0, 40], [410, 33, 74], [465.5, -33, 37, 0.1],
+      [502.5, 33, 37, 0.1], [539.5, -33, 37, 0.1], [576.5, 33, 37, 0.1], [613.5, -33, 37, 0.1], [653, 0, 42], [810, -40, 62],
+      [868, 30, 54], [990, -40, 62], [1042, 0, 42], [1148, 44, 50], [1201, -40, 56], [1289, 42, 70],
+      [1347, 0, 46], [1519, 39, 72], [1583, -30, 56], [1706, 40, 62], [1761, -35, 48], [1881, 0, 46]
     ],
     "banks": 34, "bankShare": 0.8, "pinch": 0.78, "steady": true
   },
   "pitch": [
     [0, 8], [3.5, 8], [7, 28], [26, 28], [38, 9], [78, 9], [88, 9], [128, 9],
-    [131, 3.4], [137, 3.4], [139, 30], [146, 30], [150, 9], [154, 9], [198, 9], [208, 9],
-    [238, 9], [249, 26], [261, 26], [268, 8], [290, 8], [297, 8], [311, 34], [338, 34],
-    [350, 9], [414, 9], [424, 9], [451, 9], [461, 9], [488, 9], [498, 9], [525, 9],
-    [535, 9], [562, 9], [572, 9], [599, 9], [609, 9], [641, 9], [652, 27], [666, 27],
-    [673, 8], [695, 8], [706, 8], [714, 30], [744, 30], [756, 9], [808, 9], [818, 9],
-    [862, 9], [870, 11], [885, 11], [885.5, 10], [900, 31], [915, 31], [931, 9], [983, 9],
-    [993, 8], [1025, 8], [1035, 9.5], [1087, 9.5], [1095, 9], [1135, 9], [1145, 9], [1187, 9],
-    [1190, 3.4], [1196, 3.4], [1198, 30], [1205, 30], [1209, 9], [1213, 9], [1257, 9], [1267, 9],
-    [1297, 9], [1308, 28], [1324, 28], [1331, 8], [1353, 8], [1363, 8], [1377, 30], [1409, 30],
-    [1421, 9], [1483, 9], [1493, 9], [1539, 9], [1547, 11], [1562, 11], [1562.5, 10], [1577, 31],
-    [1592, 31], [1608, 9], [1660, 9], [1670, 9], [1708, 9], [1716, 8], [1733, 8], [1735, 8],
-    [1748, 34], [1779, 34], [1791, 9], [1827, 9], [1839, 9], [1867, 6]
+    [131, 3.4], [137, 3.4], [138.5, 18], [149, 30], [165, 30], [174, 9], [178, 9], [225, 9],
+    [235, 9], [265, 9], [276, 26], [288, 26], [295, 8], [317, 8], [324, 8], [338, 34],
+    [365, 34], [377, 9], [441, 9], [451, 9], [478, 9], [488, 9], [515, 9], [525, 9],
+    [552, 9], [562, 9], [589, 9], [599, 9], [626, 9], [636, 9], [668, 9], [679, 27],
+    [693, 27], [700, 8], [722, 8], [733, 8], [741, 30], [771, 30], [783, 9], [835, 9],
+    [845, 9], [889, 9], [897, 11], [912, 11], [912.5, 10], [927, 31], [947, 31], [963, 9],
+    [1015, 9], [1025, 8], [1057, 8], [1067, 9.5], [1119, 9.5], [1127, 9], [1167, 9], [1177, 9],
+    [1219, 9], [1222, 3.4], [1228, 3.4], [1229.5, 18], [1240, 30], [1256, 30], [1265, 9], [1269, 8],
+    [1318, 8], [1328, 8], [1364, 8], [1375, 28], [1390, 28], [1397, 8], [1419, 8], [1429, 8],
+    [1443, 30], [1475, 30], [1487, 9], [1549, 9], [1559, 9], [1605, 9], [1613, 11], [1628, 11],
+    [1628.5, 10], [1643, 31], [1663, 31], [1679, 9], [1731, 9], [1741, 9], [1779, 9], [1787, 8],
+    [1804, 8], [1806, 8], [1819, 34], [1850, 34], [1862, 9], [1898, 9], [1910, 9], [1938, 6]
   ],
-  "width": [[0, 26], [40, 18], [247, 19], [265, 29], [323, 29], [337, 19], [652, 19], [670, 29], [728, 29], [742, 19], [1310, 19], [1328, 29], [1386, 29], [1400, 19], [1827, 18], [1867, 26]],
-  "flat": [[0, 5], [1867, 5]],
+  "width": [[0, 26], [40, 18], [274, 19], [292, 29], [350, 29], [364, 19], [679, 19], [697, 29], [755, 29], [769, 19], [1376, 19], [1394, 29], [1452, 29], [1466, 19], [1898, 18], [1938, 26]],
+  "flat": [[0, 5], [1938, 5]],
   "bankLeft": 7, "bankRight": 7,
   "shoulder": 3,
   "poles": true,
@@ -51,28 +51,28 @@
   "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 3, "clumps": false},
 
   "jumps": [
-    {"x": 289, "off": 4, "width": 14, "runUp": 11, "height": 1.85, "crest": 0.4, "landing": 11, "foot": 5, "sides": 4, "gap": 6, "second": 1.6, "poles": false},
-    {"x": 694, "off": -4, "width": 14, "runUp": 11, "height": 1.95, "crest": 0.4, "landing": 9, "foot": 5, "sides": 4, "gap": 6.8, "second": 1.5, "poles": false},
-    {"x": 884, "off": 0, "width": 20, "runUp": 13, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "sides": 8, "gap": 0, "second": 0, "poles": false},
-    {"x": 1352, "off": 4, "width": 14, "runUp": 11, "height": 2.3, "crest": 0.4, "landing": 9, "foot": 5, "sides": 4, "gap": 9, "second": 2.0, "poles": false},
-    {"x": 1561, "off": 0, "width": 20, "runUp": 13, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "sides": 8, "gap": 0, "second": 0, "poles": false},
-    {"x": 1732, "off": 0, "width": 20, "runUp": 12, "height": 1.6, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 5, "second": 1.6}
+    {"x": 316, "off": 4, "width": 14, "runUp": 11, "height": 1.85, "crest": 0.4, "landing": 11, "foot": 5, "sides": 4, "gap": 6, "second": 1.6, "poles": false},
+    {"x": 721, "off": -4, "width": 14, "runUp": 11, "height": 1.95, "crest": 0.4, "landing": 9, "foot": 5, "sides": 4, "gap": 6.8, "second": 1.5, "poles": false},
+    {"x": 911, "off": 0, "width": 20, "runUp": 13, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "sides": 8, "gap": 0, "second": 0, "poles": false},
+    {"x": 1418, "off": 4, "width": 14, "runUp": 11, "height": 2.3, "crest": 0.4, "landing": 9, "foot": 5, "sides": 4, "gap": 9, "second": 2.0, "poles": false},
+    {"x": 1627, "off": 0, "width": 20, "runUp": 13, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "sides": 8, "gap": 0, "second": 0, "poles": false},
+    {"x": 1803, "off": 0, "width": 20, "runUp": 12, "height": 1.6, "crest": 0.4, "landing": 9, "foot": 5, "sides": 8, "gap": 5, "second": 1.6}
   ],
-  "rollers": [{"x": 1035, "count": 4, "spacing": 13, "height": 0.5}],
-  "gaps": [{"x": 289, "gap": 5, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 8}, {"x": 694, "gap": 6, "depth": 14, "past": 14, "bridge": 10.5, "bridgeWidth": 7}, {"x": 1352, "gap": 7, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 6}],
+  "rollers": [{"x": 1067, "count": 4, "spacing": 13, "height": 0.5}],
+  "gaps": [{"x": 316, "gap": 5, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 8}, {"x": 721, "gap": 6, "depth": 14, "past": 14, "bridge": 10.5, "bridgeWidth": 7}, {"x": 1418, "gap": 7, "depth": 14, "past": 14, "bridge": -10.5, "bridgeWidth": 6}],
   // Nobody combs the bridge, so it is slow.
-  "snowPatches": [{"from": 265, "to": 323, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}, {"from": 670, "to": 728, "left": 7, "right": 15, "snow": "medium", "amount": 1, "blend": 3}, {"from": 1328, "to": 1386, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}],
+  "snowPatches": [{"from": 292, "to": 350, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}, {"from": 697, "to": 755, "left": 7, "right": 15, "snow": "medium", "amount": 1, "blend": 3}, {"from": 1394, "to": 1452, "left": -15, "right": -7, "snow": "medium", "amount": 1, "blend": 3}],
   // Where the two ways part, and where to tap jump on the rollers.
-  "lines": [{"points": [[288.3, -3.0], [288.3, 11.0]], "width": 0.6}, {"points": [[295.9, -3.0], [295.9, 11.0]], "width": 0.6}, {"points": [[693.3, -11.0], [693.3, 3.0]], "width": 0.6}, {"points": [[701.9, -11.0], [701.9, 3.0]], "width": 0.6}, {"points": [[883.3, -10.0], [883.3, 10.0]], "width": 0.6}, {"points": [[1351.3, -3.0], [1351.3, 11.0]], "width": 0.6}, {"points": [[1361.3, -3.0], [1361.3, 11.0]], "width": 0.6}, {"points": [[1560.3, -10.0], [1560.3, 10.0]], "width": 0.6}, {"points": [[1040, -2.5], [1040, 2.5]], "width": 0.3}, {"points": [[1053, -2.5], [1053, 2.5]], "width": 0.3}, {"points": [[1066, -2.5], [1066, 2.5]], "width": 0.3}, {"points": [[1079, -2.5], [1079, 2.5]], "width": 0.3}, {"points": [[263, -5.5], [288, -7]], "width": 0.35}, {"points": [[668, 5.5], [693, 7]], "width": 0.35}, {"points": [[1326, -5.5], [1351, -7]], "width": 0.35}],
+  "lines": [{"points": [[315.3, -3.0], [315.3, 11.0]], "width": 0.6}, {"points": [[322.9, -3.0], [322.9, 11.0]], "width": 0.6}, {"points": [[720.3, -11.0], [720.3, 3.0]], "width": 0.6}, {"points": [[728.9, -11.0], [728.9, 3.0]], "width": 0.6}, {"points": [[910.3, -10.0], [910.3, 10.0]], "width": 0.6}, {"points": [[1417.3, -3.0], [1417.3, 11.0]], "width": 0.6}, {"points": [[1427.3, -3.0], [1427.3, 11.0]], "width": 0.6}, {"points": [[1626.3, -10.0], [1626.3, 10.0]], "width": 0.6}, {"points": [[1072, -2.5], [1072, 2.5]], "width": 0.3}, {"points": [[1085, -2.5], [1085, 2.5]], "width": 0.3}, {"points": [[1098, -2.5], [1098, 2.5]], "width": 0.3}, {"points": [[1111, -2.5], [1111, 2.5]], "width": 0.3}, {"points": [[290, -5.5], [315, -7]], "width": 0.35}, {"points": [[695, 5.5], [720, 7]], "width": 0.35}, {"points": [[1392, -5.5], [1417, -7]], "width": 0.35}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Four walls and a shelf, then pick a side."},
-    {"x": 270, "name": "Jump or bridge", "hint": "Fly it on the right. The bridge is on the left."},
-    {"x": 340, "name": "Six in a row", "hint": "One wall ends where the next one begins."},
-    {"x": 673, "name": "Other way round", "hint": "Jump on the left, bridge on the right. It is wider now."},
-    {"x": 746, "name": "The edge", "hint": "Two walls, then the ground is gone. Just ride off."},
-    {"x": 1025, "name": "Pump it", "hint": "Tap jump at each line."},
-    {"x": 1329, "name": "The wide one", "hint": "Seven metres on the right. Bridge on the left."},
-    {"x": 1411, "name": "One more edge", "hint": "Two walls, and off it."},
-    {"x": 1706, "name": "Last one", "hint": "No gap this time. Jump it and go."}
+    {"x": 297, "name": "Jump or bridge", "hint": "Fly it on the right. The bridge is on the left."},
+    {"x": 367, "name": "Six in a row", "hint": "One wall ends where the next one begins."},
+    {"x": 700, "name": "Other way round", "hint": "Jump on the left, bridge on the right. It is wider now."},
+    {"x": 773, "name": "The edge", "hint": "Two walls, then the ground is gone. Just ride off."},
+    {"x": 1057, "name": "Pump it", "hint": "Tap jump at each line."},
+    {"x": 1396, "name": "The wide one", "hint": "Seven metres on the right. Bridge on the left."},
+    {"x": 1477, "name": "One more edge", "hint": "Two walls, and off it."},
+    {"x": 1777, "name": "Last one", "hint": "No gap this time. Jump it and go."}
   ]
 }

@@ -63,7 +63,7 @@ enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongC
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
-enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox, Race };  // the last three are only for parts of a list: the player's own, OwnLevel::whitebox and Level::race
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox, Race, Skills };  // the last four are only for parts of a list: the player's own, OwnLevel::whitebox, Level::race and Level::skills
 inline constexpr int firstOwn = 1000;  // levels that players made have the numbers from here on, see ownLevels
 
 struct Level {
@@ -78,6 +78,7 @@ struct Level {
     int remade = 0;       // count up when its shape changes so much that old best times mean nothing
     bool race = false;     // a boarder cross: listed with the others of its kind, whatever its sign, and timed from Layout::startLine to the finish
     const Layout* file = nullptr;  // of one that was read from a file, in place of `made`
+    bool skills = false;   // an obstacle course on one narrow lane: listed with the others of its kind, whatever its sign
     Layout layout() const { return file ? *file : made(); }
 };
 
@@ -90,7 +91,7 @@ inline constexpr Level levels[] = {
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 2},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 3},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: banked turns that run into each other, jumps, hard drops, and rollers to pump.", levels_::boarderCross, Rating::Blue, false, 7, true},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: banked turns that run into each other, jumps, hard drops, and rollers to pump.", levels_::boarderCross, Rating::Blue, false, 8, true},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Off the run, into the trees. Seven big banked turns and a kicker back out.", levels_::treeRun, Rating::Blue, false, 3},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
@@ -99,7 +100,7 @@ inline constexpr Level levels[] = {
     {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "A street that somebody began and never finished, right across the mountain and back. Gaps at the crossings, a tunnel, and two pipes side by side.", levels_::parkAvenue, Rating::Park, false, 1},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 2},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "The way the goats come down the crag. Narrow, never groomed, and there's a goat by every cliff to show you the way around.", levels_::goatPath, Rating::Black, false, 2},
-    {CourseId::KennysRun, "kennys-run", "Kenny's Run", "Sending it", "High up, steep and never groomed. It leads to the edge of Kenny's Cliff. Send it, or take the chute on either side.", levels_::kennysRun, Rating::Black},
+    {CourseId::KennysRun, "kennys-run", "Kenny's Run", "Sending it", "Roll up to Kenny's Cliff nice and slow, and send it. Or take the chute on either side. Then powder, then trees.", levels_::kennysRun, Rating::Black},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls right under the chairlift. Everybody's watching.", levels_::knuckles, Rating::Black, false, 2},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
     {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from side to side. There's a crack to jump at the bottom.", levels_::spines, Rating::DoubleBlack, false, 1},
@@ -362,6 +363,7 @@ public:
     bool treeless() const { return l_.treeless; }
     double frosted() const { return mountain ? 1 : l_.laden ? 2 : 0; }  // the look's Rimed: 1 for the trees near the mountain's summit, 2 for all of them, and thicker
     bool fatal() const { return l_.fatal; }
+    const std::vector<Layout::Restart>& restarts() const { return l_.restarts; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
@@ -1541,7 +1543,8 @@ private:
             for (double x = x0; x <= x1; x += 2) if (there(x)) line.push_back({x, at(x), 0}); else done();
             done();
         };
-        if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, [&](double x) { return std::none_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 2.5; }); });
+        const auto whole = [&](double x) { return std::none_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 2.5; }); };  // a line over a gap would stand up in teeth
+        if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, whole);
         // Nobody races between trees that stand right at the edge.
         if (l_.marked && l_.startLine > 0) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
@@ -1550,7 +1553,7 @@ private:
             return false;
         }), features.end());
         for (const Brink& b : l_.brinks) if (b.cliff())
-            along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15; });
+            along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15 && whole(x); });
         if (const double x = l_.startLine; x > 0) { const double out = l_.half(x) + 1, y = l_.line(x); dyes.push_back({{{x, y - out, 0}, {x, y, 0}, {x, y + out, 0}}, 0.6}); }
         const double half = std::min(10.0, l_.half(length));
         // The finish is a chequered band.
