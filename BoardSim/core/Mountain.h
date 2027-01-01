@@ -581,7 +581,7 @@ public:
     // The same without the groomed runs: what riders have packed.
     double worn(double x, double y) const { return std::max(0.0, std::min(1.0, std::max(wear.at(x, y).packed, carved_.at(x, y).packed))); }
     // How strongly to draw it. A groomed run is one smooth sheet, so it takes only a light wash.
-    double shown(double x, double y) const { return std::max(groomedWash * groomed(x, y), worn(x, y) * (1 - cellOf(banks_, x, y))); }
+    double shown(double x, double y) const { return std::max(groomedWash * groomed(x, y), worn(x, y) * (1 - between(banks_, x, y))); }
     double groomed(double x, double y) const { return onGrid(groomed_, x, y); }
     // How much soft snow has gathered at a spot, m, before anybody packs it. None while the first
     // riders are still wearing the lines in.
@@ -989,6 +989,11 @@ private:
         const int cx = int(std::floor(x / Wear::cell)), cy = int(std::floor(y / Wear::cell));
         const auto f = of.find(Wear::key(cx >> 4, cy >> 4));
         return f == of.end() ? 0 : double(f->second[Wear::slot(cx, cy)]);
+    }
+    // The same without steps from one cell to the next.
+    static double between(const Cells& of, double x, double y) {
+        const double c = Wear::cell, u = x / c - 0.5, v = y / c - 0.5, i = std::floor(u), j = std::floor(v), a = u - i, b = v - j, x0 = (i + 0.5) * c, y0 = (j + 0.5) * c;
+        return (cellOf(of, x0, y0) * (1 - a) + cellOf(of, x0 + c, y0) * a) * (1 - b) + (cellOf(of, x0, y0 + c) * (1 - a) + cellOf(of, x0 + c, y0 + c) * a) * b;
     }
     bool onRun(double x, double y) const {
         for (const Trail& t : trails) {
@@ -2169,7 +2174,7 @@ inline void Mountain::carveRuns() {
                     }
                     const double stands = shape.hold(side) * share[size_t(i)], hold = stands * shape.fades(left), outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
-                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * shape.across(outward, slope, high, wide) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05), share[size_t(i)] * shape.brightens(outward, slope, wide)});
+                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * shape.across(outward, slope, high, wide) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05), std::max(share[size_t(i)] * shape.brightens(outward, slope, wide, 2.2), shape.softens(outward, wide))});
                 }
         }
         // Of the points that reach a cell, the nearest decides it.
