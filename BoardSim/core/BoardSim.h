@@ -281,7 +281,7 @@ struct Tuning {
     // A tap of the same button lifts the legs for a beat and puts them back down, without a jump. Over a crest and down its
     // far side that is a pump, and right at a touchdown it is a stomp. Off unless switched on, see Trials.h.
     double pumps = 0;             // 1 with it
-    double tapMost = 0.10;        // held for less than this it is a tap, s
+    double tapMost = 0.105;       // held for less than this it is a tap, s: one of a tenth of a second still is
     // Held longer it is a jump, and how long says which: a small hop, a full one, and in the end one off the tail as well.
     double hopMost = 0.50;        // held for less than this it is a small hop, s
     double hopPush = 0.65;        // the share of the push that goes into that one
