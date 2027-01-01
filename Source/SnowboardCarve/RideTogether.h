@@ -43,7 +43,7 @@ public:
 	bool JoinsAtOnce() const { return (bNearby && bJoinAtOnce) || (Split.GetHalf() == 2 && Session.stage() == board::Together::Alone); }
 
 	/** Gives half of the screen to a second player. */
-	void StartSplit(int32 CourseNumber);
+	void StartSplit(int32 CourseNumber, int64 Pad);
 	void EndSplit();
 	/** The screen is split and there is no hill for the two to share yet, so HostSplit has to be called. */
 	bool NeedsHost() const { return Split.GetHalf() == 1 && Session.stage() == board::Together::Alone && !bEntering; }

@@ -315,6 +315,8 @@ struct Tuning {
     double flipBack = 1;          // like windBack, for flips
     double flipCurls = 0.45;      // how much faster all curled up, as a share
     double flipOpens = 0.50;      // and how much slower stretched out
+    double spinCurls = 0.45;      // the same for a spin, with the stick that turns the board held the way it goes
+    double spinOpens = 0.50;      // or against it
     double flipAbout = 0.8;       // from the board to the middle of the body, m
     double flipHead = 1.3;        // and to the top of the head, crouched, m
     // In the air there is nothing to push against, so how much the rider is turning in all stays as it was on leaving the
@@ -422,6 +424,11 @@ struct State {
     double flipped = 0;       // how far they have flipped since they last left the ground, kept after landing, rad, always positive
     // How well timed the push of a tap is while it lasts: 1 brings as much as a good roller gives, below 0 it costs speed.
     double timing() const { return beat == 2 && !airborne ? std::tanh(worked / 0.12) : 0; }
+    // In a spin: how far they pull themselves in to hurry it, up to 1, or stretch out to hold it back, down to -1.
+    double pulls(double airTwist) const {
+        const auto most = [](double v) { return std::max(-1.0, std::min(1.0, v)); };
+        return airTwist > 0 && airborne ? most(shifty / airTwist) * most(yawRate / 2) : 0;
+    }
     bool flips() const { return dot(flip, flip) > 0; }
     double handLeft = 0, handRight = 0;  // how far each of the rider's own hands is held out, for the snow or for the board, 0 to 1
     double handDown = 0;      // how much of its weight the one on the side they lean to has on the snow, 0 to 1
@@ -1440,8 +1447,9 @@ private:
         s.pitchRate += clamp(tune.foreP * (s.pitchTarget + s.upright - s.tuck - s.pitch) - tune.foreD * s.pitchRate, -tune.airControl, tune.airControl) * real;
         s.pitch += s.pitchRate * real;
         moveInAir(in, gravity * (-1 / std::max(1e-6, length(gravity))), dt, real);
-        turn(dt);
-        s.spun += s.yawRate * dt;
+        const double pulled = s.pulls(tune.airTwist), spins = dt * (1 + pulled * (pulled > 0 ? tune.spinCurls : tune.spinOpens));
+        turn(spins);
+        s.spun += s.yawRate * spins;
         if (std::max(std::fabs(s.lean), std::fabs(s.pitch)) > tune.fallAngle) s.fall = cause();
     }
 

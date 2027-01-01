@@ -157,7 +157,7 @@ public:
     // One short line, with controls in square brackets as in the lessons. Empty when there is
     // nothing to say.
     std::string line() const {
-        const char* const hold = device_ == Device::Keyboard ? "Hold [R]" : device_ == Device::PlayStation ? "Hold [Circle]" : "Hold [B]";
+        const char* const hold = device_ == Device::Keyboard ? "Hold [R]" : device_ == Device::PlayStation ? "Hold [Circle]" : device_ == Device::Xbox ? "Hold [B]" : "Hold [A]";
         if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Get steady first, then save";
         if (down_ <= 0 && pushes && rested_ > pushFrom && rested_ < pushUntil) return "Hold [push] to push yourself along";  // GameUi knows which key or stick
         if (stuck() || down_ > 0) return std::string(hold) + (any() ? " to go back to your spot" : " to restart");

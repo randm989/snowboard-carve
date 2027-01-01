@@ -1,5 +1,6 @@
 // Two riders on one computer: the memory between the halves, who gets which controls, and whole machines that ride
 // together through it, alone and with friends far off. Run from the repository root.
+#include "../core/PadSeats.h"
 #include "../core/Pair.h"
 #include "../core/LevelFile.h"
 #include "LoopPiece.h"
@@ -51,17 +52,37 @@ static void memory() {
 
 static void shares() {
     std::printf("Who gets what:\n");
-    int32_t a, b;
-    for (bool swapped : {false, true}) {
-        Pair::share(1, swapped, a, b);
-        CHECK(a == 0 && b == Pair::Keys, "one controller is the first player's, and the second has the keyboard");
-    }
-    Pair::share(2, false, a, b);
-    CHECK(a == 0 && b == 1, "two controllers go one to each");
-    Pair::share(2, true, a, b);
-    CHECK(a == 1 && b == 0, "and can be swapped");
-    Pair::share(0, false, a, b);
-    CHECK(a == Pair::Nothing && b == Pair::Keys, "with none, the first waits for one");
+    const int64_t red = 1001, blue = 1002, spare = 1003;
+    PadSeats seats;
+    const auto are = [&](int64_t a, int64_t b) { return seats.of(0) == a && seats.of(1) == b; };
+    seats.begin(Pair::Nothing); seats.see({});
+    CHECK(are(Pair::Nothing, Pair::Keys), "with none, the first waits for one");
+    seats.see({red});
+    CHECK(are(red, Pair::Keys), "one controller is the first player's, and the second has the keyboard");
+    seats.swap();
+    CHECK(are(red, Pair::Keys), "and stays so");
+    seats.see({blue, red});
+    CHECK(are(red, blue), "a second one goes to the second, in whatever order they are found");
+    seats.see({blue});
+    CHECK(are(Pair::Keys, blue), "when the first's runs flat, the second keeps theirs, and the first can use the keyboard");
+    seats.see({blue, red});
+    CHECK(are(red, blue), "and has it again once it is back");
+    seats.see({red});
+    CHECK(are(red, Pair::Keys), "without theirs the second has the keyboard");
+    seats.see({});
+    CHECK(are(Pair::Nothing, Pair::Keys), "both can go");
+    seats.see({blue});
+    CHECK(are(Pair::Keys, blue), "and the one that is back first is still the second's");
+    seats.see({blue, spare});
+    CHECK(are(spare, blue), "a spare one takes the place of the one that is gone");
+    seats.see({blue, spare, red});
+    CHECK(are(spare, blue), "and keeps it");
+    seats.swap();
+    CHECK(are(blue, spare), "two can be swapped");
+    seats.see({spare}); seats.swap();
+    CHECK(are(spare, Pair::Keys), "and the only one left handed to the first");
+    seats.begin(blue); seats.see({red, blue});
+    CHECK(are(blue, red), "who splits the screen keeps the one in their hands");
     const auto pair = made();
     pair->x = 10; pair->y = 20; pair->wide = 1601; pair->tall = 901;
     Pair::Place l = pair->place(0), r = pair->place(1);

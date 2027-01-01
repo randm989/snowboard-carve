@@ -4,6 +4,7 @@
 #include "LevelFile.h"
 #include "Lost.h"
 #include "Pilot.h"
+#include "../playtest/BestLine.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -60,6 +61,11 @@ int main() {
         check(all > 60, std::to_string(all) + " ways over an edge");
         check(ahead == 0 && holes == 0, std::to_string(ahead) + " put somebody further down than they were, and " + std::to_string(holes) + " at a break");
         check(back == all, "from " + std::to_string(back) + " of the " + std::to_string(all) + " places they come back to, one rides on past where they fell");
+        // These runs are meant to be too hard for most, so the one that has to get down is a pro. And it has to take some riding.
+        const BestLine pro = BestLine::of(c, {BestLine::Any, true, true, 4});
+        check(pro.clean, "a pro rides it clean" + (pro.clean ? ", in " + std::to_string(int(pro.time)) + " s" : ": only to " + std::to_string(int(pro.reached)) + " m"));
+        const BestLine lazy = BestLine::of(c, {BestLine::Middle, false, false, 4});
+        check(!lazy.clean || lazy.time > pro.time, "keeping to the middle without jumping or braking is not the best way down");
     }
     check(runs > 0, std::to_string(runs) + " skills runs");
     ui::GameUi menu;

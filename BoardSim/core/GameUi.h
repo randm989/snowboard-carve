@@ -50,7 +50,7 @@ struct MenuInput {
     double stickX = 0, stickY = 0;        // left stick, right and down positive
     double keysX = 0, keysY = 0;          // the same from W, A, S and D held down
     double trigger = 0;                   // the harder pressed of the two, 0..1
-    bool hasPad = false, xbox = false;    // xbox: its buttons are A, B, X and Y
+    bool hasPad = false, xbox = false, nintendo = false;  // whose names its buttons have, if not PlayStation's
     double mouseX = -1, mouseY = -1;      // in the 720-high picture
     bool click = false;
     double filmLeft = -1;                 // s of the opening film still to run, or -1 while none is running
@@ -553,7 +553,8 @@ private:
     int loading_ = 0;            // the hill whose painting covers the ride until the veil is gone
     double veil_ = 0;  // s left of the paper over a new hill
     double film_ = 0, filmSound_ = 0, stalled_ = 0;
-    bool xbox_ = false;
+    bool xbox_ = false, nintendo_ = false;
+    bool lost_ = false;                // the one in use dropped out
     bool pads_ = false;                // one is connected, used or not
     bool pulled_ = false;              // a trigger was down
     bool pad_ = false;                 // which kind of button to show
@@ -1950,9 +1951,11 @@ private:
         return y;
     }
     std::string key(const std::string& onPad, const char* onKeys) const {
-        static const std::map<std::string, std::string> xbox = {{"cross", "A"}, {"circle", "B"}, {"square", "X"}, {"triangle", "Y"}, {"options", "Menu"}, {"create", "View"}};
-        const auto other = xbox.find(onPad);
-        return "[" + (!pad_ ? onKeys : xbox_ && other != xbox.end() ? other->second : onPad) + "]";
+        static const std::map<std::string, std::string> xbox = {{"cross", "A"}, {"circle", "B"}, {"square", "X"}, {"triangle", "Y"}, {"options", "Menu"}, {"create", "View"}},
+            nintendo = {{"cross", "B"}, {"circle", "A"}, {"square", "Y"}, {"triangle", "X"}, {"options", "+"}, {"create", "-"}};  // by where they are
+        const auto& names = nintendo_ ? nintendo : xbox;
+        const auto other = names.find(onPad);
+        return "[" + (!pad_ ? onKeys : (xbox_ || nintendo_) && other != names.end() ? other->second : onPad) + "]";
     }
 
     // Saved spots say where going back leads.
@@ -1983,8 +1986,8 @@ private:
         if (fall == board::Fall::WashedOut && edgeHad_ < 0.08) return "You leaned with no edge to hold you. Press your " + side + " " + foot + " as you lean, about as hard.";
         return "";
     }
-    std::string handKey(bool right) const { return !pad_ ? settings.keys[int(right ? Action::HandRight : Action::HandLeft)] : xbox_ ? right ? "RB" : "LB" : right ? "R1" : "L1"; }
-    std::string footKey(bool right) const { return !pad_ ? right ? "L" : "J" : xbox_ ? right ? "RT" : "LT" : right ? "R2" : "L2"; }
+    std::string handKey(bool right) const { return !pad_ ? settings.keys[int(right ? Action::HandRight : Action::HandLeft)] : nintendo_ ? right ? "R" : "L" : xbox_ ? right ? "RB" : "LB" : right ? "R1" : "L1"; }
+    std::string footKey(bool right) const { return !pad_ ? right ? "L" : "J" : nintendo_ ? right ? "ZR" : "ZL" : xbox_ ? right ? "RT" : "LT" : right ? "R2" : "L2"; }
     std::string leanKeys() const { return !pad_ ? "[A] [D]" : settings.swapSticks ? "[right stick]" : "[left stick]"; }
 
     // For beginners what leans steers as well, so they are told the ones that come first.
@@ -2308,6 +2311,7 @@ private:
             heading("Paused");
             c_.text(Body, mission_ >= 0 ? missionNow().title : lesson_ >= 0 ? board::Lessons::titleOf(lesson_) : level().name, 72, 142, 20, wash);
             list(words, 100, 222, std::min(58.0, 440.0 / double(words.size())), 40, 420);
+            if (lost_) strip("Lost your controller. Turn it back on and it's yours again", c_.width < 1000 ? c_.width / 2 : c_.width - 330, c_.width < 1000 ? 640 : 300, 23, 560, 1);
             if (ride.live != RideView::Off) {
                 const double x = std::max(860.0, c_.width - 380);
                 if (ride.live == RideView::Listens && !ride.talk.empty()) strip(ride.talk, x, 560, 23, 520, 1);
@@ -2884,6 +2888,8 @@ private:
         if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
         if (!in.keys.empty() || !in.hasPad) pad_ = false;
         xbox_ = in.xbox;
+        nintendo_ = in.nintendo;
+        lost_ = !in.hasPad && (lost_ || lostPad);
         pads_ = in.hasPad;
         MenuInput steady = in;
         if (screen_ == Spot) steady.stickX = steady.stickY = 0;  // there it moves the start, and is no direction pad
@@ -3239,7 +3245,7 @@ private:
         const int at = all[size_t(chosen_[Group])];
         const std::string leaning = std::string(settings.screenLean ? "Lean where the stick points on screen. To stop, pull back." : "Left and right lean across the board, no matter which way it points.");
         const std::string lighting = std::string("Longer, sharper shadows. ") + (canTime ? "Auto adjusts between runs based on how fast your graphics are." : "In a browser, Auto is always Simple.");
-        const std::string clip = settings.clip > 0 ? "Something good just happened? Press " + (!pad_ ? shown(settings.keys[int(Action::SaveClip)]) : std::string(xbox_ ? "View" : "Create")) + " and it's saved as a video. Look in Videos, Heelside, Clips."
+        const std::string clip = settings.clip > 0 ? "Something good just happened? Press " + (!pad_ ? shown(settings.keys[int(Action::SaveClip)]) : std::string(nintendo_ ? "-" : xbox_ ? "View" : "Create")) + " and it's saved as a video. Look in Videos, Heelside, Clips."
             : "Nothing gets recorded. Turn it on to save your best moments as videos.";
         c_.paragraph(Body, at == ClipIs ? clip : at == LevelIs ? aboutLevel(settings.level) + std::string(settings.level == board::Helper::Expert ? "" : " Lessons still give you all of it.") : at == BoardIs ? board::Boards::at(settings.board).about + std::string(" Lessons always use the all-mountain.") : at == LeanBy ? leaning : at == Light ? lighting : at == OnScreen ? seen[settings.view] : at == CameraIs ? board::RideCamera::aboutOf(settings.camera) + std::string(" Switch this while riding with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 590, 22, c_.width - 200, wash);
     }

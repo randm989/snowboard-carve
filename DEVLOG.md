@@ -1139,6 +1139,9 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
 - Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
+- The designer then sailed through the rocks without turning once. We had only asked whether riders got down, never how little they had to do for it. Measured, one dead straight line ran 406 m, over seven breaks, to the finish, and a pro who never turned, jumped or braked had the best time of all.
+- Rocks didn't fix it, because there was always a line past them. Bending the lane did: every break is now halfway through a swing from one side to the other. The longest anybody can go without touching anything fell from 21.6 to 4.1 seconds.
+- In each bend the short way has a price: a log to hop, a rock, or slow snow. Our pro can't win by always going short, and always going wide costs a second or two. The best run mixes them.
 
 ## A tree run copied from a film, second by second
 
@@ -1167,7 +1170,29 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 **Pulling in, stretching out**
 
-- A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
+- A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it, and in a flat spin the speed never changed. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
+
+## Two people on a couch
+
+**What.** Split screen on a TV with wireless controllers. PS5, PS4 and Switch Pro controllers can be read over Bluetooth now, not only on a cable, and two different kinds can play together. `TV.bat` starts the game over the whole screen.
+
+**Why.** A laptop on a table is a poor way to show somebody a game.
+
+- Over Bluetooth a PS5 controller starts out sending a short version of what it knows, until somebody reads a certain setting from it. Everything sent to it needs a checksum, or it is ignored without a word.
+- Controllers used to be counted: the first was Player 1's and the second Player 2's. When the first ran flat, the second became the first, and both players lost theirs at once. Each is known by its own address now and goes back to whoever had it.
+- A Switch Pro trigger is a button, and this game is all about pressing a little or a lot. It borrows what the keyboard does: tap to add a little, hold to add more.
+
+## Going straight was the best way down
+
+**What.** The four Boarder Cross courses have narrower tracks, bigger swings, and slow snow inside some of the turns. The test riders got harder too: a run is now judged by a rider two levels better than its sign.
+
+**Why.** The designer noticed that on a course full of banked turns the quickest way was to aim straight and ignore them. If one answer is always right, there is nothing to decide.
+
+- We measured every run with a rider who touches nothing, one who takes the shortest line, and one who follows the turns. The shortest line won on nearly all of them. On one course a rider who hardly leaned got down 12 times of 12, and faster than everybody who turned.
+- The reason was plain geometry: the track was almost as wide as its swings, so a nearly straight line fitted inside it. Obstacles and slow snow alone didn't change that. Narrower and wider swings did.
+- Then the slow snow became useful. It lies inside some turns and not others, so the short way is right in one and wrong in the next. For the best rider we can build, inside, middle and outside now come out within a few percent.
+- That rider tries about a dozen ways on every 0.4 seconds, rides each of them in its head, and keeps the best. It is the first of our test riders who knows what lies behind the next bend.
+- For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
 
 ## An installer that is also the updater (1 January 2027)
 

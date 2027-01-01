@@ -1,6 +1,7 @@
 #include "../core/Courses.h"
 #include "../core/DualSense.h"
 #include "../core/SoundFeel.h"
+#include "../core/SwitchPad.h"
 #include "Pilot.h"
 #include <array>
 #include <cstdio>
@@ -182,6 +183,68 @@ int main() {
     CHECK(dualsense::read(older, 64, pad, true) && pad.leftX == 1 && pad.rightX == -1 && std::fabs(pad.l2 - 0.2) < 1e-9 && pad.r2 == 1 && pad.buttons == (dualsense::Cross | dualsense::Options | right), "PS4 sticks, triggers and buttons");
     dualsense::writeOlder(1, 0.2, out);
     CHECK(out[0] == 5 && out[1] == 1 && out[4] == 51 && out[5] == 255, "PS4 rumble bytes");
+
+    std::printf("Without a cable:\n");
+    CHECK(dualsense::checksum('1', reinterpret_cast<const uint8_t*>("23456789"), 8) == 0xCBF43926u, "the checksum is the usual one");
+    for (const bool old : {false, true}) {
+        // The same bytes, a little further on, and a sum.
+        uint8_t far[dualsense::wirelessSize] = {};
+        const uint8_t cable[10] = {0x01, 255, 128, 0, 128, 51, 255, 0, 0x28, 0}, cableOld[10] = {0x01, 255, 128, 0, 128, 0x28, 0, 0, 51, 255};
+        far[0] = old ? 0x11 : 0x31;
+        std::memcpy(far + (old ? 3 : 2), (old ? cableOld : cable) + 1, 9);
+        const uint32_t sum = dualsense::checksum(0xA1, far, 74);
+        for (int i = 0; i < 4; ++i) far[74 + i] = uint8_t(sum >> (8 * i));
+        dualsense::Pad p;
+        bool full = false;
+        CHECK(dualsense::readWireless(far, 78, p, old, full) && full && p.leftX == 1 && p.rightX == -1 && std::fabs(p.l2 - 0.2) < 1e-9 && p.r2 == 1 && p.buttons == dualsense::Cross, "%s over Bluetooth", old ? "PS4" : "PS5");
+        far[20] ^= 1;
+        CHECK(!dualsense::readWireless(far, 78, p, old, full), "and nothing that came through wrong");
+        CHECK(dualsense::readWireless(cableOld, 10, p, old, full) && !full && p.buttons == dualsense::Cross && p.r2 == 1, "the short report it begins with");
+        uint8_t plain[dualsense::outputSize] = {}, sent[dualsense::wirelessSize];
+        if (old) dualsense::writeOlder(1, 0.2, plain); else { dualsense::write({TriggerForce::Push, 1, 0}, {}, 1, 0.2, plain); dualsense::number(2, plain); }
+        dualsense::wrap(plain, old, 17, sent);
+        const uint32_t out2 = dualsense::checksum(0xA2, sent, 74);
+        CHECK(sent[0] == (old ? 0x11 : 0x31) && std::memcmp(sent + 3, plain + 1, old ? 10 : 47) == 0 && sent[74] == uint8_t(out2) && sent[77] == uint8_t(out2 >> 24), "what it is sent is wrapped the same way");
+        if (!old) CHECK(sent[1] == 0x10 && sent[2] == 0x10 && sent[46] == 0x0A && (sent[4] & 0x10), "and shows the second player's lights");
+    }
+
+    std::printf("Switch Pro:\n");
+    {
+        using namespace dualsense;
+        switchpad::Talk talk(false), air(true);
+        uint8_t o[switchpad::reportSize];
+        std::vector<int> said;
+        double now = 0;
+        for (; now < 2; now += 1.0 / 60) if (talk.next(now, 0, 0, 2, o)) said.push_back(o[0] == 0x80 ? 0x8000 | o[1] : o[10] << 8 | o[11]);
+        CHECK(said == std::vector<int>({0x8002, 0x8003, 0x8002, 0x8004, 0x0330, 0x103D, 0x1010, 0x3003, 0x4801}), "a cable begins with a greeting, then it is asked for everything once (%d)", int(said.size()));
+        CHECK(air.next(0, 0, 0, 1, o) && o[0] == 0x01 && o[10] == 0x03 && o[11] == 0x30, "over Bluetooth it is asked at once");
+        const auto put = [](uint8_t* b, int x, int y) { b[0] = uint8_t(x); b[1] = uint8_t(x >> 8 | (y & 15) << 4); b[2] = uint8_t(y >> 4); };
+        uint8_t in[64] = {0x30};
+        in[3] = 0x04 | 0x80; in[4] = 0x02; in[5] = 0x02;
+        put(in + 6, 2048 + 1450, 2048); put(in + 9, 2048, 2048 - 1450);
+        Pad p;
+        CHECK(talk.read(in, 64, p) && p.clicks && p.leftX == 1 && p.leftY == 0 && p.rightY == 1 && p.buttons == (Cross | ZR | Options | Up) && p.r2 == 0, "its sticks and buttons");
+        uint8_t told[64] = {0x21};
+        std::memcpy(told + 3, in + 3, 9);
+        told[13] = 0x90; told[14] = 0x10; told[15] = 0x3D; told[16] = 0x60; told[19] = 18;
+        put(told + 20, 1200, 1300); put(told + 23, 2100, 1900); put(told + 26, 1400, 1500);
+        put(told + 29, 1950, 2000); put(told + 32, 1100, 1200); put(told + 35, 1300, 1400);
+        talk.read(told, 64, p);
+        put(in + 6, 2100 - 700, 1900 + 1300); put(in + 9, 1950 + 1300, 2000);
+        CHECK(talk.read(in, 64, p) && std::fabs(p.leftX + 0.5) < 1e-9 && p.leftY == -1 && p.rightX == 1 && p.rightY == 0, "as its factory measured them");
+        uint8_t blank[64] = {0x21};
+        blank[14] = 0x10; blank[15] = 0x10; blank[16] = 0x80;
+        std::memset(blank + 20, 0xFF, 22);
+        Pad q;
+        talk.read(blank, 64, q); talk.read(in, 64, q);
+        CHECK(q.leftX == p.leftX && q.rightX == 1, "a player who never measured them changes nothing");
+        int shakes = 0;
+        for (const double until = now + 1; now < until; now += 1.0 / 60) shakes += talk.next(now, 1, 0, 2, o) && o[0] == 0x10;
+        CHECK(shakes >= 10 && talk.next(now + 1, 0, 0, 2, o) && o[3] == 0x01 && o[5] == 0x40 && !talk.next(now + 3, 0, 0, 2, o), "it is told again while it shakes (%d), and once to stop", shakes);
+        const uint8_t forgot[12] = {0x3F};
+        talk.read(forgot, 12, q);
+        CHECK(talk.next(now + 9, 0, 0, 2, o) && o[10] == 0x03, "and asked again if it forgets");
+    }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

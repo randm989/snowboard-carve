@@ -69,7 +69,7 @@ bool FSplitScreen::CanStart()
 	return FWindows::Own() != 0 && !GIsEditor;
 }
 
-void FSplitScreen::Start(int32 CourseNumber)
+void FSplitScreen::Start(int32 CourseNumber, int64 Pad)
 {
 	const uint64 Window = FWindows::Own();
 	int32 X = 0, Y = 0, Wide = 0, Tall = 0;
@@ -89,7 +89,8 @@ void FSplitScreen::Start(int32 CourseNumber)
 	Pair->begin();
 	Pair->halves[0].window = Window;
 	Link = MakeUnique<board::PairLink>(*Pair, 0);
-	bShown = bSwapped = bCounted = false;
+	bShown = bCounted = false;
+	Seats.begin(Pad);
 	Swaps = 0;
 
 	const board::OwnLevel* Own = board::ownLevel(static_cast<board::CourseId>(CourseNumber - 1)); // by name, for it may have another number there
@@ -259,7 +260,8 @@ void FSplitScreen::ShareControls()
 {
 	if (Looking.IsValid() && Looking.IsCompleted())
 	{
-		Pads = Looking.GetResult();
+		const TArray<int64>& Pads = Looking.GetResult();
+		Seats.see({Pads.GetData(), Pads.GetData() + Pads.Num()});
 		bCounted = true;
 		Looking = {};
 	}
@@ -270,12 +272,15 @@ void FSplitScreen::ShareControls()
 	if (Pair->swap != Swaps)
 	{
 		Swaps = Pair->swap;
-		bSwapped = !bSwapped;
+		Seats.swap();
 	}
-	int32_t Mine = 0, Theirs = 0;
-	board::Pair::share(Pads.Num(), bSwapped, Mine, Theirs);
-	Pair->halves[0].device = Mine < 0 ? Mine : Pads[Mine];
-	Pair->halves[1].device = Theirs < 0 ? Theirs : Pads[Theirs];
+	for (int32 Each = 0; Each < 2; ++Each)
+	{
+		if (const int64 Now = Seats.of(Each); Pair->halves[Each].device.exchange(Now) != Now)
+		{
+			UE_LOG(LogTemp, Display, TEXT("Split screen: Player %d has %s"), Each + 1, Now == board::Pair::Keys ? TEXT("the keyboard") : Now == board::Pair::Nothing ? TEXT("no controller") : TEXT("a controller"));
+		}
+	}
 }
 
 void FSplitScreen::SwapControls()
@@ -312,7 +317,7 @@ struct FSplitScreen::FWindows {};
 FSplitScreen::FSplitScreen() = default;
 FSplitScreen::~FSplitScreen() = default;
 bool FSplitScreen::CanStart() { return false; }
-void FSplitScreen::Start(int32) {}
+void FSplitScreen::Start(int32, int64) {}
 void FSplitScreen::End() {}
 FSplitScreen::ENews FSplitScreen::Update(bool) { return ENews::None; }
 void FSplitScreen::SetReady() {}

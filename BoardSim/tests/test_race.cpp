@@ -1,4 +1,5 @@
 // The clock of a boarder cross: it waits for the start line, runs through falls, stops at the finish and starts over above the line.
+#include "Riders.h"
 #include "../core/GameUi.h"
 #include "../core/Ghosts.h"
 #include "Pilot.h"
@@ -16,7 +17,7 @@ int main() {
         Ground g = c.start();
         BoardSim b;
         b.reset(g.point, onPlane({1, 0, 0}, g.normal), 2 * b.tune.pace);
-        Pilot p(c, skills::expert, 3);
+        Pilot p(c, racers::medium, 3);
         RideClock clock;
         Ghosts ghosts;
         ghosts.begin(c);

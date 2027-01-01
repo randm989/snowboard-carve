@@ -1,5 +1,5 @@
-// The USB reports of the PS5 and PS4 controllers, as plain bytes. Standard C++17, no engine or Windows
-// dependency; whoever opens the device moves the bytes. Bluetooth uses other reports.
+// The reports of the PS5 and PS4 controllers on a cable and over Bluetooth, as plain bytes. Standard C++17, no engine or Windows
+// dependency; whoever opens the device moves the bytes. Over Bluetooth the same bytes have others around them, and a checksum.
 #pragma once
 #include "TriggerFeel.h"
 #include <cstdint>
@@ -10,13 +10,15 @@ namespace dualsense {
 inline constexpr uint16_t vendor = 0x054C, products[] = {0x0CE6, 0x0DF2};  // standard, Edge
 inline constexpr uint16_t olderProducts[] = {0x05C4, 0x09CC};              // the PS4 controller, first and second make
 inline constexpr int inputSize = 64, outputSize = 48, olderOutputSize = 32; // report id included
+inline constexpr int wirelessSize = 78;  // both ways, for both
 
-enum Button : uint32_t { Up = 0x01, Right = 0x02, Down = 0x04, Left = 0x08, Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80, L1 = 0x100, R1 = 0x200, Create = 0x1000, Options = 0x2000 };
+enum Button : uint32_t { Up = 0x01, Right = 0x02, Down = 0x04, Left = 0x08, Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80, L1 = 0x100, R1 = 0x200, ZL = 0x400, ZR = 0x800, Create = 0x1000, Options = 0x2000 };
 
 struct Pad {
     double leftX = 0, leftY = 0, rightX = 0, rightY = 0;  // -1..1, right and down are positive
     double l2 = 0, r2 = 0;                                // 0..1
     uint32_t buttons = 0;
+    bool clicks = false;                                  // its triggers only click: l2 and r2 stay 0, and ZL and ZR say so
 };
 
 // older: a PS4 controller, which sends the same in another order.
@@ -36,6 +38,36 @@ inline bool read(const uint8_t* report, int size, Pad& pad, bool older = false) 
     const int way = pressed[0] & 0x0F;
     pad.buttons = (pressed[0] & 0xF0u) | (way < 8 ? ways[way] : 0u) | (pressed[1] & 0x33u) << 8;
     return true;
+}
+
+// What is checked at the end of every wireless report. `seed` stands for which way it goes: 0xA1 in, 0xA2 out.
+inline uint32_t checksum(uint8_t seed, const uint8_t* bytes, int size) {
+    uint32_t crc = 0xFFFFFFFFu;
+    const auto add = [&](uint8_t b) { crc ^= b; for (int i = 0; i < 8; ++i) crc = crc >> 1 ^ (crc & 1 ? 0xEDB88320u : 0u); };
+    add(seed);
+    for (int i = 0; i < size; ++i) add(bytes[i]);
+    return ~crc;
+}
+
+// Over Bluetooth. Until it is asked for more (see askMore), a controller sends short reports, without half of what it knows.
+// `full` says that this was not one of those.
+inline constexpr uint8_t askMore = 0x05;  // the feature report whose reading makes it send full ones
+inline bool readWireless(const uint8_t* report, int size, Pad& pad, bool older, bool& full) {
+    full = false;
+    if (size >= 10 && report[0] == 0x01) {  // short, and both makes order it as the PS4 one does
+        uint8_t as[inputSize] = {};
+        std::memcpy(as, report, 10);
+        return read(as, inputSize, pad, true);
+    }
+    const int skip = older ? 2 : 1;
+    if (size < wirelessSize || report[0] != (older ? 0x11 : 0x31)) return false;
+    const uint8_t* const end = report + wirelessSize - 4;
+    if (checksum(0xA1, report, wirelessSize - 4) != (uint32_t(end[0]) | uint32_t(end[1]) << 8 | uint32_t(end[2]) << 16 | uint32_t(end[3]) << 24)) return false;
+    uint8_t as[inputSize];
+    std::memcpy(as, report + skip, inputSize);
+    as[0] = 0x01;
+    full = true;
+    return read(as, inputSize, pad, older);
 }
 
 // One trigger's 11 bytes: a mode, a mask of the ten zones along the pull that are active, then
@@ -78,6 +110,29 @@ inline void writeOlder(double heavy, double light, uint8_t* report) {
     report[1] = 0x01;  // rumble only, so its light stays as it is
     report[4] = uint8_t(std::min(1.0, std::max(0.0, light)) * 255);
     report[5] = uint8_t(std::min(1.0, std::max(0.0, heavy)) * 255);
+}
+
+// The row of lights under the touchpad shows whose it is, 1 or 2. Call it after write().
+inline void number(int player, uint8_t* report) {
+    report[2] |= 0x10;
+    report[44] = player == 2 ? 0x0A : 0x04;
+}
+
+// Makes what write() or writeOlder() gave into a wireless report of wirelessSize bytes. `count` goes up with each.
+inline void wrap(const uint8_t* report, bool older, unsigned count, uint8_t* out) {
+    std::memset(out, 0, wirelessSize);
+    if (older) {
+        out[0] = 0x11;
+        out[1] = 0xC0;  // it has controls in it, and a checksum
+        std::memcpy(out + 3, report + 1, 10);
+    } else {
+        out[0] = 0x31;
+        out[1] = uint8_t((count & 15) << 4);
+        out[2] = 0x10;
+        std::memcpy(out + 3, report + 1, outputSize - 1);
+    }
+    const uint32_t sum = checksum(0xA2, out, wirelessSize - 4);
+    for (int i = 0; i < 4; ++i) out[wirelessSize - 4 + i] = uint8_t(sum >> (8 * i));
 }
 
 }  // namespace dualsense
