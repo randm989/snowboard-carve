@@ -1199,6 +1199,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Then seven groomed runs got the same. Making a run narrower closed the doors of its side ways: the wall of the run stood across them, and on one of them nobody of 48 got through. Now a run keeps its width where a side way leaves and comes back.
 - Ricochet got swings a third bigger. A rider who never brakes used to get down it 24 times of 24 and now never does, while the average one still manages 16.
 - For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
+- The slow snow inside some turns was a choice nobody could see: white on white. Grey patches looked like tree shadows, and plain black dashes like confetti. Short brush strokes, thin at both ends like the cuts boards leave, show from about 40 m.
 
 ## An installer that is also the updater (1 January 2027)
 
