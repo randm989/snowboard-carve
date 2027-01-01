@@ -47,7 +47,7 @@ int main() {
     const Photographer& p = c.photographers()[0];
     const Vec3 eye = Photos::eyeOf(c, p);
     std::printf("      eye %.1f %.1f %.1f\n", eye.x, eye.y, eye.z);
-    for (double x : {-0.5, 8.0, 16.0}) for (double y : {-8.0, 0.0, 8.0}) { const double at = levels_::kennysCliff + x; CHECK(Photos::sky(c, eye, {at, y, c.hill(at, y) + (x < 0 ? 2.4 : 0.9)}) > -1, "they can see over the cliff at %.0f m past the edge, y %.0f", x, y); }
+    for (double x : {4.0, 8.0, 16.0}) for (double y : {-8.0, 0.0, 8.0}) { const double at = levels_::kennysCliff + x; CHECK(Photos::sky(c, eye, {at, y, c.hill(at, y) + 0.9}) > -1, "they can see the snow below the cliff at %.0f m past the edge, y %.0f", x, y); }
     for (double speed : {4.0, 5.0, 8.0, 12.0}) for (double y : {-8.0, 0.0, 7.0}) {
         const Went w = go(c, y, true, speed, levels_::kennysCliff + 60);
         if (w.at.empty()) std::printf("      ended at %.1f %.1f, fall %d, %.1f m/s\n", w.end.pos.x, w.end.pos.y, int(w.end.fall), length(w.end.vel));
