@@ -975,6 +975,8 @@ static std::string words;     // text going either way
 static std::string found;     // a trail come upon for the first time
 static int planFor = 0;  // a plan for another hill: 1 as a guest is asked, 2 as the host waits, 3 when that has taken long
 static bool planSaid = false;
+static Update newer;  // of the game, to look at
+EXPORT(updateStage) void updateStage(int stage) { newer = {Update::Stage(stage), 999, "", 100, 42}; }
 EXPORT(friendsPlan) void friendsPlan(int whose, int said) { planFor = whose; planSaid = said != 0; }
 static ui::RideView rideView() {
     ui::RideView v;
@@ -1005,6 +1007,8 @@ static ui::RideView rideView() {
         friends.color = scarfWorn;
         friends.half = shareOf; friends.stacked = menu.settings.stacked; friends.homely = shareOf == 1; friends.canSplit = friends.canSwap = true;
         if (shareOf) for (auto& p : friends.here) p.name = shareOf == 1 ? "Player 2" : "Player 1";
+        friends.codes = true;
+        if (pretend && !shareOf) friends.code = "48213";
         if (shareOf) {}
         else if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
         if (planFor) {
@@ -1014,6 +1018,7 @@ static ui::RideView rideView() {
         }
         v.friends = &friends;
     }
+    if (newer.stage) v.update = &newer;
     return v;
 }
 EXPORT(uiFound) void uiFound() { found = words; }

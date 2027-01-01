@@ -22,6 +22,7 @@
 #include "RideCamera.h"
 #include "RideClips.h"
 #include "RideClock.h"
+#include "GameUpdate.h"
 #include "RideFilm.h"
 #include "RideMeasure.h"
 #include "Photos.h"
@@ -223,6 +224,7 @@ private:
 	TUniquePtr<FLiveEdit> Live; // only with -live
 	bool bToldWhere = false;
 	TUniquePtr<FRideTogether> Together;
+	TUniquePtr<FGameUpdate> Newer;
 	TUniquePtr<board::LiftRide> Lift = MakeUnique<board::LiftRide>();
 	double WorldClock = 0.0;	// s from the clock that rides are timed by to the one that all computers share
 	bool bAllReady = false;		// everybody has been asked, and now the hill changes

@@ -33,6 +33,7 @@ public:
 	/** The hill the player is on is opened to friends. */
 	void Host(int32 CourseNumber, const board::Course& Course);
 	void Join(uint64 Who);
+	void JoinCode(int32 Code);
 	void Invite(uint64 Who);
 	void Leave();
 

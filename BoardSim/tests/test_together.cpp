@@ -207,7 +207,7 @@ static void versions() {
         guest.with.join(door, 1, "Ben", air.now);
         for (int k = 0; k < 120 * 3; ++k, air.now += dt) { host.with.step(air.now); guest.with.step(air.now); }
         CHECK(!guest.with.together() && host.with.people().size() == 1, "they do not ride together");
-        CHECK(guest.with.note == "You and the host are running different game versions" && host.with.note == "Ben is running a different version of the game", "and both are told why");
+        CHECK(guest.with.note == (olderHosts ? "The host has an older version of the game and has to update it" : "The host has a newer version of the game. Update yours") && host.with.note == (olderHosts ? "Ben has a newer version of the game. Update yours" : "Ben has an older version of the game and has to update it"), "and both are told who has to update");
     }
 }
 static void nonsense() {

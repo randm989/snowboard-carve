@@ -125,6 +125,7 @@ void ARiderPawn::BeginPlay()
 {
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
+	Newer = MakeUnique<FGameUpdate>(!FRideFilm::IsOn() && !GetHalf());
 	if (!FRideFilm::IsOn())
 	{
 		Clips = MakeUnique<FRideClips>();
@@ -729,6 +730,9 @@ void ARiderPawn::DoWithFriends(const ui::Commands& Wanted)
 	case ui::Commands::Join:
 		Together->Join(Wanted.who);
 		break;
+	case ui::Commands::JoinCode:
+		Together->JoinCode(static_cast<int32>(Wanted.who));
+		break;
 	case ui::Commands::Invite:
 		Together->Invite(Wanted.who);
 		break;
@@ -902,6 +906,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.course = Course->GetCourse();
 	View.input = Hands;
 	View.stick = &LeanAim;
+	View.update = Newer ? &Newer->Get() : nullptr;
 	View.time = Timer.time;
 	View.finish = Timer.finish;
 	View.lesson = &Lessons.view();
@@ -1035,6 +1040,11 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 		PhotoCamera->Save(Wanted.savePhoto, UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name));
 	}
 	DoWithFriends(Wanted);
+	if (Wanted.update && Newer->Proceed()) // the new version is about to take this one's place
+	{
+		StoreSettings();
+		FPlatformMisc::RequestExit(false);
+	}
 	if (Wanted.quit)
 	{
 		UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false);
