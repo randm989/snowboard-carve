@@ -7,6 +7,7 @@
 #include "Lift.h"
 #include "Mountain.h"
 #include "Paths.h"
+#include "PhotoSpots.h"
 #include "Thicket.h"
 #include "levels/Blasting.h"
 #include "levels/BoarderCross.h"
@@ -348,6 +349,7 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
+        if (l_.photographers.empty()) for (const PhotoSpot& p : photo_spots::all) if (p.run == int(which)) l_.photographers.push_back(p.stands());
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf, l_.straight);
         fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo, fold.seaWash = l_.seaWash;
     }

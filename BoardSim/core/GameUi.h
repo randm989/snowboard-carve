@@ -136,7 +136,8 @@ struct Commands {
     bool back = false;            // to the saved spot, or as restart when there is none
     bool saveSpot = false, quit = false;
     bool saveClip = false;        // the last seconds of the ride, as a video
-    int savePhoto = -1;           // this picture from RideView::photos, for the player to keep
+    int savePhoto = -1;           // the picture from RideView::photos with this Photo::slot, for the player to keep, in Settings::pictures. Without one, or if it's gone, ask for it first
+    bool pickPictures = false;    // ask the player for that folder
     bool skip = false;            // straight to the top of the lift
     bool settingsChanged = false; // apply `settings` and store `save()`
     enum Friends { NoChange, Host, Join, Invite, GoTo, Leave, Split, Swap, Stack, Unsplit, Agree, Stay };  // Agree: ready for the next hill, or for the host, off to it now; Stay: not after all
@@ -165,6 +166,7 @@ struct Settings {
     int light = 0;      // 0 picks by how fast the graphics are, and from 1 on it is one of board::lightLevels
     bool zany = false;  // the runs that wait for the end of the story are there already, to try them while that is being made
     int clip = 30;      // s of the ride that are kept for a clip, one of clipLengths, or 0
+    std::string pictures; // the folder that the photographers' pictures are kept in. Empty until the player has picked one: the host asks at the first
     double volume = 1, music = 0.6, triggers = 1, rumble = 1;  // 0..1
     std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R", "W", "S", "SpaceBar", "I", "K", "V", "N", "G"};
 };
@@ -176,8 +178,17 @@ public:
     bool canQuit = true;  // false where there is nothing to quit, such as a browser page
     bool canTime = true;  // false where nobody can tell how fast the graphics are, such as there
     bool canClip = false; // the host can save the last seconds as a video
+    bool canPick = false; // the host can have the player pick a folder for pictures. A browser has one of its own
     int autoLight = 0;    // the light level that automatic has settled on, from 0, for the host to set
     int lightLevel() const { return settings.light > 0 ? settings.light - 1 : autoLight; }  // in board::lightLevels
+    // The last part of a path, short enough for a line.
+    static std::string folderName(std::string path) {
+        while (path.size() > 1 && (path.back() == '/' || path.back() == '\\')) path.pop_back();
+        const size_t cut = path.find_last_of("/\\");
+        std::string name = cut == std::string::npos || cut + 1 == path.size() ? path : path.substr(cut + 1);
+        for (char& c : name) if (c < 32 || c > 126) c = '?';  // the fonts have nothing else
+        return name.size() > 28 ? name.substr(0, 25) + "..." : name;
+    }
 
     // Once a frame, before the ride is stepped. A hill that has yet to be built holds the picture still while the host
     // builds it, so its painting goes up first and the host hears of it two frames later.
@@ -430,6 +441,7 @@ public:
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         { const int at = visitor_ ? own_.course : course_; const board::OwnLevel* o = board::ownLevel(board::CourseId(at - 1)); put("course", o ? int(board::levels[0].id) + 1 : at); if (o) all += "own=" + o->key + "\n"; } put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
+        if (!settings.pictures.empty()) all += "pictures=" + settings.pictures + "\n";
         for (const auto& r : visitor_ ? own_.records : records_) put(r.first, r.second);
         return all;
     }
@@ -461,6 +473,7 @@ public:
             else if (name == "lit") autoLight = std::max(0, std::min(board::lightLevelCount - 1, int(v)));
             else if (name == "clip") { for (int length : clipLengths) if (length == int(v)) settings.clip = length; }
             else if (name == "zany") settings.zany = v > 0;
+            else if (name == "pictures") settings.pictures = word;
             else if (name == "volume") settings.volume = share();
             else if (name == "music") settings.music = share();
             else if (name == "triggers") settings.triggers = share();
@@ -876,14 +889,15 @@ private:
         for (const WayDown& w : waysDown()) if (w.item == i) return tabFor(w);
         return -1;
     }
-    enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, LevelIs, ClipIs, BoardIs, ZanyAre, RivalsAre, OptionCount };
-    static constexpr const char* optionNames[OptionCount] = {"Display", "Stance", "Sound", "Music", "Trigger strength", "Vibration", "Rider moves", "Sticks", "Camera", "Best run ghost", "Lean", "Light", "Key bindings", "Difficulty", "Clips", "Board", "Zany runs", "Boarder Cross rivals"};
+    enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, LevelIs, ClipIs, BoardIs, ZanyAre, RivalsAre, PicturesAre, OptionCount };
+    static constexpr const char* optionNames[OptionCount] = {"Display", "Stance", "Sound", "Music", "Trigger strength", "Vibration", "Rider moves", "Sticks", "Camera", "Best run ghost", "Lean", "Light", "Key bindings", "Difficulty", "Clips", "Board", "Zany runs", "Boarder Cross rivals", "Photos"};
     static constexpr const char* optionGroups[] = {"Riding", "Graphics", "Sound", "Controls"};
     std::vector<int> optionsIn(int group) const {
-        static const std::vector<int> all[] = {{LevelIs, StanceIs, LeanBy, BestRide, RivalsAre, BoardIs, ZanyAre}, {OnScreen, CameraIs, Light, ClipIs, Moves}, {Loudness, Music}, {Sticks, Triggers, Rumble, KeysOf}};
+        static const std::vector<int> all[] = {{LevelIs, StanceIs, LeanBy, BestRide, RivalsAre, BoardIs, ZanyAre}, {OnScreen, CameraIs, Light, ClipIs, PicturesAre, Moves}, {Loudness, Music}, {Sticks, Triggers, Rumble, KeysOf}};
         std::vector<int> open = all[group];
         if (!knowsOnes()) open.erase(std::remove(open.begin(), open.end(), int(Moves)), open.end());  // it would give away a surprise
         if (!canClip) open.erase(std::remove(open.begin(), open.end(), int(ClipIs)), open.end());
+        if (!canPick) open.erase(std::remove(open.begin(), open.end(), int(PicturesAre)), open.end());
         return open;
     }
     // What the open part of the list holds: runs as in waysDown, lessons by number, or options.
@@ -1114,6 +1128,7 @@ private:
         if (screen_ != Group || at >= int(inside().size())) return;
         const int option = inside()[size_t(at)];
         if (option == KeysOf) return;
+        if (option == PicturesAre) { out.pickPictures = way == 0; return; }
         const auto slide = [&](double& v) {
             if (way == 0) v = v > 0.95 ? 0 : v + 0.25;
             else v += way * 0.1;
@@ -1258,7 +1273,7 @@ private:
             const int n = int(ride.photos->size()), turns = browse(in, dt);
             if (turns) photo_ = std::max(0, std::min(n - 1, photo_ + turns));
             if (std::fabs(photo_ - photoAt_) < 0.002) photoAt_ = photo_; else photoAt_ += (photo_ - photoAt_) * (1 - std::exp(-std::min(dt, 0.05) / 0.07));
-            if (((in.pressed & Square) || has(in, "F")) && hangs(size_t(photo_))) { out.savePhoto = photo_; photoKept_ = photo_; }
+            if (((in.pressed & Square) || has(in, "F")) && hangs((*ride.photos)[size_t(photo_)])) { out.savePhoto = (*ride.photos)[size_t(photo_)].slot; photoKept_ = photo_; }
         } else if (ended_ <= 0) { photo_ = 0; photoAt_ = 0; photoKept_ = -1; }
 
         // A jump over the line is not a wish to start again.
@@ -1303,7 +1318,7 @@ private:
 
     // ---------- pictures from the way down ----------
 
-    static bool hangs(size_t i) { return paintings().count(board::Photo::painting(i)) > 0; }
+    static bool hangs(const board::Photo& p) { return paintings().count(p.name()) > 0; }
     bool browses(const RideView& ride) const { return ended_ > 0 && ride.photos && !ride.photos->empty() && !lesson(ride) && !mission(ride) && !practicing(); }
     // One picture on or back, for a press, a key or a push of the stick.
     int browse(const MenuInput& in, double dt) {
@@ -1334,7 +1349,7 @@ private:
             const double rim = 9 * size;
             c_.sprite(Solid, x - rim + 4, y - rim + 5, across + 2 * rim, tall + 2 * rim, fade(ink, 0.3 * clear));
             c_.sprite(Solid, x - rim, y - rim, across + 2 * rim, tall + 2 * rim, fade({0.985f, 0.975f, 0.95f, 1}, clear));
-            if (!c_.painting(board::Photo::painting(size_t(i)), x, y, across, tall, clear)) c_.sprite(Solid, x, y, across, tall, fade(wash, 0.35 * clear));  // still being made
+            if (!c_.painting(all[size_t(i)].name(), x, y, across, tall, clear)) c_.sprite(Solid, x, y, across, tall, fade(wash, 0.35 * clear));  // still being made
         }
         const bool kept = photoKept_ == photo_ && !ride.photoSaid.empty();
         const double under = top + 90 + high + 34;
@@ -3114,6 +3129,7 @@ private:
         case BoardIs: return board::Boards::at(settings.board).name;
         case ZanyAre: return settings.zany ? "Open now" : "After the story";
         case LeanBy: return leanName();
+        case PicturesAre: return settings.pictures.empty() ? "No folder yet" : "In " + folderName(settings.pictures);
         case ClipIs: return settings.clip > 0 ? "Last " + std::to_string(settings.clip) + " seconds" : "Off";
         case Light: return settings.light > 0 ? board::lightLevels[lightLevel()].name : std::string("Auto (") + board::lightLevels[lightLevel()].name + ")";
         default: return "";
@@ -3168,7 +3184,9 @@ private:
         const std::string lighting = std::string("Longer, sharper shadows. ") + (canTime ? "Auto adjusts between runs based on how fast your graphics are." : "In a browser, Auto is always Simple.");
         const std::string clip = settings.clip > 0 ? "Something good just happened? Press " + (!pad_ ? shown(settings.keys[int(Action::SaveClip)]) : std::string(xbox_ ? "View" : "Create")) + " and it's saved as a video. Look in Videos, Heelside, Clips."
             : "Nothing gets recorded. Turn it on to save your best moments as videos.";
-        c_.paragraph(Body, at == ClipIs ? clip : at == LevelIs ? aboutLevel(settings.level) + std::string(settings.level == board::Helper::Expert ? "" : " Lessons still give you all of it.") : at == BoardIs ? board::Boards::at(settings.board).about + std::string(" Lessons always use the all-mountain.") : at == LeanBy ? leaning : at == Light ? lighting : at == OnScreen ? seen[settings.view] : at == CameraIs ? board::RideCamera::aboutOf(settings.camera) + std::string(" Switch this while riding with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 590, 22, c_.width - 200, wash);
+        const std::string pictures = settings.pictures.empty() ? "Photographers on some runs take your picture. Pick the folder you want to keep them in, or wait until you save your first one."
+            : "The folder your photos get saved in. Pick another one whenever you like.";
+        c_.paragraph(Body, at == ClipIs ? clip : at == PicturesAre ? pictures : at == LevelIs ? aboutLevel(settings.level) + std::string(settings.level == board::Helper::Expert ? "" : " Lessons still give you all of it.") : at == BoardIs ? board::Boards::at(settings.board).about + std::string(" Lessons always use the all-mountain.") : at == LeanBy ? leaning : at == Light ? lighting : at == OnScreen ? seen[settings.view] : at == CameraIs ? board::RideCamera::aboutOf(settings.camera) + std::string(" Switch this while riding with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 590, 22, c_.width - 200, wash);
     }
 
     void drawNews(const std::vector<std::string>& words) {

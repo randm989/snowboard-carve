@@ -207,7 +207,7 @@ private:
 	TUniquePtr<FRideMeasure> Measure; // only with -measure
 	TUniquePtr<board::Photos> Photos = MakeUnique<board::Photos>(); // what the photographers beside the run have taken
 	TUniquePtr<board::RunOut> Out = MakeUnique<board::RunOut>();	// rides once the finish is behind them
-	int32 PhotoDue = -1;			 // to be taken with the next picture of the ride
+	std::optional<board::Photo> PhotoDue; // to be taken with the next picture of the ride
 	bool bPhotoTried = false;		 // one that nobody sees, as the very first holds up the game while the ink for it is prepared
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;

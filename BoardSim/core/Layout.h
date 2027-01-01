@@ -545,9 +545,11 @@ struct Photographer {
     double x, y;                      // where they stand, y as everything else of a layout
     std::vector<Vec3> shows;          // what has to be in the picture besides the rider: x, y, and m over the snow there
     double x0, x1, y0, y1;            // a rider in here is theirs to take
-    double passes;                    // whoever goes by without a jump is taken at this x
+    double passes;                    // whoever goes by without a jump is taken at this x. Past x1 they aren't taken at all
     double shape = 0.8;               // of the picture, its width over its height
     double closer = 0;                // m from top to bottom of a second picture of the same jump, of the rider alone. 0 for none
+    enum Wants { Air, Carve, Trail } wants = Air;  // a jump, a turn at its hardest, or somebody coming past `passes` with their snow in the air behind them
+    double high = 0;                  // the picture takes in at least this much of the hill from top to bottom, m
 };
 
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real

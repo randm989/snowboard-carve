@@ -6,7 +6,9 @@
 // out against the sky. So once somebody leaves the snow they work out where that flight will go, pick the moment in it when there is
 // the most sky round the rider, and wait for that. Some press once more right after, zoomed in on the rider. Whoever goes round without a jump is taken as they pass, and whoever falls there is taken once more.
 //
-//     if (const Photo* p = photos.step(course, state, tune, dt))    each step: take it now, as number photos.album.size() - 1
+// On other spots they want a turn, and press as it is at its hardest, or whoever shoots out of a chute, with the snow they threw up behind them.
+//
+//     if (const Photo* p = photos.step(course, state, tune, dt))    each step: take it now, as number p->slot
 #pragma once
 #include "Courses.h"
 #include "Pilot.h"
@@ -24,13 +26,16 @@ struct Photo {
     double fov = 30;           // from top to bottom, degrees
     double shape = 0.8;        // width over height
     int by = 0;                // which of the photographers
-    enum Kind { Flying, Passing, Fallen, Closer } kind = Flying;
+    enum Kind { Flying, Passing, Fallen, Closer, Carving, Trailing } kind = Flying;
+    double good = 0;           // how much there is to see, to choose between them
+    int slot = 0;              // the number that the host and the menus know it by. A better one may take over that of another
+    std::string name() const { return painting(size_t(slot)); }
     static std::string painting(size_t number) { return "photo" + std::to_string(number); }  // what the menus call it, see ui::paintings()
 };
 
 class Photos {
 public:
-    static constexpr size_t most = 8;        // in one run
+    static constexpr size_t most = 5;        // that the player is shown of one run. With more taken, the best
     static constexpr double eyes = 1.6;      // m over the snow
     static constexpr double zooms = 0.15;    // s from the wide picture to the closer one. The hosts make one picture a frame, so not at once
     std::vector<Photo> album;                // of this run, the first one first
@@ -46,27 +51,46 @@ public:
             if (near_ < 0) return nullptr;
             taken_ = fell_ = false;
             due_ = zoom_ = -1;
-            down_ = 0;
+            down_ = hardest_ = 0;
             if (s.fall != Fall::None) fell_ = true;
         }
         const Photographer& p = all[size_t(near_)];
         if (!inside(p, s.pos)) { near_ = -1; return nullptr; }
         if (s.fall != Fall::None && !s.rising) {
             down_ += dt;
-            if (!fell_ && down_ > 0.6) { fell_ = taken_ = true; return take(c, s, Photo::Fallen); }
+            if (!fell_ && down_ > 0.6) { fell_ = taken_ = true; return take(c, s, Photo::Fallen, 2.5); }
             return nullptr;
         }
-        if (zoom_ >= 0 && s.airborne && s.airTime >= zoom_) { zoom_ = -1; return take(c, s, Photo::Closer); }
+        if (zoom_ >= 0 && s.airborne && s.airTime >= zoom_) { zoom_ = -1; return take(c, s, Photo::Closer, flies_ - 1.5); }
         if (taken_) return nullptr;
+        if (p.wants == Photographer::Trail) {
+            if (s.pos.x < p.passes || !seen(c, p, s)) return nullptr;
+            taken_ = true;
+            return take(c, s, Photo::Trailing, 2 + 0.2 * length(s.vel));
+        }
+        if (p.wants == Photographer::Carve) {
+            const double hard = s.airborne ? 0 : carved(s);
+            hardest_ = std::max(hardest_, hard);
+            if (hardest_ < 1.5 || (hard > 0.93 * hardest_ && s.pos.x < p.passes) || !seen(c, p, s)) return nullptr;
+            taken_ = true;
+            return take(c, s, Photo::Carving, 1.5 + 0.45 * hardest_);
+        }
         if (s.airborne) {
             // Worked out again every tenth of a second, because a rider who tucks or flips doesn't fly quite as a stone does.
-            if (due_ < 0 || s.airTime > planned_ + 0.1) { planned_ = s.airTime; due_ = best(c, p, s, tune.gravity); }
-            if (due_ >= 0 && s.airTime >= due_) { taken_ = true; if (p.closer > 0) zoom_ = s.airTime + zooms; return take(c, s, Photo::Flying); }
+            if (due_ < 0 || s.airTime > planned_ + 0.1) { planned_ = s.airTime; due_ = best(c, p, s, tune.gravity, flies_); }
+            if (due_ >= 0 && s.airTime >= due_) { taken_ = true; if (p.closer > 0) zoom_ = s.airTime + zooms; return take(c, s, Photo::Flying, flies_); }
         } else {
             due_ = -1;
-            if (s.pos.x > p.passes) { taken_ = true; return take(c, s, Photo::Passing); }
+            if (s.pos.x > p.passes) { taken_ = true; return take(c, s, Photo::Passing, 1); }
         }
         return nullptr;
+    }
+
+    static bool seen(const Course& c, const Photographer& p, const State& s) { return sky(c, eyeOf(c, p), s.pos + Vec3{0, 0, 0.5}) > -1; }
+    // How hard somebody is turning, for the eye: how far over they are, and how fast.
+    static double carved(const State& s) {
+        const Vec3 body = s.up * std::cos(s.lean) + cross(s.up, s.heading) * std::sin(s.lean);
+        return (std::acos(std::max(-1.0, std::min(1.0, body.z))) - 0.3) * length(s.vel);
     }
 
     static Vec3 eyeOf(const Course& c, const Photographer& p) { return {p.x, p.y, c.hill(p.x, p.y) + eyes}; }
@@ -112,6 +136,10 @@ public:
         std::vector<Vec3> in;
         const Vec3 body = s.pos + s.up * 0.9;
         for (const Vec3& by : {Vec3{0, 0, 2.6}, Vec3{0, 0, -1.3}, Vec3{1.3, 1.3, 0}, Vec3{-1.3, -1.3, 0}, Vec3{1.3, -1.3, 0}, Vec3{-1.3, 1.3, 0}}) in.push_back(body + by);
+        if (p.shows.empty()) {  // the snow under them, so that one sees how high they are, and what they leave behind
+            in.push_back({s.pos.x, s.pos.y, std::max(c.hill(s.pos.x, s.pos.y), s.pos.z - 3.5)});
+            if (p.wants != Photographer::Air) in.push_back(body - unit(s.vel) * 4);
+        }
         const size_t own = in.size();
         for (const Vec3& v : p.shows) in.push_back({v.x, v.y, c.hill(v.x, v.y) + v.z});
         for (;;) {
@@ -128,7 +156,7 @@ public:
                 wide = (x1 - x0) / 2; high = (y1 - y0) / 2;
                 out.target = out.eye + (f + r * ((x0 + x1) / 2) + u * ((y0 + y1) / 2)) * length(body - out.eye);
             }
-            out.fov = 2 * std::atan(1.07 * std::max(high, wide / p.shape)) * 57.29578;
+            out.fov = 2 * std::atan(std::max(1.07 * std::max(high, wide / p.shape), 0.5 * p.high / length(body - out.eye))) * 57.29578;
             if (out.fov < 72 || in.size() <= own) break;
             size_t far = own;  // too much to ask from there: does without what is furthest from the rider
             for (size_t i = own; i < in.size(); ++i) if (length(in[i] - body) > length(in[far] - body)) far = i;
@@ -141,22 +169,32 @@ public:
 private:
     int near_ = -1;
     bool taken_ = false, fell_ = false;
+    double flies_ = 0, hardest_ = 0;  // what the jump or the turn is worth so far
     double due_ = -1, zoom_ = -1, planned_ = 0, down_ = 0;  // s in the air: when to press, when to press again, and when the first was worked out
 
     static Vec3 unit(const Vec3& v) { return v * (1 / std::max(1e-9, length(v))); }
     static bool inside(const Photographer& p, const Vec3& at) { return at.x > p.x0 && at.x < p.x1 && at.y > p.y0 && at.y < p.y1; }
 
-    const Photo* take(const Course& c, const State& s, Photo::Kind kind) {
-        if (album.size() >= most) return nullptr;
+    const Photo* take(const Course& c, const State& s, Photo::Kind kind, double good) {
+        int slot = int(album.size());
+        if (album.size() >= most) {
+            size_t least = 0;
+            for (size_t i = 1; i < album.size(); ++i) if (album[i].good < album[least].good) least = i;
+            if (album[least].good >= good) return nullptr;
+            slot = album[least].slot;
+            album.erase(album.begin() + std::ptrdiff_t(least));
+        }
         const Photographer& p = c.photographers()[size_t(near_)];
         Photo one = kind == Photo::Closer ? zoomed(c, p, s) : frame(c, p, s);
         one.by = near_;
         one.kind = kind;
+        one.good = good;
+        one.slot = slot;
         album.push_back(one);
         return &album.back();
     }
     // When in the flight to press, in s since it began, or less than 0 for a hop that isn't worth it.
-    static double best(const Course& c, const Photographer& p, const State& s, double gravity) {
+    static double best(const Course& c, const Photographer& p, const State& s, double gravity, double& good) {
         const Vec3 eye = eyeOf(c, p);
         Vec3 at = s.pos, goes = s.vel;
         double when = -1, top = -1e9, t = 0, out = std::hypot(goes.x, goes.y) * s.airTime;
@@ -173,6 +211,7 @@ private:
             at = at + goes * 0.05;
             goes.z -= gravity * 0.05;
         }
+        good = 2 + 2 * (s.airTime + t) + std::max(0.0, std::min(1.0, top));
         return s.airTime + t < 0.5 ? -1 : when;
     }
 };

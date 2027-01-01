@@ -1,10 +1,14 @@
 #include "RidePhotos.h"
 
 #include "Async/Async.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "GameUi.h"
+#include "GenericPlatform/GenericWindow.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
-#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Misc/DateTime.h"
@@ -12,11 +16,13 @@
 #include "Misc/Paths.h"
 #include "TextureResource.h"
 #include "Ui.h"
+#include "Widgets/SWindow.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 THIRD_PARTY_INCLUDES_START
 #include <shlobj.h>
+#include <shobjidl.h>
 THIRD_PARTY_INCLUDES_END
 #include "Windows/HideWindowsPlatformTypes.h"
 #undef near
@@ -27,24 +33,45 @@ namespace
 {
 	TAutoConsoleVariable<int32> CVarPhotoSize(TEXT("ride.PhotoSize"), 1440, TEXT("How many pixels high the photographers' pictures are. Larger ones hold up the ride for longer as they are taken."));
 
-	/** Wherever Windows has it, which may be inside OneDrive. */
-	FString PicturesFolder()
-	{
 #if PLATFORM_WINDOWS
-		PWSTR Path = nullptr;
-		FString Found;
-		if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Pictures, 0, nullptr, &Path)))
+	/** The window in which Windows lets somebody pick a folder. Returns when it is closed, and with nothing if that was without picking one. */
+	FString PickFolder(void* Owner, const FString& Start)
+	{
+		FString Picked;
+		if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)))
 		{
-			Found = Path;
+			return Picked;
 		}
-		CoTaskMemFree(Path);
-		if (!Found.IsEmpty())
+		IFileOpenDialog* Dialog = nullptr;
+		if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&Dialog))))
 		{
-			return Found;
+			FILEOPENDIALOGOPTIONS Options = 0;
+			Dialog->GetOptions(&Options);
+			Dialog->SetOptions(Options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+			Dialog->SetTitle(TEXT("Where do you want to keep your photos?"));
+			IShellItem* Item = nullptr;
+			if (!Start.IsEmpty() && SUCCEEDED(SHCreateItemFromParsingName(*Start.Replace(TEXT("/"), TEXT("\\")), nullptr, IID_PPV_ARGS(&Item))))
+			{
+				Dialog->SetFolder(Item);
+				Item->Release();
+				Item = nullptr;
+			}
+			if (SUCCEEDED(Dialog->Show(static_cast<HWND>(Owner))) && SUCCEEDED(Dialog->GetResult(&Item)))
+			{
+				PWSTR Path = nullptr;
+				if (SUCCEEDED(Item->GetDisplayName(SIGDN_FILESYSPATH, &Path)))
+				{
+					Picked = Path;
+				}
+				CoTaskMemFree(Path);
+				Item->Release();
+			}
+			Dialog->Release();
 		}
-#endif
-		return FPaths::Combine(FPlatformProcess::UserHomeDir(), TEXT("Pictures"));
+		CoUninitialize();
+		return Picked;
 	}
+#endif
 }
 
 URidePhotos::URidePhotos()
@@ -64,7 +91,11 @@ void URidePhotos::Clear()
 	}
 	Prints.Reset();
 	Pixels.Reset();
-	*State = EState::None;
+	Waiting = INDEX_NONE;
+	if (*State != EState::Asking)
+	{
+		*State = EState::None;
+	}
 }
 
 void URidePhotos::Take(const board::Photo& Photo, int32 Number, const FPostProcessSettings& Look)
@@ -148,13 +179,64 @@ const FTexture* URidePhotos::Find(const FString& Name) const
 	return nullptr;
 }
 
-void URidePhotos::Save(int32 Number, const FString& Level)
+bool URidePhotos::CanPick()
 {
-	if (!Prints.IsValidIndex(Number) || !Prints[Number])
+	return PLATFORM_WINDOWS != 0;
+}
+
+void URidePhotos::Pick(const FString& Folder)
+{
+#if PLATFORM_WINDOWS
+	if (*State == EState::Asking)
 	{
 		return;
 	}
-	const FString File = PicturesFolder() / TEXT("Heelside") / FPaths::MakeValidFileName(FString::Printf(TEXT("%s %s (%d).png"), *Level, *FDateTime::Now().ToString(TEXT("%Y-%m-%d %H.%M.%S")), Number + 1));
+	void* Owner = nullptr;
+	if (GEngine && GEngine->GameViewport)
+	{
+		if (const TSharedPtr<SWindow> Window = GEngine->GameViewport->GetWindow(); Window && Window->GetNativeWindow())
+		{
+			Owner = Window->GetNativeWindow()->GetOSWindowHandle();
+		}
+	}
+	*State = EState::Asking;
+	Answer = Async(EAsyncExecution::Thread, [Owner, Folder] { return PickFolder(Owner, Folder); }); // the game goes on drawing behind it
+#endif
+}
+
+bool URidePhotos::TakeAnswer(FString& Folder)
+{
+	if (!Answer.IsValid() || !Answer.IsReady())
+	{
+		return false;
+	}
+	Folder = Answer.Get();
+	Answer.Reset();
+	const int32 Number = Waiting;
+	Waiting = INDEX_NONE;
+	*State = Folder.IsEmpty() && Number != INDEX_NONE ? EState::Refused : EState::None;
+	if (!Folder.IsEmpty() && Number != INDEX_NONE)
+	{
+		Save(Number, WaitingLevel, Folder);
+	}
+	return !Folder.IsEmpty();
+}
+
+void URidePhotos::Save(int32 Number, const FString& Level, const FString& Folder)
+{
+	if (!Prints.IsValidIndex(Number) || !Prints[Number] || *State == EState::Asking)
+	{
+		return;
+	}
+	if (Folder.IsEmpty() || !IFileManager::Get().DirectoryExists(*Folder))
+	{
+		Waiting = Number;
+		WaitingLevel = Level;
+		Pick(FString());
+		return;
+	}
+	Place = UTF8_TO_TCHAR(ui::GameUi::folderName(TCHAR_TO_UTF8(*Folder)).c_str());
+	const FString File = Folder / FPaths::MakeValidFileName(FString::Printf(TEXT("%s %s (%d).png"), *Level, *FDateTime::Now().ToString(TEXT("%Y-%m-%d %H.%M.%S")), Number + 1));
 	*State = EState::Writing;
 	AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [File, Width = Prints[Number]->GetSizeX(), Height = Prints[Number]->GetSizeY(), Copy = Pixels[Number], Told = State]
 	{
@@ -171,7 +253,9 @@ std::string URidePhotos::GetLine() const
 	switch (State->load())
 	{
 	case EState::Writing: return "Saving...";
-	case EState::Written: return "Saved to your Pictures folder, in Heelside";
+	case EState::Asking: return "Pick a folder in the window that just opened";
+	case EState::Refused: return "Not saved. It needs a folder first";
+	case EState::Written: return "Saved in " + std::string(TCHAR_TO_UTF8(*Place));
 	case EState::Failed: return "Couldn't save it. Is the disk full?";
 	default: return {};
 	}
