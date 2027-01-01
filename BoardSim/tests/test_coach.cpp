@@ -1,4 +1,5 @@
 #include "../core/Coach.h"
+#include "../core/Boards.h"
 #include <chrono>
 #include <cstdio>
 #include <functional>
@@ -80,6 +81,46 @@ int main() {
       const size_t n = r.coach.glimpses(); const Glimpse first = r.coach.glimpse(0), last = r.coach.glimpse(n - 1);
       CHECK(n > 150 && first.before > 1.4 && last.before < 0.02, "looks back over %.1f s", first.before);
       CHECK(std::fabs(last.lean) > 1 && std::fabs(last.saved) < 0.7, "the body went to %.2f rad; with the advice it stays at %.2f", last.lean, last.saved); }
+
+    std::printf("\nLanding with the sticks back or up\n");
+    for (const Device device : {Device::PlayStation, Device::Keyboard}) for (const double over : {-1.0, 1.0, 0.0}) {
+        const Course park(CourseId::BoarderCross);
+        int falls = 0, told = 0, wrong = 0; std::string line;
+        for (double x = 20; x < park.length - 120; x += over > 0 ? 10 : 30)  // fewer fall leaning forward
+            for (const double speed : {17.0, 21.0}) {
+            const Ground g = park.sample(x, park.trackCentre(x));
+            BoardSim sim;
+            sim.tune.rears = 1;
+            sim.tune.assist = Helper::assistOf(Helper::Medium);
+            Helper helper; helper.level = Helper::Medium;
+            StickLean hands; hands.reset({1, 0, 0});
+            Boards::fit(sim.tune, Boards::Race);
+            sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+            sim.s.board = Boards::Race;
+            Coach coach; coach.device = device; coach.reset();
+            double air = 0, since = 0;
+            for (double t = 0; t < 7 && since < 1 && sim.s.fall == Fall::None; t += DT) {
+                if (sim.s.airborne) air += DT; else if (since == 0) air = 0;
+                Input raw;
+                raw.fore = raw.feet = (since > 0 ? since < 0.6 : air > 0.05) ? over : 0;
+                if (!sim.s.airborne) raw.lean = over == 0 && since > 0 ? 1 : std::max(-1.0, std::min(1.0, -0.1 * (sim.s.pos.y - park.trackCentre(sim.s.pos.x))));  // or down for another reason
+                const Input aimed = hands.aim(raw, sim.s, device == Device::Keyboard ? 0 : 0.185, DT);
+                const Input in = over == 0 ? raw : helper.help(raw, aimed, sim.s, park.beneath(sim.s), sim.tune, DT);
+                sim.step(in, park.sample(sim.s.pos.x, sim.s.pos.y), park, DT);
+                coach.record(sim.s, in, DT);
+                if (since > 0 || (air > 0.3 && !sim.s.airborne)) since += DT;
+            }
+            if (since == 0 || sim.s.fall == Fall::None || sim.s.fall == Fall::Collided || sim.s.fall == Fall::Crumpled) continue;
+            ++falls;
+            const Advice a = coach.advise(park, sim.tune);
+            if (a.kind != Advice::Landing) continue;
+            ++told; line = a.line;
+            wrong += a.line.find(over < 0 ? "too far back" : "too far forward") == std::string::npos;
+        }
+        if (over == 0) CHECK(falls > 5 && told == 0, "%d falls after landing centered say nothing about the landing", falls);
+        // Forward, most go down sideways, or would have from that height anyway, and hear about that instead.
+        else CHECK(falls > 10 && told > (over < 0 ? 0.6 : 0.2) * falls && !wrong, "%d of %d falls: %s", told, falls, line.c_str());
+    }
 
     std::printf("\nWobbly riders on every course\n");
     int falls = 0, advised = 0, held = 0; double worst = 0, sum = 0, before = 0;

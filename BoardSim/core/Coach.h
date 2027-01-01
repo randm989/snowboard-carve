@@ -22,7 +22,7 @@
 namespace board {
 
 struct Advice {
-    enum Kind { None, Lean, Feet, Both, Twist, Fore } kind = None;  // which input to change; Twist is to leave it alone
+    enum Kind { None, Lean, Feet, Both, Twist, Fore, Landing } kind = None;  // which input to change; Twist is to leave it alone, Landing to come down with the sticks centered
     double lean = 0, feet = 0;  // how much to add, in input units; positive is to the board's right
     double fore = 0;      // the same along the board, positive toward where they were going
     double before = 0;    // s before hitting the snow: the last moment at which it would still have worked
@@ -68,6 +68,7 @@ public:
         if (!fallen_ || end_.fall == Fall::Crumpled || end_.fall == Fall::Collided || held() < 0.3 / dt_ || level == Helper::Beginner) done_ = true;
         for (; !done_ && replays > 0; --replays) {
             if (advice_.kind == Advice::None) look(course, tune);
+            else if (advice_.kind == Advice::Landing) done_ = true;
             else later(course, tune);
         }
         return done_;
@@ -101,6 +102,8 @@ private:
     double calmest_ = 0;
     size_t start_ = 0;
     Advice advice_;
+    int early_ = 0;      // the landing: how many starts for centered sticks were tried
+    size_t centred_ = 0, down_ = 0;
 
     size_t held() const { return std::min(count_, kept); }
     const Moment& at(size_t i) const { return log_[(count_ - held() + i) % kept]; }
@@ -109,7 +112,8 @@ private:
         done_ = false;
         size_ = kind_ = 0;
         best_ = -1;
-        start_ = 0;
+        start_ = centred_ = 0;
+        early_ = 0;
         advice_ = {};
         saved_.clear();
     }
@@ -137,6 +141,10 @@ private:
     }
 
     void look(const Course& course, const Tuning& tune) {
+        if (early_ >= 0) {
+            if (landing(course, tune)) return;
+            early_ = -1;
+        }
         if (end_.fall == Fall::OverNose) { lookBack(course, tune); return; }
         const int sizeCount = int(sizeof(sizes) / sizeof(sizes[0]));
         if (kind_ == both || (sensible(kind_) && (kind_ < 4 || (size_ == 2 && twisting() > 0.3)))) {
@@ -155,6 +163,39 @@ private:
         if (++size_ < sizeCount) return;
         if (kind_ == both || level != Helper::Expert) done_ = true;
         else { kind_ = both; size_ = 0; }
+    }
+
+    // Coming down with the sticks held back or forward: whether that was the cause. The landing is ridden again by someone who
+    // stays balanced sideways from then on. If they go down as well, and not once the sticks are centered in the air, it was.
+    // True while that is being tried or has worked.
+    bool landing(const Course& course, const Tuning& tune) {
+        const size_t n = held(), soon = size_t(1.2 / dt_), beside = size_t(0.15 / dt_);
+        size_t down = n;  // the moment they came down, which can be the fall itself
+        while (down > 0 && n - down < soon && !(at(down - 1).s.airborne && (down == n || !at(down).s.airborne) && at(down - 1).s.airTime > 0.25)) --down;
+        if (down == 0 || n - down >= soon) return false;
+        double fore = 0, feet = 0, aside = 0, of = 0;
+        for (size_t i = down - std::min(down, beside); i < std::min(n, down + beside); ++i, ++of) { fore += at(i).in.fore; feet += at(i).in.feet; aside += std::max(std::fabs(at(i).in.lean), std::fabs(at(i).in.twist)); }
+        fore /= of; feet /= of;
+        if (std::max(std::fabs(fore), std::fabs(feet)) < 0.4 || std::fabs(fore + feet) < 0.4 || aside / of > std::max(std::fabs(fore), std::fabs(feet))) return false;
+        static constexpr double starts[] = {0.25, 0.5, 0.9, 1.7};  // s before touching down
+        if (early_ == 5) return false;
+        Advice a;
+        a.kind = Advice::Landing;
+        down_ = down;
+        centred_ = early_ == 0 ? size_t(-1) : down - std::min(down, size_t(starts[early_ - 1] / dt_));
+        if (early_++ == 0) return replay(a, 0, course, tune) >= 1;
+        a.fore = -fore;
+        if (replay(a, 0, course, tune, &saved_) >= 1) { saved_.clear(); return true; }
+        a.before = double(n - centred_) * dt_;
+        advice_ = a;
+        const bool back = fore + feet < 0;
+        std::string let;
+        if (device == Device::Keyboard) {
+            if (std::fabs(fore) > 0.2) let += std::string(" [") + StickLean::key(stick ? stick->along(fore < 0, end_.travel) : fore < 0 ? StickLean::Down : StickLean::Up) + "]";
+            if (std::fabs(feet) > 0.2) let += feet < 0 ? " [K]" : " [I]";
+        }
+        advice_.line = std::string("You landed leaning too far ") + (back ? "back" : "forward") + ". " + (let.empty() ? "Center the sticks" : "Let go of" + let) + " before you touch down.";
+        return true;
     }
 
     // Over the nose, the only thing to change is how far back they sat.
@@ -190,7 +231,11 @@ private:
             const double feet = clamp(in.right - in.left + a.feet);
             if (a.feet != 0) { in.left = std::max(0.0, -feet); in.right = std::max(0.0, feet); }
             if (a.kind == Advice::Twist) in.twist = 0;
-            in.fore = clamp(in.fore + a.fore);
+            if (a.kind == Advice::Landing) {
+                if (i >= centred_ && (i >= down_ || sim.s.airborne)) in = Input{};
+                if (i >= down_) { in.lean = clamp(sim.s.balancedLean * sim.s.travel / tune.maxLean); in.left = in.right = in.twist = 0; }
+            }
+            else in.fore = clamp(in.fore + a.fore);
             sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt_);
             if (sim.s.fall != Fall::None) return 100;
             if (leans && i < n) leans->push_back(sim.s.lean);

@@ -104,6 +104,7 @@ struct RideView {
     const board::LessonView* lesson = nullptr;   // drawn while active
     const board::MissionView* mission = nullptr; // the same
     std::string advice;                          // after a fall: what would have saved it, or empty
+    bool landed = false;                         // and that is about how they landed, which says more than what the edges did
     std::string note;                            // a passing remark, such as "Spot saved"
     double noteStrength = 0;                     // 0..1
     std::string clip;                            // what became of the last press of the button for clips
@@ -1955,7 +1956,7 @@ private:
         if (ride.state->fall == board::Fall::Crumpled && ride.state->flipped > 0.8) head = "Missed the flip", words = "You weren't back over your board in time. Wind up less for small jumps, and lean against the flip to slow it.";
         const std::string plain = basics(ride.state->fall);
         const Way to = help(ride.state->fall);
-        card(head, !plain.empty() ? plain : ride.advice.empty() ? words : ride.advice, (leads(to) ? key("triangle", "Enter") + " learn: " + nameOf(to) + "    " : "") + retry(ride), fallen_ - 0.7);
+        card(head, !plain.empty() && !ride.landed ? plain : ride.advice.empty() ? words : ride.advice, (leads(to) ? key("triangle", "Enter") + " learn: " + nameOf(to) + "    " : "") + retry(ride), fallen_ - 0.7);
     }
     // Riding a race, by its clock: not in a lesson or a mission, nor from a spot to practice.
     bool raced(const RideView& r) const { return r.course && r.course->startLine() > 0 && !lesson(r) && !mission(r) && !practicing() && !r.lifted; }
