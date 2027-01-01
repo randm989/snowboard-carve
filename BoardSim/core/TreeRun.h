@@ -68,6 +68,8 @@ struct TreeRunShape {
     double hold(double out) const { return 1 - ease((std::fabs(out) - 2.4) / (reach - 2.4)); }
     // How firmly it is packed there.
     double packed(double out, double slope, double wide = 0) const { return 1 - ease((std::fabs(out) - tread - wide - (out > 0 ? 0.6 + 1.0 * ease(slope / 0.6) : 0.6)) / 0.7); }
+    // How much lighter a bank looks than the lane at its foot, 0 to 1. Boards polish the lane most, and in one grey a bank looked flat from behind.
+    double brightens(double out, double slope, double wide = 0) const { return 0.7 * ease((out - tread - wide) / 0.8) * ease(slope / 0.4); }
     // How much of the soft snow that lies beside the run is trodden down there, 0 to 1. What is under it goes on level, so a
     // rider who strays off the line sinks in and doesn't climb a wall. The last kicker stands clear of it.
     double trodden(double out, double slope, double left, double wide = 0) const { return packed(out, slope, wide) * (1 - kick(left)); }

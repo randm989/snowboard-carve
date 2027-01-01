@@ -581,7 +581,7 @@ public:
     // The same without the groomed runs: what riders have packed.
     double worn(double x, double y) const { return std::max(0.0, std::min(1.0, std::max(wear.at(x, y).packed, carved_.at(x, y).packed))); }
     // How strongly to draw it. A groomed run is one smooth sheet, so it takes only a light wash.
-    double shown(double x, double y) const { return std::max(groomedWash * groomed(x, y), worn(x, y)); }
+    double shown(double x, double y) const { return std::max(groomedWash * groomed(x, y), worn(x, y) * (1 - cellOf(banks_, x, y))); }
     double groomed(double x, double y) const { return onGrid(groomed_, x, y); }
     // How much soft snow has gathered at a spot, m, before anybody packs it. None while the first
     // riders are still wearing the lines in.
@@ -983,6 +983,7 @@ private:
     using Cells = std::unordered_map<int64_t, std::array<float, Wear::side * Wear::side>>;  // a number for each cell, by tile
     Cells held_;  // how far a run decides the ground in a cell
     Cells chopped_;  // and how cut up its snow is, which keeps the steeper ones slow; see surfaces::chopped
+    Cells banks_;  // and how much lighter it looks there, see TreeRunShape::brightens
     double held(double x, double y) const { return cellOf(held_, x, y); }
     static double cellOf(const Cells& of, double x, double y) {
         const int cx = int(std::floor(x / Wear::cell)), cy = int(std::floor(y / Wear::cell));
@@ -2091,11 +2092,12 @@ inline void Mountain::openLandings() {
 
 // Carves the lines that run between trees, as many riders and a few with shovels leave them.
 inline void Mountain::carveRuns() {
-    struct Cell { int64_t key; double off, height, hold, packed, chop; };
+    struct Cell { int64_t key; double off, height, hold, packed, chop, bright; };
     carved_ = Wear{};
     pieces_.assign(trails.size(), {});
     held_.clear();
     chopped_.clear();
+    banks_.clear();
     std::vector<std::vector<Cell>> made(trails.size() + cuts.size());
     TreeRunShape widest = runShape;
     widest.bigTurns(1.0);
@@ -2167,7 +2169,7 @@ inline void Mountain::carveRuns() {
                     }
                     const double stands = shape.hold(side) * share[size_t(i)], hold = stands * shape.fades(left), outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
-                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * shape.across(outward, slope, high, wide) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
+                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * shape.across(outward, slope, high, wide) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05), share[size_t(i)] * shape.brightens(outward, slope, wide)});
                 }
         }
         // Of the points that reach a cell, the nearest decides it.
@@ -2178,7 +2180,7 @@ inline void Mountain::carveRuns() {
     Cells weight;
     int64_t in = 0;  // the tile of the cell before; they come in rows, so looking it up each time is most of the work
     Wear::Tile* tile = nullptr;
-    float *holds = nullptr, *weights = nullptr, *chops = nullptr;
+    float *holds = nullptr, *weights = nullptr, *chops = nullptr, *brights = nullptr;
     for (const std::vector<Cell>& run : made)
         for (const Cell& c : run) {
             const int cx = int(c.key >> 32), cy = int(int32_t(c.key & 0xffffffff));
@@ -2189,6 +2191,7 @@ inline void Mountain::carveRuns() {
                 holds = held_[here].data();
                 weights = weight[here].data();
                 chops = chopped_[here].data();
+                brights = banks_[here].data();
             }
             Wear::Tile& t = *tile;
             const size_t k = Wear::slot(cx, cy);
@@ -2197,6 +2200,7 @@ inline void Mountain::carveRuns() {
             t.packed[k] = std::max(t.packed[k], float(c.packed));
             holds[k] = std::max(holds[k], float(c.hold));
             chops[k] = std::max(chops[k], float(c.chop));
+            brights[k] += float((c.bright - double(brights[k])) * near / all);
         }
 }
 

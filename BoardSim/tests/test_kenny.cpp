@@ -24,6 +24,8 @@ enum Off { Glide, Hop, Flip };
 static const char* ways[] = {"gliding off it", "with a hop", "with a backflip"};
 static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit", "nose"};
 
+static double before = -1;  // how far before the edge a flip is let go, m, or below 0 for what suits the speed
+
 // What the stick does in the air.
 static double inAir(const Course& c, const State& s, bool flips) {
     if (!flips) return one(3 * std::asin(one(dot(s.heading, c.sample(s.pos.x + 0.6 * s.vel.x, s.pos.y + 0.6 * s.vel.y).normal))));
@@ -55,8 +57,8 @@ static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off h
         const double v = length(s.vel);
         if (!up && !s.airborne && s.pos.x < e.x) in.lean = one(s.balancedLean * s.travel / 0.9), in.left = in.right = in.twist = 0;
         Input hand;
-        // At a crawl a flip has to wait for the edge: let go a step sooner, and the head comes round onto it.
-        const double last = how == Flip ? e.lip(s.pos.y) - 0.08 * v : e.x - 0.14 * v - 0.4;
+        // At a crawl a flip has to wait for the edge: let go two metres sooner, and the head comes round onto it.
+        const double last = how == Flip ? e.lip(s.pos.y) - (before < 0 ? 0.08 * v : before) : e.x - 0.14 * v - 0.4;
         hand.jump = how != Glide && !down && !s.airborne && s.pos.x < last && s.pos.x > last - hold * v;
         if (hand.jump && how == Flip) hand.fore = 1;
         if (levels && up && !down && s.airborne && (how != Flip || s.airTime > 0.2)) hand.fore = inAir(c, s, how == Flip);
@@ -161,6 +163,13 @@ int main(int n, char** v) {
             if (tell && !f.away) std::printf("        from %.0f m/s, %+.1f: %s at %.0f, %.0f, flipped %.0f\n", speed, off, falls[int(f.fall)], f.x, f.y, f.flipped);
         }
         CHECK(away >= (how == Flip ? 0.5 : 0.8) * all, "%s board, %s: %d of %d ride away, at most %.1f g", Boards::at(deck).name, ways[how], away, all, load);
+    }
+    // A flip at a crawl has to leave room for a thumb that isn't exact.
+    for (int deck = 0; deck < Boards::Count; ++deck) {
+        int all = 0, away = 0;
+        for (before = 0; before < 1.6; before += 0.25) for (double y : {-2.0, 0.0, 2.0}) { ++all; away += fly(c, *big, y, 4.5, Flip, 1, deck).away; }
+        before = -1;
+        CHECK(away >= 0.6 * all, "%s board, a backflip at a crawl, let go anywhere in the last 1.5 m: %d of %d ride away", Boards::at(deck).name, away, all);
     }
     // As fast as anybody has come to it, with a full hop wound up for as long as they like, leveling out in the air, or only holding the stick about two thirds forward. All the way puts them over the nose, and not at all on an edge.
     for (bool levels : {true, false}) {

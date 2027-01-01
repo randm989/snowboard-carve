@@ -27,7 +27,7 @@ inline Layout kennysRun() {
     const double out = trees.end, lip = out - 2;
     l.length = out + 110;
     // Down to the edge the hill falls by as much as the ridge comes up, and a little more, so that what is ridden hardly goes down at all.
-    std::vector<Curve::Key> falls{{-20, 9}, {0, 9}, {6, 7}, {edge - rise - 3, 5.5}};
+    std::vector<Curve::Key> falls{{-20, 9}, {0, 9}, {6, 6.6}, {edge - rise - 1.5, 6.2}};
     for (double x = edge - rise; x < edge; x += 3.4) { const double t = (x - edge + rise) / rise; falls.push_back({x, std::atan(0.1 + tall * 6 * t * (1 - t) / rise) * 57.29578}); }
     for (const Curve::Key& k : std::vector<Curve::Key>{{edge - 0.5, 7}, {edge + 1, 36}, {edge + 8, 45}, {edge + 22, 48}, {edge + 34, 46}, {edge + 54, 40}, {edge + 84, 33}, {edge + 114, 26}, {edge + 148, 19},
                                                        {250, 15.5}, {285, 18}, {315, 16}, {345, 17}, {375, 13}, {405, 9}, {in - 10, 7}, {in + 20, 7.5}, {in + 90, 7.5}, {in + 110, 6.5}, {in + 150, 6.5}, {in + 165, 8}, {out - 18, 8}, {out - 1, 11}, {out + 12, 11}, {out + 34, 7}, {900, 6}}) falls.push_back(k);
@@ -63,14 +63,14 @@ inline Layout kennysRun() {
     const auto stand = [&](double x, double y, int n, double wide, int salt) {
         for (int i = 0; i < n; ++i) { const double a = 2.4 * i + salt, r = wide * std::sqrt((i + 0.4) / n); l.tree(x + 1.2 * r * std::sin(a), y + r * std::cos(a)); if (i % 3 != 2) l.features.back().grown = true; }
     };
-    for (auto [x, y, n, wide, salt] : {std::array{-7.0, -42.0, 9.0, 5.5, 8.0}, {0, -34, 4, 2.2, 9}, {4, -73, 7, 5, 10}, {-7, 45, 8, 5.5, 11}, {-20, 71, 7, 6, 12}, {-20, -62, 7, 6, 13}, {-24, -36, 4, 3, 15}, {22, -58, 3, 2, 16}, {52, -62, 6, 5, 17}, {82, -52, 7, 5, 18},
+    for (auto [x, y, n, wide, salt] : {std::array{-7.0, -42.0, 9.0, 5.5, 8.0}, {0, -34, 4, 2.2, 9}, {4, -69.5, 7, 5, 10}, {-7, 45, 8, 5.5, 11}, {-20, 68.5, 7, 6, 12}, {-20, -62, 7, 6, 13}, {-24, -36, 4, 3, 15}, {22, -58, 3, 2, 16}, {52, -62, 6, 5, 17}, {82, -52, 7, 5, 18},
                                        {45, 66, 6, 5, 19}, {85, 66, 7, 5, 20}, {130, -52, 7, 6, 21}, {146, 62, 7, 5, 22}, {190, -50, 7, 6, 23}, {222, 48, 6, 5, 24}, {262, -50, 8, 6, 25}, {290, 46, 7, 5, 26}}) stand(edge + x, y, int(n), wide, int(salt));
-    l.breakUp(200, 385, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
+    l.breakUp(200, 350, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
 
     // Somebody with a camera, below the next cliff on the right and looking up at all of this one: its edge from end to end, its foot and the snow they land in.
     l.photographers.push_back({edge + 46, 42, {{edge, -14, 0.5}, {edge, 12, 0.5}, {edge + 3, -10, 0}, {edge + 3, 8, 0}, {edge + 16, 0, 0}}, edge - 6, edge + 30, -24, 39, edge + 12, 1});
 
-    l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, wait until you're right at the edge. Easy way's the chute on either side."},
+    l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, let go just before the edge. Easy way's the chute on either side."},
                   {edge + 6, "The powder", "Bottomless in here. Sit back and let it run."},
                   {in - 40, "Into the trees", "Slow down and find the packed track. Let the banks turn you."},
                   {lip + 4, "Out the other side", "Turn around and look at that thing."}};

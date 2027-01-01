@@ -560,7 +560,10 @@ public:
             }
             return;
         }
+        // Beside a cliff its face goes on upward past the edge, as far as `ride` knows, and the head would hit air there. So ask what is under the head itself.
+        headFree_ = s.airborne && s.flips() && g.normal.z < 0.6 && hill.rise(s.pos + s.up * tune.flipHead, g.normal) < 0;
         ride(in, g, dt);
+        headFree_ = false;
         if (s.fall == Fall::None) {
             meet(hill, g, s.heading * double(s.travel), tune.noseReach);
             return;
@@ -577,6 +580,8 @@ public:
     double resists(const Surface& under) const { return under.glide * tune.slides + tune.bearing * under.depth * (std::log(2.0) - 0.5) / (4 * tune.padArm); }
 
 private:
+    bool headFree_ = false;  // upside down with nothing but air where the head is, though the ground below is as steep as a wall
+
     void ride(const Input& in, const Ground& g, double dt) {
         const int sub = 2;
         const Input hands = s.steady > 0 ? steadied(in, dt) : in;
@@ -786,7 +791,7 @@ private:
         // Contact. The ground can push but not pull, so it is left behind when it drops away.
         if (s.airborne) {
             // Upside down it is the head that comes first.
-            if (s.flips() && s.fall == Fall::None && height > 0 && height + tune.flipHead * dot(s.up, n) < 0) { s.fall = Fall::Crumpled; s.flip = {}; }
+            if (!headFree_ && s.flips() && s.fall == Fall::None && height > 0 && height + tune.flipHead * dot(s.up, n) < 0) { s.fall = Fall::Crumpled; s.flip = {}; }
             if (height <= 0) {
                 s.airborne = false;
                 s.rolling = {};
@@ -959,7 +964,7 @@ private:
         const double busy = in.jump || s.coil > 0 ? 1 : std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
         s.braced = std::max(busy, s.braced * std::exp(-real / tune.slackTime));
         const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance * (1 - tune.slowLess * (1 - smooth((speed - tune.slowFrom) / (tune.slowTo - tune.slowFrom))))) * (1 + tune.cradle * s.sink);
-        const double limit = (1 - 0.25 * onEnd()) * pressed * (footing + (1 - footing) * 0.5 * cut * eased()) * (1 + tune.graceWide * cut * eased()) * (1 + tune.stompWide * s.stomp) * absorbs * tune.gravity / tune.comHeight;
+        const double limit = (1 - 0.25 * onEnd() * (1 - s.grace)) * pressed * (footing + (1 - footing) * 0.5 * cut * eased()) * (1 + tune.graceWide * cut * eased()) * (1 + tune.stompWide * s.stomp) * absorbs * tune.gravity / tune.comHeight;
         const double pushes = saves(load, real);
         const double props = (tune.handHolds * std::min(leans, tune.gravity) + pushes * smooth((std::fabs(s.lean) - 0.3) / 0.2)) / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
@@ -1136,8 +1141,10 @@ private:
             // Whoever ended up there without asking lets the board drop as soon as the body is back over it, and isn't thrown the other way.
             s.poised += (std::max(asks, std::fabs(s.pitchTarget) > 0.4 * tune.maxFore ? 1.0 : 0.0) - s.poised) * (1 - std::exp(-dt / 0.1));
             const double inner = whole * s.poised;
-            nearest += (stands - tune.rearRoom - nearest) * (end < 0 ? whole : inner);
-            furthest += (stands + tune.rearRoom - furthest) * (end < 0 ? inner : whole);
+            // Just landed there is more room for a moment. And outward the feet never reach less far than on a flat board, or leaning that way would be worse for it.
+            const double room = tune.rearRoom * (1 + 2 * s.grace);
+            nearest += ((end < 0 ? std::min(-tune.stance, stands - room) : stands - room) - nearest) * (end < 0 ? whole : inner);
+            furthest += ((end > 0 ? std::max(tune.stance, stands + room) : stands + room) - furthest) * (end < 0 ? inner : whole);
         }
         const double feet = tune.rears > 0 ? clamp(wants, -limit / tune.stance * furthest, -limit / tune.stance * nearest) : clamp(wants, -limit, limit);
         const double hand = -sign(s.pitch) * pushes * smooth((std::fabs(s.pitch) - tune.handBack) / 0.2) / tune.comHeight;
