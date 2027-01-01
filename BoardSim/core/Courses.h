@@ -772,7 +772,8 @@ public:
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) s = mix(s, p.surface, k);
         for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
         for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
             const double up = stands(m, x, v) / (m.height * in);
@@ -851,7 +852,8 @@ public:
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
     }
     // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
@@ -867,7 +869,8 @@ public:
     double rough(double x, double y) const { return 0.3 * slowed(x, y); }
     double slowed(double x, double y) const {
         double slow = 0;
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
         return slow <= 0 ? 0 : slow * ease((trackHalf(x) + 0.5 - std::fabs(y - trackCentre(x))) / 1.0);  // beside the run nobody has to choose
     }
     // How dark the sides of what was built or piled up on a groomed run are drawn. White on white, a landing, a wall or a pile hardly shows from
@@ -1275,6 +1278,9 @@ private:
     }
 
     static double cover(const Patch& p, double x, double y) {
+        // Most patches are far off, and this is asked for every corner of the hill: the waves below move an edge by 3.1 m at most.
+        const double off = 3.2 + p.blend / 2;
+        if (x < p.x0 - off || x > p.x1 + off || y < p.y0 - off || y > p.y1 + off) return 0;
         const double u = x + 2.2 * std::sin(y * 0.31 + p.x0) + 0.9 * std::sin(y * 0.83), v = y + 2.2 * std::sin(x * 0.27 + p.y0);  // ragged, as if wind-scoured
         const double in = std::min(std::min(u - p.x0, p.x1 - u), std::min(v - p.y0, p.y1 - v));  // blends across its edge
         return p.amount * ease(in / p.blend + 0.5);
