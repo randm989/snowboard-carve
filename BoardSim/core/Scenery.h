@@ -1987,7 +1987,7 @@ public:
             if (e.kick > 0) {  // the little kicker: dug snow is whiter than what the wind has packed, and darker where the shovel cut it. Clods of it lie about
                 constexpr double step = 0.16;
                 const auto heap = [&](int i, int k) { const double y = e.kickAt + (i - 11) * step, past = std::min(-0.01, (k - 16) * step); return Vec3{e.lip(y) + past, y, course.hill(e.lip(y) + past, y) + 0.015}; };
-                const auto shade = [&](int i, int k) { const double y = e.kickAt + (i - 11) * step, past = std::min(-0.01, (k - 16) * step), side = std::fabs(y - e.kickAt - 0.12 * std::sin(1.7 * past)) - Ledge::kickHalf; return (side > 0 ? 0.62 : 0.93) + 0.12 * (chance(40 * i + k, 2450 + salt) - 0.5); };
+                const auto shade = [&](int i, int k) { const double y = e.kickAt + (i - 11) * step, past = std::min(-0.01, (k - 16) * step), beyond = std::fabs(y - e.kickAt - 0.12 * std::sin(1.7 * past)) - Ledge::kickHalf; return (beyond > 0 ? 0.62 : 0.93) + 0.12 * (chance(40 * i + k, 2450 + salt) - 0.5); };
                 for (int i = 0; i < 22; ++i) for (int k = 0; k < 16; ++k) {
                     const double y = e.kickAt + (i - 10.5) * step, past = (k - 15.5) * step;
                     if (e.wedge(past, y) < 0.02) continue;

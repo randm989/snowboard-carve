@@ -1161,6 +1161,9 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - A photographer needs two things: a list of what has to be in the picture, and a sense of timing. The game works out where the jump will go the moment the board leaves the snow, and waits for the point where all of the rider stands out against the sky.
 - The first spot was right at the edge of the landing, as close as possible. It was also in the way of everybody who took the easy way round. Further off with a longer lens the angle is the same and nobody has to ride around them.
 - The first pictures were upright, like a phone's. The cliff is wide, so to fit all of it the rider became a speck. Square ones show the rider a quarter larger.
+- In Unreal the first picture had a black sky and none of the ink. The engine leaves the whole look out of a picture that is taken only once, unless the camera is told to remember what it saw.
+- With the whole cliff in it, the rider is still only about 70 of 1,440 pixels tall. So the photographer presses twice: the wide one, and a moment later a close one of the rider alone.
+- The close one showed what nobody had seen in the wide one: after a slow jump the rider was half behind the snow that hangs over the edge. That snow is only painted, so the photographer didn't know about it. Now they do, and wait a little longer.
 
 ## Adding to these notes
 
