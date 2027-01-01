@@ -1148,6 +1148,8 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - We measured how far the picture pans between frames. The real run has 7 turns in 28 seconds, each held for 2 to 4. Ours had a bend every second or two that swung about 11 degrees to a side. The real ones swing about 50.
 - Bigger turns were not harder. The track runs across the hill, so riders go slower. A wider packed floor and a gentler hill helped the test riders most, and standing trees further back helped less than we thought.
 - The banks looked fine in the pictures. Measured, most were a few centimetres high.
+- Then all the other tree runs got the same turns. On the big mountain half the riders simply stopped at first: a line that crosses a gentle hill is nearly flat. Now the turns are smaller where the hill is gentle, and more test riders get down than before.
+- Laying the lines again had quietly moved three groomed runs by up to 177 m. Comparing the old map with the new one showed it.
 
 ## Photographers beside the run
 

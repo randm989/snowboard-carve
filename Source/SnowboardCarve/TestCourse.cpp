@@ -15,6 +15,7 @@
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
 #include "SceneryActor.h"
+#include "SheerEdge.h"
 #include "SnowCover.h"
 
 namespace
@@ -45,6 +46,11 @@ namespace
 		void Quad(int32 A, int32 AlongY, int32 AlongX, int32 Both)
 		{
 			Triangles.Append({A, AlongY, AlongX, AlongY, Both, AlongX});
+		}
+		/** The same, cut from the first corner to the last. */
+		void QuadSlanted(int32 A, int32 AlongY, int32 AlongX, int32 Both)
+		{
+			Triangles.Append({A, AlongY, Both, A, Both, AlongX});
 		}
 		/** Tone is for the materials that take their grey from the vertex colour. */
 		void FlatTriangle(const FVector& A, const FVector& B, const FVector& C, uint8 Tone = 0) { FlatTriangle(A, B, C, Tone, Tone, Tone); }
@@ -304,6 +310,7 @@ void ATestCourse::BuildHill()
 	{
 		return std::any_of(Course->charges().begin(), Course->charges().end(), [&](const board::Charge& Charge) { return Charge.covers(X, Y); });
 	};
+	const board::SheerEdge Edges(Course->jumps());
 	const auto Lay = [&](FSheet& Sheet, double From, double To, int32 StepAlong, int32 StepAcross, double Sunk)
 	{
 		const int32 Along = FMath::RoundToInt32((To - From) / StepAlong), Across = FMath::CeilToInt32(2 * Side / StepAcross);
@@ -311,12 +318,20 @@ void ATestCourse::BuildHill()
 		{
 			for (int32 J = 0; J <= Across; ++J)
 			{
-				const double X = From + I * StepAlong, Y = FMath::Min(J * StepAcross - Side, Side);
+				const double Flat = From + I * StepAlong, Y = FMath::Min(J * StepAcross - Side, Side);
+				const double X = StepAlong == 1 ? Edges.lay(Flat, Y) : Flat;
 				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y) - Sunk), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), static_cast<uint8>(100.0 * FMath::Clamp(Course->greyAt(X, Y), 0.0, 1.0)), static_cast<uint8>(255.0 * Course->wornAt(X, Y)), static_cast<uint8>(255.0 * Course->firmAt(X, Y))));
-				if (I < Along && J < Across && (Sunk > 0.0 || !bCharged(X + 0.5 * StepAlong, Y + 0.5 * StepAcross))) // far off nobody sees a crater
+				if (I < Along && J < Across && (Sunk > 0.0 || !bCharged(Flat + 0.5 * StepAlong, Y + 0.5 * StepAcross))) // far off nobody sees a crater
 				{
 					const int32 A = I * (Across + 1) + J;
-					Sheet.Quad(A, A + 1, A + Across + 1, A + Across + 2);
+					if (StepAlong == 1 && Edges.slants(Flat, Y))
+					{
+						Sheet.QuadSlanted(A, A + 1, A + Across + 1, A + Across + 2);
+					}
+					else
+					{
+						Sheet.Quad(A, A + 1, A + Across + 1, A + Across + 2);
+					}
 				}
 			}
 		}

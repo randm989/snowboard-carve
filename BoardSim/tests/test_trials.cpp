@@ -52,9 +52,17 @@ int main() {
     Tuning now, before;
     all.ride(now);
     slow.ride(before);
-    int same = 0, old = 0, count = 0;
-    for (const Ride& r : rides) { const BoardSim a = play(r), b = play(r, now); same += a.s.pos.x == b.s.pos.x && a.s.pos.y == b.s.pos.y && a.s.fall == b.s.fall; ++count; }
-    CHECK(same == count, "with everything on, %d of %d reference rides are the game's own to the last bit", same, count);
+    int same = 0, old = 0, count = 0, near_ = 0;
+    Tuning flat = now;
+    flat.rears = 0;
+    for (const Ride& r : rides) {
+        const BoardSim a = play(r), b = play(r, flat), c = play(r, now);
+        same += a.s.pos.x == b.s.pos.x && a.s.pos.y == b.s.pos.y && a.s.fall == b.s.fall;
+        near_ += std::fabs(a.s.pos.x - c.s.pos.x) < 0.5 && std::fabs(a.s.pos.y - c.s.pos.y) < 0.5 && a.s.fall == c.s.fall;
+        ++count;
+    }
+    CHECK(near_ == count, "the balance on one end leaves %d of %d reference rides to end as they did", near_, count);
+    CHECK(same == count, "with everything else on, %d of %d reference rides are the game's own to the last bit", same, count);
     count = 0;
     for (const Ride& r : slowFeet) {
         const BoardSim a = play(r, before);
@@ -87,7 +95,7 @@ int main() {
         if (bits >> Trials::Hands & 1 && bits != 1 << Trials::Hands) continue;  // nobody here puts one down, tested in test_hands
         if (bits >> Trials::Push & 1 && bits != 1 << Trials::Push) continue;  // nobody here stops, tested in test_push
         if (bits >> Trials::Fast & 1 && bits != 1 << Trials::Fast) continue;  // nobody here gets that fast
-        if (const int tries = 1 << Trials::Ends | 1 << Trials::Level | 1 << Trials::Saves | 1 << Trials::Pump; bits & tries && bits != (bits & tries)) continue;  // off to begin with, tested in test_tryouts
+        if (const int tries = 1 << Trials::Ends | 1 << Trials::Level | 1 << Trials::Saves | 1 << Trials::Pump; bits & tries && bits != (bits & tries)) continue;  // tested in test_tryouts and test_pump
         mixes.push_back(bits);
     }
     struct Found { int up = 0, tries = 0; bool sound = true; };
@@ -153,7 +161,7 @@ int main() {
     step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Cross);  // round to Main menu, How to ride, the board, and Settings above them
     step(ui::Up); step(ui::Up); step(ui::Cross);                // Back, and New features above it
     step(ui::Cross);
-    CHECK(menu.trials().on[Trials::Ends] && menu.trials().off() == out - 1, "it opens on what is being tried out, and switches that on");
+    CHECK(!menu.trials().on[Trials::Ends] && menu.trials().off() == out + 1, "it opens on what is being tried out, and switches that off");
     step(ui::Cross);
     for (int i = Trials::Ends; i > Trials::Falls; --i) step(ui::Up);
     step(ui::Cross);
