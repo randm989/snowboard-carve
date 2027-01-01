@@ -1550,11 +1550,31 @@ private:
             });
         }), features.end());
     }
+    static double chance(int i, int k, double salt) { const double v = std::sin(i * 12.9898 + k * 78.233 + salt) * 43758.5453; return v - std::floor(v); }
+    // One of the strokes that show slow snow, like the cuts that boards leave: bent, thin at both ends, of any length. `way` is where the run goes.
+    void stroke(int i, int k, double x, double y, double way, double size) {
+        const auto any = [&](double salt) { return chance(i, k, salt); };
+        const double turn = way + (any(4) < 0.5 ? -1 : 1) * (0.35 + 0.75 * any(5)), out = (0.3 + 0.55 * any(6)) * size, bend = 0.5 * (any(7) - 0.5) * out, a = std::cos(turn), b = std::sin(turn);
+        Dye cut{{}, 0.07 + 0.07 * any(8)};
+        cut.flick = true;
+        for (int j = -2; j <= 2; ++j) { const double u = out * j / 2, v = bend * (1 - j * j / 4.0); cut.through.push_back({x + a * u - b * v, y + b * u + a * v, 0}); }
+        dyes.push_back(std::move(cut));
+    }
     void paintLines() {
         poles = l_.poles;
         dyes.clear();
+        if (mountain) {  // the slow snow inside bends there. Fewer and longer ones than on the other runs, for there are miles of it
+            for (const Trail& t : mountain->trails) if (t.groomed) for (size_t i = 6; i + 6 < t.points.size(); i += 2) {
+                const Trail::Point &p = t.points[i], &q = t.points[i - 6], &r = t.points[i + 6];
+                const double way = std::atan2(r.y - q.y, r.x - q.x), half = Mountain::groomedHalf(p.x);
+                for (int k = -int(half / 1.6); k <= int(half / 1.6); ++k) {
+                    const double off = (k + 0.8 * chance(int(i), k, 2) - 0.4) * 1.6, on = 1.6 * chance(int(i), k, 1), x = p.x + on * std::cos(way) - off * std::sin(way), y = p.y + on * std::sin(way) + off * std::cos(way);
+                    if (std::fabs(off) < half - 1 && mountain->cutUp(x, y) > 0.35 + 0.3 * chance(int(i), k, 3)) stroke(int(i), k, x, y, way, 1.3);
+                }
+            }
+        }
         if (!l_.official()) return;
-        dyes = l_.dyes;
+        dyes.insert(dyes.end(), l_.dyes.begin(), l_.dyes.end());
         for (const Dye& d : dyes) if (d.clear > 0) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             return f.kind == Feature::Trunk && std::any_of(d.through.begin(), d.through.end(), [&](const Vec3& p) { return std::hypot(p.x - (f.x0 + f.x1) / 2, p.y - (f.y0 + f.y1) / 2) < d.clear; });
         }), features.end());
@@ -1582,15 +1602,10 @@ private:
             for (int k = -4; k <= 4; ++k) soft += slowed(i * 1.5, trackCentre(i * 1.5) + k * trackHalf(i * 1.5) / 5) > 0.4;
             const double half = trackHalf(i * 1.5), apart = std::min(1.3, half / 4);  // a narrow track gets smaller ones, closer together
             if (soft > 0 && soft < 8) for (int k = -int(half / apart); k <= int(half / apart); ++k) {
-                const auto any = [&](double salt) { const double v = std::sin(i * 12.9898 + k * 78.233 + salt) * 43758.5453; return v - std::floor(v); };
+                const auto any = [&](double salt) { return chance(i, k, salt); };
                 const double x = (i + 0.8 * any(1)) * 1.5, y = trackCentre(x) + (k + 0.8 * any(2) - 0.4) * apart;
                 if (std::fabs(y - trackCentre(x)) > trackHalf(x) - apart || slowed(x, y) < 0.35 + 0.3 * any(3)) continue;
-                // Like the cuts that boards leave: bent, thin at both ends, of any length.
-                const double turn = (any(4) < 0.5 ? -1 : 1) * (0.35 + 0.75 * any(5)), out = (0.3 + 0.55 * any(6)) * std::min(1.0, half / 5), bend = 0.5 * (any(7) - 0.5) * out, a = std::cos(turn), b = std::sin(turn);
-                Dye cut{{}, 0.07 + 0.07 * any(8)};
-                cut.flick = true;
-                for (int j = -2; j <= 2; ++j) { const double u = out * j / 2, v = bend * (1 - j * j / 4.0); cut.through.push_back({x + a * u - b * v, y + b * u + a * v, 0}); }
-                dyes.push_back(std::move(cut));
+                stroke(i, k, x, y, 0, std::min(1.0, half / 5));
             }
         }
         const double half = std::min(10.0, l_.half(length));
