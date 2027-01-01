@@ -50,14 +50,14 @@ if (-not $Packaged) {
 	if (-not $engine) { $engine = (Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.9').InstalledDirectory }
 	$Packaged = "$out\Windows"
 	if (Test-Path $Packaged) { Remove-Item -Recurse -Force $Packaged }
-	Run "$engine\Engine\Build\BatchFiles\RunUAT.bat" @('BuildCookRun', "-project=$root\SnowboardCarve.uproject", '-platform=Win64', '-clientconfig=Development', '-build', '-cook', '-stage', '-pak', '-iostore', '-compressed', '-prereqs', '-nodebuginfo', '-archive', "-archivedirectory=$out", '-utf8output', '-unattended', '-nop4')
+	Run "$engine\Engine\Build\BatchFiles\RunUAT.bat" @('BuildCookRun', "-project=$root\SnowboardCarve.uproject", '-platform=Win64', '-clientconfig=Shipping', '-build', '-cook', '-stage', '-pak', '-prereqs', '-nodebuginfo', '-archive', "-archivedirectory=$out", '-utf8output', '-unattended', '-nop4')
 }
 
 Step 'Cleaning up'
 $inside = "$Packaged\SnowboardCarve"
 if (Test-Path "$Packaged\SnowboardCarve.exe") { Move-Item -Force "$Packaged\SnowboardCarve.exe" "$Packaged\Heelside.exe" }
 # What only we have a use for, and what is about us.
-foreach ($one in "$inside\Saved", "$inside\Saved_Two", "$Packaged\Manifest_NonUFSFiles_Win64.txt", "$Packaged\Manifest_UFSFiles_Win64.txt", "$Packaged\Manifest_DebugFiles_Win64.txt") { if (Test-Path $one) { Remove-Item -Recurse -Force $one } }
+foreach ($one in "$inside\Saved", "$inside\Saved_Two", "$Packaged\Manifest_NonUFSFiles_Win64.txt", "$Packaged\Manifest_UFSFiles_Win64.txt", "$Packaged\Manifest_DebugFiles_Win64.txt", "$inside\Binaries\Win64\D3D12\x64\d3d12SDKLayers.dll") { if (Test-Path $one) { Remove-Item -Recurse -Force $one } }
 Get-ChildItem $Packaged -Recurse -File | Where-Object { $_.Extension -eq '.pdb' -or $_.Name -like '*.report.md' -or $_.Name -like 'signpost*' } | Remove-Item -Force
 # Only the levels that are in the repository. Others are somebody's own.
 $ours = git -C $root ls-files Levels | Split-Path -Leaf
@@ -76,6 +76,8 @@ foreach ($file in Get-ChildItem $Packaged -Recurse -File | Where-Object { $_.Len
 		}
 	}
 	if (-not [object]::ReferenceEquals($clean, $text) -and $clean -cne $text) { [IO.File]::WriteAllBytes($file.FullName, $latin.GetBytes($clean)); "took the user name out of $($file.Name)" }
+	$left = [regex]::Matches($clean, [regex]::Escape($name) + '|' + [regex]::Escape($latin.GetString([Text.Encoding]::Unicode.GetBytes($name))), 'IgnoreCase').Count
+	if ($left) { Write-Warning "$($file.Name) still has the user name in it $left times. Look at it before this goes online." }
 }
 Write-FileList $Packaged
 
