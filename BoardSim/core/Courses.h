@@ -1243,7 +1243,8 @@ private:
     static double stands(const Ledge& e, double x, double y) {
         if (y <= e.y0 || y >= e.y1 || x < e.x - e.run - e.turns - 2 || x > e.x + e.face() + 2) return 0;
         const double past = x - e.lip(y);
-        return e.tall(y) * (past < 0 ? ease(1 + past / e.run) : 1 - ease(past / e.face()));
+        if (past < 0) return e.tall(y) * ease(1 + past / e.run) + e.wedge(past, y);
+        return (e.tall(y) + e.wedge(0, y)) * (1 - ease(past / e.face()));
     }
     static double stands(const Pipe& p, double x, double y) {
         if (x <= p.x0 || x >= p.x1) return 0;

@@ -1984,13 +1984,39 @@ public:
                     else side(a, b, d, 80 * i + 2 * k), side(a, d, c, 80 * i + 2 * k + 1);
                 }
             }
+            if (e.kick > 0) {  // the little kicker: dug snow is whiter than what the wind has packed, and darker where the shovel cut it. Clods of it lie about
+                constexpr double step = 0.16;
+                const auto heap = [&](int i, int k) { const double y = e.kickAt + (i - 11) * step, past = std::min(-0.01, (k - 16) * step); return Vec3{e.lip(y) + past, y, course.hill(e.lip(y) + past, y) + 0.015}; };
+                const auto shade = [&](int i, int k) { const double y = e.kickAt + (i - 11) * step, past = std::min(-0.01, (k - 16) * step), beyond = std::fabs(y - e.kickAt - 0.12 * std::sin(1.7 * past)) - Ledge::kickHalf; return (beyond > 0 ? 0.62 : 0.93) + 0.12 * (chance(40 * i + k, 2450 + salt) - 0.5); };
+                for (int i = 0; i < 22; ++i) for (int k = 0; k < 16; ++k) {
+                    const double y = e.kickAt + (i - 10.5) * step, past = (k - 15.5) * step;
+                    if (e.wedge(past, y) < 0.02) continue;
+                    face(cable, heap(i, k), heap(i + 1, k), heap(i, k + 1), {0, 0, 1}, shade(i, k), shade(i + 1, k), shade(i, k + 1));
+                    face(cable, heap(i + 1, k), heap(i + 1, k + 1), heap(i, k + 1), {0, 0, 1}, shade(i + 1, k), shade(i + 1, k + 1), shade(i, k + 1));
+                }
+                for (int i = 0; i < 22; ++i) {  // its front, cut off straight
+                    const auto low = [&](int j) { Vec3 p = heap(j, 16); p.z -= std::max(0.0, e.wedge(0, p.y)) + 0.05; p.x += 0.03; return p; };
+                    if (e.wedge(0, e.kickAt + (i - 10.5) * step) < 0.02) continue;
+                    face(cable, heap(i, 16), heap(i + 1, 16), low(i), {1, 0, 0}, 0.55, 0.62, 0.5); face(cable, heap(i + 1, 16), low(i + 1), low(i), {1, 0, 0}, 0.62, 0.5, 0.5);
+                }
+                for (int i = 0; i < 11; ++i) {
+                    const double y = e.kickAt + (i % 2 ? 1 : -1) * (1.75 + 1.3 * chance(i, 2460 + salt)), x = e.lip(y) - 0.3 - 2.9 * chance(i, 2461 + salt), r = 0.07 + 0.09 * chance(i, 2462 + salt);
+                    const Vec3 mid{x, y, course.hill(x, y)};
+                    const auto ring = [&](int j, double wide, double up) { const double t = 2 * pi * (j % 6) / 6 + i, out = wide * r * (0.75 + 0.5 * chance(6 * i + j % 6, 2463 + salt)); return mid + Vec3{out * std::cos(t), out * std::sin(t), up * r * (0.8 + 0.4 * chance(6 * i + j % 6, 2465 + salt))}; };
+                    for (int j = 0; j < 6; ++j) {
+                        const Vec3 a = ring(j, 1.1, -0.3), b = ring(j + 1, 1.1, -0.3), c = ring(j, 0.75, 0.75), d = ring(j + 1, 0.75, 0.75), out = (a + b) * 0.5 - mid;
+                        const double dark = 0.5 + 0.3 * chance(6 * i + j, 2464);
+                        face(cable, a, b, c, out, dark, dark, 0.8); face(cable, b, d, c, out, dark, 0.8, 0.8); face(cable, c, d, mid + Vec3{0, 0, 0.95 * r}, {0, 0, 1}, 0.93);
+                    }
+                }
+            }
             // The roll: back over the snow it grew from, far out over the edge, round, and in under itself. Thick, and never as thick for long.
             static constexpr double shape[][2] = {{-3.0, -0.06}, {-1.6, 0.05}, {-0.4, 0.09}, {0.4, 0.05}, {0.95, -0.14}, {1.35, -0.45}, {1.5, -0.85}, {1.35, -1.25}, {0.9, -1.55}, {0.35, -1.6}, {-0.2, -1.4}};
             constexpr int round = int(sizeof shape / sizeof shape[0]);
             const auto roll = [&](int i, int k) {
                 const double y = across(i), size = std::min(1.15, e.tall(y) / 4.5) * smooth(1.4 * e.tall(y) / e.height) * (0.6 + 0.75 * lumpy(y * 0.5, 60));
                 const double x = e.lip(y) + shape[k][0] * (k < 2 ? 1 : size), from = std::min(x, e.lip(y) - 0.35);
-                return Vec3{x, y, course.hill(from, y) + shape[k][1] * size};
+                return Vec3{x, y, course.hill(from, y) - e.wedge(from - e.lip(y), y) + shape[k][1] * size};  // a kicker stands on it
             };
             for (int i = 0; i < columns; ++i) for (int k = 0; k + 1 < round; ++k) {
                 if (std::min(e.tall(across(i)), e.tall(across(i + 1))) < 0.6) continue;
