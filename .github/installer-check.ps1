@@ -21,6 +21,7 @@ function Pretend($version, $files) {
 	}
 	Copy-Item "$work\p.exe" "$game\Heelside.exe"
 	Write-FileList $game
+	Get-Content "$game\files.txt" | Out-Host
 	& $iscc /Qp "/DVersion=$version" "/DSource=$game" "/DOutput=$work" Release\Heelside.iss
 	if ($LASTEXITCODE) { throw "the installer for $version was not built" }
 }

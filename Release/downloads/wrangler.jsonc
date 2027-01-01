@@ -1,0 +1,10 @@
+{
+  // The counter and the store behind download.joshrutz.com, all within Cloudflare's free plan. See ../README.md.
+  "name": "heelside-downloads",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "download.joshrutz.com", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "heelside-downloads" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "heelside-downloads" }]
+}
