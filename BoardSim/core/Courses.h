@@ -860,7 +860,15 @@ public:
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
-        return !mountain && l_.official() ? std::max(grey, sided(x, y)) : grey;
+        return !mountain && l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
+    }
+    // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it
+    // can't be told from combed snow at speed, and whether to cut a bend over it is a choice. A wash alone looks like the shade of a tree.
+    double rough(double x, double y) const { return 0.3 * slowed(x, y); }
+    double slowed(double x, double y) const {
+        double slow = 0;
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
+        return slow <= 0 ? 0 : slow * ease((trackHalf(x) + 0.5 - std::fabs(y - trackCentre(x))) / 1.0);  // beside the run nobody has to choose
     }
     // How dark the sides of what was built or piled up on a groomed run are drawn. White on white, a landing, a wall or a pile hardly shows from
     // above. The steeper a side the darker, and the one on the right a little more; the top and the floor stay paper.
@@ -1561,6 +1569,23 @@ private:
         for (const Brink& b : l_.brinks) if (b.cliff())
             along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15 && whole(x); });
         if (const double x = l_.startLine; x > 0) { const double out = l_.half(x) + 1, y = l_.line(x); dyes.push_back({{{x, y - out, 0}, {x, y, 0}, {x, y + out, 0}}, 0.6}); }
+        // Where all of the way is soft there is nothing to choose, and the wash will do.
+        if (!l_.patches.empty()) for (int i = 0; i * 1.5 < length; ++i) {
+            int soft = 0;
+            for (int k = -4; k <= 4; ++k) soft += slowed(i * 1.5, trackCentre(i * 1.5) + k * trackHalf(i * 1.5) / 5) > 0.4;
+            const double half = trackHalf(i * 1.5), apart = std::min(1.3, half / 4);  // a narrow track gets smaller ones, closer together
+            if (soft > 0 && soft < 8) for (int k = -int(half / apart); k <= int(half / apart); ++k) {
+                const auto any = [&](double salt) { const double v = std::sin(i * 12.9898 + k * 78.233 + salt) * 43758.5453; return v - std::floor(v); };
+                const double x = (i + 0.8 * any(1)) * 1.5, y = trackCentre(x) + (k + 0.8 * any(2) - 0.4) * apart;
+                if (std::fabs(y - trackCentre(x)) > trackHalf(x) - apart || slowed(x, y) < 0.35 + 0.3 * any(3)) continue;
+                // Like the cuts that boards leave: bent, thin at both ends, of any length.
+                const double turn = (any(4) < 0.5 ? -1 : 1) * (0.35 + 0.75 * any(5)), out = (0.3 + 0.55 * any(6)) * std::min(1.0, half / 5), bend = 0.5 * (any(7) - 0.5) * out, a = std::cos(turn), b = std::sin(turn);
+                Dye cut{{}, 0.07 + 0.07 * any(8)};
+                cut.flick = true;
+                for (int j = -2; j <= 2; ++j) { const double u = out * j / 2, v = bend * (1 - j * j / 4.0); cut.through.push_back({x + a * u - b * v, y + b * u + a * v, 0}); }
+                dyes.push_back(std::move(cut));
+            }
+        }
         const double half = std::min(10.0, l_.half(length));
         // The finish is a chequered band.
         const int squares = std::max(1, int(half));

@@ -108,7 +108,7 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 |---|---|
 | `snow` | What lies on the run: `groomed`, `powder`, `medium`, `deep`, `chopped` or `ice` |
 | `snowBeside` | The same for beyond the run's edges |
-| `snowPatches` | `[{"from": 100, "to": 140, "left": -8, "right": 8, "snow": "ice", "amount": 1, "blend": 8}]`. `left` and `right` are places across the run, measured like `off`. `amount` 0 to 1 |
+| `snowPatches` | `[{"from": 100, "to": 140, "left": -8, "right": 8, "snow": "ice", "amount": 1, "blend": 8}]`. `left` and `right` are places across the run, measured like `off`. `amount` 0 to 1. On a groomed run, soft or cut-up snow that covers only part of the way is drawn with short ink strokes, so that riders see it from about 40 m and can choose |
 | `woods` | How thick the trees beside the run are (0 to 1). *Changes down the hill.* Without it: 0.7 |
 | `glades` | Trees on the run itself (0 to 0.6). *Changes down the hill.* 0.1 is already a lot |
 | `rocks` | Boulders beside the run (0 to 0.3). *Changes down the hill.* |

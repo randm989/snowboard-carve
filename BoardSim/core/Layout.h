@@ -388,7 +388,7 @@ private:
 };
 // A black line painted on the snow through these places, m, as the crews of real courses do with dye, so that a lip, the edge of a bank or the side
 // of a run can be read on white. It is only drawn. Nobody feels it.
-struct Dye { std::vector<Vec3> through; double wide = 0.3, clear = 0; };
+struct Dye { std::vector<Vec3> through; double wide = 0.3, clear = 0; bool flick = false; };  // flick: a quick stroke, which runs out to a point at both ends
 
 // A thin pole in the snow, which riders pass straight through. Josh wants none of them (2026-12-30): paint a line instead.
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
