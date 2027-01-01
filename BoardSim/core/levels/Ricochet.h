@@ -64,7 +64,7 @@ inline Layout ricochet() {
     // side. The track swings one way and these the other.
     l.crossing("crew-path", "The Crew's Path", "How the track crew got down. Over the wall, across the track, and in again on the left.", 263, 522, {{288, 11.6}, {319, 4}, {353, -9}, {385, -20}, {416, -25}, {454, -30}, {488, -23.6}}, 7.5);
     l.mouth();
-    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", 560, 807, {{600,-10},{636,-16},{676,-30},{712,-38},{746,-29},{778,-20}}, 9);
+    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", 560, 807, {{600, -10}, {636, -16}, {676, -30}, {712, -38}, {746, -29}, {778, -20}}, 9);
     l.mouth();
     // Nothing stands in the Horseshoe.
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
