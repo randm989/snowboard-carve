@@ -1161,6 +1161,10 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The first spot was right at the edge of the landing, as close as possible. It was also in the way of everybody who took the easy way round. Further off with a longer lens the angle is the same and nobody has to ride around them.
 - The first pictures were upright, like a phone's. The cliff is wide, so to fit all of it the rider became a speck. Square ones show the rider a quarter larger.
 
+**Pulling in, stretching out**
+
+- A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

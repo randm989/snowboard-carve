@@ -290,5 +290,26 @@ int main() {
         const double let = spin(false), held = spin(true);
         CHECK(std::fabs(let) > 100 && std::fabs(held - let) < 5, "a wound-up spin turns %.0f degrees, and %.0f with the stick still held", let, held);
     }
+    {   // The body shows it: pulled in to turn faster, stretched out to turn slower, and the ride itself knows nothing of that.
+        struct Shape { double hands, hips; };
+        const auto shape = [](bool flips, double which) {
+            BoardSim b; b.reset({}, {1, 0, 0}, 8); b.s.airborne = true; b.s.pos.z = 60;
+            if (flips) b.s.flip = {0, -4, 0}; else b.s.yawRate = 5;
+            rider::Animator a(false);
+            for (int i = 0; i < 100; ++i) {
+                Input in;
+                if (flips) { const Vec3 over = cross(b.s.flip, Vec3{0, 0, 1}); in.toward = over * (which / length(over)); } else in.twist = which;
+                b.step(in, Ground{}, DT);
+                if (i % 2) a.update(b.s, in, b.tune, 2 * DT);
+            }
+            const auto at = [&](rider::Bone bone) { return a.pose[size_t(bone)].pos; };
+            return Shape{length(at(rider::HandL) - at(rider::HandR)), length(at(rider::Pelvis) - at(rider::Board))};
+        };
+        for (bool flips : {false, true}) {
+            const Shape fast = shape(flips, 1), usual = shape(flips, 0), slow = shape(flips, -1);
+            CHECK(fast.hips < usual.hips && usual.hips < slow.hips - 0.05, "%s: hips %.2f m over the board to hurry it, %.2f left alone, %.2f to hold it back", flips ? "a flip" : "a spin", fast.hips, usual.hips, slow.hips);
+            if (!flips) CHECK(fast.hands < 0.4 && slow.hands > 0.9, "      and the hands %.2f m apart, %.2f, %.2f", fast.hands, usual.hands, slow.hands);
+        }
+    }
     return failed != 0;
 }
