@@ -85,7 +85,7 @@ inline Layout sidewinder() {
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 1.1);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
-    for (auto [from, to] : {std::pair{495.0, 655.0}, {950, 1085}, {1125, 1330}}) l.drifts(from, to, 30, 5, 0.7);
+    for (auto [from, to] : {std::pair{510.0, 655.0}, {950, 1085}, {1125, 1330}}) l.drifts(from, to, 30, 5, 0.7);
     l.insides(60, 2060, 0);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
     // In the coils a bump up against a bank, or a kicker with a hollow before it, makes a pocket that slow riders stop in and can't get out of. So
@@ -93,6 +93,7 @@ inline Layout sidewinder() {
     for (Bit& b : l.bits) if (const double out = b.y - l.line(b.x); b.x > 1410 && b.x < 2060 && std::fabs(out) > 3) b.y = l.line(b.x) + (out > 0 ? 2.2 : -2.2);
     for (Bit& b : l.bits) if (b.kind == Bit::Lip && b.x > 1410 && b.x < 2060) { b.kind = Bit::Rolls; b.high = 0.3; b.half = 1.8; b.form = 0; }
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return ((b.kind == Bit::Rock || b.kind == Bit::Beam) && b.x > 1410 && b.x < 2060) || (b.kind == Bit::Pillows && b.x < 1410); }), l.bits.end());
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.x > 455 && b.x < 505; }), l.bits.end());  // somebody is learning to crouch there
     for (Bit& b : l.bits) if (b.kind == Bit::Log && std::fabs(b.x - 1437) < 3) b.y = l.line(b.x) - 2.2;  // on the other side it closed off the foot of the first bank, and whoever stopped there stayed
     l.mounds.push_back({1994, l.line(1994), 11, 6, 0.35});  // low enough that nobody stops at it
     l.breakUp(2460, l.length - 45, 66, 7, {});
