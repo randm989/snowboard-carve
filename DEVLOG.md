@@ -1170,7 +1170,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 **Pulling in, stretching out**
 
-- A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
+- A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it, and in a flat spin the speed never changed. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
 
 ## Adding to these notes
 
