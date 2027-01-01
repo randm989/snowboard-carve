@@ -1649,6 +1649,14 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Out->slow(Sim.s, StepSeconds);
 		}
+		if (bFree)
+		{
+			Photos->others.clear();
+			for (const board::Other& Each : board::nearby(Course->GetRiders()->GetPeople(), &Together->Session.company))
+			{
+				Photos->others.push_back(Each.pos);
+			}
+		}
 		if (const board::Photo* Shot = bFree ? Photos->step(Hill, Sim.s, Sim.tune, StepSeconds) : nullptr)
 		{
 			PhotoDue = *Shot;

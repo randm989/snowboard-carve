@@ -1170,6 +1170,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Then eleven more runs got them, one to six each: at jumps, at the hardest point of a banked turn, and below a chute as the rider shoots out with the snow they threw up behind them. Green runs have none, because nothing there is worth a picture. A tool looks for the spots with test riders, and somebody still has to look at every picture.
 - About one in three of the first pictures had a black band across it. It was the photographer's own gloves, held up in front of the lens.
 - Three photographers stood exactly where riders come through. They were clear of the riders the tool had sent, but not of the next ones. A test now rides past every one of them.
+- In the real game another rider filled the front of two pictures. Photographers now wait until nobody is between them and you, and if that takes too long they don't press at all.
 - A ride shows five pictures at most, the best ones. And the game asks where to save them instead of choosing a folder itself.
 
 **Pulling in, stretching out**

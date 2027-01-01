@@ -16,7 +16,7 @@ struct PhotoSpot {
         const bool air = wants == Photographer::Air;
         Photographer p{x, y, {}, wants == Photographer::Carve ? std::max(x0, passes - 40) : x0, x1, y0, y1, air ? x1 + 1 : passes, 1};  // a turn higher up isn't the one
         p.wants = wants;
-        p.high = air ? 9.5 : wants == Photographer::Trail ? 8.5 : 6;
+        p.high = air ? 9.5 : wants == Photographer::Trail ? 8.5 : 5;
         return p;
     }
 };
@@ -29,10 +29,11 @@ inline constexpr PhotoSpot all[] = {
     // Tree Run
     {2, Carve, 236.1, 9.7, 207, 248, -7, 24, 233},
     // Ricochet
-    {32, Air, 141.5, 26.1, 112, 150, 26, 48, 139},
+    {32, Carve, 37.2, 12.8, 4, 51, -11, 13, 38},
+    {32, Air, 294.2, -27.9, 282, 319, -26, -3, 308},
     {32, Carve, 590.0, -31.0, 569, 629, -31, -5, 608},
-    {32, Air, 1180.3, -98.4, 1153, 1192, -102, -80, 1180},
-    {32, Air, 1401.6, -35.3, 1389, 1424, -59, -38, 1414},
+    {32, Carve, 928.7, -1.3, 881, 942, -9, 20, 915},
+    {32, Carve, 1096.6, -109.2, 1058, 1112, -134, -108, 1085},
     {32, Carve, 1497.0, -36.5, 1477, 1522, -59, -34, 1509},
     // High Wire
     {28, Air, 616.7, 2.2, 596, 634, -25, -2, 620},
