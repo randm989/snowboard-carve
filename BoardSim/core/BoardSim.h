@@ -560,7 +560,10 @@ public:
             }
             return;
         }
+        // Beside a cliff its face goes on upward past the edge, as far as `ride` knows, and the head would hit air there. So ask what is under the head itself.
+        headFree_ = s.airborne && s.flips() && g.normal.z < 0.6 && hill.rise(s.pos + s.up * tune.flipHead, g.normal) < 0;
         ride(in, g, dt);
+        headFree_ = false;
         if (s.fall == Fall::None) {
             meet(hill, g, s.heading * double(s.travel), tune.noseReach);
             return;
@@ -577,6 +580,8 @@ public:
     double resists(const Surface& under) const { return under.glide * tune.slides + tune.bearing * under.depth * (std::log(2.0) - 0.5) / (4 * tune.padArm); }
 
 private:
+    bool headFree_ = false;  // upside down with nothing but air where the head is, though the ground below is as steep as a wall
+
     void ride(const Input& in, const Ground& g, double dt) {
         const int sub = 2;
         const Input hands = s.steady > 0 ? steadied(in, dt) : in;
@@ -786,7 +791,7 @@ private:
         // Contact. The ground can push but not pull, so it is left behind when it drops away.
         if (s.airborne) {
             // Upside down it is the head that comes first.
-            if (s.flips() && s.fall == Fall::None && height > 0 && height + tune.flipHead * dot(s.up, n) < 0) { s.fall = Fall::Crumpled; s.flip = {}; }
+            if (!headFree_ && s.flips() && s.fall == Fall::None && height > 0 && height + tune.flipHead * dot(s.up, n) < 0) { s.fall = Fall::Crumpled; s.flip = {}; }
             if (height <= 0) {
                 s.airborne = false;
                 s.rolling = {};
