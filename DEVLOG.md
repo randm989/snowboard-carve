@@ -1130,6 +1130,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
 - At first the cliff came last, after half a minute of steep riding, and people sailed off it at 80 km/h, far past the soft snow. But the jump it is meant to be is a slow one: roll up at about 10 mph, clear the rocks, drop. So now it comes first, right after the start. At that speed a backflip left a tenth of a second to let go of the jump. Half of that was our mistake: past the edge the game drew the cliff's face on upward, and heads hit it in empty air. Now a flip let go anywhere in the last meter and a half comes round.
+- Then it got a kicker on its edge, 30 cm high, as if a few amateurs had dug it with a shovel. That little heap took a good metre per second from riders who had only five, so the hill above had to give them more.
 - In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
 
 ## Skills runs: one lane and no way around
