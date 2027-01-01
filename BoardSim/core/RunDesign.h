@@ -23,7 +23,7 @@ namespace design {
 // new part added at the end of one of these, or anywhere in Layout, leaves the runs that don't use it as they were. If one of these
 // lines doesn't compile, something has a new part: add it here, too.
 inline auto parts(const Rollers& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
-inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g, h] = it; return std::tie(a, b, c, d, e, f, g, h); }
+inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const Mound& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Moguls& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k); }
 inline auto parts(const Pillow& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
@@ -72,6 +72,7 @@ public:
         for (size_t i = 0; i < t.points.size(); i += 10) {
             const Trail::Point& p = t.points[i];
             for (double v : {p.x, p.y, m.bare(p.x, p.y)}) d.add(std::round(v));  // m
+            if (t.groomed) for (double off : {-6.0, 6.0}) d.add(std::round(4 * m.cutUp(p.x, p.y + off)));  // the slow snow inside its bends
         }
         for (const Bit& b : m.bits.all()) for (size_t i = 0; t.groomed && i < t.points.size(); i += 10)
             if (std::hypot(b.x - t.points[i].x, b.y - t.points[i].y) < 24) { d.add(b); break; }

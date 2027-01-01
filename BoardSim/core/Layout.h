@@ -1,6 +1,7 @@
 // What a level is made of. Every level is only numbers in a Layout, read by one set of
 // equations in Courses.h; no level has code of its own there.
 #pragma once
+#include <random>
 #include "BoardSim.h"
 #include "Bits.h"
 #include "Meshes.h"
@@ -176,7 +177,8 @@ struct Rollers {
 };
 // A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
 // With `stays` it lies on steep ground too, where loose snow would have slid off: what the wind keeps bringing over a cliff.
-struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; bool stays = false; };
+// With `bends` y is measured from the middle of the run, and the patch swings with it.
+struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; bool stays = false, bends = false; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound {
     double x, y, length, width, height;
@@ -860,6 +862,50 @@ struct Layout {
         for (const Feature& f : features) if (f.kind != Feature::Trunk && f.x1 > b.x - b.before() - 12 && f.x0 < b.x + b.after() + 8 && f.y1 > b.y - b.side() - 1 && f.y0 < b.y + b.side() + 1) return false;
         for (const Sight& s : sights) if (std::fabs(s.x - b.x) < 10 && std::fabs(line(s.x) + s.off - b.y) < s.room() + b.side()) return false;
         return true;
+    }
+    // Drifts, long soft heaps of snow, every `every` m or so from x0 to x1: now left of the middle and now right, over the top or round one side. A board nobody steers is turned aside by
+    // them, and nobody runs into anything solid, so they suit an easy run with a group on it. After `wander`, before `breakUp`.
+    void drifts(double x0, double x1, double every, unsigned luck, double high = 1.0) {
+        std::mt19937 dice(luck);
+        const auto chance = [&] { return double(dice() % 1000) / 1000; };
+        const std::vector<std::pair<double, double>> built = works(-8);
+        double hand = luck % 2 ? 1 : -1;
+        for (double x = x0; x < x1; x += 3) {
+            const double wide = half(x), off = hand * (0.25 + 0.3 * chance()) * wide, y = line(x) + off;
+            bool free = true;
+            for (const auto& b : built) free = free && (x < b.first || x > b.second);
+            for (const Way& w : ways) free = free && !(x > w.x0 - 25 && x < w.x1 + 12 && std::fabs(w.line(x) - y) < w.half(x) + 4);
+            for (const Sight& s : sights) free = free && !(std::fabs(s.x - x) < 9 && std::fabs(s.off - off) < s.room() + 3);
+            for (const Bit& b : bits) free = free && !(x > b.x - b.before() - (b.kind == Bit::Tunnel ? 45 : 12) && x < b.x + b.after() + 10 && std::fabs(b.y - y) < b.side() + (b.kind == Bit::Tunnel ? 20 : 4));
+            if (!free) continue;
+            const double longs = 10 + 4 * chance(), most = longs * (std::tan(pitch(x) / 57.29578) - 0.085) / 1.45;  // its upper side still runs downhill
+            mounds.push_back({x, y, longs, std::min(5.5, 0.65 * wide), std::max(0.1, std::min(most, high * (0.8 + 0.4 * chance())))});
+            hand = chance() < 0.8 ? -hand : hand;
+            x += every * (0.75 + 0.5 * chance()) - 3;
+        }
+    }
+    // Slow snow on the inside of some of the run's bends from x0 to x1, so that the shortest way through them isn't always the quickest. What lies there changes from
+    // bend to bend: nothing, rough snow past the middle of the run, soft snow up to it, rough snow along the edge alone. Only for bends tighter than `least` (1/m). After `wander`.
+    void insides(double x0, double x1, unsigned luck = 0, double least = 0.008, const Surface& rough = surfaces::chopped) {
+        const auto bends = [&](double x) { return (line(x + 9) + line(x - 9) - 2 * line(x)) / 81; };
+        const size_t before = patches.size();
+        unsigned i = luck;
+        for (double x = x0 + 10; x < x1 - 10; x += 2) {
+            const double k = bends(x);
+            if (std::fabs(k) < least || std::fabs(k) < std::fabs(bends(x - 2)) || std::fabs(k) <= std::fabs(bends(x + 2)) || (patches.size() > before && x - (patches.back().x0 + patches.back().x1) / 2 < 30)) continue;
+            double a = x, b = x;
+            while (a > x - 24 && bends(a) * k > 0.3 * k * k) a -= 2;
+            while (b < x + 24 && bends(b) * k > 0.3 * k * k) b += 2;
+            const double in = k > 0 ? 1 : -1, wide = half(x);
+            const unsigned what = i++ % 5;
+            if (what == 2) continue;
+            double ease = pitch(x);
+            for (double at = a; at <= b + 6; at += 3) ease = std::min(ease, pitch(at));
+            const double most = (0.6 * (std::tan(ease / 57.29578) - 0.022) - surfaces::groomed.glide) / (rough.glide - surfaces::groomed.glide);  // never so slow that anybody is left standing in it
+            if (most < 0.2 || std::any_of(bits.begin(), bits.end(), [&](const Bit& t) { return (t.kind == Bit::Tunnel && std::fabs(t.x - x) < 45) || (t.kind == Bit::Knuckle && std::fabs(t.x - x) < 34); })) continue;
+            const double from = (what == 1 ? 0.3 : what == 3 ? 0 : 0.15) * wide, y0 = in * from, y1 = in * (wide + 2);
+            patches.push_back({a, b, std::min(y0, y1), std::max(y0, y1), what == 3 && rough.glide < 0.1 ? surfaces::medium : rough, std::min(1.0, most), 2, false, true});
+        }
     }
     // A short way under a knoll, `off` m to the right of the line, and an arch over the run: of rock, or of two bowed birches. After `wander`, before `breakUp`.
     void tunnel(double x, double off) {

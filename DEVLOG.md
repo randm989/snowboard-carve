@@ -1201,6 +1201,8 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Ricochet got swings a third bigger. A rider who never brakes used to get down it 24 times of 24 and now never does, while the average one still manages 16.
 - For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
 - The slow snow inside some turns was a choice nobody could see: white on white. Grey patches looked like tree shadows, and plain black dashes like confetti. Short brush strokes, thin at both ends like the cuts boards leave, show from about 40 m.
+- The black runs, Easy Street, Sidewinder and the big mountain's groomed runs went through the same. Their lesson: a slow patch has to swing with the run. As a straight box on the map it slowed the riders who followed the bend more than those who cut it. And slow snow on a flat stretch is a trap, where whoever stops can't start again, so how slow it may be now goes by the flattest spot under it.
+- The big mountain's runs follow the fall line, and narrower bends would have moved every tree and sign. Instead they lie a little aslant, now to the left and now to the right, as real ones do across a hillside. It helped the clock more than the hands: the shortest way gains 1 to 5% now on most of them, not 5 to 10%, but on the greens a board still glides for 7 to 19 seconds before anybody has to steer.
 
 ## An installer that is also the updater (1 January 2027)
 
