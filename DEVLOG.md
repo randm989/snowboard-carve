@@ -1118,6 +1118,16 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
 - In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
 
+## A tree run copied from a film, second by second
+
+**What.** Tree Run is now seven big banked turns with trunks at arm's length, and a kicker back onto the open run.
+
+**Why.** The designer sent a 33 second film of a real tree run: this, from beginning to end. We had been adding more and tighter bends for weeks.
+
+- We measured how far the picture pans between frames. The real run has 7 turns in 28 seconds, each held for 2 to 4. Ours had a bend every second or two that swung about 11 degrees to a side. The real ones swing about 50.
+- Bigger turns were not harder. The track runs across the hill, so riders go slower. A wider packed floor and a gentler hill helped the test riders most, and standing trees further back helped less than we thought.
+- The banks looked fine in the pictures. Measured, most were a few centimetres high.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
