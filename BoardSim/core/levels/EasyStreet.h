@@ -73,6 +73,9 @@ inline Layout easyStreet() {
     l.breakUp(x(1120), x(1455), 34, 8, of);
     l.breakUp(x(1645), x(1790), 30, 5, of);
     l.breakUp(x(2260), l.length - 40, 28, 11, of);
+    // Everybody cuts these corners, so the snow inside them is heaped up and slow. Around is longer, and nearly as quick.
+    l.insides(60, lip - 30, 2, 0.008, surfaces::churned); l.insides(lip + 70, x(1480), 4, 0.008, surfaces::churned);
+    l.insides(x(1660), x(1800), 1, 0.008, surfaces::churned); l.insides(x(2200), x(2480), 3, 0.008, surfaces::churned);
     // Nothing to hit where the ways part: people look further down there.
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.x > 2070 && b.x < 2100; }), l.bits.end());
     return l;

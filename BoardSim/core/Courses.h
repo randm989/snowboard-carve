@@ -770,7 +770,7 @@ public:
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - (p.bends ? l_.line(x) : l_.route(x))); k > 0) s = mix(s, p.surface, k);
         for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
         for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
             const double up = stands(m, x, v) / (m.height * in);
@@ -849,7 +849,7 @@ public:
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - (p.bends ? l_.line(x) : l_.route(x))); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
     }
     // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
@@ -893,7 +893,7 @@ public:
         // What a boulder carries has settled there in layers, and holds together even where it hangs over the brow.
         const Surface on = f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y);
         double held = l_.pillows.empty() || f >= 0 ? 0 : std::min(1.0, 2 * Pillow::all(l_.pillows, x, y).snow);
-        if (f < 0) for (const Patch& p : l_.patches) if (p.stays) held = std::max(held, cover(p, x, y - l_.route(x)));
+        if (f < 0) for (const Patch& p : l_.patches) if (p.stays) held = std::max(held, cover(p, x, y - (p.bends ? l_.line(x) : l_.route(x))));
         Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, mix(surfaces::lying(on, k), on, held)};
         if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;

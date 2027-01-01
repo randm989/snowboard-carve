@@ -17,16 +17,16 @@ inline Layout sidewinder() {
     // Long bends along the edges, then the sidewinder's quick ones, then nothing but the face.
     std::vector<Curve::Key> bends{{0, 0}, {60, -6}};
     int turn = 0;
-    for (double x = 145; x < 1300; x += 104 + 10 * std::sin(turn * 1.7), ++turn) bends.push_back({x, (turn % 2 ? -1 : 1) * (12 + 2.5 * std::sin(turn * 2.3))});
+    for (double x = 145; x < 1300; x += 88 + 8 * std::sin(turn * 1.7), ++turn) bends.push_back({x, (turn % 2 ? -1 : 1) * (13 + 3 * std::sin(turn * 2.3)) * (x < 260 ? 0.7 : 1)});
     bends.push_back({1350, 0});
     turn = 0;
     for (double x = 1420; x < 2050; x += 73, ++turn) bends.push_back({x, (turn % 2 ? -1 : 1) * 20.0});
-    bends.insert(bends.end(), {{2120, 4}, {2200, 0}, {2860, 0}});
+    bends.insert(bends.end(), {{2122, -14}, {2182, 14}, {2240, -8}, {2292, 0}, {2860, 0}});
     l.line = bends;
     // Narrowest along the cliffs, so that the drop is right there.
-    l.half = {{0, 13}, {70, 10.5}, {130, 9.5}, {185, 6.5}, {435, 6.5}, {480, 7}, {605, 8.5}, {680, 9}, {755, 6.5}, {935, 6.5}, {1000, 7}, {1130, 9}, {1350, 12.5}, {1410, 9}, {2050, 9}, {2120, 12}, {2210, 13}, {2280, 29}, {2730, 29}, {2860, 17}};
+    l.half = {{0, 13}, {70, 9}, {130, 6}, {1300, 6}, {1350, 7.5}, {1410, 7}, {2050, 7}, {2110, 8}, {2230, 8}, {2290, 29}, {2730, 29}, {2860, 17}};
     l.flat = {{0, 5}, {130, 4}, {1350, 4.5}, {1410, 2.5}, {2050, 2.5}, {2120, 5}, {2280, 19}, {2860, 10}};
-    l.bankLeft = l.bankRight = {{0, 0.05}, {70, 0.14}, {1350, 0.1}, {1470, 0.42}, {2030, 0.42}, {2110, 0.1}, {2860, 0.08}};
+    l.bankLeft = l.bankRight = {{0, 0.05}, {70, 0.04}, {1350, 0.04}, {1470, 0.42}, {2030, 0.42}, {2110, 0.1}, {2860, 0.08}};
     l.shoulder = 4;  // the coils' banks are walls with a flat top, so the woods beside them ride level
     // The land falls away on the right first and then on the left. Whoever goes over is put back on the run.
     l.brinks = {{120, 190, 430, 600, 1, 4.5, 40, 8, true}, {690, 760, 930, 1130, -1, 4.5, 40, 8, true}};
@@ -50,16 +50,18 @@ inline Layout sidewinder() {
     for (auto [px, py, wide, high] : {std::array{2315.0, -16.0, 9.0, 1.1}, {2332, -31, 8, 1.3}, {2358, -12, 7, 0.9}, {2378, -26, 10, 1.6}, {2403, -38, 8, 1.2}, {2420, -15, 8, 1.2}, {2445, -29, 9, 1.4}, {2472, -11, 7, 0.8},
                                       {2490, -36, 10, 1.6}, {2514, -21, 9, 1.3}, {2540, -9, 6, 0.8}, {2556, -32, 9, 1.4}, {2586, -17, 9, 1.2}, {2614, -37, 9, 1.3}, {2632, -24, 8, 1.0}, {2664, -13, 8, 0.9}})
         l.mounds.push_back({px, 0.77 * py, 1.5 * wide, wide, high});
+    // Whalebacks: the wind has built long backs of snow on it, and never one below another. Over the top or round one side, and then the next one is there.
+    for (auto [px, py] : {std::pair{2330.0, 9.0}, {2372, 19}, {2376, 1}, {2418, 23}, {2424, 2}, {2482, 17}, {2492, -4}, {2545, 14}, {2566, 25}, {2570, 3}, {2640, 4}, {2660, 25}, {2684, 13}, {2700, -12}}) l.mounds.push_back({px, py, 24, 9, 2.2});
     l.flowJump(2396, -18.5, 7, {9, 2.0, 1.5, 0.55, 2}, false);
     l.flowJump(2528, -26, 7, {9, 1.8, 1.5, 0.55, 2}, false);
     l.flowJump(2606, -10, 6, {9, 1.8, 1.5, 0.55, 2}, false);
-    for (auto [tx, ty] : {std::pair{2340.0, -22.0}, {2346, -24.5}, {2367, -36}, {2413, -30}, {2434, -12}, {2456, -20}, {2460, -22}, {2482, -28}, {2505, -13}, {2523, -28}, {2549, -23}, {2573, -26}, {2578, -11}, {2600, -29}, {2625, -9}, {2650, -33}}) l.tree(tx, 0.77 * ty);
+    for (auto [tx, ty] : {std::pair{2340.0, -22.0}, {2346, -24.5}, {2367, -36}, {2413, -30}, {2456, -20}, {2460, -22}, {2482, -28}, {2505, -13}, {2523, -28}, {2549, -23}, {2573, -26}, {2600, -29}, {2625, -9}, {2650, -33}}) l.tree(tx, 0.77 * ty);
     l.rockBed(2466, 2469, -13, -10);
     l.rockBed(2560, 2563, -15.5, -11.5);
     // And on the combed side three kickers in a row, each a little bigger, beside the open middle of it.
     l.flowJump(2446, 13, 6, {9, 1.1, 2, 0.5, 2});
-    l.flowJump(2520, 13, 6, {9, 1.25, 2, 0.5, 2});
-    l.flowJump(2610, 13, 7, {10, 1.6, 3, 0.5, 2});
+    l.flowJump(2520, 5, 6, {9, 1.25, 2, 0.5, 2});
+    l.flowJump(2610, 16, 7, {10, 1.6, 3, 0.5, 2});
     // Where the two halves meet.
     l.paintAlong(2295, 2736, [](double) { return -2.5; });
 
@@ -79,10 +81,12 @@ inline Layout sidewinder() {
     l.mouth();
     for (auto [ex, out] : {std::pair{948.0, 13.0}, {957, 16}, {1128, -12}}) l.sights.push_back({Sight::Elk, ex, l.ways.back().line(ex) + out - l.line(ex), 0.4 * out, 1});  // whose cut it is
     for (double at : {1012.0, 1050.0, 1088.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
-    l.tunnel(1205, 9);
+    l.tunnel(1215, 9);
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 1.1);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
+    for (auto [from, to] : {std::pair{455.0, 655.0}, {950, 1330}}) l.drifts(from, to, 30, 5, 0.7);
+    l.insides(60, 2060, 0);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
     // In the coils a bump up against a bank, or a kicker with a hollow before it, makes a pocket that slow riders stop in and can't get out of. So
     // everything there comes in to the middle, and the kickers there are rolls, and there are no rocks or logs to ride along. Pillows are too much for the narrow way along a cliff.

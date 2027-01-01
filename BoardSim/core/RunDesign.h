@@ -23,7 +23,7 @@ namespace design {
 // new part added at the end of one of these, or anywhere in Layout, leaves the runs that don't use it as they were. If one of these
 // lines doesn't compile, something has a new part: add it here, too.
 inline auto parts(const Rollers& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
-inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g, h] = it; return std::tie(a, b, c, d, e, f, g, h); }
+inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const Mound& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Moguls& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k); }
 inline auto parts(const Pillow& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }

@@ -84,6 +84,8 @@ inline Layout spines() {
     // It has one break in it, and behind that a chute goes straight down between two more walls: no ridges and no room, and at its foot a way back over the last
     // of the ridges, for whoever sees it from the ledge and doesn't turn left with everybody else.
     for (int i = 0; i < 10; ++i) if (i != 3 && i != 4) l.boulder(463 + 0.8 * std::sin(i * 2.1), 43 + 5.6 * i, 4.0 + 0.6 * std::sin(i * 1.7));
+    // What came down the wall has set below the crack in long heaps, and none lies below another: whoever lands has to choose at once, over it or round it, again and again to the end.
+    for (auto [x, y] : {std::pair{1092.0, -13.0}, {1096, 12}, {1126, 0}, {1160, -12}, {1164, 13}, {1196, 1}, {1228, -11}, {1232, 12}}) l.mounds.push_back({x, y, 24, 9.5, 2.2});
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
                   {62, "First spines", "Off the edge on the left, or roll in on the right. Then up one side and down the other."},
                   {350, "The ledge", "Breathe. Left to the big ones, or straight on through the gap in the rocks."},
