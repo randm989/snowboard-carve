@@ -42,7 +42,7 @@ inline Layout ricochet() {
     l.half = half; l.bankLeft = left; l.bankRight = right;
     l.flat = 3;
     l.shoulder = 4;
-    l.woods = {{0, 0.5}, {x(100), 0.9}, {x(1880), 0.9}, {l.length, 0.35}};
+    l.woods = {{0, 0.5}, {x(100), 0.9}, {615, 0.9}, {630, 0.35}, {680, 0.35}, {695, 0.9}, {x(1880), 0.9}, {l.length, 0.35}};
     l.besides = 1;
     l.beside = surfaces::medium;
     l.sections = {{0, "The start", "An old bobsled track. Let each wall throw you to the next one."},
@@ -64,7 +64,7 @@ inline Layout ricochet() {
     // side. The track swings one way and these the other.
     l.crossing("crew-path", "The Crew's Path", "How the track crew got down. Over the wall, across the track, and in again on the left.", 263, 522, {{288, 11.6}, {319, 4}, {353, -9}, {385, -20}, {416, -25}, {454, -30}, {488, -23.6}}, 7.5);
     l.mouth();
-    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", 560, 807, {{600, -10}, {636, -18}, {676, -26}, {712, -31.6}, {746, -33.4}, {778, -26}}, 9);
+    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", 560, 807, {{600,-10},{636,-16},{676,-30},{712,-38},{746,-29},{778,-20}}, 9);
     l.mouth();
     // Nothing stands in the Horseshoe.
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
