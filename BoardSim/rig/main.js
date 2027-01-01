@@ -665,6 +665,7 @@ if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost', 'amid
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 if (wanted.has('plan')) sim.friendsPlan(+wanted.get('plan'), +(wanted.get('said') ?? 0)); // with friends: 1 shows how a guest is asked about the next hill, 2 and 3 how the host waits
+if (wanted.has('update')) sim.updateStage(+wanted.get('update')); // 1 to 4: a new version is out, is coming, is there, didn't come
 if (wanted.has('half')) sim.split(+wanted.get('half')); // #course=3&friends=1&half=2 shows the menus as the second half of a split screen has them
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {

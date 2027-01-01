@@ -11,6 +11,9 @@ namespace
 	// Valve's own example game, which anybody may test with. Replace it with the game's own once it has one.
 	const TCHAR* TestAppId = TEXT("480");
 	constexpr int32 Channel = 0;
+	// What the code is kept under. Others test with Valve's game too, so it says whose it is.
+	const char* CodeKey = "heelside_code";
+	const TCHAR* NoConnection = TEXT("Steam couldn't connect you");
 }
 
 TUniquePtr<FSteamLink> FSteamLink::Open()
@@ -106,7 +109,7 @@ TArray<FSteamLink::FPerson> FSteamLink::GetFriends() const
 void FSteamLink::OpenLobby()
 {
 	LeaveLobby();
-	Creating.Set(SteamMatchmaking()->CreateLobby(k_ELobbyTypePrivate, board::Together::seats), this, &FSteamLink::OnCreated);
+	Creating.Set(SteamMatchmaking()->CreateLobby(k_ELobbyTypeInvisible, board::Together::seats), this, &FSteamLink::OnCreated);
 }
 
 void FSteamLink::EnterLobby(uint64 Which)
@@ -116,9 +119,23 @@ void FSteamLink::EnterLobby(uint64 Which)
 	Entering.Set(SteamMatchmaking()->JoinLobby(CSteamID(Which)), this, &FSteamLink::OnEntered);
 }
 
+void FSteamLink::FindLobby(int32 Code)
+{
+	LeaveLobby();
+	SteamMatchmaking()->AddRequestLobbyListStringFilter(CodeKey, TCHAR_TO_UTF8(*FString::Printf(TEXT("%05d"), Code)), k_ELobbyComparisonEqual);
+	SteamMatchmaking()->AddRequestLobbyListDistanceFilter(k_ELobbyDistanceFilterWorldwide);
+	Finding.Set(SteamMatchmaking()->RequestLobbyList(), this, &FSteamLink::OnFound);
+}
+
+FString FSteamLink::GetCode() const
+{
+	return Lobby.IsValid() ? FString(UTF8_TO_TCHAR(SteamMatchmaking()->GetLobbyData(Lobby, CodeKey))) : FString();
+}
+
 void FSteamLink::LeaveLobby()
 {
 	Creating.Cancel();
+	Finding.Cancel();
 	Entering.Cancel();
 	if (Lobby.IsValid())
 	{
@@ -126,7 +143,7 @@ void FSteamLink::LeaveLobby()
 	}
 	Lobby = CSteamID();
 	Host = 0;
-	bFailure = false;
+	Failure.Reset();
 	Knocking.Reset();
 	ToInvite.Reset();
 }
@@ -150,11 +167,9 @@ uint64 FSteamLink::TakeHost()
 	return Found;
 }
 
-bool FSteamLink::TakeFailure()
+FString FSteamLink::TakeFailure()
 {
-	const bool bWas = bFailure;
-	bFailure = false;
-	return bWas;
+	return MoveTemp(Failure);
 }
 
 bool FSteamLink::IsMember(const CSteamID& Who) const
@@ -175,10 +190,11 @@ void FSteamLink::OnCreated(LobbyCreated_t* Result, bool bFailed)
 	if (bFailed || Result->m_eResult != k_EResultOK)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Steam could not make a lobby (%d)."), bFailed ? -1 : static_cast<int32>(Result->m_eResult));
-		bFailure = true;
+		Failure = NoConnection;
 		return;
 	}
 	Lobby = CSteamID(Result->m_ulSteamIDLobby);
+	SteamMatchmaking()->SetLobbyData(Lobby, CodeKey, TCHAR_TO_UTF8(*FString::Printf(TEXT("%05u"), FGuid::NewGuid().A % 100000u)));
 	for (const uint64 Friend : ToInvite)
 	{
 		SteamMatchmaking()->InviteUserToLobby(Lobby, CSteamID(Friend));
@@ -191,11 +207,21 @@ void FSteamLink::OnEntered(LobbyEnter_t* Result, bool bFailed)
 	if (bFailed || Result->m_EChatRoomEnterResponse != k_EChatRoomEnterResponseSuccess)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Steam did not let us into the lobby (%d)."), bFailed ? -1 : static_cast<int32>(Result->m_EChatRoomEnterResponse));
-		bFailure = true;
+		Failure = NoConnection;
 		return;
 	}
 	Lobby = CSteamID(Result->m_ulSteamIDLobby);
 	Host = SteamMatchmaking()->GetLobbyOwner(Lobby).ConvertToUint64();
+}
+
+void FSteamLink::OnFound(LobbyMatchList_t* Result, bool bFailed)
+{
+	if (bFailed || Result->m_nLobbiesMatching == 0)
+	{
+		Failure = bFailed ? NoConnection : TEXT("Nobody's hill has that code, or it's full"); // Steam leaves out full ones
+		return;
+	}
+	EnterLobby(SteamMatchmaking()->GetLobbyByIndex(0).ConvertToUint64());
 }
 
 void FSteamLink::OnInvited(LobbyInvite_t* Invitation)

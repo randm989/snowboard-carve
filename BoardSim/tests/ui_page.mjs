@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, plan, halves, shared, practice, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, update, friends, plan, halves, shared, practice, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -358,6 +358,9 @@ if (asked('plan')) {
   }
 }
 
+if (asked('update')) {
+  const page = await open({ hash: '&update=1' }); await read(page); await shot(page, 'update');
+}
 if (asked('friends')) {
   const page = await open({ hash: '&course=1&friends=3' });
   await page.evaluate(() => rig.sim.rideItself(0)); let s = await step(page, 400);
@@ -369,6 +372,7 @@ if (asked('friends')) {
   s = await press(page, 'Escape', 1); check(!s.paused, 'and can be left'); await hold(page, 'r', 2); s = await press(page, 'Enter', 2);
   check(!s.paused && Math.hypot(s.pos.x - there.pos.x, s.pos.z - there.pos.z) < 60, 'and leads next to a friend');
   await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 6); await press(page, 'Enter', 40); await shot(page, 'friends-alone');
+  await press(page, 'ArrowUp', 4); await press(page, 'Enter', 40); for (const k of '48213') await press(page, k, 2); await shot(page, 'friends-code'); await press(page, 'Escape', 2);
   check(await page.evaluate(() => rig.sim.friendAt(0)) === 0, 'and lets you ride alone again');
   await press(page, 'Escape', 2); await press(page, 'Escape', 2); s = await hold(page, 'r', 1); check(!s.paused, 'alone the reset asks nothing');
   await page.close();
