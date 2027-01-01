@@ -1167,6 +1167,10 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - In Unreal the first picture had a black sky and none of the ink. The engine leaves the whole look out of a picture that is taken only once, unless the camera is told to remember what it saw.
 - With the whole cliff in it, the rider is still only about 70 of 1,440 pixels tall. So the photographer presses twice: the wide one, and a moment later a close one of the rider alone.
 - The close one showed what nobody had seen in the wide one: after a slow jump the rider was half behind the snow that hangs over the edge. That snow is only painted, so the photographer didn't know about it. Now they do, and wait a little longer.
+- Then eleven more runs got them, one to six each: at jumps, at the hardest point of a banked turn, and below a chute as the rider shoots out with the snow they threw up behind them. Green runs have none, because nothing there is worth a picture. A tool looks for the spots with test riders, and somebody still has to look at every picture.
+- About one in three of the first pictures had a black band across it. It was the photographer's own gloves, held up in front of the lens.
+- Three photographers stood exactly where riders come through. They were clear of the riders the tool had sent, but not of the next ones. A test now rides past every one of them.
+- A ride shows five pictures at most, the best ones. And the game asks where to save them instead of choosing a folder itself.
 
 **Pulling in, stretching out**
 
@@ -1192,7 +1196,17 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The reason was plain geometry: the track was almost as wide as its swings, so a nearly straight line fitted inside it. Obstacles and slow snow alone didn't change that. Narrower and wider swings did.
 - Then the slow snow became useful. It lies inside some turns and not others, so the short way is right in one and wrong in the next. For the best rider we can build, inside, middle and outside now come out within a few percent.
 - That rider tries about a dozen ways on every 0.4 seconds, rides each of them in its head, and keeps the best. It is the first of our test riders who knows what lies behind the next bend.
+- Then seven groomed runs got the same. Making a run narrower closed the doors of its side ways: the wall of the run stood across them, and on one of them nobody of 48 got through. Now a run keeps its width where a side way leaves and comes back.
+- Ricochet got swings a third bigger. A rider who never brakes used to get down it 24 times of 24 and now never does, while the average one still manages 16.
 - For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
+- The slow snow inside some turns was a choice nobody could see: white on white. Grey patches looked like tree shadows, and plain black dashes like confetti. Short brush strokes, thin at both ends like the cuts boards leave, show from about 40 m.
+
+## An installer that is also the updater (1 January 2027)
+
+- Friends got the game as a zip, and every new version meant another zip and another folder. Now one file installs it, and the same file run over an older version replaces that one.
+- The hard part is what not to touch. The game keeps saves and players' own levels in its own folder, so "delete the old version" would take them too. Each version therefore leaves a list of its files behind, and the next one deletes only what is on that list. A level of ours that the player has changed is kept beside the new one.
+- Before the game was ever packed this way, a pretend game went through it all on a Windows machine at GitHub: install, play, update while it is running, go back to an older one, uninstall, install again.
+- Riding together needed both to be Steam friends. Now the host gets five digits, and whoever types them is on the same hill.
 
 ## Adding to these notes
 

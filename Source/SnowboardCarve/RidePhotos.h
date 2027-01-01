@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Async/Future.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "CoreMinimal.h"
 #include "Photos.h"
@@ -15,7 +16,7 @@ class UTextureRenderTarget2D;
 /**
  * The camera of the photographers beside a run. BoardSim/core/Photos.h says when it goes off and where it points. Each picture is one
  * more look at the world, drawn on the graphics card and left there until the run is over: reading it back would hold up the ride.
- * Then the menus show them, and a button puts one in Pictures\Heelside.
+ * Then the menus show them, and a button puts one in the folder that the player has picked.
  */
 UCLASS()
 class URidePhotos : public USceneCaptureComponent2D
@@ -33,15 +34,27 @@ public:
 	void Develop();
 	/** Null if the menus don't mean one of these. */
 	const FTexture* Find(const FString& Name) const;
-	void Save(int32 Number, const FString& Level);
+	/** Into that folder. Without one, or if it is gone, the player is asked for one first. */
+	void Save(int32 Number, const FString& Level, const FString& Folder);
+	/** Whether Windows has a window for picking one. */
+	static bool CanPick();
+	/** Opens that, at the folder picked before if there is one. */
+	void Pick(const FString& Folder);
+	/** While it is open, nothing that is pressed is meant for the game. */
+	bool IsAsking() const { return *State == EState::Asking; }
+	/** True once, when they have picked one. A picture that waited for it is saved then. */
+	bool TakeAnswer(FString& Folder);
 	/** What became of the last one saved. */
 	std::string GetLine() const;
 
 private:
-	enum class EState : uint8 { None, Writing, Written, Failed };
+	enum class EState : uint8 { None, Asking, Refused, Writing, Written, Failed };
 
 	UPROPERTY() TArray<TObjectPtr<UTextureRenderTarget2D>> Negatives; // kept for the next run
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> Prints;				   // null until developed
 	TArray<TArray<FColor>> Pixels;
+	TFuture<FString> Answer;
+	int32 Waiting = INDEX_NONE; // the picture that waits for it
+	FString WaitingLevel, Place;
 	std::shared_ptr<std::atomic<EState>> State = std::make_shared<std::atomic<EState>>(EState::None);
 };

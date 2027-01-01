@@ -88,5 +88,58 @@ int main() {
         }
         CHECK(stood >= 11 && far < 60, "past the finish %d of 12 come to a stand by themselves, within %.0f m", stood, far);
     }
+    {   // Every run: some of them, or none where there is nothing worth it. Each has somebody to take, and nobody rides into them.
+        for (const Level& l : levels) {
+            if (l.id == CourseId::Mountain || l.id == CourseId::KennysRun) continue;  // the first is slow to build and has none, the second was asked about above
+            const Course r(l.id);
+            const auto& all = r.photographers();
+            if (all.empty()) continue;
+            CHECK(l.rating != Rating::Green && !l.story && all.size() <= 8, "%s has %zu", l.name, all.size());
+            for (size_t i = 0; i < all.size(); ++i) {
+                const Photographer& who = all[i];
+                int got = 0, came = 0;
+                double near = 1e9;
+                const double mid = (who.y0 + who.y1) / 2, side = who.wants == Photographer::Air ? mid - r.trackCentre((who.x0 + who.x1) / 2) : 0;
+                for (const auto& [speed, back] : {std::pair{13.0, 55.0}, {10.0, 45.0}, {16.0, 70.0}, {12.0, 30.0}}) {
+                    const double from = std::max(2.0, who.x0 - back);
+                    const Ground at = r.sample(from, r.trackCentre(from) + side);
+                    BoardSim b;
+                    b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
+                    PilotOptions o;
+                    o.lane = [&](double x) { return r.trackCentre(x) + side; };
+                    Pilot pilot(r, skills::expert, 9, o);
+                    Photos photos;
+                    bool there = false;
+                    for (double t = 0; t < 40 && b.s.pos.x < who.x1 + 5 && b.s.fall == Fall::None; t += DT) {
+                        b.step(pilot(b.s, DT), r.sample(b.s.pos.x, b.s.pos.y), r, DT);
+                        there = there || b.s.pos.x > std::min(who.passes, who.x1 - 2);
+                        near = std::min(near, std::hypot(b.s.pos.x - who.x, b.s.pos.y - who.y));
+                        if (const Photo* f = photos.step(r, b.s, b.tune, DT); f && f->by == int(i) && f->kind != Photo::Fallen) { ++got; CHECK(shows(*f, b.s.pos) && Photos::sky(r, f->eye, b.s.pos + Vec3{0, 0, 1.2}) > -1, "  %s at %.0f m: the rider is in it", l.name, who.x); }
+                    }
+                    came += there;
+                }
+                CHECK((got > 0 || !came) && near > 2, "  %s at %.0f m: %d taken of %d who got there, nobody closer than %.1f m", l.name, who.x, got, came, near);
+            }
+        }
+        Photos photos;  // more chances than pictures
+        const Course r(CourseId::Ricochet);
+        for (int lap = 0; lap < 3; ++lap) for (const Photographer& who : r.photographers()) {
+            State s;
+            s.pos = {who.passes + 0.5, (who.y0 + who.y1) / 2, 0};
+            s.pos.z = r.hill(s.pos.x, s.pos.y);
+            s.vel = {8.0 + 2 * lap, 0, 0};
+            s.fall = Fall::OverNose;
+            photos.again();
+            State first = s;
+            first.fall = Fall::None;
+            photos.step(r, first, Tuning{}, DT);
+            for (int i = 0; i < 90; ++i) photos.step(r, s, Tuning{}, DT);
+        }
+        bool slots[Photos::most] = {};
+        for (const Photo& f : photos.album) slots[f.slot] = true;
+        bool each = true;
+        for (bool b : slots) each = each && b;
+        CHECK(photos.album.size() == Photos::most && each, "18 falls in front of a camera leave %zu pictures, each with a place of its own", photos.album.size());
+    }
     return failed;
 }

@@ -144,7 +144,8 @@ template <class Hill> std::vector<Vec3> dyeShape(const Dye& d, Hill hill) {
         const Vec3 &a = at[i ? i - 1 : 0], &b = at[std::min(i + 1, at.size() - 1)];
         const double l = std::max(1e-6, std::hypot(b.x - a.x, b.y - a.y)), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
         const auto waver = [&](double side) { return d.wide / 2 * (d.wide < 0.9 ? 1 + 0.12 * std::sin(1.9 * at[i].x + 2.3 * at[i].y + 2 * side) + 0.08 * std::sin(4.7 * at[i].x - 3.1 * at[i].y + side) : 1); };
-        const double left = -waver(-1), right = waver(1);
+        const double full = d.flick ? 0.08 + 0.92 * std::sin(3.14159265 * std::pow(double(i) / double(at.size() - 1), 0.75)) : 1;
+        const double left = -waver(-1) * full, right = waver(1) * full;
         rows.emplace_back();
         for (int k = 0; k <= across; ++k) { const double o = left + (right - left) * k / across, x = at[i].x + nx * o, y = at[i].y + ny * o; rows.back().push_back({x, y, hill(x, y) + above}); }
     }

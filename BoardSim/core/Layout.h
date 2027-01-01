@@ -390,7 +390,7 @@ private:
 };
 // A black line painted on the snow through these places, m, as the crews of real courses do with dye, so that a lip, the edge of a bank or the side
 // of a run can be read on white. It is only drawn. Nobody feels it.
-struct Dye { std::vector<Vec3> through; double wide = 0.3, clear = 0; };
+struct Dye { std::vector<Vec3> through; double wide = 0.3, clear = 0; bool flick = false; };  // flick: a quick stroke, which runs out to a point at both ends
 
 // A thin pole in the snow, which riders pass straight through. Josh wants none of them (2026-12-30): paint a line instead.
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
@@ -560,9 +560,11 @@ struct Photographer {
     double x, y;                      // where they stand, y as everything else of a layout
     std::vector<Vec3> shows;          // what has to be in the picture besides the rider: x, y, and m over the snow there
     double x0, x1, y0, y1;            // a rider in here is theirs to take
-    double passes;                    // whoever goes by without a jump is taken at this x
+    double passes;                    // whoever goes by without a jump is taken at this x. Past x1 they aren't taken at all
     double shape = 0.8;               // of the picture, its width over its height
     double closer = 0;                // m from top to bottom of a second picture of the same jump, of the rider alone. 0 for none
+    enum Wants { Air, Carve, Trail } wants = Air;  // a jump, a turn at its hardest, or somebody coming past `passes` with their snow in the air behind them
+    double high = 0;                  // the picture takes in at least this much of the hill from top to bottom, m
 };
 
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real
@@ -661,6 +663,9 @@ struct Layout {
     struct Restart { double x, speed; };
     std::vector<Restart> restarts;  // where whoever goes over an edge starts again, m/s. The last one they came past counts. Without any, Lost.h picks a place
     double tread = 0;  // half the width of the packed floor of its tree runs, or 0 for the usual
+    // Where the land bends, rolls and curls about, if that isn't the middle of the run. With a straight one the run can wind over land that folds.
+    Curve spine{0.0};
+    double middle(double x) const { return spine.keys().size() > 1 ? spine(x) : line(x); }
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.
@@ -975,6 +980,7 @@ struct Layout {
         const auto moved = [&](double x, double y) { return way(x) + middle(x) + (y - middle(x)) * stretch(x); };
         const auto along = [&](double x, double v) { return v * stretch(x); };
         const auto across = [&](double x, double v) { return v / stretch(x); };
+        if (spine.keys().size() > 1) spine = each(spine, moved);
         line = each(line, moved);
         half = each(half, along);
         flat = each(flat, along);
@@ -1355,6 +1361,17 @@ struct Layout {
             return (at > x0 + 2 && at < x1 + 4 && std::fabs(y - w.line(at)) < clears(w, at) + big) || std::hypot(at - fork, y - mid) < 1.8 + big;
         }), features.end());
         cuts.push_back(w);
+    }
+    // Something to ride around, out on the run: firs, or rocks, close together from `left` to `right` m off the middle of the run, `deep` m down the hill.
+    // It comes to a point uphill, where it is furthest from the nearer edge of the run. Two of them on different sides, each past the middle, and nobody gets by both without a turn.
+    void island(double x, double left, double right, double deep = 9, bool stony = false) {
+        const double edge = half(x), nose = left < -edge + 1 && right < edge ? right - 1.5 : right > edge - 1 && left > -edge ? left + 1.5 : (left + right) / 2, apart = stony ? 3.1 : 2.1;
+        int n = 0;
+        for (double y = left; y <= right + 0.01; y += apart) for (double d = 0; d < (stony ? 1 : deep); d += 3, ++n) {
+            const double at = x + std::min(14.0, 0.8 * std::fabs(y - nose)) + d + 0.7 * std::sin(2.7 * n + x);
+            if (stony) boulder(at, line(at) + y, 1.6 + 0.5 * std::sin(1.9 * n + x));
+            else tree(at, line(at) + y + 0.35 * std::sin(1.7 * n + x));
+        }
     }
     // One solid rock that stands out of the snow, `size` from its middle to its side.
     void boulder(double x, double y, double size) { features.push_back({Feature::Boulder, x - size, x + size, y - 0.9 * size, y + 0.9 * size, 0.9 * size, surfaces::rock}); }

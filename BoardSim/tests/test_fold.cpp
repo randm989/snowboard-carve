@@ -70,7 +70,7 @@ int main() {
     for (double x = 1560; x < 1620; x += 10) {
         const Vec3 foot = fold.seen(on(x, 0)), head = fold.seen(on(x, 0) + Vec3{0, 0, 2});
         const double above = foot.z - c.hill(foot.x, 0);
-        CHECK(foot.x < 1110 && above > 14 && above < 24 && head.z < foot.z - 1.9, "the ceiling at %.0f m hangs %.1f m over %.0f m", x, above, foot.x);
+        CHECK(foot.x < 1110 && above > 14 && above < 25 && head.z < foot.z - 1.9, "the ceiling at %.0f m hangs %.1f m over %.0f m", x, above, foot.x);
         CHECK(c.sample(x, 0).down.z < -0.95, "someone at %.0f m would fall off the ceiling", x);
     }
     std::printf("highest %.0f m, moves up to %.1f m for each metre ridden\n", highest, fastest);

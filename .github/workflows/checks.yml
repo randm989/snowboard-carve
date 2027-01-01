@@ -101,6 +101,22 @@ jobs:
           pwsh -File .github\clip-check.ps1
       - uses: actions/upload-artifact@v4
         with: { name: clip, path: '${{ runner.temp }}/clip.mp4', retention-days: 1 }
+  installer:
+    name: Installing and updating
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - *merge
+      - id: changed
+        shell: bash
+        run: git diff --quiet origin/claude/next-clean -- Release .github/installer-check.ps1 || echo "yes=1" >> "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.yes == '1'
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y | Select-Object -Last 3
+          ./.github/installer-check.ps1
   clip-look:
     name: What is in that clip
     needs: clips

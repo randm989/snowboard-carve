@@ -23,7 +23,7 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 242;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 252;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
     static constexpr double waits = 15;    // s of the same before the guests look for another host
@@ -335,9 +335,11 @@ private:
     static std::string read(wire::Reader& r) { const Bytes b = r.take(size_t(r.get(1))); return std::string(b.begin(), b.end()); }
     uint32_t visit_ = 0;              // of the packet being read
     bool other_ = false;              // it came from another version
+    int from_ = 0;                    // this one
     int open(wire::Reader& r) {
         if (r.get(2) != mark) return 0;
-        other_ = r.get(2) != version;
+        from_ = int(r.get(2));
+        other_ = from_ != version;
         const int kind = int(r.get(1));
         visit_ = uint32_t(r.get(4));
         return !r.good || (other_ && kind > Old) || (other_ && (kind == Welcome || kind == Full)) ? 0 : kind;  // another version may look, ask and be told
@@ -522,7 +524,7 @@ private:
             if (other_) {
                 link_->send(from, head(Old, visit_));
                 const std::string who = clean(read(r));
-                if (r.good) say(who + " is running a different version of the game", 10);
+                if (r.good) say(who + (from_ < version ? " has an older version of the game and has to update it" : " has a newer version of the game. Update yours"), 10);
                 return;
             }
             const std::string name = clean(read(r));
@@ -583,7 +585,7 @@ private:
             voice_ = Voice();
             quick_ = Voice(Voice::often);
         } else if (kind == Full && stage_ == Joining) end("The session is full");
-        else if (kind == Old && stage_ == Joining) end("You and the host are running different game versions", 10);
+        else if (kind == Old && stage_ == Joining) end(from_ < version ? "The host has an older version of the game and has to update it" : "The host has a newer version of the game. Update yours", 10);
         else if (kind == Still && moving_) {
             if (!bade_) end(why_);
         } else if (kind == Elsewhere && stage_ == Joining) {

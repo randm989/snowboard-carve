@@ -196,7 +196,7 @@ void FRideTogether::UpdateSteam(bool bAtFriends)
 		FromSteam = 0;
 	}
 	Steam->Update();
-	View.ready = true;
+	View.ready = View.codes = true;
 	if (Steam->Chosen != 0)
 	{
 		const uint64 Lobby = Steam->Chosen;
@@ -209,10 +209,10 @@ void FRideTogether::UpdateSteam(bool bAtFriends)
 		GoFar(Steam.Get(), Host);
 		Session.join(Junction, Host, TCHAR_TO_UTF8(*Steam->GetName()), Now);
 	}
-	if (Steam->TakeFailure())
+	if (const FString Failure = Steam->TakeFailure(); !Failure.IsEmpty())
 	{
 		Leave();
-		Say(TEXT("Steam couldn't connect you"));
+		Say(Failure);
 	}
 	if (IsSolo() && !bEntering && Steam->IsInLobby())
 	{
@@ -223,6 +223,7 @@ void FRideTogether::UpdateSteam(bool bAtFriends)
 		return;
 	}
 	ListedAt = Now;
+	View.code = bHomely ? "" : TCHAR_TO_UTF8(*Steam->GetCode());
 	View.asking.clear();
 	for (const FSteamLink::FInvitation& Each : Steam->Invitations)
 	{
@@ -346,6 +347,18 @@ void FRideTogether::Join(uint64 Who)
 #endif
 }
 
+void FRideTogether::JoinCode(int32 Code)
+{
+#if PLATFORM_WINDOWS
+	if (Steam)
+	{
+		Leave();
+		Steam->FindLobby(Code);
+		bEntering = true;
+	}
+#endif
+}
+
 void FRideTogether::Invite(uint64 Who)
 {
 #if PLATFORM_WINDOWS
@@ -369,6 +382,7 @@ void FRideTogether::Leave()
 	Nearby.Reset(); // the next one may need another port
 	View.asking.clear();
 	View.around.clear();
+	View.code.clear();
 	ListedAt = -100.0;
 #if PLATFORM_WINDOWS
 	if (Steam)

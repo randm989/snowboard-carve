@@ -7,6 +7,7 @@
 #include "Lift.h"
 #include "Mountain.h"
 #include "Paths.h"
+#include "PhotoSpots.h"
 #include "Thicket.h"
 #include "levels/Blasting.h"
 #include "levels/BoarderCross.h"
@@ -88,7 +89,7 @@ inline constexpr Level levels[] = {
     {CourseId::MineRoad, "mine-road", "The Mine Road", "Hairpins and quiet feet", "An old road, shallow and narrow, back and forth across the hill. Little kickers all along its uphill side.", levels_::mineRoad, Rating::Green},
     {CourseId::Sidewinder, "sidewinder", "Sidewinder", "Staying loose", "Long and easy, and never straight. Cliffs up top, coils in the middle, a wide face to finish.", levels_::sidewinder, Rating::Green},
     {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Blue, true},
-    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 2},
+    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 3},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 3},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: banked turns that run into each other, jumps, hard drops, and rollers to pump.", levels_::boarderCross, Rating::Blue, false, 9, true},
@@ -348,7 +349,8 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
-        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf, l_.straight);
+        if (l_.photographers.empty()) for (const PhotoSpot& p : photo_spots::all) if (p.run == int(which)) l_.photographers.push_back(p.stands());
+        fold.set(l_.folds, length, [this](double x) { const double y = l_.middle(x); return Vec3{x, y, bare(x, y)}; }, l_.heaves, l_.heaveHalf, l_.straight);
         fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo, fold.seaWash = l_.seaWash;
     }
     // How far a spot is from the edge of the nearest run or way, m. 0 on them.
@@ -606,13 +608,13 @@ public:
         double w = 0;
         for (const Heave& h : l_.heaves) w += h.wall(x);
         if (w == 0) return 0;
-        const double out = (y - l_.line(x)) * (w < 0 ? -1 : 1);
+        const double out = (y - l_.middle(x)) * (w < 0 ? -1 : 1);
         return std::fabs(w) * ease((out - Heave::wallFoot(l_.heaveHalf)) / 1.5) * (1 - ease((out - l_.heaveHalf - 1) / 1.5));
     }
     double heaved(double x, double y) const {
         const Folding::Lift h = Folding::lifted(l_.heaves, x);
-        double z = h.up == 0 && h.lean == 0 && h.wall == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
-        for (const Heave& s : l_.heaves) if (s.sharp && x > s.up.first() && x < s.up.last()) z += s.up(x) * s.across(y - l_.line(x));
+        double z = h.up == 0 && h.lean == 0 && h.wall == 0 ? 0 : h.at(y - l_.middle(x), l_.heaveHalf);
+        for (const Heave& s : l_.heaves) if (s.sharp && x > s.up.first() && x < s.up.last()) z += s.up(x) * s.across(y - l_.middle(x));
         return z;
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
@@ -770,7 +772,8 @@ public:
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - (p.bends ? l_.line(x) : l_.route(x))); k > 0) s = mix(s, p.surface, k);
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) s = mix(s, p.surface, k);
         for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
         for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
             const double up = stands(m, x, v) / (m.height * in);
@@ -849,7 +852,8 @@ public:
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - (p.bends ? l_.line(x) : l_.route(x))); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
     }
     // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
@@ -858,7 +862,16 @@ public:
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
-        return !mountain && l_.official() ? std::max(grey, sided(x, y)) : grey;
+        return !mountain && l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
+    }
+    // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it
+    // can't be told from combed snow at speed, and whether to cut a bend over it is a choice. A wash alone looks like the shade of a tree.
+    double rough(double x, double y) const { return 0.3 * slowed(x, y); }
+    double slowed(double x, double y) const {
+        double slow = 0;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
+        return slow <= 0 ? 0 : slow * ease((trackHalf(x) + 0.5 - std::fabs(y - trackCentre(x))) / 1.0);  // beside the run nobody has to choose
     }
     // How dark the sides of what was built or piled up on a groomed run are drawn. White on white, a landing, a wall or a pile hardly shows from
     // above. The steeper a side the darker, and the one on the right a little more; the top and the floor stay paper.
@@ -1265,6 +1278,9 @@ private:
     }
 
     static double cover(const Patch& p, double x, double y) {
+        // Most patches are far off, and this is asked for every corner of the hill: the waves below move an edge by 3.1 m at most.
+        const double off = 3.2 + p.blend / 2;
+        if (x < p.x0 - off || x > p.x1 + off || y < p.y0 - off || y > p.y1 + off) return 0;
         const double u = x + 2.2 * std::sin(y * 0.31 + p.x0) + 0.9 * std::sin(y * 0.83), v = y + 2.2 * std::sin(x * 0.27 + p.y0);  // ragged, as if wind-scoured
         const double in = std::min(std::min(u - p.x0, p.x1 - u), std::min(v - p.y0, p.y1 - v));  // blends across its edge
         return p.amount * ease(in / p.blend + 0.5);
@@ -1559,6 +1575,23 @@ private:
         for (const Brink& b : l_.brinks) if (b.cliff())
             along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15 && whole(x); });
         if (const double x = l_.startLine; x > 0) { const double out = l_.half(x) + 1, y = l_.line(x); dyes.push_back({{{x, y - out, 0}, {x, y, 0}, {x, y + out, 0}}, 0.6}); }
+        // Where all of the way is soft there is nothing to choose, and the wash will do.
+        if (!l_.patches.empty()) for (int i = 0; i * 1.5 < length; ++i) {
+            int soft = 0;
+            for (int k = -4; k <= 4; ++k) soft += slowed(i * 1.5, trackCentre(i * 1.5) + k * trackHalf(i * 1.5) / 5) > 0.4;
+            const double half = trackHalf(i * 1.5), apart = std::min(1.3, half / 4);  // a narrow track gets smaller ones, closer together
+            if (soft > 0 && soft < 8) for (int k = -int(half / apart); k <= int(half / apart); ++k) {
+                const auto any = [&](double salt) { const double v = std::sin(i * 12.9898 + k * 78.233 + salt) * 43758.5453; return v - std::floor(v); };
+                const double x = (i + 0.8 * any(1)) * 1.5, y = trackCentre(x) + (k + 0.8 * any(2) - 0.4) * apart;
+                if (std::fabs(y - trackCentre(x)) > trackHalf(x) - apart || slowed(x, y) < 0.35 + 0.3 * any(3)) continue;
+                // Like the cuts that boards leave: bent, thin at both ends, of any length.
+                const double turn = (any(4) < 0.5 ? -1 : 1) * (0.35 + 0.75 * any(5)), out = (0.3 + 0.55 * any(6)) * std::min(1.0, half / 5), bend = 0.5 * (any(7) - 0.5) * out, a = std::cos(turn), b = std::sin(turn);
+                Dye cut{{}, 0.07 + 0.07 * any(8)};
+                cut.flick = true;
+                for (int j = -2; j <= 2; ++j) { const double u = out * j / 2, v = bend * (1 - j * j / 4.0); cut.through.push_back({x + a * u - b * v, y + b * u + a * v, 0}); }
+                dyes.push_back(std::move(cut));
+            }
+        }
         const double half = std::min(10.0, l_.half(length));
         // The finish is a chequered band.
         const int squares = std::max(1, int(half));
