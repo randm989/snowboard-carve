@@ -45,6 +45,13 @@ public:
     // Where to start again: on the line, pointed along it, and already moving.
     LessonStart back(const Course& course) const {
         LessonStart to;
+        if (!course.restarts().empty()) {  // the run says where
+            const Layout::Restart* last = &course.restarts().front();
+            for (const Layout::Restart& r : course.restarts()) if (r.x <= from_) last = &r;
+            to.x = last->x; to.y = course.trackCentre(to.x); to.speed = last->speed;
+            to.heading = {1, course.trackCentre(to.x + 1) - to.y, 0};
+            return to;
+        }
         to.x = std::max(2.0, from_ - above);
         to.speed = 7 * ridePace;
         for (const Notch& n : course.notches()) if (to.x > n.x - runUp && to.x < n.x + n.gap + 4) { standAbove(to, course, n, runUp); break; }

@@ -191,6 +191,7 @@ public:
         if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
         else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
         if (s.fall == Fall::None && sink_ >= 0) breakRoll(s, course);
+        taps(s, ride, ground, course, dt);
         pour(dt);
         sink_ = sink;
         from_ = s.pos;
@@ -370,6 +371,25 @@ public:
     double wall(double deep) const { return cell + fallsIn(deep); }  // how wide the wall is, about
     static double bank(double wide) { return clamp(0.35 * wide, 0.08, 0.2); }
     double lumpAt(double x, double y) const { return lump(index(x), index(y)); }
+    // What a tap of the jump button does to the snow. A push that pays drives a fan of it out from under both edges, and the better it was timed the
+    // bigger. One that costs speed stirs nothing. A stomped landing bursts all round. It is lifted from under the board.
+    void taps(const State& s, const Tuning& ride, const Ground& ground, const Course& course, double dt) {
+        const bool lies = s.fall == Fall::None && !s.airborne && ground.surface.loose > 0 && course.keepsTracks(s.pos);
+        const double pays = lies ? std::max(0.0, s.timing() - 0.15) / 0.85 : 0, stomps = lies && s.stomp > stomp_ + 0.25 ? s.stomp : 0;
+        stomp_ = s.stomp;
+        fans_ += 420 * pays * dt;
+        const int fan = int(fans_), burst = int(130 * stomps);
+        fans_ -= fan;
+        const Vec3 right = cross(s.up, s.heading), way = s.heading * double(s.travel);
+        for (int i = 0; i < fan + burst; ++i) {
+            if (int(grains.size()) >= maxGrains - 200) break;
+            const bool all = i >= fan;
+            const double side = i % 2 ? 1 : -1, u = random(all ? -0.6 : -0.55, all ? 0.6 : 0.15) * tune.boardLength, hard = all ? 1.0 : 0.55 + 0.45 * pays, much = clump * random(3, 14);
+            const Vec3 from = s.pos + way * u + right * (side * ride.halfWidth);
+            throwGrain(from + s.up * 0.03, right * (side * hard * random(0.8, 3.6)) + s.up * (hard * random(0.5, all ? 3.8 : 3.0)) + s.vel * random(0.30, 0.70), much);
+            drop(from.x - right.x * side * 0.05, from.y - right.y * side * 0.05, -much);
+        }
+    }
     // A puff thrown by somebody too far off to mark the fine snow.
     void plume(const Vec3& at, const Vec3& vel, double volume) {
         if (grains.size() >= size_t(maxGrains) - 3 * spare) return;
@@ -721,6 +741,8 @@ private:
     }
     Vec3 edge_, went_;      // where that was, and how fast it went
     double pours_ = 0, due_ = 0;  // s that it still comes, and grains not yet thrown
+
+    double fans_ = 0, stomp_ = 0;  // part of a grain still due, and State::stomp a step ago
 
     // How much the leading tip throws up as it ploughs through deep snow, 0 to 1.
     static double bow(const State& s) { return smooth(length(s.vel) / 9) * std::max(0.4 * smooth(4 * s.sink), smooth(s.buried / 0.05)); }

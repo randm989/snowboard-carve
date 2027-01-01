@@ -63,7 +63,7 @@ enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongC
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
-enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox, Race };  // the last three are only for parts of a list: the player's own, OwnLevel::whitebox and Level::race
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours, Whitebox, Race, Skills };  // the last four are only for parts of a list: the player's own, OwnLevel::whitebox, Level::race and Level::skills
 inline constexpr int firstOwn = 1000;  // levels that players made have the numbers from here on, see ownLevels
 
 struct Level {
@@ -78,6 +78,7 @@ struct Level {
     int remade = 0;       // count up when its shape changes so much that old best times mean nothing
     bool race = false;     // a boarder cross: listed with the others of its kind, whatever its sign, and timed from Layout::startLine to the finish
     const Layout* file = nullptr;  // of one that was read from a file, in place of `made`
+    bool skills = false;   // an obstacle course on one narrow lane: listed with the others of its kind, whatever its sign
     Layout layout() const { return file ? *file : made(); }
 };
 
@@ -361,6 +362,7 @@ public:
     bool treeless() const { return l_.treeless; }
     double frosted() const { return mountain ? 1 : l_.laden ? 2 : 0; }  // the look's Rimed: 1 for the trees near the mountain's summit, 2 for all of them, and thicker
     bool fatal() const { return l_.fatal; }
+    const std::vector<Layout::Restart>& restarts() const { return l_.restarts; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
@@ -1530,7 +1532,8 @@ private:
             for (double x = x0; x <= x1; x += 2) if (there(x)) line.push_back({x, at(x), 0}); else done();
             done();
         };
-        if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, [&](double x) { return std::none_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 2.5; }); });
+        const auto whole = [&](double x) { return std::none_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 2.5; }); };  // a line over a gap would stand up in teeth
+        if (l_.marked) for (double side : {-1.0, 1.0}) along(14, length, [&](double x) { return l_.line(x) + side * (l_.half(x) - 0.3); }, whole);
         // Nobody races between trees that stand right at the edge.
         if (l_.marked && l_.startLine > 0) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
@@ -1539,7 +1542,7 @@ private:
             return false;
         }), features.end());
         for (const Brink& b : l_.brinks) if (b.cliff())
-            along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15; });
+            along(b.x0, b.x1, [&](double x) { return l_.line(x) + b.side * (l_.half(x) + b.off - 1.6); }, [&](double x) { return b.share(x) > 0.15 && whole(x); });
         if (const double x = l_.startLine; x > 0) { const double out = l_.half(x) + 1, y = l_.line(x); dyes.push_back({{{x, y - out, 0}, {x, y, 0}, {x, y + out, 0}}, 0.6}); }
         const double half = std::min(10.0, l_.half(length));
         // The finish is a chequered band.

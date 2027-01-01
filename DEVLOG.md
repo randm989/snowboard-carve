@@ -1039,12 +1039,13 @@ The second round came from a video of somebody riding slowly with remarkable bal
 
 ## A tap that pumps (31 December)
 
-The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a fifth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
 - At race speed the first version threw riders into the air. The snow behind a bump drops away faster than a body falls. Folded legs now let the board follow it down until they are straight, and a tap a few metres before the top never leaves the snow.
 - The ollie gets back just what it took to bend the tail, so a stiff board pops higher but needs longer to load.
+- It worked, but nobody could have found the timing without being told. Now a good pump stands the rider up tall with a fan of snow and a crunch, and a bad one throws them back with their arms in the air and only a slap of the board.
 
 ## A busy day at the resort
 
@@ -1128,6 +1129,13 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
 - In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
+
+## Skills runs: one lane and no way around
+
+**What.** A new kind of run with much less freedom: one lane a few meters wide, with an edge or a wall beside it and a break to jump every couple of seconds. The first is "Single File": a shelf along a wall, a slot with walls on both sides, a row of blocks, rocks to weave through, and a narrow snow bridge beside one of the jumps. The model was a film of a rider on a built course of that sort, read frame by frame.
+
+- Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
+- Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
 
 ## Adding to these notes
 
