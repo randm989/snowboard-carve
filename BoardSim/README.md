@@ -671,7 +671,7 @@ The first player always has a controller, because a keyboard has too few keys fo
 
 ## The fall coach
 
-`core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.
+`core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. Before all that it looks at the landing: someone who came down with the sticks held back or forward is told so, if a rider who keeps their balance sideways would have gone down there too, but not with the sticks centered in the air (`Advice::Landing`, which the host passes on as `RideView::landed`). A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.
 
 `glimpse` looks back at the lean the rider had, the lean the ground was asking for, and the lean they would have had with the advice. `tests/test_coach.cpp` takes the advice from hundreds of falls and rides each one again without the coach's help to check that it holds. The line shows after every fall. On the browser page V (Square on a PS5 controller) draws the look back, which stays off until asked for.
 

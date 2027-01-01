@@ -907,6 +907,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.lesson = &Lessons.view();
 	View.mission = &Missions->view();
 	View.advice = Coach.advice().line;
+	View.landed = Coach.advice().kind == board::Advice::Landing;
 	View.note = Spots->line();
 	View.noteStrength = Spots->strength();
 	if (LevelNoteLeft > 0.0)

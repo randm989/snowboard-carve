@@ -980,7 +980,7 @@ static ui::RideView rideView() {
     ui::RideView v;
     v.state = &sim.s; v.tune = &sim.tune; v.course = course.get();
     v.input = hands; v.time = clock_; v.finish = finish;
-    v.lesson = &lessons.view(); v.mission = &errands.view(); v.advice = advice;
+    v.lesson = &lessons.view(); v.mission = &errands.view(); v.advice = advice; v.landed = coach.advice().kind == Advice::Landing;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
     v.photos = &photos.album; v.photoSaid = photoSaid;
