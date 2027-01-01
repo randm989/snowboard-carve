@@ -150,6 +150,7 @@ void ARiderPawn::BeginPlay()
 	}
 	OwnLevels->Read(); // before the settings, which name the level ridden last
 	FString Saved;
+	Ui.canPick = URidePhotos::CanPick();
 	if (!FRideFilm::IsPlay() && FPaths::FileExists(SettingsFile()) && FFileHelper::LoadFileToString(Saved, *SettingsFile()))
 	{
 		Ui.load(TCHAR_TO_UTF8(*Saved));
@@ -520,7 +521,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Out->clear();
 	Photos->clear();
 	PhotoCamera->Clear();
-	PhotoDue = -1;
+	PhotoDue.reset();
 	Together->Session.placed();
 	Course->PressRide(Together->Session.sharesSnow()); // before anything reads the ground
 	const board::Vec3 Place{From.x, From.y, 0.0};
@@ -978,7 +979,13 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 {
 	// Lessons name the controls of whatever was used last.
 	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsPlayStation() ? board::Device::PlayStation : DualSense.IsNintendo() ? board::Device::Nintendo : board::Device::Xbox;
-	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
+	const ui::MenuInput Pressed = ReadMenuInput();
+	ui::Commands Wanted = Ui.update(PhotoCamera->IsAsking() ? ui::MenuInput() : Pressed, GetRideView(), DeltaSeconds);
+	if (FString Folder; PhotoCamera->TakeAnswer(Folder))
+	{
+		Ui.settings.pictures = TCHAR_TO_UTF8(*Folder);
+		Wanted.settingsChanged = true;
+	}
 	if (Course && Course->GetRiders())
 	{
 		Course->GetRiders()->SetVisiting(Ui.visiting());
@@ -1043,7 +1050,11 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	}
 	if (Wanted.savePhoto >= 0)
 	{
-		PhotoCamera->Save(Wanted.savePhoto, UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name));
+		PhotoCamera->Save(Wanted.savePhoto, UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name), UTF8_TO_TCHAR(Ui.settings.pictures.c_str()));
+	}
+	if (Wanted.pickPictures)
+	{
+		PhotoCamera->Pick(UTF8_TO_TCHAR(Ui.settings.pictures.c_str()));
 	}
 	DoWithFriends(Wanted);
 	if (Wanted.update && Newer->Proceed()) // the new version is about to take this one's place
@@ -1638,10 +1649,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Out->slow(Sim.s, StepSeconds);
 		}
-		if (bFree && Photos->step(Hill, Sim.s, Sim.tune, StepSeconds))
+		if (const board::Photo* Shot = bFree ? Photos->step(Hill, Sim.s, Sim.tune, StepSeconds) : nullptr)
 		{
-			PhotoDue = static_cast<int32>(Photos->album.size()) - 1;
-			Course->GetRiders()->Took(Photos->album.back());
+			PhotoDue = *Shot;
+			Course->GetRiders()->Took(*Shot);
 		}
 		if (!Session.sharesSnow()) // else it goes to everybody
 		{
@@ -1899,16 +1910,16 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	static const std::vector<board::Grain> Still;
 	const std::vector<board::Grain>& Haze = Life ? Life->gusts.haze : Still;
-	if (PhotoDue >= 0)
+	if (PhotoDue)
 	{
 		// People and flying snow are drawn for one pair of eyes, so first for the photographer's and then again for the player's.
-		const board::Photo& Photo = Photos->album[static_cast<size_t>(PhotoDue)];
+		const board::Photo Photo = *PhotoDue;
 		const FVector Eye = ToUnreal(Photo.eye) * ToCentimetres, Way = (ToUnreal(Photo.target) * ToCentimetres - Eye).GetSafeNormal();
 		const double Late = IsReplay() ? OthersLate / StepSeconds : Blend;
 		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Eye, Way, 0.0, Late);
 		Course->GetSnow()->Draw(State, *Course->GetCourse(), Eye, Haze);
-		PhotoCamera->Take(Photo, PhotoDue, Camera->PostProcessSettings);
-		PhotoDue = -1;
+		PhotoCamera->Take(Photo, Photo.slot, Camera->PostProcessSettings);
+		PhotoDue.reset();
 		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Camera->GetComponentLocation(), Camera->GetForwardVector(), 0.0, Late);
 	}
 	else if (!bPhotoTried && Timer.finish <= 0.0 && !Course->GetCourse()->photographers().empty())
