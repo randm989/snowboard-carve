@@ -51,7 +51,7 @@ inline Layout sidewinder() {
                                       {2490, -36, 10, 1.6}, {2514, -21, 9, 1.3}, {2540, -9, 6, 0.8}, {2556, -32, 9, 1.4}, {2586, -17, 9, 1.2}, {2614, -37, 9, 1.3}, {2632, -24, 8, 1.0}, {2664, -13, 8, 0.9}})
         l.mounds.push_back({px, 0.77 * py, 1.5 * wide, wide, high});
     // Whalebacks: the wind has built long backs of snow on it, and never one below another. Over the top or round one side, and then the next one is there.
-    for (auto [px, py] : {std::pair{2330.0, 9.0}, {2372, 19}, {2376, 1}, {2418, 23}, {2424, 2}, {2482, 17}, {2492, -4}, {2545, 14}, {2566, 25}, {2570, 3}, {2640, 4}, {2660, 25}, {2684, 13}, {2700, -12}}) l.mounds.push_back({px, py, 24, 9, 2.2});
+    for (auto [px, py] : {std::pair{2330.0, 9.0}, {2372, 19}, {2376, 1}, {2418, 23}, {2424, 2}, {2482, 17}, {2492, -4}, {2545, 14}, {2566, 25}, {2570, 3}, {2640, 4}, {2660, 25}, {2684, 13}, {2686, -12}}) l.mounds.push_back({px, py, 24, 9, 2.2});
     l.flowJump(2396, -18.5, 7, {9, 2.0, 1.5, 0.55, 2}, false);
     l.flowJump(2528, -26, 7, {9, 1.8, 1.5, 0.55, 2}, false);
     l.flowJump(2606, -10, 6, {9, 1.8, 1.5, 0.55, 2}, false);
@@ -85,7 +85,7 @@ inline Layout sidewinder() {
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 1.1);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
-    for (auto [from, to] : {std::pair{455.0, 655.0}, {950, 1330}}) l.drifts(from, to, 30, 5, 0.7);
+    for (auto [from, to] : {std::pair{495.0, 655.0}, {950, 1085}, {1125, 1330}}) l.drifts(from, to, 30, 5, 0.7);
     l.insides(60, 2060, 0);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
     // In the coils a bump up against a bank, or a kicker with a hollow before it, makes a pocket that slow riders stop in and can't get out of. So
@@ -94,7 +94,7 @@ inline Layout sidewinder() {
     for (Bit& b : l.bits) if (b.kind == Bit::Lip && b.x > 1410 && b.x < 2060) { b.kind = Bit::Rolls; b.high = 0.3; b.half = 1.8; b.form = 0; }
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return ((b.kind == Bit::Rock || b.kind == Bit::Beam) && b.x > 1410 && b.x < 2060) || (b.kind == Bit::Pillows && b.x < 1410); }), l.bits.end());
     for (Bit& b : l.bits) if (b.kind == Bit::Log && std::fabs(b.x - 1437) < 3) b.y = l.line(b.x) - 2.2;  // on the other side it closed off the foot of the first bank, and whoever stopped there stayed
-    l.mounds.push_back({1982, l.line(1982), 11, 6, 0.35});  // low enough that nobody stops at it
+    l.mounds.push_back({1994, l.line(1994), 11, 6, 0.35});  // low enough that nobody stops at it
     l.breakUp(2460, l.length - 45, 66, 7, {});
     return l;
 }

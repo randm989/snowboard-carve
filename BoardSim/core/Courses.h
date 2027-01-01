@@ -859,10 +859,11 @@ public:
     // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
     // drawn a little that way, or nobody would see the drop.
     double greyAt(double x, double y) const {
+        if (mountain) return 0.35 * std::min(1.0, mountain->cutUp(x, y));  // the slow snow inside bends there
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
-        return !mountain && l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
+        return l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
     }
     // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it
     // can't be told from combed snow at speed, and whether to cut a bend over it is a choice. A wash alone looks like the shade of a tree.

@@ -878,7 +878,7 @@ struct Layout {
             for (const Sight& s : sights) free = free && !(std::fabs(s.x - x) < 9 && std::fabs(s.off - off) < s.room() + 3);
             for (const Bit& b : bits) free = free && !(x > b.x - b.before() - (b.kind == Bit::Tunnel ? 45 : 12) && x < b.x + b.after() + 10 && std::fabs(b.y - y) < b.side() + (b.kind == Bit::Tunnel ? 20 : 4));
             if (!free) continue;
-            const double longs = 10 + 4 * chance(), most = longs * (std::tan(pitch(x) / 57.29578) - 0.07) / 1.45;  // its upper side still runs downhill
+            const double longs = 10 + 4 * chance(), most = longs * (std::tan(pitch(x) / 57.29578) - 0.085) / 1.45;  // its upper side still runs downhill
             mounds.push_back({x, y, longs, std::min(5.5, 0.65 * wide), std::max(0.1, std::min(most, high * (0.8 + 0.4 * chance())))});
             hand = chance() < 0.8 ? -hand : hand;
             x += every * (0.75 + 0.5 * chance()) - 3;
@@ -901,7 +901,7 @@ struct Layout {
             if (what == 2) continue;
             double ease = pitch(x);
             for (double at = a; at <= b + 6; at += 3) ease = std::min(ease, pitch(at));
-            const double most = (0.72 * (std::tan(ease / 57.29578) - 0.022) - surfaces::groomed.glide) / (rough.glide - surfaces::groomed.glide);  // never so slow that anybody is left standing in it
+            const double most = (0.6 * (std::tan(ease / 57.29578) - 0.022) - surfaces::groomed.glide) / (rough.glide - surfaces::groomed.glide);  // never so slow that anybody is left standing in it
             if (most < 0.2 || std::any_of(bits.begin(), bits.end(), [&](const Bit& t) { return (t.kind == Bit::Tunnel && std::fabs(t.x - x) < 45) || (t.kind == Bit::Knuckle && std::fabs(t.x - x) < 34); })) continue;
             const double from = (what == 1 ? 0.3 : what == 3 ? 0 : 0.15) * wide, y0 = in * from, y1 = in * (wide + 2);
             patches.push_back({a, b, std::min(y0, y1), std::max(y0, y1), what == 3 && rough.glide < 0.1 ? surfaces::medium : rough, std::min(1.0, most), 2, false, true});

@@ -1251,7 +1251,7 @@ return (z + wild(x, y)) * evenAt(x);
         }
     }
     static constexpr double bendLeast = 0.005;
-    // The groomed runs lie a little aslant, now down to the left and now to the right, as the snowcats leave a run that crosses a hillside. Josh's favorite green,
+    // The groomed runs lie a little aslant, now down to the left and now to the right, as the snowcats leave a run that crosses a hillside. The green liked best so far,
     // Homeward, does so all the way. A board that nobody steers slides off to that side, so somebody has to hold an edge, and some bends lean in and some lean out.
     void lean() {
         if (leant_.empty()) leant_ = base_; else base_ = leant_;  // from the ground as it was, however often this is worked out
@@ -1265,6 +1265,7 @@ return (z + wild(x, y)) * evenAt(x);
                 const double way = std::atan2(b.y - a.y, b.x - a.x), half = groomedHalf(p.x), reach = half + 12;
                 // The other way round on Last Light, where it would put riders off at a step.
                 double most = (t.name == "Last Light" ? -0.05 : 0.05) * grow::ease((i - 50) / 60.0) * grow::ease((last - 50 - i) / 60.0);
+                if (t.name == "Last Light") most *= grow::ease((std::fabs(p.x - 4555) - 55) / 40);  // people step off a lift there
                 for (const Junction& j : junctions) most *= grow::ease((std::hypot(p.x - j.x, p.y - j.y) - j.wide - 10) / 40);
                 if (most != 0) for (const Link& l : links) for (size_t k = 0; k < l.points.size(); k += 6) most *= grow::ease((std::hypot(p.x - l.points[k].x, p.y - l.points[k].y) - linkHalf - 8) / 25);
                 const double tilt = most * std::max(-1.0, std::min(1.0, 1.5 * std::sin(i / 24.0 + 1.9 * double(n) + 0.9 * std::sin(i / 97.0))));
@@ -1384,6 +1385,7 @@ return (z + wild(x, y)) * evenAt(x);
             const Lift& l = lifts.back();
             for (double up = -4; up < l.length + 4; up += 3) openings_.push_back({l.xAt(up, 0), l.yAt(up, 0), 6});
             for (double end : {0.0, l.length}) for (double up : {-24.0, -12.0, 0.0, 12.0}) openings_.push_back({l.xAt(end + up, 7), l.yAt(end + up, 7), 12});
+            openings_.push_back({l.xAt(l.length - 36, 7), l.yAt(l.length - 36, 7), 12});  // and to ride away at the top
             for (const Lift::Tower& t : l.towers) solids.push_back({t.x, t.y, 1, 0, 0.35, 0.35, t.ground + 2.5, 0, surfaces::metal});
         }
     }

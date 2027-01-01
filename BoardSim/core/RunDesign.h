@@ -72,6 +72,7 @@ public:
         for (size_t i = 0; i < t.points.size(); i += 10) {
             const Trail::Point& p = t.points[i];
             for (double v : {p.x, p.y, m.bare(p.x, p.y)}) d.add(std::round(v));  // m
+            if (t.groomed) for (double off : {-6.0, 6.0}) d.add(std::round(4 * m.cutUp(p.x, p.y + off)));  // the slow snow inside its bends
         }
         for (const Bit& b : m.bits.all()) for (size_t i = 0; t.groomed && i < t.points.size(); i += 10)
             if (std::hypot(b.x - t.points[i].x, b.y - t.points[i].y) < 24) { d.add(b); break; }

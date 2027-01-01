@@ -2,6 +2,7 @@
 // From the repository's root:
 //   g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/straight.cpp -o straight && ./straight boarder-cross Levels/cross-elbow-room.json
 // Without arguments: every run in the game. WHERE=1 also lists each long stretch, in metres down the hill.
+// FALLS=1 tells where the riders fell, PARTS=1 where the shortest way gains time, TIMES=1 leaves the sailing out, TRACE=x follows the board set off at x.
 //   "sails"  From every 20 m of the run a board is set off at the speed riders have there, in 35 ways (five places across, seven headings), and nobody touches
 //            anything. Told is the longest time until the best of them leaves the run, hits something or falls, and the share of the run's time that
 //            lies in stretches of 4 s and more.
