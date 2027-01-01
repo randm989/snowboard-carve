@@ -1130,6 +1130,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
 - At first the cliff came last, after half a minute of steep riding, and people sailed off it at 80 km/h, far past the soft snow. But the jump it is meant to be is a slow one: roll up at about 10 mph, clear the rocks, drop. So now it comes first, right after the start. At that speed a backflip left a tenth of a second to let go of the jump. Half of that was our mistake: past the edge the game drew the cliff's face on upward, and heads hit it in empty air. Now a flip let go anywhere in the last meter and a half comes round.
+- Then it got a kicker on its edge, 30 cm high, as if a few amateurs had dug it with a shovel. That little heap took a good metre per second from riders who had only five, so the hill above had to give them more.
 - In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
 
 ## Skills runs: one lane and no way around
@@ -1160,6 +1161,13 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - A photographer needs two things: a list of what has to be in the picture, and a sense of timing. The game works out where the jump will go the moment the board leaves the snow, and waits for the point where all of the rider stands out against the sky.
 - The first spot was right at the edge of the landing, as close as possible. It was also in the way of everybody who took the easy way round. Further off with a longer lens the angle is the same and nobody has to ride around them.
 - The first pictures were upright, like a phone's. The cliff is wide, so to fit all of it the rider became a speck. Square ones show the rider a quarter larger.
+- In Unreal the first picture had a black sky and none of the ink. The engine leaves the whole look out of a picture that is taken only once, unless the camera is told to remember what it saw.
+- With the whole cliff in it, the rider is still only about 70 of 1,440 pixels tall. So the photographer presses twice: the wide one, and a moment later a close one of the rider alone.
+- The close one showed what nobody had seen in the wide one: after a slow jump the rider was half behind the snow that hangs over the edge. That snow is only painted, so the photographer didn't know about it. Now they do, and wait a little longer.
+
+**Pulling in, stretching out**
+
+- A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
 
 ## Two people on a couch
 

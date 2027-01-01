@@ -398,6 +398,7 @@ private:
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
     double curled_ = 0;  // how far drawn up in a flip
+    double drawn_ = 0, rolls_ = 0;  // pulled in to turn faster in the air, or stretched out (negative), and how much of that is a flip
     double clock_ = 0, swing_ = 0, whip_ = 0, thrown_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1, gentle_ = 0, caught_ = 0, elbowsIn_ = 0;
     double sweeping_ = 0, toeArms_ = 0, heelArms_ = 0;  // how big a turn the arms swing for, and how far they have come
     double toeing_ = 0, heeling_ = 0, linking_ = 0, leaned_ = 0, rolling_ = 0;  // how much of a toe and a heel turn the body is in, and how quickly turn follows turn
@@ -517,7 +518,7 @@ private:
         if (s.airborne) for (double* c : {&bent, &crouch}) *c += (0.24 - 0.14 * smooth(-rise / 4) - *c) * smooth(s.airTime / 0.25);  // a hop is not a jump
         // Curled up in a flip, more so when they hurry it along, and stretched out when they hold it back.
         const double fast_ = length(s.flip), hurried = s.flips() && tune.armTip > 0 ? clamp(dot(s.arms, s.flip) / (fast_ * tune.armTip), -1, 1) : 0;
-        curled_ += ((s.airborne ? smooth(fast_ / 2.5) * (hurried > 0 ? 0.65 + 0.35 * hurried : 0.65 * (1 + hurried)) : 0) - curled_) * (1 - std::exp(-dt / 0.10));
+        curled_ += ((s.airborne ? smooth(fast_ / 2.5) * (hurried > 0 ? 0.45 + 0.55 * hurried : 0.45 * (1 + hurried)) : 0) - curled_) * (1 - std::exp(-dt / 0.10));
         for (double* c : {&bent, &crouch}) *c += 0.22 * curled_;
         // Going over quickly from one edge to the other the knees fold and let the board through under
         // the body, or it would be thrown up over the top of its own legs.
@@ -680,6 +681,7 @@ private:
         reachOut(f, s, face, look, dt);  // before a fall has its say, which takes the arms over
         tapped(f, s, ahead, dt);
         onOneEnd(f, s, face, dt);
+        drawIn(f, s, tune, ahead, hurried, dt);
         // In a slow fall the knees and hips fold toward the snow and both arms reach for it, straight down from the shoulders or behind them.
         const double catching = guard * gently;
         if (catching > 0) {
@@ -779,6 +781,37 @@ private:
         arm(false, {0.36, -0.42, 0.02 + 0.30 * sinks}, 0.95 * stands);
         f.headForward = clamp(-(f.hipsForward + f.chestForward) * 0.85, -0.95, 0.5);
         f.flex = std::min(0.09, f.flex + 0.035 * std::max(0.0, timed_) * drive + 0.045 * sinks);
+    }
+
+    // A body turns faster the closer everything is to the axis it turns about, and slower stretched out. So whoever hurries a
+    // spin along pulls their arms and legs in like a skater, and opens wide to hold it back. In a flip they fold up
+    // round their knees, or go as long as they can with the arms up past the head.
+    void drawIn(Figure& f, const board::State& s, const board::Tuning& tune, double ahead, double hurried, double dt) {
+        const bool flies = s.airborne && s.fall == board::Fall::None;
+        const double spins = tune.airTwist > 0 ? clamp(s.shifty / tune.airTwist, -1, 1) * clamp(s.yawRate / 2, -1, 1) : 0;
+        const double eases = 1 - std::exp(-dt / 0.07), free = 1 - std::max(grab_[0], grab_[1]);
+        rolls_ += ((flies && s.flips() ? 1 : 0) - rolls_) * eases;
+        drawn_ += ((flies ? s.flips() ? hurried : spins : 0) - drawn_) * eases;
+        const double in = smooth(std::max(0.0, drawn_) / 0.8) * free, out = smooth(std::max(0.0, -drawn_) / 0.8) * free, over = rolls_;
+        if (in + out < 0.01) return;
+        const auto toward = [](double& v, double to, double much) { v += (to - v) * much; };
+        const auto reach = [&](double tall, double much) { const double now = length(f.hips); f.hips = f.hips * (1 + (tall / std::max(0.1, now) - 1) * much); };
+        // Told from the chest, which in a spin is turned a long way round from the board.
+        const auto arms = [&](const Vec3& h, double lower, double much) {
+            for (const double which : {1.0, -1.0}) {
+                Vec3& hand = which > 0 ? f.left : f.right;
+                hand = hand + (Vec3{which * h.x, h.y, h.z - (which * ahead > 0 ? 0 : lower)} - hand) * much;
+            }
+        };
+        reach(0.62 - 0.20 * over, 0.95 * in);
+        toward(f.hipsForward, 0.50 + 0.45 * over, 0.9 * in);
+        toward(f.chestForward, 0.25 + 0.55 * over, 0.9 * in);
+        arms(Vec3{0.06, 0.27, -0.16} * (1 - over) + Vec3{0.20, 0.36, -0.34} * over, 0.08 * (1 - over), 0.95 * in);
+        reach(0.97, 0.95 * out);
+        toward(f.hipsForward, 0.02, 0.9 * out);
+        toward(f.chestForward, -0.06, 0.9 * out);
+        arms(Vec3{0.64, 0.04, 0.06} * (1 - over) + Vec3{0.20, 0.06, 0.64} * over, 0, 0.95 * out);
+        f.headForward = clamp(-(f.hipsForward + f.chestForward) * 0.85, -0.95, 0.5);
     }
 
     // A hand held out on purpose. In a carve the one on the low side goes down to the snow, and the body gets as low as

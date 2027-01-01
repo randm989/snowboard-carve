@@ -12,7 +12,7 @@ namespace board {
 class PhotoCrew {
 public:
     void clear() { all_.clear(); }
-    void took(const Photo& p) { if (size_t(p.by) < all_.size()) { One& o = *all_[size_t(p.by)]; o.since = 0; o.glad = p.kind == Photo::Flying; } }
+    void took(const Photo& p) { if (size_t(p.by) < all_.size()) { One& o = *all_[size_t(p.by)]; o.since = 0; o.glad = p.kind == Photo::Flying || p.kind == Photo::Closer; } }
 
     // After riders.draw().
     void draw(Riders& riders, const Course& c, const Snow& snow, const Tuning& tune, const State& player, const Vec3& eye, double dt) {
