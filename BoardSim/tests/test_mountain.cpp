@@ -299,9 +299,10 @@ int main() {
             const double out = k > 0 ? -1 : 1;
             // Of the firm snow, which carries a board: the powder beside the line stands higher, but a rider sinks into it.
             const auto firm = [&](double x, double y) { return m.bare(x, y) - m.surfaceAt(x, y).depth - m.broad(x, y); };
-            const auto rise = [&](double way) { return firm(q.x + rx * way * 2, q.y + ry * way * 2) - firm(q.x, q.y); };
+            // Half a metre further out than it was: the packed floor is a metre to each side now.
+            const auto rise = [&](double way) { return firm(q.x + rx * way * 2.5, q.y + ry * way * 2.5) - firm(q.x, q.y); };
             if (std::fabs(k) > 0.06) { ++turns; banked += rise(out) > 0.25; }
-            if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; seen += m.bare(q.x + rx * 3, q.y + ry * 3) + m.bare(q.x - rx * 3, q.y - ry * 3) - 2 * m.bare(q.x, q.y) > 0.3; }  // both sides, as a track across a hillside is cut level
+            if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; seen += m.bare(q.x + rx * 3.5, q.y + ry * 3.5) + m.bare(q.x - rx * 3.5, q.y - ry * 3.5) - 2 * m.bare(q.x, q.y) > 0.3; }  // both sides, as a track across a hillside is cut level
         }
     }
     CHECK(lines == 19 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);

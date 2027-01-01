@@ -65,7 +65,7 @@ inline Layout kennysRun() {
     };
     for (auto [x, y, n, wide, salt] : {std::array{-7.0, -42.0, 9.0, 5.5, 8.0}, {0, -34, 4, 2.2, 9}, {4, -69.5, 7, 5, 10}, {-7, 45, 8, 5.5, 11}, {-20, 68.5, 7, 6, 12}, {-20, -62, 7, 6, 13}, {-24, -36, 4, 3, 15}, {22, -58, 3, 2, 16}, {52, -62, 6, 5, 17}, {82, -52, 7, 5, 18},
                                        {45, 66, 6, 5, 19}, {85, 66, 7, 5, 20}, {130, -52, 7, 6, 21}, {146, 62, 7, 5, 22}, {190, -50, 7, 6, 23}, {222, 48, 6, 5, 24}, {262, -50, 8, 6, 25}, {290, 46, 7, 5, 26}}) stand(edge + x, y, int(n), wide, int(salt));
-    l.breakUp(200, 385, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
+    l.breakUp(200, 350, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
 
     l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, let go just before the edge. Easy way's the chute on either side."},
                   {edge + 6, "The powder", "Bottomless in here. Sit back and let it run."},
