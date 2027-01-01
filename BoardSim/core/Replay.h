@@ -68,7 +68,7 @@ struct Moment {
         s.handRight = out >> 1;
         const int y = take(p, 3), side = y & 0x3fffff;
         s.pos.y = (side >= 0x200000 ? side - 0x400000 : side) / 100.0;
-        s.board = (y >> 22 & 3) ^ (side >= 0x200000 ? 3 : 0) | int(first >> 23 & 1) << 2;
+        s.board = ((y >> 22 & 3) ^ (side >= 0x200000 ? 3 : 0)) | int(first >> 23 & 1) << 2;
         const int up = take(p, 3), low = up & 0x3ffff;
         s.pos.z = (low >= 0x20000 ? low - 0x40000 : low) / 100.0;
         const int high = (up - low) / 0x40000;

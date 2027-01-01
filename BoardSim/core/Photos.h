@@ -72,13 +72,13 @@ public:
     // How far a spot stands out over whatever is behind it, seen from there: rad above the hill's outline, less than 0 in front of snow, -1 if hidden.
     static double sky(const Course& c, const Vec3& eye, const Vec3& at) {
         const double dx = at.x - eye.x, dy = at.y - eye.y, flat = std::max(0.5, std::hypot(dx, dy)), up = (at.z - eye.z) / flat;
-        double most = -10;
+        double skyline = -10;
         for (double r = 3; r < flat + 90; r += r < flat ? 4 : 2.5) {
             const double rises = (c.hill(eye.x + dx * r / flat, eye.y + dy * r / flat) - eye.z) / r;
             if (r < flat - 1 && rises > up) return -1;
-            if (r > flat) most = std::max(most, rises);
+            if (r > flat) skyline = std::max(skyline, rises);
         }
-        return std::atan(up) - std::atan(most);
+        return std::atan(up) - std::atan(skyline);
     }
 
     // Everything that has to be in it, with the rider, as close as that allows.
@@ -135,7 +135,7 @@ private:
     static double best(const Course& c, const Photographer& p, const State& s, double gravity) {
         const Vec3 eye = eyeOf(c, p);
         Vec3 at = s.pos, goes = s.vel;
-        double when = -1, most = -1e9, t = 0, out = std::hypot(goes.x, goes.y) * s.airTime;
+        double when = -1, top = -1e9, t = 0, out = std::hypot(goes.x, goes.y) * s.airTime;
         for (; t < 5; t += 0.05) {
             if (t > 0.1 && at.z < c.hill(at.x, at.y) + 0.2) break;
             out += std::hypot(goes.x, goes.y) * 0.05;
@@ -144,7 +144,7 @@ private:
                 // lip, and how high they are: with no sky behind any of it, the top of the flight is the moment.
                 const double clear = sky(c, eye, at + Vec3{0, 0, 0.9}) * length(at - eye);  // m
                 const double worth = std::min(clear, 1.0) + 0.15 * std::min(std::max(0.0, clear - 1), 4.0) + 0.6 * std::min(1.0, out / 3) + 0.15 * (at.z - s.pos.z);
-                if (worth > most) { most = worth; when = since; }
+                if (worth > top) { top = worth; when = since; }
             }
             at = at + goes * 0.05;
             goes.z -= gravity * 0.05;
