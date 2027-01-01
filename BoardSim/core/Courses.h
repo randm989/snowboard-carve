@@ -746,7 +746,7 @@ public:
     }
     double beamAt(double x, double y) const { const Bit* log = bits_.empty() ? nullptr : bits_.beam(x, y); if (!log) return 0; double a, b; log->place(x, y, a, b); return log->stands(a); }  // a log to ride along
     // What a carved run makes of a spot.
-    struct Dug { double height = 0, hold = 0, packed = 0, trodden = 0, near = 0; Surface snow = surfaces::groomed; };
+    struct Dug { double height = 0, hold = 0, packed = 0, trodden = 0, near = 0, shown = 0; Surface snow = surfaces::groomed; };
     // The snow itself, whatever stands on it.
     Surface snowAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
@@ -816,7 +816,7 @@ public:
     }
 
     // How strongly to draw snow that others have packed, 0..1.
-    double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).packed, troughAt(x, y)); }
+    double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).shown, troughAt(x, y)); }
     const std::vector<Quarter>& quarters() const { return l_.quarters; }
     const std::vector<Rib>& ribs() const { return l_.ribs; }
     double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
@@ -1148,6 +1148,7 @@ private:
             all.trodden += (d.trodden - all.trodden) * part;
             if (d.packed >= all.packed) all.snow = d.snow;
             all.packed = std::max(all.packed, d.packed);
+            all.shown += (d.shown - all.shown) * part;
             all.hold = std::max(all.hold, d.hold);
         }
         return all;
@@ -1178,6 +1179,7 @@ private:
         d.hold = share * dig_.hold(out);
         d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);
         d.packed = share * dig_.packed(out, slope, wide);
+        d.shown = d.packed * (1 - dig_.brightens(out, slope, wide));
         d.trodden = share * dig_.trodden(out, slope, left, wide);
         d.snow = r.snow;
         return d;
