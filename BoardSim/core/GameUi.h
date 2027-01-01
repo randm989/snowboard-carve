@@ -1531,7 +1531,7 @@ private:
         const bool slides = f && !f->failed && f->deadly > 0.3 && f->ends > 0 && length(ride.state->vel) > 1.5;  // maybe on the way to their end, so nobody says yet how to get up
         const bool chased = m && down && m->mission->avalanche.head > 0 && !m->warning.empty();  // the warning says to get up, and with which key
         const bool carded = !(f && (f->gone || f->failed)) && !slides && !chased && ((l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0)));
-        if (learning && !carried && !night_ && !opening()) drawGauge(ride, l, carded && !high_);
+        if (learning && !carried && !night_ && !opening() && !browses(ride)) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m, down);

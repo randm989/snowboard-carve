@@ -51,6 +51,7 @@ URidePhotos::URidePhotos()
 {
 	bCaptureEveryFrame = false;
 	bCaptureOnMovement = false;
+	bAlwaysPersistRenderingState = true; // without it the engine leaves every post process material out, and so the ink
 	CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 	SetAbsolute(true, true, true);
 }
@@ -89,6 +90,7 @@ void URidePhotos::Take(const board::Photo& Photo, int32 Number, const FPostProce
 	PostProcessSettings = Look;
 	PostProcessBlendWeight = 1.0f;
 	TextureTarget = Negative;
+	bCameraCutThisFrame = true; // nothing of the last one may shine through
 	CaptureScene();
 	while (Prints.Num() <= Number)
 	{
