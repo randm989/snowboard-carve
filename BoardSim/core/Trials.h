@@ -39,7 +39,7 @@ struct Trials {
             {"flips", "Wind up your flips", "Hold jump and push the left stick all the way up for a backflip, or down for a front flip.", "Up is a front flip and down is a backflip."},
             {"whips", "Lift your back foot in quick turns", "Weight on your front foot, then roll the right stick over the top. Your back foot lifts and sets the tail down on the other side.", "The tail swings as hard as you flick the stick, and never leaves the snow."},
             {"fast", "Steady at speed", "Wind and snow top out your speed on any slope, and past about 55 km/h it stops getting harder to stay up.", "You keep picking up speed, and the edges get twitchier the faster you go."},
-            {"ends", "Balance on your tail or nose", "Land on your tail and you can ride it out. Hold it with the left stick, or lean the other way to set the board down. Right stick down lifts the nose from flat snow.", "Too far over your tail or nose and you just go down."},
+            {"ends", "Balance on your tail or nose", "Pull both sticks back and the nose comes up off the snow, or push both up to ride your nose. Hold them as you land a jump and you ride it out on that end.", "Too far over your tail or nose and you just go down."},
             {"level", "Level the board before you land", "In the air, push your front foot down until the board matches the slope. A board that lands level hits a lot softer.", "Your feet can tip the board in the air, but it won't change how you land."},
             {"saves", "Catch yourself with a hand", "Tipping over? Hold L1 or R1 on that side, or either one if you're going over your tail or nose, to push off the snow. It costs speed and your arm tires.", "A hand on the snow only helps a little in a carve."},
             {"pump", "Pump, hop, or ollie", "Tap jump at the top of a bump to pump it for speed, or right as you land to stomp it. Hold for a small hop, half a second for a full one, and a second to pop off your tail.", "No pump and no ollie. A tap is a small hop."},
@@ -48,7 +48,7 @@ struct Trials {
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
