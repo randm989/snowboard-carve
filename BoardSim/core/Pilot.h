@@ -194,7 +194,7 @@ private:
             bool stone = false;
             const double lead = v_ * 0.25 * o_.pace, turned = bend * lead;  // aim from where a turn can begin to bite
             const double px = p.x + lead * std::cos(a + turned / 2), py = p.y + lead * std::sin(a + turned / 2);
-            const double to = std::atan2(laneNear(px + ahead) + shift - py, ahead) - a - turned;
+            const double down = downBy(px, ahead), to = std::atan2(laneNear(px + down) + shift - py, down) - a - turned;
             const double want = clamp(2 * std::sin(clamp(to, -1.5, 1.5)) / ahead, -most_, most_);
             if (d == 0) p.bend = want;
             bend += clamp(want - bend, -slew, slew);
@@ -236,6 +236,16 @@ private:
         }
         return true;
     }
+    // How far down the hill a spot of the lane lies that is so far along it. The same, unless the lane runs well across the hill.
+    double downBy(double x, double along) const {
+        double down = 0;
+        for (int i = 0; i < 60 && along > 0; ++i) {
+            const double steep = std::fabs(laneNear(x + down + 1) - laneNear(x + down)), each = steep > 0.5 ? std::sqrt(1 + steep * steep) : 1, part = std::min(1.0, along / each);
+            down += part;
+            along -= each;
+        }
+        return std::max(1.0, down);
+    }
     double laneNear(double x) const {
         const double at = clamp(x - lanes0_, 0, double(lanes_.size()) - 1.001);
         const size_t i = size_t(at);
@@ -275,7 +285,7 @@ private:
         const double slow = 2.0;  // m/s^2 it trusts itself to brake at
         wantSpeed = k_.speed;
         for (double d = 0; d < v_ * k_.look * 2 + 6; d += 3) {
-            const double x = x_ + d, h = 4, turn = std::fabs(lane(x + h) - 2 * lane(x) + lane(x - h)) / (h * h);
+            const double x = x_ + d, h = 4, way = (lane(x + h) - lane(x - h)) / (2 * h), flat = std::fabs(way) > 0.5 ? 1 / std::sqrt(1 + way * way) : 1, turn = std::fabs(lane(x + h) - 2 * lane(x) + lane(x - h)) / (h * h) * flat * flat * flat;
             const double grip = k_.lateral * (1 - 0.65 * c_.iceAt(x, lane(x)));
             wantSpeed = std::min(wantSpeed, std::sqrt(grip * g / std::max(turn, 0.005) + 2 * slow * d));
         }
