@@ -659,6 +659,9 @@ struct Layout {
     struct Restart { double x, speed; };
     std::vector<Restart> restarts;  // where whoever goes over an edge starts again, m/s. The last one they came past counts. Without any, Lost.h picks a place
     double tread = 0;  // half the width of the packed floor of its tree runs, or 0 for the usual
+    // Where the land bends, rolls and curls about, if that isn't the middle of the run. With a straight one the run can wind over land that folds.
+    Curve spine{0.0};
+    double middle(double x) const { return spine.keys().size() > 1 ? spine(x) : line(x); }
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.
@@ -929,6 +932,7 @@ struct Layout {
         const auto moved = [&](double x, double y) { return way(x) + middle(x) + (y - middle(x)) * stretch(x); };
         const auto along = [&](double x, double v) { return v * stretch(x); };
         const auto across = [&](double x, double v) { return v / stretch(x); };
+        if (spine.keys().size() > 1) spine = each(spine, moved);
         line = each(line, moved);
         half = each(half, along);
         flat = each(flat, along);
@@ -1311,6 +1315,17 @@ struct Layout {
         cuts.push_back(w);
     }
     // One solid rock that stands out of the snow, `size` from its middle to its side.
+    // Something to ride around, out on the run: firs, or rocks, close together from `left` to `right` m off the middle of the run, `deep` m down the hill.
+    // It comes to a point uphill, where it is furthest from the nearer edge of the run. Two of them on different sides, each past the middle, and nobody gets by both without a turn.
+    void island(double x, double left, double right, double deep = 9, bool rocks = false) {
+        const double edge = half(x), nose = left < -edge + 1 && right < edge ? right - 1.5 : right > edge - 1 && left > -edge ? left + 1.5 : (left + right) / 2, apart = rocks ? 3.1 : 2.1;
+        int n = 0;
+        for (double y = left; y <= right + 0.01; y += apart) for (double d = 0; d < (rocks ? 1 : deep); d += 3, ++n) {
+            const double at = x + std::min(14.0, 0.8 * std::fabs(y - nose)) + d + 0.7 * std::sin(2.7 * n + x);
+            if (rocks) boulder(at, line(at) + y, 1.6 + 0.5 * std::sin(1.9 * n + x));
+            else tree(at, line(at) + y + 0.35 * std::sin(1.7 * n + x));
+        }
+    }
     void boulder(double x, double y, double size) { features.push_back({Feature::Boulder, x - size, x + size, y - 0.9 * size, y + 0.9 * size, 0.9 * size, surfaces::rock}); }
 
     // A cliff with a rock standing at each end, so that a rider sees from above where it begins and where the way round is.

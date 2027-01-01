@@ -348,7 +348,7 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
-        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf, l_.straight);
+        fold.set(l_.folds, length, [this](double x) { const double y = l_.middle(x); return Vec3{x, y, bare(x, y)}; }, l_.heaves, l_.heaveHalf, l_.straight);
         fold.seaFrom = l_.seaFrom, fold.seaTo = l_.seaTo, fold.seaWash = l_.seaWash;
     }
     // How far a spot is from the edge of the nearest run or way, m. 0 on them.
@@ -606,13 +606,13 @@ public:
         double w = 0;
         for (const Heave& h : l_.heaves) w += h.wall(x);
         if (w == 0) return 0;
-        const double out = (y - l_.line(x)) * (w < 0 ? -1 : 1);
+        const double out = (y - l_.middle(x)) * (w < 0 ? -1 : 1);
         return std::fabs(w) * ease((out - Heave::wallFoot(l_.heaveHalf)) / 1.5) * (1 - ease((out - l_.heaveHalf - 1) / 1.5));
     }
     double heaved(double x, double y) const {
         const Folding::Lift h = Folding::lifted(l_.heaves, x);
-        double z = h.up == 0 && h.lean == 0 && h.wall == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
-        for (const Heave& s : l_.heaves) if (s.sharp && x > s.up.first() && x < s.up.last()) z += s.up(x) * s.across(y - l_.line(x));
+        double z = h.up == 0 && h.lean == 0 && h.wall == 0 ? 0 : h.at(y - l_.middle(x), l_.heaveHalf);
+        for (const Heave& s : l_.heaves) if (s.sharp && x > s.up.first() && x < s.up.last()) z += s.up(x) * s.across(y - l_.middle(x));
         return z;
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on

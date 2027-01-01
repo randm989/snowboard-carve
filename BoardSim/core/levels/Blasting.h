@@ -13,17 +13,17 @@ inline Layout blasting() {
     l.side = 72;
     l.seed = 14;  // puts no tree where people go around a crater
     // Steeper above each split than at it, so that all the ways are seen from there.
-    l.pitch = {{0, 23}, {30, 24}, {58, 12}, {80, 11}, {170, 11}, {230, 9}, {280, 11}, {320, 15}, {365, 14}, {410, 10.5}, {600, 10.5}, {635, 15}, {670, 14}, {704, 11}, {715, 12}, {726, 20}, {743, 19}, {762, 11}, {790, 11}, {805, 12}, {816, 20}, {833, 18}, {849, 8},
+    l.pitch = {{0, 23}, {30, 24}, {58, 12}, {80, 11}, {170, 11}, {230, 9}, {280, 11}, {320, 15}, {365, 14}, {410, 10.5}, {600, 10.5}, {635, 16}, {670, 16}, {704, 13}, {715, 12}, {726, 20}, {743, 19}, {762, 11}, {790, 11}, {805, 12}, {816, 20}, {833, 18}, {849, 8},
                {860, 7}, {cliff - 6.5, 8}, {cliff + 7.5, 21}, {cliff + 28.5, 23}, {cliff + 73.5, 23}, {cliff + 113.5, 9}, {l.length, 8}};
-    l.half = {{0, 16}, {90, 15}, {140, 13}, {300, 12}, {350, 14}, {385, 7}, {560, 7}, {610, 14}, {650, 13}, {672, 11.5}, {684, 7}, {824, 7}, {856, 15}, {wall - 12, 19}};
-    l.line = {{0, 0}, {345, 0}, {420, 7}, {482, 0}, {546, -7}, {610, 0}, {l.length, 0}};  // it swings with the ways that wind around it
+    l.half = {{0, 16}, {60, 13}, {130, 12}, {170, 9}, {205, 11}, {245, 11}, {290, 9}, {350, 12}, {385, 7}, {560, 7}, {600, 10}, {660, 10}, {684, 7}, {824, 7}, {850, 9}, {862, 15}, {wall - 12, 19}};
+    l.line = {{0, 0}, {285, 0}, {345, -6}, {420, 11}, {482, 0}, {546, -9}, {600, 4}, {652, -7}, {712, 0}, {722, 0}, {764, 8}, {806, 0}, {842, -8}, {882, 0}, {l.length, 0}};  // it swings with the ways that wind around it, and further than it is wide. Straight down is through the trees
     l.bankLeft = l.bankRight = {{0, 0.05}, {60, 0.16}, {290, 0.16}, {340, 0.05}, {390, 0.2}, {560, 0.2}, {610, 0.08}, {690, 0.2}, {815, 0.2}, {845, 0}};
     l.flat = {{0, 6}, {350, 7}, {385, 5}, {560, 5}, {610, 7}, {690, 5}, {815, 5}, {850, 6}};
     l.woods = {{0, 0.5}, {310, 0.5}, {360, 0.8}, {830, 0.8}, {860, 0.5}};
     l.heaped = {{wall, 0}, {wall + 9, 9}, {cliff - 2, 9}, {cliff, -4.35}};
     // The first is off to one side, to be looked at. Then they come nearer and get deeper, up to a gate between two and one in
     // the middle. A metre deep in the same width throws everybody, so wide and shallow it is.
-    l.charges = {{66, 10, 5.5, 0.5}, {104, -9, 5.5, 0.55}, {144, 6, 5.5, 0.6}, {184, -4, 6, 0.65}, {226, 10.5, 5.5, 0.65}, {226, -10.5, 5.5, 0.65}, {264, 0, 6.5, 0.75},
+    l.charges = {{66, 9, 5.5, 0.5}, {104, -8.5, 5.5, 0.55}, {144, 5, 5.5, 0.6}, {184, -4, 6, 0.65}, {226, 10.5, 5.5, 0.65}, {226, -10.5, 5.5, 0.65}, {264, 0, 6.5, 0.75},
                  // The crater field. In the middle two rows of them, close enough to pump from one to the next, and room between the rows for the ways that cross there.
                  {398, l.line(398), 5.5, 0.55}, {421, l.line(421), 5.5, 0.6}, {444, l.line(444), 5.5, 0.6}, {515, l.line(515), 5.5, 0.65}, {538, l.line(538), 5.5, 0.7}, {561, l.line(561), 5.5, 0.7},
                  // Beside the Fuse they go off on one side and then the other.
