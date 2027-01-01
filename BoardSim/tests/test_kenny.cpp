@@ -34,7 +34,7 @@ static double inAir(const Course& c, const State& s, bool flips) {
 }
 
 struct Flight { double air = 0, flew = 0, load = 0, flipped = 0, x = 0, y = 0; bool away = false; Fall fall = Fall::None; };
-static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed, int deck = -1) {
+static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed, int deck = -1, double hold = 0.61, bool levels = true) {
     const double from = e.x - 55;
     const Ground at = c.sample(from, y);
     BoardSim b;
@@ -55,9 +55,10 @@ static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off h
         const double v = length(s.vel);
         if (!up && !s.airborne && s.pos.x < e.x) in.lean = one(s.balancedLean * s.travel / 0.9), in.left = in.right = in.twist = 0;
         Input hand;
-        hand.jump = how != Glide && !down && !s.airborne && s.pos.x < e.x - 0.14 * v - 0.4 && s.pos.x > e.x - 0.75 * v;
+        hand.jump = how != Glide && !down && !s.airborne && s.pos.x < e.x - 0.14 * v - 0.4 && s.pos.x > e.x - (0.14 + hold) * v;
         if (hand.jump && how == Flip) hand.fore = speed > 20 ? 0.92 : 1;  // more time in the air, so less of a throw
-        if (up && !down && s.airborne && (how != Flip || s.airTime > 0.2)) hand.fore = inAir(c, s, how == Flip);
+        if (levels && up && !down && s.airborne && (how != Flip || s.airTime > 0.2)) hand.fore = inAir(c, s, how == Flip);
+        if (!levels && up && !down && s.airborne) hand.fore = 0.7;
         if (hand.jump || (up && !down && s.airborne)) in = stick.aim(hand, s, 0.185, DT);
         const bool was = s.airborne;
         const double turned = s.flipped;
@@ -155,6 +156,16 @@ int main(int n, char** v) {
             if (tell && !f.away) std::printf("        from %.0f m/s, %+.1f: %s at %.0f, %.0f, flipped %.0f\n", speed, off, falls[int(f.fall)], f.x, f.y, f.flipped);
         }
         CHECK(away >= 0.8 * all, "%s board, %s: %d of %d ride away, at most %.1f g", Boards::at(deck).name, ways[how], away, all, load);
+    }
+    // As fast as anybody has come to it, with a full hop wound up for as long as they like, leveling out in the air, or only holding the stick about two thirds forward. All the way puts them over the nose, and not at all on an edge.
+    for (bool levels : {true, false}) {
+        int all = 0, away = 0, crumpled = 0; double load = 0, far = 0;
+        for (double off : {-0.2, 0.0, 0.2}) for (double speed : {20.0, 23.0, 26.0, 29.0}) for (double hold : {0.56, 0.72, 1.2, 1.76}) for (unsigned seed : {1u, 3u}) {
+            const Flight f = fly(c, *big, big->middle() + 2 * off * big->half(), speed, Hop, seed, 2, hold, levels);
+            ++all; away += f.away; crumpled += f.fall == Fall::Crumpled; load = std::max(load, f.load); far = std::max(far, f.flew);
+            if (tell && !f.away) std::printf("        from %.0f m/s, %+.1f, held %.2f s: %s at %.0f, %.0f, flew %.0f m, %.1f g\n", speed, off, hold, falls[int(f.fall)], f.x, f.y, f.flew, f.load);
+        }
+        CHECK(away >= 0.8 * all && crumpled == 0, "full hops on the %s board, %s: %d of %d ride away, %d crumple, up to %.0f m, at most %.1f g", Boards::at(2).name, levels ? "leveling out" : "holding the stick two thirds forward", away, all, crumpled, far, load);
     }
     for (const Ledge& e : c.ledges()) if (e.spill > 0 && std::fabs(e.middle()) < 35) for (double speed : {8.0, 13.0, 18.0}) {
         int all = 0, away = 0; double air = 0;

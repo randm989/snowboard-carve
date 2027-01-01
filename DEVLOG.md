@@ -1039,12 +1039,13 @@ The second round came from a video of somebody riding slowly with remarkable bal
 
 ## A tap that pumps (31 December)
 
-The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a fifth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
 - At race speed the first version threw riders into the air. The snow behind a bump drops away faster than a body falls. Folded legs now let the board follow it down until they are straight, and a tap a few metres before the top never leaves the snow.
 - The ollie gets back just what it took to bend the tail, so a stiff board pops higher but needs longer to load.
+- It worked, but nobody could have found the timing without being told. Now a good pump stands the rider up tall with a fan of snow and a crunch, and a bad one throws them back with their arms in the air and only a slap of the board.
 
 ## A busy day at the resort
 
@@ -1107,6 +1108,17 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Black teeth stood on the lip of the first gap. A painted line that lies too close to a sharp edge hangs over it, and the part that should clear the snow gets lifted by metres. It lies 70 cm back now.
 - Pumping now pays by itself. Four rollers, half a metre high and 13 m apart: tapped near each top, a rider comes out 4 km/h faster than one who does nothing, and never leaves the snow. Tapped in the dips, they come out 6 km/h slower. There is no bonus in the code, only the rider's weight.
 - A never-braking rider still gets down Elbow Room only every second time. That is on purpose.
+## Hard drops, and bank to bank to bank
+
+**What.** All four Boarder Cross runs have hard drops now, where nearly level snow ends at a sheer edge 1.6 m high. Each has one stretch of six or seven walls in a row, a new one about every 36 m, with no straight between them.
+
+**Why.** The designer liked the jumps, the landings and the steep drops, but saw no real edge anywhere, and no place where one goes from bank to bank.
+
+- The turns already touched each other. What felt like a straight was the time in which one wall faded out and the next one grew, about 30 m of it. Letting both happen within half the distance did more than moving the turns.
+- Tight turns had thrown nearly everybody before. This time they swing less far to each side, 33 degrees and not 44, and the wall above the first one is longer. Nearly all the good test riders get through.
+- A drop onto an even slope lands harder the faster one comes. So the hill behind the edge starts shallow and steepens the way a rider falls.
+- On two runs a rider who never brakes fell 30 m below the drop, each time. The landing wasn't the fault. Two slightly flatter turns above it cured it.
+
 ## Somebody to race
 
 - The race courses had a clock but nobody to beat. Now a beginner, a middling rider and an expert start beside the player, on the same physics, with no help when they fall behind.

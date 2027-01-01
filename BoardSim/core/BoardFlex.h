@@ -31,8 +31,11 @@ struct FlexTuning {
     double standsMost = 0.60; // rad, and neither end any further
     double landed = 0.60;     // how much of that there is right after a landing
     double settles = 0.9;     // s until the weight has settled into the rest
-    double loads = 0.11;      // m the tail bends for an ollie
-    double pops = 0.45;       // rad the board stands up on it, and is still up just off the snow
+    double loads = 0.06;      // m the tail bends for an ollie, on top of the curve of the whole board
+    double pops = 0.72;       // rad the board stands up on it
+    double curls = 1.1;       // how much more the whole board bends with it than stood on one end
+    double snaps = 0.055;     // m the ends are flung down as it springs straight off the snow
+    double hangs = 0.16;      // s the nose then stays up, before the back foot brings the tail up level with it
 };
 
 class BoardFlex {
@@ -51,7 +54,9 @@ public:
         twists_ = std::pow(board::Boards::at(s.board).torsion, -0.7);
         double toNose = 0, toTail = 0, toTwist = 0, toRock = 0, rough = 0;
         if (s.airborne) {
-            toRock = tune.tuck * s.feet - s.tuck - s.travel * tune.pops * s.tail;  // less what the ride tips itself
+            if (s.hopped && s.airTime < 0.03 && loaded_ > 0.2) popped_ = std::max(popped_, loaded_), kick(-tune.snaps * loaded_, -tune.snaps * loaded_), loaded_ = 0;
+            popped_ *= s.airTime < tune.hangs ? 1 : std::exp(-dt / 0.13);
+            toRock = tune.tuck * s.feet - s.tuck - s.travel * 0.9 * tune.pops * popped_;  // less what the ride tips itself
         } else {
             // Lying over the ground: each end follows what is under it.
             if (course) {
@@ -64,6 +69,8 @@ public:
             const double firm = std::max(0.0, 1 - s.sink / 0.04);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press) * firm;
             toRock = (tune.rocking * press + tune.lift * s.feet) * firm;
+            loaded_ = s.tail;
+            popped_ = 0;
             // Sat back for an ollie: the tail bends up. RiderPose stands the board up on it.
             (s.travel > 0 ? toTail : toNose) += tune.loads * s.tail;
             // Snow over the tip that leads pushes it back along the board, which bends it up.
@@ -82,7 +89,7 @@ public:
         // Stood up on one end, their weight bends it round until the foot over it is nearly down. A landing comes first.
         weighs_ = s.airborne ? tune.landed : weighs_ + (1 - weighs_) * (1 - std::exp(-dt / tune.settles));
         const double up = s.airborne ? 0 : std::fabs(s.reared + s.travel * tune.pops * s.tail), stands = up * smooth(up / 0.15) * bends_;
-        const double asked = weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0), bows = 1 - std::exp(-dt / 0.05);
+        const double asked = (1 + tune.curls * (s.airborne ? 0 : s.tail)) * weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0), bows = 1 - std::exp(-dt / 0.05);
         stood += (std::min(tune.standsMost, tune.stands * asked) - stood) * bows;
         spread += (std::min(tune.standsMost, tune.spreads * asked) - spread) * bows;
         // A sudden load throws both ends up, the first one to land most. Deep snow takes longer to
@@ -103,7 +110,7 @@ public:
         // Grabs about every 20 cm of sliding, held to what a screen can show.
         const double beat = clamp(std::fabs(s.slip) / 0.2, 6, 14) * 6.2832;
         shake_ += beat * dt;
-        rock += (toRock - rock) * (1 - std::exp(-dt / 0.10));
+        rock += (toRock - rock) * (1 - std::exp(-dt / (popped_ > 0.2 ? 0.03 : 0.10)));
         lying_ += ((s.airborne ? 0 : 1) - lying_) * (1 - std::exp(-dt / 0.04));
         show(rough * std::sin(shake_), rough * std::sin(shake_ * 1.13 + 2), rough * 2.2 * std::sin(shake_ * 0.87 + 1));
     }
@@ -134,6 +141,7 @@ private:
     double load_ = 9.81;
     double bends_ = 1, twists_ = 1;  // how far this board gives, against the first
     bool loose_ = false;
+    double loaded_ = 0, popped_ = 0;  // how far the tail was bent just now, and how much of an ollie that still shows in the air
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }

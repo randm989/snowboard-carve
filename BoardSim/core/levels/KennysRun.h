@@ -25,7 +25,7 @@ inline Layout kennysRun() {
     l.line = {{0, 0}, {80, 0}, {150, 7}, {175, 7}, {225, 1}, {270, 2}, {312, 12}, {345, 12}, {410, 2}, {450, 0}, {500, 0}, {565, 9}, {628, 23}, {692, 24}, {780, 9}, {860, 0}, {1330, 0}};
     l.half = {{0, 11}, {60, 15}, {120, 14}, {160, 12}, {230, 16}, {300, 11}, {350, 11}, {410, 16}, {470, 13}, {540, 14}, {600, 13}, {640, 8}, {690, 8}, {740, 18}, {800, 22}, {900, 16}, {1050, 18}, {1200, 18}, {1330, 18}};
     l.snow = surfaces::medium;
-    l.patches = {{-40, 60, -80, 80, surfaces::groomed, 0.7, 20}, {664, 840, -80, 80, surfaces::deep, 0.3, 25}, {663, 722, -80, 80, surfaces::bottomless, 1, 10, true}, {1200, 1500, -90, 90, surfaces::groomed, 0.8, 30}};
+    l.patches = {{-40, 60, -80, 80, surfaces::groomed, 0.7, 20}, {664, 840, -80, 80, surfaces::deep, 0.3, 25}, {663, 750, -80, 80, surfaces::bottomless, 1, 10, true}, {1200, 1500, -90, 90, surfaces::groomed, 0.8, 30}};
     l.wild = {8, 0.5, 0.4, 2.2};
 
     // The two steps before it.
@@ -70,7 +70,7 @@ inline Layout kennysRun() {
     l.sections = {{0, "Kenny's Run", "Drop in and find your legs."},
                   {92, "First step", "Straight off it. Lean forward in the air to match the hill."},
                   {262, "Second step", "Twice as tall. Same thing, or slip by on the right."},
-                  {560, "Kenny's Cliff", "Straight off the edge, and send it. Easy way's the chute on either side."},
+                  {560, "Kenny's Cliff", "Send it. In the air, lean forward, but not all the way. Easy way's the chute on either side."},
                   {kennysCliff + 6, "The apron", "Bottomless in here. Sit back and let it run."},
                   {865, "Back in the trees", "Turn around and look at that thing. Then big turns, all the way out."}};
     l.wander({{0, 0}, {15, 0}, {75, 9}, {135, 0}, {195, 0}, {280, 20}, {385, 20}, {515, -8}, {560, -8}, {840, -8}, {930, -6}, {1015, 6}, {1115, -5}, {1205, 8}, {1280, 0}, {1330, 4}}, 0.6, 0.5);

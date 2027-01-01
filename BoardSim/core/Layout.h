@@ -129,6 +129,9 @@ struct Road {
         std::vector<Curve::Key> keys;
         for (int s = 0; s <= int(end); ++s) {
             const double way = heading(legs, s + 0.5) / 57.29578;
+            double over = 11;
+            for (const Leg& l : legs) if (l.ramp > 0 && l.ramp < 0.2 && std::fabs(s - l.from) <= l.bend / 2) over = 6;
+            over_.push_back(over);
             at_.push_back({x, y});
             heads_.push_back(heading(legs, s) / 57.29578);
             if (x > last + 0.8) { keys.push_back({x, y}); last = x; }
@@ -140,11 +143,12 @@ struct Road {
     double x(double along) const { return at_[index(along)].x; }
     double y(double along) const { return at_[index(along)].value; }
     double heads(double along) const { return heads_[index(along)]; }  // rad
+    double over(double along) const { return over_[index(along)]; }  // m before and after a bend in which its wall comes up and goes down. Short where the bend itself tightens at once, so that one wall ends where the next begins
     double length() const { return double(at_.size()) - 1; }
     double drop() const { return at_.back().x; }  // m down the hill
 private:
     std::vector<Curve::Key> at_;
-    std::vector<double> heads_;
+    std::vector<double> heads_, over_;
     size_t index(double along) const { return size_t(std::max(0.0, std::min(double(at_.size()) - 1, along + 0.5))); }
     static double heading(const std::vector<Leg>& legs, double s) {
         double h = legs[0].heading;
@@ -979,7 +983,7 @@ struct Layout {
             const Spot at = spotOn(road, s, middle(s));
             if (bent.empty() || at.x > bent.back().x + 0.5) bent.push_back({at.x, at.y - road.line(at.x)});
             // The wall comes up a little before its bend and goes a little after it.
-            const double turning = (road.heads(s + 11) - road.heads(s - 11)) / 22, bend = std::min(1.0, std::fabs(turning) / 0.030);
+            const double over = road.over(s), turning = (road.heads(s + over) - road.heads(s - over)) / (2 * over), bend = std::min(1.0, std::fabs(turning) / 0.030);
             const Berm b = share > 0 ? berm(half(s), flat(s), bend, share, pinch) : Berm{half(s) * (1 + 0.15 * bend), 0.35 * half(s) * bend * std::min(1.0, banks / 0.5), 0};
             aside.push_back({s, wall(s) + (turning > 0 ? b.wall : -b.wall)});
             wide.push_back({s, b.half});
