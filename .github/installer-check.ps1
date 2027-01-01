@@ -17,11 +17,10 @@ function Pretend($version, $files) {
 	$game = "$work\$version"
 	foreach ($name in $files.Keys) {
 		New-Item -ItemType Directory -Force (Split-Path "$game\$name") | Out-Null
-		Set-Content -NoNewline "$game\$name" $files[$name]
+		Set-Content -NoNewline -Path "$game\$name" -Value $files[$name]
 	}
 	Copy-Item "$work\p.exe" "$game\Heelside.exe"
 	Write-FileList $game
-	Get-Content "$game\files.txt" | Out-Host
 	& $iscc /Qp "/DVersion=$version" "/DSource=$game" "/DOutput=$work" Release\Heelside.iss
 	if ($LASTEXITCODE) { throw "the installer for $version was not built" }
 }
@@ -40,7 +39,7 @@ Check (-not (Test-Path "$app\started.txt")) 'and a silent install does not start
 # The player plays, makes a level and changes three of ours. One of theirs has a name that the next version takes.
 New-Item -ItemType Directory -Force "$app\SnowboardCarve\Saved\Rides" | Out-Null
 $mine = @{ 'SnowboardCarve\Saved\Ride.txt' = 'my stars'; 'SnowboardCarve\Saved\Rides\1.ride' = 'my ride'; "$levels\my-own.json" = 'my level'; "$levels\my-own.report.md" = 'its report'; "$levels\changed.json" = 'my change'; "$levels\dropped-changed.json" = 'my other change'; "$levels\taken.json" = 'mine too' }
-foreach ($name in $mine.Keys) { Set-Content -NoNewline "$app\$name" $mine[$name] }
+foreach ($name in $mine.Keys) { Set-Content -NoNewline -Path "$app\$name" -Value $mine[$name] }
 
 # While the game runs, nothing may be touched.
 $held = New-Object System.Threading.Mutex($false, 'HeelsideRunning')
