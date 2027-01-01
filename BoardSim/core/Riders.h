@@ -9,6 +9,7 @@
 // They read the player and steer away. They touch the player's ride only through `struck`, which
 // says that the player rode into somebody.
 #pragma once
+#include "Boards.h"
 #include "Groomer.h"
 #include "Pilot.h"
 #include "Regulars.h"
@@ -86,6 +87,9 @@ struct Part {
     double pace = 1;
     enum Learns { Nothing, Edge, Lean, Twist } learns = Nothing;
     Regular self;          // who they are, from Regulars::named
+    int board = Boards::AllMountain;  // what they ride
+    Tuning plain;          // the ride as it is on the first board, and the end that it was fitted for, or 0 before
+    int leads = 0;
     double rubbed = -1;    // s into the race when they last touched the player
     const Skill* hands = nullptr;  // rides just like this, in a race, and finds their own line
     bool bridges = false;  // and goes over a gap by the bridge, where there is one
@@ -106,7 +110,7 @@ struct Rival {
 };
 namespace racers {
 inline constexpr Skill beginner{"beginner", 0.20, 0.035, 3.8, 0.59, 0.47, 7.1, 1.25, 1.5, 0};
-inline constexpr Skill medium{"medium", 0.14, 0.017, 5, 0.82, 0.88, 12.2, 1.17, 1.9, 0};
+inline constexpr Skill medium{"medium", 0.13, 0.013, 5.3, 0.84, 0.88, 12.4, 1.17, 2, 0};
 inline constexpr Skill expert{"expert", 0.10, 0.006, 6, 0.95, 1.15, 99, 1.1, 2.0, 0};
 // Whoever signs up for a race with gaps in it has done them before: calmer hands, and hardly slower into them.
 inline constexpr Skill beginnerOverGaps{"beginner", 0.15, 0.013, 5, 0.71, 0.65, 8.7, 1.15, 1.8, 0};
@@ -827,6 +831,7 @@ private:
         };
         o.middle = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->line(x) : middle(*self, x); };
         o.wide = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->half(x) : half(x); };
+        if (p.part) o.sidecut = Boards::at(p.part->board).sidecut;
         p.pilot = std::make_unique<Pilot>(course, skillOf(p), unsigned(p.id), std::move(o));
     }
 
@@ -880,6 +885,7 @@ private:
             Part part;
             part.self = Regulars::named(e.name, e.manner, e.voice);
             part.aside = e.aside;
+            part.board = Boards::Race;
             part.hands = course.notches().empty() || e.hands == &racers::expert ? e.hands : e.hands == &racers::beginner ? &racers::beginnerOverGaps : &racers::mediumOverGaps;
             part.bridges = e.hands == &racers::beginner;
             part.speed = e.hands->speed;
@@ -1040,6 +1046,7 @@ private:
         p.waveTime -= dt;
         p.act -= dt;
         if (p.scoot != 0) scramble(p, dt);
+        if (p.part && p.part->hands && p.doing != Doing::Ride) regain(p, dt);
         p.before = p.sim.s.pos;
         switch (p.doing) {
         case Doing::Ride: ride(p, snow, dt); break;
@@ -1051,6 +1058,7 @@ private:
         case Doing::Turn: setOff(p, dt); break;
         case Doing::Help: helpUp(p, snow, dt); break;
         }
+        if (p.part) mount(p);  // also once they have sat down or got up, which starts their ride anew
     }
 
     void scramble(Person& p, double dt) {
@@ -1059,6 +1067,15 @@ private:
         if (!course.clear(s.pos.x, y + 0.5 * p.scoot, 0.4)) return;
         const Ground g = course.sample(s.pos.x, y);
         if (std::fabs(g.point.z - s.pos.z) < 0.05) s.pos = g.point;
+    }
+
+    // Out of the net and back toward the track, for somebody who went down beside it in a race. They would only ride into it again.
+    void regain(Person& p, double dt) {
+        State& s = p.sim.s;
+        const double off = s.pos.y - course.trackCentre(s.pos.x), over = std::fabs(off) - std::max(2.0, course.trackHalf(s.pos.x) - 3);
+        if (over <= 0 || s.airborne || length(s.vel) > 1) return;
+        const Ground g = course.sample(s.pos.x - (over > 2 ? 0.5 * dt : 0), s.pos.y - (off < 0 ? -2.5 : 2.5) * dt);
+        if (std::fabs(g.point.z - s.pos.z) < 0.08) s.pos = g.point;
     }
 
     void ride(Person& p, Snow& snow, double dt) {
@@ -1104,6 +1121,7 @@ private:
         const bool races = p.part && p.part->hands;  // over gaps, where the others never go, it takes all that the player's ride has
         const Ground g = races ? course.beneath(s.pos) : course.under(s.pos);
         const bool flew = s.airborne;
+        if (p.part) mount(p);
         if (races) p.sim.step(p.hands, g, course, dt); else p.sim.step(p.hands, g, dt);
         if (flew && !s.airborne && p.flying) { p.flying = false; tell(Event::Landed, p); }
         const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
@@ -1118,6 +1136,17 @@ private:
             p.path[size_t(i)] = float(s.pos.y);
         }
         if (s.fall != Fall::None) wentDown(p, snow); else pause(p, v, dt);
+    }
+    // Onto the board of their part, which rides differently with its tail first.
+    static void mount(Person& p) {
+        Part& part = *p.part;
+        if (part.board == Boards::AllMountain) return;
+        p.sim.s.board = part.board;
+        const int leads = p.sim.s.travel < 0 ? -1 : 1;
+        if (part.leads == leads) return;
+        if (part.leads == 0) part.plain = p.sim.tune; else p.sim.tune = part.plain;
+        part.leads = leads;
+        Boards::fit(p.sim.tune, part.board, leads);
     }
     void wentDown(Person& p, Snow& snow) {
         const State& s = p.sim.s;
