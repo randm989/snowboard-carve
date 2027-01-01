@@ -1058,6 +1058,7 @@ private:
         case Doing::Turn: setOff(p, dt); break;
         case Doing::Help: helpUp(p, snow, dt); break;
         }
+        if (p.part) mount(p);  // also once they have sat down or got up, which starts their ride anew
     }
 
     void scramble(Person& p, double dt) {
