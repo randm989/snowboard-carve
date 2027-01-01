@@ -3,7 +3,7 @@
 // rock at about 75 degrees with a roll of wind-blown snow on top. Riders come to its edge at a crawl, about 10 mph: enough to clear the rocks, and not to
 // sail off into the distance. What makes the air is the height. A chute goes down on either side of it, so nobody has to jump.
 // Under it the wind has heaped cold, light powder up to the waist. That runs out into about 20 s of open powder, and that into about 20 s of tree run: a
-// packed track one rider wide with banked bends and trees at arm's length, which ends with a kicker back into the open.
+// packed track one rider wide with big banked turns and trees at arm's length, which ends with a kicker back into the open.
 // The way the edges run across the hill, as y and x place it, matters to who lands off them: run test_kenny after moving one.
 // The heights, the chutes and the slope below are like those of real cliffs of its kind, measured in public terrain data.
 #pragma once
@@ -16,29 +16,33 @@ inline constexpr double kennysCliff = 60;  // m down the run, its edge
 
 inline Layout kennysRun() {
     constexpr double edge = kennysCliff, tall = 9.5, rise = 34;  // the snow of the ridge comes up to the edge over that many metres
-    constexpr double in = 470, out = 720, lip = 742;             // the tree run, and the kicker behind it
+    constexpr double in = 440;  // where the track through the trees begins
     Layout l;
-    l.length = 860;
     l.side = 75;
     l.treeless = true;  // but for the firs planted below and the wood around the tree run
     l.laden = true;
+    // Few big turns, held for two to four seconds each, as in Tree Run: right, left, a long right, a straight with a small kicker, right again, and out.
+    l.tread = 1.0;
+    const Layout::Laid trees = l.treeTurns(in, 0, {{0, 14}, {38, 28}, {-44, 34}, {-44, 3}, {42, 36}, {-18, 34}, {-18, 42, {Piece::Kick, 26, 0.7}}, {46, 36}, {4, 26}, {4, 24}}, 2.8, 5, l.pieces);
+    const double out = trees.end, lip = out - 2;
+    l.length = out + 110;
     // Down to the edge the hill falls by as much as the ridge comes up, and a little more, so that what is ridden hardly goes down at all.
     std::vector<Curve::Key> falls{{-20, 9}, {0, 9}, {6, 7}, {edge - rise - 3, 5.5}};
     for (double x = edge - rise; x < edge; x += 3.4) { const double t = (x - edge + rise) / rise; falls.push_back({x, std::atan(0.1 + tall * 6 * t * (1 - t) / rise) * 57.29578}); }
-    for (const Curve::Key& k : std::vector<Curve::Key>{{edge - 0.5, 7}, {edge + 1, 36}, {edge + 8, 45}, {edge + 22, 48}, {edge + 34, 46}, {edge + 54, 40}, {edge + 84, 33}, {edge + 116, 26}, {edge + 140, 18},
-                                                       {250, 15}, {290, 18}, {325, 15}, {360, 17}, {395, 13}, {430, 9}, {in - 10, 7}, {in + 20, 6.6}, {out - 20, 6.6}, {lip - 6, 7}, {lip + 1, 11}, {lip + 10, 11}, {lip + 32, 7}, {860, 6}}) falls.push_back(k);
+    for (const Curve::Key& k : std::vector<Curve::Key>{{edge - 0.5, 7}, {edge + 1, 36}, {edge + 8, 45}, {edge + 22, 48}, {edge + 34, 46}, {edge + 54, 40}, {edge + 84, 33}, {edge + 114, 26}, {edge + 148, 19},
+                                                       {250, 15.5}, {285, 18}, {315, 16}, {345, 17}, {375, 13}, {405, 9}, {in - 10, 7}, {in + 20, 7.5}, {in + 90, 7.5}, {in + 110, 6.5}, {in + 150, 6.5}, {in + 165, 8}, {out - 18, 8}, {out - 1, 11}, {out + 12, 11}, {out + 34, 7}, {900, 6}}) falls.push_back(k);
     l.pitch = Curve(falls);
     l.snow = surfaces::medium;
-    const Curve open = Curve::through({{-40, 0}, {1, 0}, {16, 9}, {30, 18}, {edge + 30, 19}, {130, 17}, {200, 8}, {290, -5}, {375, 5}, {440, 0}, {in, 0}, {lip, 0}, {900, 0}});
-    const Curve trees = l.treeRun(0.0, in, out, {{{in, 20.4}, {590, 18}, {690, 16.8}}, {{in, 0.037}, {590, 0.052}, {690, 0.056}}, 58, 2.3, 18, 0.5}, l.pieces);
-    std::vector<Curve::Key> all;
-    for (double x = -30; x <= 900; x += 1) all.push_back({x, x < in - 10 ? open(x) : trees(x)});
+    const Curve open = Curve::through({{-40, 0}, {1, 0}, {16, 9}, {30, 18}, {edge + 30, 19}, {130, 17}, {200, 8}, {285, -5}, {360, 4}, {415, 0}, {in, 0}, {900, 0}});
+    std::vector<Curve::Key> all, sides{{0, 9}, {edge - 12, 8}, {edge + 4, 8}, {edge + 40, 16}, {130, 24}, {360, 24}, {400, 14}, {in - 18, 7}};
+    for (double x = -30; x <= 900; x += 1) all.push_back({x, x < in - 10 ? open(x) : trees.line(x)});
+    for (double x = in - 6; x < 900; x += 1) sides.push_back({x, std::min(trees.wide(x), 24.0)});
     l.line = Curve::through(all);
-    l.half = {{0, 9}, {edge - 12, 8}, {edge + 4, 8}, {edge + 40, 16}, {130, 24}, {380, 24}, {425, 14}, {in - 14, 6}, {in + 4, 2.6}, {out, 2.6}, {lip - 2, 5}, {lip + 14, 24}, {860, 24}};
-    l.carved = {{in - 16, 0}, {in - 2, 1}, {out + 4, 1}, {out + 18, 0}};
+    l.half = Curve(sides);
+    l.carved = {{in - 12, 0}, {in + 2, 1}};
     l.kicker = lip;
-    l.woods = {{0, 0}, {330, 0}, {420, 0.25}, {in - 6, 0.7}, {in + 8, 0.9}, {lip - 4, 0.9}, {lip + 20, 0.25}, {860, 0.25}};
-    l.patches = {{edge + 3, in - 65, -80, 80, surfaces::deep, 0.55, 20}, {edge + 3, 120, -80, 80, surfaces::bottomless, 1, 10, true}, {lip + 2, 1100, -90, 90, surfaces::groomed, 0.8, 20}};
+    l.woods = {{0, 0}, {310, 0}, {395, 0.25}, {in - 6, 0.7}, {in + 8, 0.9}, {lip - 4, 0.9}, {lip + 20, 0.25}, {900, 0.25}};
+    l.patches = {{edge + 3, in - 55, -80, 80, surfaces::deep, 0.55, 20}, {edge + 3, 120, -80, 80, surfaces::bottomless, 1, 10, true}, {lip + 2, 1100, -90, 90, surfaces::groomed, 0.8, 20}};
     l.wild = {8, 0.5, 0.4, 2.2};
 
     // The ridge: its edge runs across the whole hill, cliff after cliff, lower down the hill the further left.
@@ -61,7 +65,7 @@ inline Layout kennysRun() {
     };
     for (auto [x, y, n, wide, salt] : {std::array{-7.0, -42.0, 9.0, 5.5, 8.0}, {0, -34, 4, 2.2, 9}, {4, -73, 7, 5, 10}, {-7, 45, 8, 5.5, 11}, {-20, 71, 7, 6, 12}, {-20, -62, 7, 6, 13}, {-24, -36, 4, 3, 15}, {22, -58, 3, 2, 16}, {52, -62, 6, 5, 17}, {82, -52, 7, 5, 18},
                                        {45, 66, 6, 5, 19}, {85, 66, 7, 5, 20}, {130, -52, 7, 6, 21}, {146, 62, 7, 5, 22}, {190, -50, 7, 6, 23}, {222, 48, 6, 5, 24}, {262, -50, 8, 6, 25}, {290, 46, 7, 5, 26}}) stand(edge + x, y, int(n), wide, int(salt));
-    l.breakUp(200, 410, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
+    l.breakUp(200, 385, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
 
     l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, wait until you're right at the edge. Easy way's the chute on either side."},
                   {edge + 6, "The powder", "Bottomless in here. Sit back and let it run."},

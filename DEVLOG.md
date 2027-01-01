@@ -1128,7 +1128,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 **Kenny's Cliff.** A 9.5 m cliff with a cornice, built so that a backflip has time to come round. The first version was a lone boulder. Now it is one of five cliffs along a ridge, with a chute on either side and waist-deep powder below. That much snow threw every test rider over the nose, until the game learned that light powder doesn't hold a buried nose back. The chutes, meant as the easy way, first threw every rider who was still turning at the top. The test riders had missed it, because they always leveled out in the air.
 
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
-- At first the cliff came last, after half a minute of steep riding, and people sailed off it at 80 km/h, far past the soft snow. But the jump it is meant to be is a slow one: roll up at about 10 mph, clear the rocks, drop. So now it comes first, a few seconds from the start. At that speed a backflip only works if the jump is let go right at the edge, because the head swings down before the rider is clear of it.
+- At first the cliff came last, after half a minute of steep riding, and people sailed off it at 80 km/h, far past the soft snow. But the jump it is meant to be is a slow one: roll up at about 10 mph, clear the rocks, drop. So now it comes first, right after the start. At that speed a backflip only works if the jump is let go right at the edge, because the head swings down before the rider is clear of it.
 - In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
 
 ## A tree run copied from a film, second by second
@@ -1140,6 +1140,13 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - We measured how far the picture pans between frames. The real run has 7 turns in 28 seconds, each held for 2 to 4. Ours had a bend every second or two that swung about 11 degrees to a side. The real ones swing about 50.
 - Bigger turns were not harder. The track runs across the hill, so riders go slower. A wider packed floor and a gentler hill helped the test riders most, and standing trees further back helped less than we thought.
 - The banks looked fine in the pictures. Measured, most were a few centimetres high.
+
+## Skills runs: one lane and no way around
+
+**What.** A new kind of run with much less freedom: one lane a few meters wide, with an edge or a wall beside it and a break to jump every couple of seconds. The first is "Single File": a shelf along a wall, a slot with walls on both sides, a row of blocks, rocks to weave through, and a narrow snow bridge beside one of the jumps. The model was a film of a rider on a built course of that sort, read frame by frame.
+
+- Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
+- Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
 
 ## Adding to these notes
 
