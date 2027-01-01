@@ -37,6 +37,9 @@ inline Layout folding() {
     l.ways.push_back({"mirror", "Mirror Image", "The same bends, the other way round. Narrower.", 138, 400, {{138, 3}, {160, 9}, {196, 15}, {268, -14}, {340, 15}, {400, 7}}, {{138, 6}, {160, 5}, {380, 5}, {400, 6}}});
     l.ways.push_back({"mirror-again", "Mirror Image Again", "You know this one. Which way up are you?", 1700, 2050, {{1700, 1}, {1758, -15}, {1838, 14}, {1912, -14}, {2002, 15}, {2050, 4}}, {{1700, 6}, {1725, 5}, {2030, 5}, {2050, 6}}});
 
+    // Tall firs fill what lies between the two lanes in every bend, or from behind a rider they'd be one open slope.
+    for (const Way& w : std::vector<Way>{l.ways[4], l.ways[5]}) l.part(w, w.x0 + 20, w.x1 - 10, 0.3, w.x0 < 1000 ? 4.5 : 6.5);
+
     // What parts the three ways up has to show from far below, so at its foot stand a rock and a thick stand of firs on either side of the middle.
     for (int side : {-1, 1}) {
         l.boulder(583, side * 13.2, 1.7);
