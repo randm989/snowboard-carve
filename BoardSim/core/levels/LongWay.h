@@ -58,11 +58,11 @@ inline Layout longWay() {
 
     l.tread = 1.0;  // both tree runs have big turns with high banks, like Tree Run
     l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 433,
-              {{40, 26}, {-44, 32}, {-44, 3}, {42, 36}, {-40, 34}, {0, 14}, {0, 36, {Piece::Kick, 10, 0.7}}, {44, 30}, {-42, 32}, {0, 18}}, 2.8, 11);
+              {{40, 26}, {-44, 32}, {-44, 3}, {42, 36}, {-40, 34}, {0, 14}, {0, 36, {Piece::Kick, 10, 0.7}}, {44, 30}, {-42, 32}, {0, 18}}, 2.2, 11);
     l.cutBack(l.ways.back().line, l.line, l.half, 250);
     l.cutBack(l.ways.back().line, l.line, l.half, 330);
     l.treeWay("zipper", "The Zipper", "Tight and quick. Let the banks turn you.", 1750, 2290, {{1750, -4}, {1830, -38}, {2070, -38}, {2160, -31}, {2205, -30}, {2290, -8}}, 1832, 2166, 2190,
-              {{32,26},{-36,34},{-36,3},{36,38},{-32,36},{0,20},{0,40,{Piece::Kick,14,0.7}},{-34,30},{34,34},{34,3},{-34,34},{32,32},{0,18}}, 2.8, 8);
+              {{32,26},{-36,34},{-36,3},{36,38},{-32,36},{0,20},{0,40,{Piece::Kick,14,0.7}},{-34,30},{34,34},{34,3},{-34,34},{32,32},{0,18}}, 2.2, 8);
     for (double at : {1890.0, 1985.0, 2080.0}) l.cutBack(l.ways.back().line, l.line, l.half, at);
 
     // Wooded ridges keep the ways out of each other's sight.

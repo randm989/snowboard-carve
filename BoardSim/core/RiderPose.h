@@ -788,10 +788,9 @@ private:
     // round their knees, or go as long as they can with the arms up past the head.
     void drawIn(Figure& f, const board::State& s, const board::Tuning& tune, double ahead, double hurried, double dt) {
         const bool flies = s.airborne && s.fall == board::Fall::None;
-        const double spins = tune.airTwist > 0 ? clamp(s.shifty / tune.airTwist, -1, 1) * clamp(s.yawRate / 2, -1, 1) : 0;
         const double eases = 1 - std::exp(-dt / 0.07), free = 1 - std::max(grab_[0], grab_[1]);
         rolls_ += ((flies && s.flips() ? 1 : 0) - rolls_) * eases;
-        drawn_ += ((flies ? s.flips() ? hurried : spins : 0) - drawn_) * eases;
+        drawn_ += ((flies ? s.flips() ? hurried : s.pulls(tune.airTwist) : 0) - drawn_) * eases;
         const double in = smooth(std::max(0.0, drawn_) / 0.8) * free, out = smooth(std::max(0.0, -drawn_) / 0.8) * free, over = rolls_;
         if (in + out < 0.01) return;
         const auto toward = [](double& v, double to, double much) { v += (to - v) * much; };

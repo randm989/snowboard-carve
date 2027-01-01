@@ -15,7 +15,7 @@ inline Layout treeRun() {
     l.snow = surfaces::untouched;
     l.chop = {{10, 0}, {26, 0.08}, {40, 0}};
     l.tread = 1.0;
-    const Layout::Laid track = l.treeTurns(34, 0, {{38, 30}, {-46, 32}, {-46, 3}, {42, 38}, {50, 16}, {-18, 36}, {-18, 60, {Piece::Kick, 40, 0.7}}, {50, 40}, {-42, 34}, {-42, 8}, {4, 22}, {4, 24}}, 2.8, 5, l.pieces);
+    const Layout::Laid track = l.treeTurns(34, 0, {{38, 30}, {-46, 32}, {-46, 3}, {42, 38}, {50, 16}, {-30, 34}, {4, 24}, {4, 26, {Piece::Kick, 5, 0.7}}, {50, 40}, {-42, 34}, {-42, 8}, {4, 22}, {4, 24}}, 2.2, 5, l.pieces);
     l.line = track.line;
     l.carved = {{22, 0}, {36, 1}};
     l.kicker = track.end - 2;
