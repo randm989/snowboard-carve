@@ -1118,6 +1118,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Tight turns had thrown nearly everybody before. This time they swing less far to each side, 33 degrees and not 44, and the wall above the first one is longer. Nearly all the good test riders get through.
 - A drop onto an even slope lands harder the faster one comes. So the hill behind the edge starts shallow and steepens the way a rider falls.
 - On two runs a rider who never brakes fell 30 m below the drop, each time. The landing wasn't the fault. Two slightly flatter turns above it cured it.
+- The small shelves, liked as they were, turned out to be the hardest landings of all. Their steep part was 7 m long, and every rider flew over it onto flatter snow. Now it starts gently behind the edge and goes on for 27 m, and a landing that felt like a jump off a 5 m wall feels like one off a chair. The price: riders leave a shelf faster, so the turns behind them had to grow.
 
 ## Somebody to race
 
