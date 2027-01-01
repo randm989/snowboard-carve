@@ -193,7 +193,7 @@ int main() {
     bool alike = one.blocks.empty() && one.bang == 0 && snow.grains.empty();
     for (double x = 1; x < c.length; x += 1.7) for (double y = -20; y < 20; y += 1.3) alike &= ours.bare(x, y) == theirs.bare(x, y) && ours.bare(x, y) == gone.bare(x, y);
     check(alike, "friends find the same ground, with nothing left to go off");
-    check(ride(skills::expert, 4, true, round).fall == Fall::None, "and can ride it");
+    check(ride(best, 4, true, round).fall == Fall::None, "and can ride it");
     std::printf(failed ? "%d failed\n" : "all good\n", failed);
     return failed != 0;
 }

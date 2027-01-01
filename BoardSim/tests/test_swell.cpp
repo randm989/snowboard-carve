@@ -1,4 +1,5 @@
 // The runs for after the story: the sea that rolls up the hill, and the mountain that tips. What moves lies still in time, nobody gets stuck, and both wait for the end of the story.
+#include "../playtest/Pro.h"
 #include "../core/GameUi.h"
 #include "../core/Pilot.h"
 #include <cstdio>
@@ -61,9 +62,15 @@ int main() {
     }
     std::printf("the flattest is %.1f degrees, at %.0f m\n", least, where);
     CHECK(least > 0.8, "the hill falls only %.1f degrees at %.0f m", least, where);
-    CHECK(down(CourseId::Groundswell, "expert", skills::expert, 0) >= 15, "too hard for the best");
-    CHECK(down(CourseId::Groundswell, "expert, fast", skills::expert, 15) >= 13, "too hard at speed");
-    CHECK(down(CourseId::Groundswell, "middling", skills::intermediate, 0, 64) >= 48, "too hard for most");  // 53 of 64 get down without the thick woods beside it, 52 with them. Of 16, it is luck whether 12 do
+    // Josh, 2027-01-01: a run is tried by a rider two levels above it and is not eased for weaker ones. And nobody gets down by going straight.
+    const auto fits = [](CourseId id) {
+        const pro::Ride r = pro::ride(Course(id));
+        std::printf("%s: a pro %s, %.0f s\n", levelOf(id).name, r.down ? "gets down" : "FAILS", r.time);
+        CHECK(r.down, "%s: too hard even for a pro, who gets to %.0f m", levelOf(id).name, r.to);
+    };
+    fits(CourseId::Groundswell);
+    down(CourseId::Groundswell, "expert", skills::expert, 0);
+    CHECK(down(CourseId::Groundswell, "no edges", skills::noEdges, 0) == 0, "it can be ridden without an edge");
 
     // The mountain that tips: on its feet, over once and over twice, and each wall is still before anybody is on it.
     const Course tips(CourseId::Lopsided);
@@ -76,8 +83,8 @@ int main() {
         for (const Heave& h : tips.heaves()) if (x <= h.to + 12) CHECK(h.up(x) == 0 && h.lean(x) == 0 && h.wall(x) == 0, "a wall that is still from %.0f m on is under the rider at %.0f", h.to, x);
     }
     CHECK(lowest < -0.95, "the land never lies upside down");
-    CHECK(down(CourseId::Lopsided, "expert", skills::expert, 0) >= 15, "too hard for the best");
-    CHECK(down(CourseId::Lopsided, "middling", skills::intermediate, 0) >= 12, "too hard for most");
+    fits(CourseId::Lopsided);
+    down(CourseId::Lopsided, "expert", skills::expert, 0);
     CHECK(down(CourseId::Lopsided, "no edges", skills::noEdges, 0) == 0, "it can be ridden without an edge");
 
     // No menu names it before the story is over, unless Settings says so, and that is kept.

@@ -13,7 +13,7 @@ inline Layout groundswell() {
     l.side = 72;
     l.wild = {8, 0.25, 0.3, 4.2, false};
     // Steeper wherever waves lie, or somebody who stops in a trough stays there.
-    l.pitch = {{0, 23}, {32, 24}, {64, 13}, {170, 14}, {300, 12}, {370, 13}, {560, 13.5}, {620, 15.5}, {755, 17.5}, {890, 17.5}, {950, 12.5}, {1080, 12}, {1130, 15.5}, {1470, 15.5}, {1515, 20.5}, {1585, 20.5}, {1665, 9}, {1720, 7}};
+    l.pitch = {{0, 23}, {32, 24}, {64, 13}, {170, 14}, {300, 12}, {370, 13}, {560, 13.5}, {620, 15.5}, {755, 18.7}, {890, 18.7}, {950, 12.5}, {1080, 12}, {1130, 15.5}, {1470, 15.5}, {1515, 20.5}, {1585, 20.5}, {1665, 9}, {1720, 7}};
     // Out of the woods it opens onto a bay. What is ridden there is a channel, and it swings further than it is wide, with a reef on the inside of every bend.
     l.half = {{0, 14}, {60, 9.5}, {280, 9.5}, {370, 10.5}, {620, 10}, {1080, 10}, {1470, 10.5}, {1525, 14}, {1600, 14}, {1720, 18}};
     l.flat = {{0, 6}, {280, 5}, {1470, 6}, {1525, 9}, {1720, 9}};
@@ -54,11 +54,11 @@ inline Layout groundswell() {
 
     const auto buoy = [&](double x, double off, double tilt) { l.sights.push_back({Sight::Buoy, x, off, 0.4 * tilt, 1, 0, 0.22 * tilt}); };
     // On the channel's edge beside the tip of each reef.
-    for (double x : {451.0, 539.0, 614.0, 690.0, 786.0, 865.0, 955.0, 1045.0, 1193.0, 1317.0, 1441.0}) { const double way = l.line(x) > 0 ? 1 : -1; buoy(x - 7, -way * (l.half(x) - 0.3), way * (0.6 + 0.4 * std::sin(x))); }
+    for (double x : {451.0, 539.0, 614.0, 690.0, 786.0, 865.0, 955.0, 1045.0, 1193.0, 1317.0, 1441.0}) { const double way = l.line(x) > 0 ? 1 : -1; buoy(x - 7, -way * (l.half(x) + 0.7), way * (0.6 + 0.4 * std::sin(x))); }
     l.sights.push_back({Sight::Lighthouse, 1622, 33, 0, 1.3});
 
     l.sections = {{0, "Groundswell", "Quick turns through the trees. It opens up below."},
-                  {330, "Out of the trees", "Is the ground moving? Stay loose and let your legs soak it up."},
+                  {330, "Out of the trees", "Is the ground moving? Stay loose, and go around the buoys. There are rocks behind them."},
                   {590, "It's getting bigger", "Take it slow and roll over them, or let it run and get some air. "},
                   {915, "The calm", "Breathe out. Long, easy turns between the buoys."},
                   {1070, "Cross sea", "Now they come from both sides. Turn up on each one like a bank."},

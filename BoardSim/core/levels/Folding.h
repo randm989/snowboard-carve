@@ -16,7 +16,7 @@ inline Layout folding() {
     // On the slope that stands on end it swings with the ways beside it. Where the land bends or rolls over it lies straight, or that would bend across the turns.
     // The land folds about this, which lies straight where it bends, rolls and closes. The run itself winds over it, further to each side than it is wide, so that nobody gets down without turning.
     l.spine = {{0, 0}, {80, 0}, {165, 12}, {255, -12}, {345, 11}, {425, 0}, {590, 0}, {665, -10}, {740, 10}, {845, 0}, {932, -7}, {1005, 0}, {1095, 0}, {1830, 0}, {1900, -13}, {1980, 13}, {2050, -8}, {2110, 0}, {2620, 0}};
-    l.line = {{0, 0}, {45, 0}, {108, 14}, {196, -16}, {270, 11}, {340, -12}, {432, 14}, {510, -5}, {590, 0}, {665, -10}, {740, 10}, {845, 4}, {932, -7}, {1005, 2}, {1045, 4.5}, {1107, -5}, {1164, 4}, {1230, -12}, {1312, 15}, {1386, -11}, {1452, 8}, {1532, -8}, {1598, 9}, {1668, -11}, {1760, 16}, {1838, -11}, {1910, 11}, {2004, -14}, {2070, 3}, {2146, -6}, {2226, 3}, {2302, -7}, {2378, 7}, {2448, -7}, {2560, -6.5}, {2620, 0}};
+    l.line = {{0, 0}, {45, 0}, {108, 14}, {196, -16}, {270, 11}, {340, -12}, {432, 14}, {510, -5}, {590, 0}, {665, -10}, {740, 10}, {845, 4}, {932, -7}, {1005, 2}, {1045, 4.5}, {1107, -5}, {1164, 4}, {1230, -12}, {1312, 15}, {1386, -11}, {1452, 8}, {1532, -8}, {1598, 9}, {1668, -11}, {1760, 16}, {1838, -11}, {1910, 11}, {2004, -14}, {2070, 3}, {2146, -6}, {2230, 2}, {2302, -2}, {2385, 7}, {2448, -7}, {2560, -6.5}, {2620, 0}};
     l.half = {{0, 17}, {70, 11}, {110, 8}, {440, 8}, {500, 13}, {530, 14}, {565, 13}, {600, 6}, {775, 6}, {800, 9}, {832, 9}, {856, 6}, {948, 6}, {975, 9}, {1008, 9}, {1032, 6.5}, {1140, 7}, {1180, 8}, {1440, 8}, {1482, 6}, {1530, 6}, {1575, 8}, {2060, 8}, {2110, 12}, {2140, 13},
               {2170, 4.5}, {2348, 4.5}, {2380, 8}, {2440, 8}, {2560, 9}, {2620, 20}};
     l.flat = {{0, 8}, {70, 6}, {110, 4}, {440, 4}, {500, 8}, {545, 8}, {600, 4}, {1180, 4}, {2060, 4}, {2110, 8}, {2175, 4}, {2560, 4}, {2620, 8}};
@@ -108,7 +108,7 @@ inline Layout folding() {
                   {900, "Company", "Look up. Those people are riding too, and that's the right way up for them."},
                   {1230, "Over the top", "Your turn. Ride it like normal and you'll stick."},
                   {1420, "The other side", "There's a hole in the ceiling. Jump it, or keep right."},
-                  {1600, "Right side up", "It rolls over. Go straight and let it carry you."},
+                  {1600, "Right side up", "It rolls over. Keep turning and let it carry you."},
                   {2080, "It closes", "Two gaps on the floor. Jump them, or go up the left wall, across, and up the right."},
                   {2440, "Out again", "You're through. Three more jumps on the left, if you want them."}};
     return l;
