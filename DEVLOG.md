@@ -1172,6 +1172,16 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it, and in a flat spin the speed never changed. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
 
+## Two people on a couch
+
+**What.** Split screen on a TV with wireless controllers. PS5, PS4 and Switch Pro controllers can be read over Bluetooth now, not only on a cable, and two different kinds can play together. `TV.bat` starts the game over the whole screen.
+
+**Why.** A laptop on a table is a poor way to show somebody a game.
+
+- Over Bluetooth a PS5 controller starts out sending a short version of what it knows, until somebody reads a certain setting from it. Everything sent to it needs a checksum, or it is ignored without a word.
+- Controllers used to be counted: the first was Player 1's and the second Player 2's. When the first ran flat, the second became the first, and both players lost theirs at once. Each is known by its own address now and goes back to whoever had it.
+- A Switch Pro trigger is a button, and this game is all about pressing a little or a lot. It borrows what the keyboard does: tap to add a little, hold to add more.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

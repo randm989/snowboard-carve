@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
+#include "PadSeats.h"
 #include "Pair.h"
 #include "Tasks/Task.h"
 
@@ -19,8 +20,8 @@ public:
 	static bool CanStart();
 	/** 0 with the screen to itself, 1 for the copy that was started first, and 2 for the one beside it. */
 	int32 GetHalf() const { return Half; }
-	/** Starts the other half. It takes a while to load, and this one goes on meanwhile. */
-	void Start(int32 CourseNumber);
+	/** Starts the other half. It takes a while to load, and this one goes on meanwhile. Whoever splits keeps the controller Pad. */
+	void Start(int32 CourseNumber, int64 Pad = 0);
 	/** The other half goes, and this one gets its window back. In the second half it closes the game. */
 	void End();
 
@@ -52,7 +53,7 @@ public:
 	/** Each half has a controller. */
 	bool CanSwap() const { return Half && Pair->halves[0].device >= 0 && Pair->halves[1].device >= 0; }
 	/** Which controller this half has, or what it had until they are counted, as FDualSensePad::Choose takes it, or less than 0 for none. */
-	int32 GetPad() const { return Half == 1 && !bCounted ? FDualSensePad::First : Half ? Pair->halves[Half - 1].device.load() : board::Pair::Nothing; }
+	int64 GetPad() const { return Half == 1 && !bCounted ? FDualSensePad::First : Half ? Pair->halves[Half - 1].device.load() : int64(board::Pair::Nothing); }
 	uint64 GetOtherWindow() const { return Half ? Pair->halves[2 - Half].window.load() : 0; }
 
 private:
@@ -66,13 +67,13 @@ private:
 	board::Pair* Pair = nullptr; // lies in Windows' memory
 	TUniquePtr<board::PairLink> Link;
 	FProcHandle Other;
-	UE::Tasks::TTask<TArray<int32>> Looking; // for controllers
-	TArray<int32> Pads;
+	UE::Tasks::TTask<TArray<int64>> Looking; // for controllers
+	board::PadSeats Seats;
 	double AskedAt = -100.0, WholeAt = -100.0;
 	double ArrangedAt = 0.0, LayTook = 0.0, WholeChangedAt = 0.0; // for the log
 	uint32 WholeWas = 0;
 	uint32 Swaps = 0;
 	int32 Half = 0;
-	bool bShown = false, bSwapped = false, bCounted = false; // the controllers, that is
+	bool bShown = false, bCounted = false; // the controllers, that is
 	int32 Mode = 0; // of the window before it was split, an EWindowMode
 };
