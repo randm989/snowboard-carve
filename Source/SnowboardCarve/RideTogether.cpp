@@ -93,9 +93,9 @@ void FRideTogether::UpdateSecond()
 	}
 }
 
-void FRideTogether::StartSplit(int32 CourseNumber)
+void FRideTogether::StartSplit(int32 CourseNumber, int64 Pad)
 {
-	Split.Start(CourseNumber);
+	Split.Start(CourseNumber, Pad);
 	Junction.near_ = Split.GetLink();
 	if (Split.GetHalf() != 1)
 	{
@@ -278,7 +278,7 @@ void FRideTogether::ShowPeople()
 	View.newsStrength = FMath::Clamp(5.0 - Since, 0.0, 1.0);
 	if (View.waking || Split.LacksControls())
 	{
-		View.news = View.waking ? "The other half is loading" : "Plug in a controller for Player 1";
+		View.news = View.waking ? "The other half is loading" : "Player 1 needs a controller. Turn one on or plug it in";
 		View.newsStrength = 1.0;
 	}
 }

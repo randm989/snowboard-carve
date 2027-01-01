@@ -256,7 +256,7 @@ private:
 
     // "less lean over your heels [L2]". Naming the side they were already on reads more plainly.
     std::string part(bool body, double change, double was) const {
-        const char* feet[3][2] = {{"J", "L"}, {"L2", "R2"}, {"LT", "RT"}};
+        const char* feet[4][2] = {{"J", "L"}, {"L2", "R2"}, {"LT", "RT"}, {"ZL", "ZR"}};
         const bool less = was * change < 0 && std::fabs(was) > 0.7 * std::fabs(change);
         const bool right = less != (change > 0);  // the side of the board that is named
         const char* key = !body ? feet[int(device)][right] : device != Device::Keyboard ? "left stick"

@@ -52,7 +52,7 @@ int main(int count, char** words) {
         const CourseId id = LevelFile::give(file, text.str());
         const OwnLevel* own = ownLevel(id);
         check(own && own->good(), file + " is read" + (own && !own->good() ? ": " + own->wrong[0] : std::string()));
-        if (!own || !own->good() || !own->whitebox || own->level.rating == Rating::Park) continue;  // in a park they don't know which jump to pick
+        if (!own || !own->good() || !own->whitebox || own->level.rating == Rating::Park || own->level.skills) continue;  // in a park they don't know which jump to pick, and test_skills sends a pro down the skills runs
         const Course c(id);
         const int run = down(c, nullptr, skills::expert, 24);
         // A run may be too hard for most of them, but never for the rider who plans ahead: that one is as good as the game allows.
