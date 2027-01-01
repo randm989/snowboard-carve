@@ -8,8 +8,8 @@
 namespace board::levels_ {
 
 inline Layout ricochet() {
-    const Road road({{0, 0}, {45, 35.2, 64}, {130, -32, 64}, {235, 24, 62}, {300, -36.8, 64}, {430, 35.2, 64}, {520, 0, 70}, {690, -40, 70}, {805, 52, 84}, {945, -52, 104}, {1015, 32, 64}, {1105, -43.2, 70}, {1265, 0, 76},
-                     {1385, 38.4, 70}, {1485, -32, 64}, {1565, 40, 68}, {1685, -36, 70}, {1805, 27.2, 70}, {1885, 0, 74}}, 1975);
+    const Road road({{0, 0}, {45, 47.5, 64}, {130, -43.2, 64}, {235, 32.4, 62}, {300, -49.7, 64}, {430, 47.5, 64}, {520, 0, 70}, {690, -54, 70}, {805, 58, 84}, {945, -58, 104}, {1015, 43.2, 64}, {1105, -58, 70}, {1265, 0, 76},
+                     {1385, 51.8, 70}, {1485, -43.2, 64}, {1565, 54, 68}, {1685, -48.6, 70}, {1805, 36.7, 70}, {1885, 0, 74}}, 1975);
     Layout l;
     l.length = std::floor(road.drop());
     l.wild = {7, 0.2, 0.3, 4.7, false};
@@ -30,12 +30,12 @@ inline Layout ricochet() {
     // A wall outside each bend: on the right where the run turns from right to left.
     std::vector<Curve::Key> half, left, right;
     // Low where one of the ways goes over it, out or back in.
-    const auto door = [](double at) { double most = 0; for (const double d : {303.0, 442.0, 648.0, 775.0}) { const double t = std::max(0.0, std::min(1.0, 2 - std::fabs(at - d) / 16)); most = std::max(most, t * t * (3 - 2 * t)); } return most; };
+    const auto door = [](double at) { double most = 0; for (const double d : {281.0, 400.0, 602.0, 712.0}) { const double t = std::max(0.0, std::min(1.0, 2 - std::fabs(at - d) / 16)); most = std::max(most, t * t * (3 - 2 * t)); } return most; };
     for (double s = 0; s <= road.length(); s += 6) {
         if (!half.empty() && x(s) < half.back().x + 0.5) continue;
         const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20, bend = std::min(1.0, std::fabs(turns) / 0.035);
         const auto near = [&](double at) { const double t = std::max(0.0, 1 - std::fabs(s - at) / 60); return t * t * (3 - 2 * t); };
-        half.push_back({x(s), 7.8 + 3 * bend + 6 * std::max(0.0, 1 - s / 60) + 6 * std::max(0.0, 1 - (road.length() - s) / 90) + 9 * near(600) + 5 * near(1330)});
+        half.push_back({x(s), 7.2 + 2.4 * bend + 6 * std::max(0.0, 1 - s / 60) + 6 * std::max(0.0, 1 - (road.length() - s) / 90) + 9 * near(600) + 5 * near(1330)});
         left.push_back({x(s), 0.12 + (turns > 0 ? 0.72 * bend : 0)});
         right.push_back({x(s), 0.12 + (turns < 0 ? 0.72 * bend : 0) * (1 - 0.75 * door(x(s)))});
     }
@@ -62,9 +62,9 @@ inline Layout ricochet() {
     l.tunnel(x(575), 11);
     // Where a sled that didn't make the bend went on: over the wall and down through the trees, across the track where it comes back, and out on its other
     // side. The track swings one way and these the other.
-    l.crossing("crew-path", "The Crew's Path", "How the track crew got down. Over the wall, across the track, and in again on the left.", 282, 566, {{312, 13}, {350, 13}, {388, 5}, {424, -11}, {460, -23}, {498, -29}, {532, -23}}, 7.5);
+    l.crossing("crew-path", "The Crew's Path", "How the track crew got down. Over the wall, across the track, and in again on the left.", 263, 522, {{288, 11.6}, {319, 4}, {353, -9}, {385, -20}, {416, -25}, {454, -30}, {488, -23.6}}, 7.5);
     l.mouth();
-    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", 604, 876, {{645, -6}, {692, -4}, {735, -6}, {775, -14}, {812, -19}, {845, -12}}, 7.5);
+    l.crossing("breakout", "The Breakout", "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", 560, 807, {{600, -10}, {636, -18}, {676, -26}, {712, -31.6}, {746, -33.4}, {778, -26}}, 9);
     l.mouth();
     // Nothing stands in the Horseshoe.
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
@@ -83,6 +83,11 @@ inline Layout ricochet() {
     l.strew(75, x(872), 30, 2, of, 3.2);
     l.strew(x(1030), l.length - 40, 30, 3, of, 3.2);
     l.strew(l.ways[0], 34, 8, of);
+    // Snow has blown in on the inside of some bends and nobody has ridden it down: the short way is slow there, and in the others it isn't.
+    for (const auto& [at, from, deep] : {std::tuple{130.0, 0.0, true}, {300.0, 1.5, false}, {690.0, 0.0, false}, {805.0, -1.0, true}, {1015.0, 1.0, true}, {1105.0, 0.0, false}, {1485.0, 0.0, true}, {1565.0, 1.5, false}, {1805.0, 0.0, true}}) {
+        const double side = road.heads(at + 20) > road.heads(at - 20) ? 1 : -1, a = side * from, b = side * 16;
+        for (double q = at - 30; q < at + 30; q += 6) { const double mid = l.line(x(q + 3)); l.patches.push_back({x(q), x(q + 6), mid + std::min(a, b), mid + std::max(a, b), deep ? surfaces::medium : surfaces::chopped, 1, 1.5}); }  // in short pieces, so that it swings with the track
+    }
     // Planks along the top of each wall, and a gap here and there where they have gone.
     int piece = 0;
     for (const double at : bends) for (double s = at - 24; s < at + 26; s += 5) {
