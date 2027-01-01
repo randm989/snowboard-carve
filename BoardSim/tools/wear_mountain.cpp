@@ -5,7 +5,7 @@
 // To change only the country beyond the ridges, give it a file with just the valley's twelve trails, as
 // 03cd51f had, and "beyond": the valley's snow then stays exactly as it is.
 // Whatever it makes, only the lines named in kept::lines stay open. After a change to that list, "trim" closes the ones that
-// left it. "smuggler" lays only that run again. "bends" bends the straight parts of two groomed runs, see bends::all; only once, on a file that has them straight. "peak" lays Spindrift and the end of East Ridge again. "glades" lays the tree runs beside the groomed runs again, which takes some seconds, as they are dug and not worn in. One that comes back has to be found again.
+// left it. "smuggler" lays only that run again. "bends" bends the straight parts of two groomed runs, see bends::all; only once, on a file that has them straight. "peak" lays Spindrift and the end of East Ridge again. "turns" lays only the tree runs again and leaves every groomed run where it is. "glades" lays the tree runs beside the groomed runs again, which takes some seconds, as they are dug and not worn in. One that comes back has to be found again.
 #include "../core/TrailRider.h"
 #include <chrono>
 #include <cstdio>
@@ -52,13 +52,14 @@ int main(int argc, char** argv) {
     const char* falls[] = {"stood", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
     Mountain m;
     size_t first = 0;
-    if (argc > 2 && (std::string(argv[2]) == "smuggler" || std::string(argv[2]) == "trim" || std::string(argv[2]) == "glades" || std::string(argv[2]) == "peak" || std::string(argv[2]) == "bends")) {
+    if (argc > 2 && (std::string(argv[2]) == "smuggler" || std::string(argv[2]) == "trim" || std::string(argv[2]) == "glades" || std::string(argv[2]) == "turns" || std::string(argv[2]) == "peak" || std::string(argv[2]) == "bends")) {
         std::vector<uint8_t> data(1 << 26);
         FILE* f = std::fopen(argv[1], "rb");
         data.resize(f ? std::fread(data.data(), 1, data.size(), f) : 0);
         if (f) std::fclose(f);
         if (!m.load(data.data(), data.size())) { std::printf("no mountain in %s\n", argv[1]); return 1; }
         if (std::string(argv[2]) == "glades") m.planGlades();
+        if (std::string(argv[2]) == "turns") m.turnGlades();
         if (std::string(argv[2]) == "smuggler") m.relaySmuggler();
         if (std::string(argv[2]) == "peak") m.planPeak();
         if (std::string(argv[2]) == "bends") m.bendRuns();

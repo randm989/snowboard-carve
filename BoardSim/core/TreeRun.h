@@ -213,6 +213,43 @@ struct Winding {
         for (int i = from; i < n; ++i) w.off[size_t(i)] -= rest * TreeRunShape::ease(double(i - from) / std::max(1, to - from));
         return w;
     }
+
+    // Few and big turns, each held for two to four seconds, as on a real one (see `Layout::treeTurns`). `grade(i)` is how steep the hill is:
+    // the gentler it is, the less the line turns across it, or riders would stop there. Every fourth turn is followed by a straight with room for a jump.
+    template <class Grade> static Winding big(int n, int from, int to, const Grade& grade, unsigned seed) {
+        Winding w;
+        w.off.assign(size_t(std::max(0, n)), 0);
+        const auto luck = [&] { seed = seed * 1664525u + 1013904223u; return double(seed >> 8) / 16777216.0; };
+        const double rad = 3.14159265358979 / 180, step = 0.1;
+        double along = std::max(0, from), out = 0, was = 0, way = luck() < 0.5 ? -1 : 1;
+        to = std::min(n, to);
+        int next = int(along);
+        const auto draw = [&](double until, double length) {
+            double turned = 0;
+            constexpr double whole = 0.7;  // the mean of `held`
+            for (double d = 0; d < length && along < n; d += step) {
+                const double t = (d + step / 2) / length, held = TreeRunShape::ease(t / 0.3) * TreeRunShape::ease((1 - t) / 0.3);
+                turned = std::min(1.0, turned + held * step / (whole * length));
+                const double heading = (was + (until - was) * turned) * rad;
+                along += step * std::cos(heading); out += step * std::sin(heading);
+                for (; next <= along && next < n; ++next) w.off[size_t(next)] = out;
+            }
+            was = until;
+        };
+        for (int turns = 1;; ++turns, way = -way) {
+            if (along + 46 > to) { draw(0, std::max(14.0, (to - along) * 0.9)); break; }
+            double steep = 1;
+            for (int ahead = 0; ahead <= 40; ahead += 5) steep = std::min(steep, std::max(0.02, grade(int(along) + ahead)));
+            const double most = std::acos(std::max(0.62, std::min(0.965, 0.105 / steep))) / rad;
+            // Back toward the middle if it has strayed.
+            draw(std::max(-52.0, std::min(52.0, way * most * (0.86 + 0.14 * luck()) - 1.6 * out)), 28 + 8 * luck() + (turns == 1 ? -6 : 0));
+            if (turns % 4 == 0 && along + 100 < to) { draw(-0.8 * out, 18); draw(was, 34); }
+        }
+        for (; next < n; ++next) w.off[size_t(next)] = out;
+        const double rest = out;
+        for (int i = std::max(0, from); i < n; ++i) w.off[size_t(i)] -= rest * TreeRunShape::ease(double(i - from) / std::max(1, to - from));
+        return w;
+    }
 };
 
 }  // namespace board
