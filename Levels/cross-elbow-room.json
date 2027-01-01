@@ -13,34 +13,34 @@
   "people": 0,
   "race": {"start": 4.5},
 
-  "length": 1614,
+  "length": 1770,
   "side": 60,
   "route": {
     // [where along the run, degrees off straight down after it, metres it takes]
     "legs": [
-      [137, 39, 66], [188.5, -34, 37, 0.1], [225.5, 34, 37, 0.1], [262.5, -34, 37, 0.1], [299.5, 34, 37, 0.1], [336.5, -34, 37, 0.1],
-      [384, 40, 58], [510, -46, 50], [565, 44, 60], [655, -44, 70], [712, 0, 44], [819, 46, 50],
-      [900, -49, 62], [982, 48, 58], [1109, -48, 52], [1164, 30, 58], [1288, -40, 62], [1344, 44, 50],
-      [1425, -48, 62], [1558, 0, 44]
+      [142, 49, 76], [201.5, -42, 43, 0.1], [244.5, 42, 43, 0.1], [287.5, -42, 43, 0.1], [330.5, 42, 43, 0.1], [373.5, -42, 43, 0.1],
+      [428.5, 50, 67], [562.5, -58, 57], [625.5, 55, 69], [725, -55, 80], [790.5, 0, 51], [904.5, 58, 57],
+      [993.5, -61, 71], [1084.5, 60, 67], [1220, -60, 60], [1283.5, 38, 67], [1416.5, -50, 71], [1480.5, 55, 57],
+      [1569.5, -60, 71], [1710.5, 0, 51]
     ],
-    "banks": 34, "bankShare": 0.8, "pinch": 0.78, "steady": true
+    "banks": 34, "bankShare": 0.8, "pinch": 0.75, "steady": true
   },
   "pitch": [
     [0, 8], [3.5, 8], [7, 27], [26, 27], [36, 8], [52, 8], [57, 8], [69, 36],
-    [96, 36], [108, 9], [164, 9], [174, 9], [201, 9], [211, 9], [238, 9], [248, 9],
-    [275, 9], [285, 9], [312, 9], [322, 9], [349, 9], [359, 9], [407, 9], [415, 8],
-    [431, 8], [433, 8], [444, 32], [477, 32], [489, 9], [529, 9], [539, 9], [585, 9],
-    [588, 3.4], [594, 3.4], [595.5, 18], [606, 30], [622, 30], [631, 9], [635, 9], [684, 9],
-    [694, 8], [728, 8], [738, 9.5], [790, 9.5], [798, 9], [834, 9], [837, 3.4], [843, 3.4],
-    [844.5, 18], [855, 30], [871, 30], [880, 9], [884, 7], [925, 7], [936, 31], [948, 31],
-    [957, 7], [1005, 7], [1013, 8], [1029, 8], [1032, 8], [1040, 32], [1075, 32], [1087, 7],
-    [1129, 7], [1139, 7], [1187, 7], [1195, 11], [1210, 11], [1210.5, 10], [1225, 31], [1245, 31],
-    [1261, 9], [1313, 9], [1323, 9], [1359, 9], [1362, 3.4], [1368, 3.4], [1369.5, 18], [1380, 30],
-    [1396, 30], [1405, 9], [1409, 7], [1450, 7], [1458, 8], [1475, 8], [1478, 8], [1489, 32],
-    [1528, 32], [1540, 9], [1574, 9], [1586, 9], [1614, 6]
+    [96, 36], [108, 11], [174, 11], [184, 11], [217, 11], [227, 11], [260, 11], [270, 11],
+    [303, 11], [313, 11], [346, 11], [356, 11], [389, 11], [399, 11], [456, 11], [464, 8],
+    [480, 8], [482, 8], [493, 32], [526, 32], [538, 11], [585, 11], [595, 11], [650, 11],
+    [653, 3.4], [659, 3.4], [660.5, 18], [671, 30], [687, 30], [696, 9], [700, 11], [759, 11],
+    [769, 10], [810, 10], [820, 9.5], [872, 9.5], [880, 11], [923, 11], [926, 3.4], [932, 3.4],
+    [933.5, 18], [944, 30], [960, 30], [969, 9], [973, 9], [1023, 9], [1034, 31], [1046, 31],
+    [1055, 9], [1112, 9], [1120, 8], [1136, 8], [1139, 8], [1147, 32], [1182, 32], [1194, 9],
+    [1244, 9], [1254, 9], [1311, 9], [1319, 11], [1334, 11], [1334.5, 10], [1349, 31], [1369, 31],
+    [1385, 11], [1446, 11], [1456, 11], [1499, 11], [1502, 3.4], [1508, 3.4], [1509.5, 18], [1520, 30],
+    [1536, 30], [1545, 9], [1549, 9], [1599, 9], [1607, 8], [1624, 8], [1627, 8], [1638, 32],
+    [1677, 32], [1689, 11], [1730, 11], [1742, 9], [1770, 6]
   ],
-  "width": [[0, 26], [40, 18], [1574, 18], [1614, 26]],
-  "flat": [[0, 5], [1614, 5]],
+  "width": [[0, 26], [40, 13.0], [1730, 13.0], [1770, 26]],
+  "flat": [[0, 5], [1770, 5]],
   "bankLeft": 7, "bankRight": 7,
   "shoulder": 3,
   "poles": true,
@@ -50,21 +50,23 @@
 
   "jumps": [
     {"x": 51, "off": 0, "width": 20, "runUp": 11, "height": 1.9, "crest": 0.4, "landing": 11, "foot": 5, "sides": 8, "gap": 5, "second": 1.6},
-    {"x": 430, "off": 0, "width": 20, "runUp": 11, "height": 1.85, "crest": 0.4, "landing": 5, "foot": 5, "sides": 8, "gap": 7, "second": 1.7},
-    {"x": 1028, "off": 0, "width": 20, "runUp": 11, "height": 1.85, "crest": 0.4, "landing": 11, "foot": 5, "sides": 8, "gap": 5, "second": 1.1},
-    {"x": 1209, "off": 0, "width": 20, "runUp": 13, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "sides": 8, "gap": 0, "second": 0, "poles": false},
-    {"x": 1474, "off": 0, "width": 20, "runUp": 12, "height": 2.2, "crest": 0.4, "landing": 7, "foot": 5, "sides": 8, "gap": 5, "second": 1.6}
+    {"x": 479, "off": 0, "width": 20, "runUp": 11, "height": 1.85, "crest": 0.4, "landing": 5, "foot": 5, "sides": 8, "gap": 7, "second": 1.7},
+    {"x": 1135, "off": 0, "width": 20, "runUp": 11, "height": 1.85, "crest": 0.4, "landing": 11, "foot": 5, "sides": 8, "gap": 5, "second": 1.1},
+    {"x": 1333, "off": 0, "width": 20, "runUp": 13, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "sides": 8, "gap": 0, "second": 0, "poles": false},
+    {"x": 1623, "off": 0, "width": 20, "runUp": 12, "height": 2.2, "crest": 0.4, "landing": 7, "foot": 5, "sides": 8, "gap": 5, "second": 1.6}
   ],
-  "rollers": [{"x": 738, "count": 4, "spacing": 13, "height": 0.5}],
+  "rollers": [{"x": 820, "count": 4, "spacing": 13, "height": 0.5}],
+  // Cut-up snow inside every wall: the short way costs speed.
+  "snowPatches": [{"from": 111.6, "to": 172.4, "left": 1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 229.4, "to": 259.6, "left": -1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 313.3, "to": 347.7, "left": 0, "right": 9.5, "snow": "medium", "amount": 1, "blend": 2}, {"from": 356.3, "to": 390.7, "left": -9.5, "right": -1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 542.5, "to": 582.5, "left": -9.5, "right": 1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 693, "to": 757, "left": -9.5, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 770.1, "to": 810.9, "left": 1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 968.6, "to": 1018.4, "left": -9.5, "right": 1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1196, "to": 1244, "left": -9.5, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 1256.7, "to": 1310.3, "left": 1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1460.5, "to": 1500.5, "left": -1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1690.1, "to": 1730.9, "left": 0, "right": 9.5, "snow": "medium", "amount": 1, "blend": 2}],
   // Where to tap jump on the rollers.
-  "lines": [{"points": [[1208.3, -10.0], [1208.3, 10.0]], "width": 0.6}, {"points": [[743, -2.5], [743, 2.5]], "width": 0.3}, {"points": [[756, -2.5], [756, 2.5]], "width": 0.3}, {"points": [[769, -2.5], [769, 2.5]], "width": 0.3}, {"points": [[782, -2.5], [782, 2.5]], "width": 0.3}],
+  "lines": [{"points": [[1332.3, -10.0], [1332.3, 10.0]], "width": 0.6}, {"points": [[825, -2.5], [825, 2.5]], "width": 0.3}, {"points": [[838, -2.5], [838, 2.5]], "width": 0.3}, {"points": [[851, -2.5], [851, 2.5]], "width": 0.3}, {"points": [[864, -2.5], [864, 2.5]], "width": 0.3}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Jump at the lip. The slope behind it is steep."},
-    {"x": 96, "name": "Seven in a row", "hint": "One wall ends where the next one begins. Low out is high in."},
-    {"x": 405, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
-    {"x": 728, "name": "Pump it", "hint": "Tap jump at each line."},
-    {"x": 863, "name": "The way down", "hint": "High in. The wall lets you out into a steep drop."},
-    {"x": 1077, "name": "The edge", "hint": "Two walls, then the ground is gone. Just ride off."},
-    {"x": 1448, "name": "Last one", "hint": "Jump it. The line is right there."}
+    {"x": 96, "name": "Seven in a row", "hint": "Rough snow inside a wall is slow, but it is short. Your call, every time."},
+    {"x": 454, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
+    {"x": 810, "name": "Pump it", "hint": "Tap jump at each line."},
+    {"x": 952, "name": "The way down", "hint": "High in. The wall lets you out into a steep drop."},
+    {"x": 1184, "name": "The edge", "hint": "Two walls, then the ground is gone. Just ride off."},
+    {"x": 1597, "name": "Last one", "hint": "Jump it. The line is right there."}
   ]
 }

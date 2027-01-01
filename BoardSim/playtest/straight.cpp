@@ -75,7 +75,7 @@ int main(int n, char** a) {
     std::printf("%-26s %6s | sails: longest, share | straight s (down) | middle s | middle, brakes s\n", "run", "m");
     for (const std::string& key : keys) {
         CourseId id = CourseId::BunnyHill; bool found = false;
-        if (key.find(".json") != std::string::npos) { std::ifstream in(key); std::stringstream t; t << in.rdbuf(); id = LevelFile::give(key, t.str()); const OwnLevel* own = ownLevel(id); found = own && own->wrong.empty(); }
+        if (key.find(".json") != std::string::npos) { std::ifstream in(key); std::stringstream t; t << in.rdbuf(); id = LevelFile::give(key, t.str()); const OwnLevel* own = ownLevel(id); found = own && own->wrong.empty(); if (own) for (const auto& w : own->wrong) std::printf("  %s\n", w.c_str()); }
         else for (const Level& l : levels) if (key == l.key) id = l.id, found = true;
         if (!found) { std::printf("%s: no such run, or it's refused\n", key.c_str()); continue; }
         const Course c(id);
@@ -84,6 +84,18 @@ int main(int n, char** a) {
         const std::vector<double> line = taut(c, 1.5);
         const Result m = race(c, diver, [&](double x) { return c.trackCentre(x); }, seeds, &speeds), w = race(c, braver, [&](double x) { return c.trackCentre(x); }, seeds, nullptr),
                      s = race(c, str, [&](double x) { return line[size_t(std::max(0.0, std::min(double(line.size()) - 1, x)))]; }, seeds, nullptr);
+        if (getenv("LINES")) {  // the same rider on five lines through the bends, from the outside (-) to the inside (+), and on the shortest way: time and how many got down
+            std::vector<double> bend(size_t(c.length) + 60);
+            for (size_t i = 0; i < bend.size(); ++i) { double k = 0; for (int d = -8; d <= 8; ++d) { const double x = double(i) + d; k += c.trackCentre(x + 3) + c.trackCentre(x - 3) - 2 * c.trackCentre(x); } bend[i] = std::tanh(k / 17 / 9 / 0.006); }
+            std::printf("%-26s", levelOf(id).name);
+            for (double in : {-0.7, -0.35, 0.0, 0.35, 0.7}) { const Result r = race(c, diver, [&, in](double x) { const size_t i = size_t(std::max(0.0, std::min(double(bend.size()) - 1, x))); return c.trackCentre(x) + in * bend[i] * (c.trackHalf(x) - 0.5); }, seeds, nullptr); std::printf(" %+.2f: %5.1f (%2d)", in, r.time, r.down); }
+            const auto turns = [&](const std::function<double(double)>& y) { double sum = 0; for (double x = 6; x < c.length - 6; ++x) sum += std::fabs(std::atan(y(x + 1) - y(x)) - std::atan(y(x) - y(x - 1))); return sum * 57.3 / c.length * 100; };
+            const Skill lazy{"lazy", 0.10, 0.006, 6, 0.45, 0.45, 99, 1.1, 2.0, 0, false};
+            const Result z = race(c, lazy, [&](double x) { return line[size_t(std::max(0.0, std::min(double(line.size()) - 1, x)))]; }, seeds, nullptr);
+            std::printf("  the same without leaning much: %5.1f (%2d)", z.time, z.down);
+            std::printf("  shortest: %5.1f (%2d)  turning per 100 m: %.0f degrees, shortest %.0f\n", s.time, s.down, turns([&](double x) { return c.trackCentre(x); }), turns([&](double x) { return line[size_t(x)]; })); std::fflush(stdout);
+            continue;
+        }
         // From each spot the longest sail; then the stretches are laid one after another, longest first.
         const int spots = std::max(1, int(c.length / 20) - 1); std::vector<Sail> best(static_cast<size_t>(spots)); std::atomic<int> next{0}; std::vector<std::thread> all;
         for (int k = 0; k < 4; ++k) all.emplace_back([&] { for (int i; (i = next++) < spots;) for (double off : {0.0, -0.3, 0.3, -0.65, 0.65}) for (int h = -3; h <= 3; ++h) { const Sail q = sail(c, 20 * i + 10, off, h * 0.11, speeds[size_t(i)]); if (q.time > best[size_t(i)].time) best[size_t(i)] = q; } });
