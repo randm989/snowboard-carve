@@ -183,6 +183,41 @@ static Boxed boxed(const Course& c, int level, double way, double twist) {
     return r;
 }
 
+// Off the jumps of Boarder Cross and Big Park with both sticks held over from the lip on and let go 0.6 s after the landing, as people do who lean back to
+// land. How many of them fall, not counting what they ride into afterwards, as nobody steers here.
+struct Landed { int falls = 0, of = 0; };
+static Landed landsWith(std::initializer_list<Trials::Which> tries, double sticks) {
+    Landed r;
+    for (const CourseId id : {CourseId::BoarderCross, CourseId::BigPark}) {
+        const Course c(id);
+        for (double x = 20; x < c.length - 120; x += 40) for (const double speed : {15.0, 20.0}) for (const int board : {int(Boards::AllMountain), int(Boards::Race)}) {
+            BoardSim b = with(tries, 0, 0);
+            Boards::fit(b.tune, board);
+            b.tune.assist = Helper::assistOf(Helper::Medium);
+            const Ground g = c.sample(x, c.trackCentre(x));
+            b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+            b.s.board = board;
+            Helper helper; helper.level = Helper::Medium;
+            StickLean hands; hands.reset(b.s.heading);
+            double air = 0, since = 0;
+            for (double t = 0; t < 7 && since < 3 && b.s.fall == Fall::None; t += DT) {
+                if (b.s.airborne) air += DT; else if (since == 0) air = 0;
+                const double over = since > 0 ? since < 0.6 : air > 0.05;
+                const StickLean::Feet feet = StickLean::feet(0, over * sticks);
+                Input raw;
+                raw.twist = feet.twist; raw.feet = feet.press; raw.fore = over * sticks;
+                if (!b.s.airborne) raw.lean = within(-0.1 * (b.s.pos.y - c.trackCentre(b.s.pos.x)));
+                const Input aimed = hands.aim(raw, b.s, 0.185, DT);
+                b.step(helper.help(raw, aimed, b.s, c.beneath(b.s), b.tune, DT), c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+                if (since > 0 || (air > 0.25 && !b.s.airborne)) since += DT;
+            }
+            r.of += since > 0;
+            r.falls += since > 0 && b.s.fall != Fall::None && b.s.fall != Fall::Collided;
+        }
+    }
+    return r;
+}
+
 int main() {
     const Tuning plain;
     CHECK(plain.rears == 0 && plain.levels == 0 && plain.handSaves == 0 && Trials().on[Trials::Ends] && !Trials().on[Trials::Level] && !Trials().on[Trials::Saves], "the balance starts on, and the other two switched off");
@@ -198,6 +233,10 @@ int main() {
     CHECK(holds.up && holds.held > 1.5, "or held there: %.1f s", holds.held);
     CHECK(nose.up && nose.landed < -0.2 * plain.rearNose && nose.held > 1.5, "the same on the nose, from %.0f degrees: %.1f s", -nose.landed * 57.3, nose.held);
     CHECK(!over.up, "but landing far too far back is still a fall");
+    for (const double sticks : {-1.0, -0.7, 1.0}) {
+        const Landed off = landsWith({}, sticks), ends = landsWith({Trials::Ends}, sticks);
+        CHECK(off.of > 40 && ends.falls <= off.falls + 2, "landing real jumps with both sticks %.0f%% %s is no worse for it: %d of %d fall, and %d of %d without", std::fabs(sticks) * 100, sticks < 0 ? "back" : "up", ends.falls, ends.of, off.falls, off.of);
+    }
     const Course park(CourseId::Park);
     for (const int hands : {Helper::Medium, Helper::Expert}) {
         const Boxed flat = boxed(park, hands, 0, 0), tail = boxed(park, hands, 1, 0), front = boxed(park, hands, -1, 0), crooked = boxed(park, hands, 1, 0.7);
