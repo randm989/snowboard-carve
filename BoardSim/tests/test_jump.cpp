@@ -311,5 +311,15 @@ int main() {
             if (!flips) CHECK(fast.hands < 0.4 && slow.hands > 0.9, "      and the hands %.2f m apart, %.2f, %.2f", fast.hands, usual.hands, slow.hands);
         }
     }
+    {   // A spin goes faster or slower for as long as the stick is held, and as before once it is let go.
+        const auto turns = [](double which, double until) {
+            BoardSim b; b.reset({}, {1, 0, 0}, 8); b.s.airborne = true; b.s.pos.z = 90; b.s.yawRate = 5;
+            double at = 0;
+            for (int i = 0; i < 240; ++i) { Input in; in.twist = i * DT < until ? which : 0; b.step(in, Ground{}, DT); if (i == 119) at = b.s.spun; }
+            return (b.s.spun - at) * 57.29578;  // in the second second, when the board has long come round against the shoulders
+        };
+        const double fast = turns(1, 9), usual = turns(0, 9), slow = turns(-1, 9), after = turns(1, 0.4);
+        CHECK(fast > 1.4 * usual && slow < 0.55 * usual && std::fabs(after - usual) < 5, "a spin of %.0f degrees a second: %.0f hurried, %.0f held back, %.0f after letting go", usual, fast, slow, after);
+    }
     return failed != 0;
 }
