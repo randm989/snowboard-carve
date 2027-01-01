@@ -12,7 +12,7 @@ namespace board {
 class PhotoCrew {
 public:
     void clear() { all_.clear(); }
-    void took(const Photo& p) { if (size_t(p.by) < all_.size()) { One& o = *all_[size_t(p.by)]; o.since = 0; o.glad = p.kind == Photo::Flying || p.kind == Photo::Closer; } }
+    void took(const Photo& p) { if (size_t(p.by) < all_.size()) { One& o = *all_[size_t(p.by)]; o.since = 0; o.glad = p.kind != Photo::Passing && p.kind != Photo::Fallen; } }
 
     // After riders.draw().
     void draw(Riders& riders, const Course& c, const Snow& snow, const Tuning& tune, const State& player, const Vec3& eye, double dt) {
@@ -49,8 +49,8 @@ public:
             o.body.afoot = true;
             o.body.update(s, {}, tune, dt);
             const double deep = std::min(0.3, std::max(0.05, 0.5 * c.surfaceAt(p.x, p.y).depth));
+            if (length(s.pos + Vec3{0, 0, Photos::eyes} - eye) < 0.8) continue;  // the picture is being made through their eyes, and their gloves would be all over it
             riders.drawGuest(o.body, o.wears, s, deep, snow, eye);
-            if (length(s.pos + Vec3{0, 0, Photos::eyes} - eye) < 0.8) continue;  // the picture is being made through it
             const double steep = does == 1 ? (at.z - over.z) / flat : 0;
             const Vec3 f = Vec3{o.way.x, o.way.y, steep} * (1 / std::sqrt(1 + steep * steep)), r = cross({0, 0, 1}, o.way), u = cross(f, r);
             const double high = does == 1 ? 1.47 : 1.12;

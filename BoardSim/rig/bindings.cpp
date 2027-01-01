@@ -76,12 +76,14 @@ static LiftRide lift;
 static Photos photos;
 static PhotoCrew crew;
 static RunOut runOut;
-static int photoDue = -1, photoKeep = -1;  // for the page: one to take now, and one to put where the player finds it
+static std::optional<Photo> photoDue;
+static int photoKeep = -1;  // for the page: one to take now, and one to put where the player finds it
 static std::string photoSaid;
 static void dropPhotos() {
-    for (size_t i = 0; i < photos.album.size(); ++i) ui::paintings().erase(Photo::painting(i));
+    for (const Photo& p : photos.album) ui::paintings().erase(p.name());
     photos.clear();
-    photoDue = photoKeep = -1;
+    photoDue.reset();
+    photoKeep = -1;
     photoSaid.clear();
 }
 static Lost lost;                      // over a cliff, and back on the run
@@ -451,7 +453,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     errands.prepare(sim.tune, sim.s);
     sim.step(eased, g, *course, mine);
     if (out_) runOut.slow(sim.s, 1.0 / 120);
-    if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = int(photos.album.size()) - 1; crew.took(*p); }
+    if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = *p; crew.took(*p); }
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
     coach.record(sim.s, eased, 1.0 / 120);
@@ -975,6 +977,8 @@ static std::string words;     // text going either way
 static std::string found;     // a trail come upon for the first time
 static int planFor = 0;  // a plan for another hill: 1 as a guest is asked, 2 as the host waits, 3 when that has taken long
 static bool planSaid = false;
+static Update newer;  // of the game, to look at
+EXPORT(updateStage) void updateStage(int stage) { newer = {Update::Stage(stage), 999, "", 100, 42}; }
 EXPORT(friendsPlan) void friendsPlan(int whose, int said) { planFor = whose; planSaid = said != 0; }
 static ui::RideView rideView() {
     ui::RideView v;
@@ -1005,6 +1009,8 @@ static ui::RideView rideView() {
         friends.color = scarfWorn;
         friends.half = shareOf; friends.stacked = menu.settings.stacked; friends.homely = shareOf == 1; friends.canSplit = friends.canSwap = true;
         if (shareOf) for (auto& p : friends.here) p.name = shareOf == 1 ? "Player 2" : "Player 1";
+        friends.codes = true;
+        if (pretend && !shareOf) friends.code = "48213";
         if (shareOf) {}
         else if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
         if (planFor) {
@@ -1014,6 +1020,7 @@ static ui::RideView rideView() {
         }
         v.friends = &friends;
     }
+    if (newer.stage) v.update = &newer;
     return v;
 }
 EXPORT(uiFound) void uiFound() { found = words; }
@@ -1319,9 +1326,9 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
 }
 // A photographer pressed the button: number, eye, target, lens and shape. Or -1. Asked once.
 EXPORT(photoToTake) const double* photoToTake() {
-    out[0] = photoDue;
-    if (photoDue >= 0) { const Photo& p = photos.album[size_t(photoDue)]; const double v[] = {p.eye.x, p.eye.y, p.eye.z, p.target.x, p.target.y, p.target.z, p.fov, p.shape}; std::copy(std::begin(v), std::end(v), out + 1); }
-    photoDue = -1;
+    out[0] = photoDue ? photoDue->slot : -1;
+    if (photoDue) { const Photo& p = *photoDue; const double v[] = {p.eye.x, p.eye.y, p.eye.z, p.target.x, p.target.y, p.target.z, p.fov, p.shape}; std::copy(std::begin(v), std::end(v), out + 1); }
+    photoDue.reset();
     return out;
 }
 EXPORT(photoToSave) int photoToSave() { const int i = photoKeep; photoKeep = -1; if (i >= 0) photoSaid = "Saved with your downloads"; return i; }

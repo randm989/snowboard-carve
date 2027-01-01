@@ -121,10 +121,45 @@ int main() {
     did = step(ui::Cross);
     CHECK(did.friends == ui::Commands::GoTo && did.who == 3, "without a saved spot there is none in the list");
 
+    // ---------- a code for somebody else's hill ----------
+    const auto pick = [&](const char* words) { for (int i = 0; i < 12 && menu.choosing() != words; ++i) step(ui::Down); return menu.choosing() == words; };
+    friends = {};
+    friends.ready = friends.codes = true;
+    const auto toCode = [&] { fresh(); step(ui::Options); pick("Friends"); step(ui::Cross); pick("Join with a code"); step(ui::Cross); };
+    toCode();
+    CHECK(menu.atFriends(), "Steam is still listened to while a code is put in");
+    for (const char* k : {"Four", "NumPadEight", "Nine", "BackSpace", "Two", "One", "Three"}) did = step(0, k);
+    CHECK(did.friends == ui::Commands::NoChange, "typing it does nothing yet");
+    did = step(0, "Enter");
+    CHECK(did.friends == ui::Commands::JoinCode && did.who == 48213 && menu.atFriends(), "Enter goes there");
+    toCode(); step(ui::Up); step(ui::Left); step(ui::Right); step(ui::Down); step(ui::Down); did = step(ui::Cross);
+    CHECK(did.friends == ui::Commands::JoinCode && did.who == 56213, "a controller turns the digits, which were kept");
+    toCode(); did = step(ui::Circle);
+    CHECK(did.friends == ui::Commands::NoChange && menu.choosing() == "Join with a code", "and circle leaves it");
+
+    // ---------- a new version of the game ----------
+    board::Update newer;
+    CHECK(!newer.read("{\"version\":239,\"file\":\"Heelside-Setup-239.exe\",\"size\":5}", 239) && !newer.read("<html>", 1) && !newer.read("{\"version\":240,\"file\":\"https://elsewhere.com/a.exe\",\"size\":5}", 239), "the same version, nonsense and files from elsewhere are no news");
+    CHECK(newer.read("{\"version\":240,\"file\":\"Heelside-Setup-240.exe\",\"size\":200,\"previous\":\"Heelside-Setup-239.exe\"}", 239) && newer.version == 240, "a newer one is");
+    view.update = &newer;
+    const auto toTitle = [&] { fresh(); step(ui::Options); pick("Main menu"); return step(ui::Cross); };
+    toTitle();
+    CHECK(pick("Update the game"), "the title screen has a line for it");
+    did = step(ui::Cross);
+    CHECK(did.update, "the title screen offers it");
+    newer.stage = board::Update::Fetching; newer.got = 85;
+    did = step(ui::Cross);
+    CHECK(!did.update && menu.choosing() == "Updating, 42%", "and says how far it is");
+    fresh(); newer.stage = board::Update::Fetched;
+    did = step();
+    CHECK(!did.update, "one that arrives during a ride waits");
+    did = toTitle();
+    CHECK(did.update || step().update, "for the title screen");
+    view.update = nullptr;
+
     // ---------- half a screen each ----------
     friends = {};
     friends.ready = friends.canSplit = friends.canSwap = true;
-    const auto pick = [&](const char* words) { for (int i = 0; i < 12 && menu.choosing() != words; ++i) step(ui::Down); return menu.choosing() == words; };
     const auto friendsMenu = [&] { fresh(); step(ui::Options); return pick("Friends") && (step(ui::Cross), true); };
     CHECK(friendsMenu() && pick("Split screen"), "alone, the Friends menu offers a split screen");
     did = step(0, "Enter");
