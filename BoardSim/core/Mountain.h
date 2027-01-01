@@ -583,6 +583,7 @@ public:
     // How strongly to draw it. A groomed run is one smooth sheet, so it takes only a light wash.
     double shown(double x, double y) const { return std::max(groomedWash * groomed(x, y), worn(x, y) * (1 - between(banks_, x, y))); }
     double groomed(double x, double y) const { return onGrid(groomed_, x, y); }
+    double cutUp(double x, double y) const { return onGrid(cutUp_, x, y); }  // the rough, slow snow inside some bends of a groomed run, see `cutUpBends`
     // How much soft snow has gathered at a spot, m, before anybody packs it. None while the first
     // riders are still wearing the lines in.
     double depthAt(double x, double y) const { return onGrid(deep_, x, y); }
@@ -727,8 +728,8 @@ public:
         if (const Bit* b = bits.hard(x, y)) return b->wooden() ? surfaces::wood : surfaces::rock;
         Surface loose = surfaces::powder;
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
-        const double ice = iceAt(x, y);
-        const Surface snow = mix(loose, mix(surfaces::groomed, surfaces::chopped, std::max(cellOf(chopped_, x, y), areas::Terraces::braked(x, y))), packed(x, y));
+        const double ice = iceAt(x, y), rough = cutUp(x, y), cut = std::min(1.0, rough);
+        const Surface snow = rough > 1 ? mix(loose, mix(surfaces::chopped, surfaces::churned, rough - 1), packed(x, y)) : mix(loose, mix(surfaces::groomed, surfaces::chopped, std::max({cellOf(chopped_, x, y), cut, areas::Terraces::braked(x, y)})), packed(x, y));
         return mix(mix(snow, surfaces::firm, std::min(1.0, 2 * ice)), surfaces::ice(), ice);  // half iced over is hard snow, never powder
     }
     Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }  // see Course::beneath
@@ -976,7 +977,7 @@ private:
     static constexpr int treeOffX = int(beyond / treeTile), treeOffY = int((halfWidth + beyond) / treeTile);
     static constexpr int treeNX = int((length + 2 * beyond) / treeTile), treeNY = int((2 * halfWidth + 2 * beyond) / treeTile);
     int nx_ = 0, ny_ = 0;
-    std::vector<float> base_, groomed_, deep_;
+    std::vector<float> base_, groomed_, deep_, cutUp_;
     std::vector<std::vector<Tree>> trees_;
     Wear cut_;  // the same kind of map as the wear: height cut or filled for a place, and ice in place of packed snow
     Wear carved_;  // and again: the runs carved between the trees, worked out from the trails on loading
@@ -1214,6 +1215,74 @@ return (z + wild(x, y)) * evenAt(x);
     // Trees grow taller and stand further apart among the giants.
     static double giant(double x, double y) { return y > 0 ? country(x, y) * (1 - lower(x)) : 0; }
 
+    // Everybody cuts the corners, so the snow on the inside of a groomed run's bends is rough and slow: on most of them, here only along the edge and there up to the
+    // middle, and every fifth is clean. So the shortest way down is no quicker than following the run. None where runs meet or part.
+    void cutUpBends() {
+        cutUp_.assign(base_.size(), 0);
+        for (size_t n = 0; n < trails.size(); ++n) {
+            const Trail& t = trails[n];
+            if (!t.groomed || t.points.size() < 200) continue;
+            const int last = int(t.points.size()) - 1;
+            const auto at = [&](int i) { return t.points[size_t(std::max(0, std::min(last, i)))]; };
+            const auto turns = [&](int i) {  // 1/m, above 0 to the right as it is ridden
+                double k = 0;
+                for (int d = -6; d <= 6; d += 3) { const Trail::Point a = at(i + d - 9), b = at(i + d), c = at(i + d + 9); k += std::remainder(std::atan2(c.y - b.y, c.x - b.x) - std::atan2(b.y - a.y, b.x - a.x), 6.28318530718) / 9 / 5; }
+                return k;
+            };
+            int bend = int(n), hand = 0, began = 0;
+            for (int i = 60; i < last - 60; i += 2) {
+                const double k = turns(i);
+                if (std::fabs(k) < bendLeast) { if (hand && i - began > 400) hand = 0; continue; }
+                const int to = k > 0 ? 1 : -1;
+                if (to != hand) hand = to, began = i, ++bend;
+                const Trail::Point p = at(i);
+                if (bend % 5 == 2 || std::any_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(p.x - j.x, p.y - j.y) < j.wide + 30; }) || onLink(p.x, p.y, linkHalf + 22)) continue;
+                const double half = groomedHalf(p.x), from = (bend % 5 == 0 || bend % 5 == 3 ? 0.3 : 0.5) * half, full = grow::ease((std::fabs(k) - bendLeast) / (0.6 * bendLeast));
+                const Trail::Point up = at(i - 15), down = at(i + 15);
+                const double steep = (grown(up.x, up.y) - grown(down.x, down.y)) / std::max(1.0, std::hypot(down.x - up.x, down.y - up.y)), most = (0.76 * steep - surfaces::groomed.glide) / (surfaces::chopped.glide - surfaces::groomed.glide);  // never so slow that anybody is left standing in it
+                if (most <= 0.2) continue;
+                const double way = std::atan2(at(i + 4).y - at(i - 4).y, at(i + 4).x - at(i - 4).x);
+                for (double out = from; out < half + 1; out += 2) {
+                    const double x = p.x - to * out * std::sin(way), y = p.y + to * out * std::cos(way);
+                    const int ci = int(std::lround((x + beyond) / grid)), cj = int(std::lround((y + halfWidth + beyond) / grid));
+                    if (ci >= 0 && cj >= 0 && ci < nx_ && cj < ny_) { float& c = cutUp_[size_t(ci) * size_t(ny_) + size_t(cj)]; c = std::max(c, float(std::min(most, full * (1 + 0.5 * grow::ease((out - from) / (0.3 * half)))))); }
+                }
+            }
+        }
+    }
+    static constexpr double bendLeast = 0.005;
+    // The groomed runs lie a little aslant, now down to the left and now to the right, as the snowcats leave a run that crosses a hillside. The green liked best so far,
+    // Homeward, does so all the way. A board that nobody steers slides off to that side, so somebody has to hold an edge, and some bends lean in and some lean out.
+    void lean() {
+        if (leant_.empty()) leant_ = base_; else base_ = leant_;  // from the ground as it was, however often this is worked out
+        std::vector<float> by(base_.size(), 0), away(base_.size(), 1e9f);
+        for (size_t n = 0; n < trails.size(); ++n) {
+            const Trail& t = trails[n];
+            if (!t.groomed || t.points.size() < 200) continue;
+            const int last = int(t.points.size()) - 1;
+            for (int i = 4; i < last - 4; i += 2) {
+                const Trail::Point p = t.points[size_t(i)], a = t.points[size_t(i - 4)], b = t.points[size_t(i + 4)];
+                const double way = std::atan2(b.y - a.y, b.x - a.x), half = groomedHalf(p.x), reach = half + 12;
+                // The other way round on Last Light, where it would put riders off at a step.
+                double most = (t.name == "Last Light" ? -0.05 : 0.05) * grow::ease((i - 50) / 60.0) * grow::ease((last - 50 - i) / 60.0);
+                if (t.name == "Last Light") most *= grow::ease((std::fabs(p.x - 4555) - 55) / 40);  // people step off a lift there
+                for (const Junction& j : junctions) most *= grow::ease((std::hypot(p.x - j.x, p.y - j.y) - j.wide - 10) / 40);
+                if (most != 0) for (const Link& l : links) for (size_t k = 0; k < l.points.size(); k += 6) most *= grow::ease((std::hypot(p.x - l.points[k].x, p.y - l.points[k].y) - linkHalf - 8) / 25);
+                const double tilt = most * std::max(-1.0, std::min(1.0, 1.5 * std::sin(i / 24.0 + 1.9 * double(n) + 0.9 * std::sin(i / 97.0))));
+                for (int ci = std::max(0, int((p.x - reach + beyond) / grid)); ci <= std::min(nx_ - 1, int((p.x + reach + beyond) / grid) + 1); ++ci)
+                    for (int cj = std::max(0, int((p.y - reach + halfWidth + beyond) / grid)); cj <= std::min(ny_ - 1, int((p.y + reach + halfWidth + beyond) / grid) + 1); ++cj) {
+                        const double x = xAt(ci) - p.x, y = yAt(cj) - p.y, d = std::hypot(x, y), side = y * std::cos(way) - x * std::sin(way);
+                        const size_t k = size_t(ci) * size_t(ny_) + size_t(cj);
+                        if (d >= reach || d >= double(away[k])) continue;
+                        away[k] = float(d);
+                        by[k] = float(-tilt * std::max(-half, std::min(half, side)) * (1 - grow::ease((d - half) / 12)));
+                    }
+            }
+        }
+        for (size_t k = 0; k < base_.size(); ++k) base_[k] += by[k];
+    }
+    std::vector<float> leant_;  // the ground before that
+
     // Everything that follows from the trails: groomed snow, trees and the lookup.
     void settle() {
         nearFrom_.assign(size_t(nearNX) * size_t(nearNY) + 1, 0);
@@ -1241,8 +1310,10 @@ return (z + wild(x, y)) * evenAt(x);
         }
         findJunctions();
         findLinks();
+        lean();
         findCuts();
         carveRuns();
+        cutUpBends();
         scourPeak();
         solidsIn_.clear();
         layPlaces();
@@ -1314,6 +1385,7 @@ return (z + wild(x, y)) * evenAt(x);
             const Lift& l = lifts.back();
             for (double up = -4; up < l.length + 4; up += 3) openings_.push_back({l.xAt(up, 0), l.yAt(up, 0), 6});
             for (double end : {0.0, l.length}) for (double up : {-24.0, -12.0, 0.0, 12.0}) openings_.push_back({l.xAt(end + up, 7), l.yAt(end + up, 7), 12});
+            openings_.push_back({l.xAt(l.length - 36, 7), l.yAt(l.length - 36, 7), 12});  // and to ride away at the top
             for (const Lift::Tower& t : l.towers) solids.push_back({t.x, t.y, 1, 0, 0.35, 0.35, t.ground + 2.5, 0, surfaces::metal});
         }
     }

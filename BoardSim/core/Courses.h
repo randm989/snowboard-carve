@@ -772,8 +772,8 @@ public:
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
-        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) s = mix(s, p.surface, k);
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) s = mix(s, p.surface, k);
         for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
         for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
             const double up = stands(m, x, v) / (m.height * in);
@@ -852,25 +852,26 @@ public:
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
-        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
     }
     // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
     // drawn a little that way, or nobody would see the drop.
     double greyAt(double x, double y) const {
+        if (mountain) return 0.35 * std::min(1.0, mountain->cutUp(x, y));  // the slow snow inside bends there
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
-        return !mountain && l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
+        return l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
     }
     // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it
     // can't be told from combed snow at speed, and whether to cut a bend over it is a choice. A wash alone looks like the shade of a tree.
     double rough(double x, double y) const { return 0.3 * slowed(x, y); }
     double slowed(double x, double y) const {
         double slow = 0;
-        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
         return slow <= 0 ? 0 : slow * ease((trackHalf(x) + 0.5 - std::fabs(y - trackCentre(x))) / 1.0);  // beside the run nobody has to choose
     }
     // How dark the sides of what was built or piled up on a groomed run are drawn. White on white, a landing, a wall or a pile hardly shows from
@@ -906,7 +907,7 @@ public:
         // What a boulder carries has settled there in layers, and holds together even where it hangs over the brow.
         const Surface on = f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y);
         double held = l_.pillows.empty() || f >= 0 ? 0 : std::min(1.0, 2 * Pillow::all(l_.pillows, x, y).snow);
-        if (f < 0) for (const Patch& p : l_.patches) if (p.stays) held = std::max(held, cover(p, x, y - l_.route(x)));
+        if (f < 0) for (const Patch& p : l_.patches) if (p.stays) held = std::max(held, cover(p, x, y - (p.bends ? l_.line(x) : l_.route(x))));
         Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, mix(surfaces::lying(on, k), on, held)};
         if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;
