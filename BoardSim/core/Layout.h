@@ -1316,18 +1316,18 @@ struct Layout {
         }), features.end());
         cuts.push_back(w);
     }
-    // One solid rock that stands out of the snow, `size` from its middle to its side.
     // Something to ride around, out on the run: firs, or rocks, close together from `left` to `right` m off the middle of the run, `deep` m down the hill.
     // It comes to a point uphill, where it is furthest from the nearer edge of the run. Two of them on different sides, each past the middle, and nobody gets by both without a turn.
-    void island(double x, double left, double right, double deep = 9, bool rocks = false) {
-        const double edge = half(x), nose = left < -edge + 1 && right < edge ? right - 1.5 : right > edge - 1 && left > -edge ? left + 1.5 : (left + right) / 2, apart = rocks ? 3.1 : 2.1;
+    void island(double x, double left, double right, double deep = 9, bool stony = false) {
+        const double edge = half(x), nose = left < -edge + 1 && right < edge ? right - 1.5 : right > edge - 1 && left > -edge ? left + 1.5 : (left + right) / 2, apart = stony ? 3.1 : 2.1;
         int n = 0;
-        for (double y = left; y <= right + 0.01; y += apart) for (double d = 0; d < (rocks ? 1 : deep); d += 3, ++n) {
+        for (double y = left; y <= right + 0.01; y += apart) for (double d = 0; d < (stony ? 1 : deep); d += 3, ++n) {
             const double at = x + std::min(14.0, 0.8 * std::fabs(y - nose)) + d + 0.7 * std::sin(2.7 * n + x);
-            if (rocks) boulder(at, line(at) + y, 1.6 + 0.5 * std::sin(1.9 * n + x));
+            if (stony) boulder(at, line(at) + y, 1.6 + 0.5 * std::sin(1.9 * n + x));
             else tree(at, line(at) + y + 0.35 * std::sin(1.7 * n + x));
         }
     }
+    // One solid rock that stands out of the snow, `size` from its middle to its side.
     void boulder(double x, double y, double size) { features.push_back({Feature::Boulder, x - size, x + size, y - 0.9 * size, y + 0.9 * size, 0.9 * size, surfaces::rock}); }
 
     // A cliff with a rock standing at each end, so that a rider sees from above where it begins and where the way round is.
