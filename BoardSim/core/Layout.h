@@ -632,6 +632,8 @@ struct Layout {
     std::vector<PlacedModel> models;   // pieces from 3D model files
     bool fatal = false;             // whoever falls into one of its `notches` starts again at the top (Gone.h)
     Curve thick{1.0};               // how many of the trees that Thicket.h adds to the woods it gets, 0..1
+    struct Restart { double x, speed; };
+    std::vector<Restart> restarts;  // where whoever goes over an edge starts again, m/s. The last one they came past counts. Without any, Lost.h picks a place
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.

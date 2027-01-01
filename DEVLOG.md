@@ -1131,6 +1131,13 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
 - In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
 
+## Skills runs: one lane and no way around
+
+**What.** A new kind of run with much less freedom: one lane a few meters wide, with an edge or a wall beside it and a break to jump every couple of seconds. The first is "Single File": a shelf along a wall, a slot with walls on both sides, a row of blocks, rocks to weave through, and a narrow snow bridge beside one of the jumps. The model was a film of a rider on a built course of that sort, read frame by frame.
+
+- Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
+- Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
