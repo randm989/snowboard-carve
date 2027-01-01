@@ -1182,6 +1182,18 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Controllers used to be counted: the first was Player 1's and the second Player 2's. When the first ran flat, the second became the first, and both players lost theirs at once. Each is known by its own address now and goes back to whoever had it.
 - A Switch Pro trigger is a button, and this game is all about pressing a little or a lot. It borrows what the keyboard does: tap to add a little, hold to add more.
 
+## Going straight was the best way down
+
+**What.** The four Boarder Cross courses have narrower tracks, bigger swings, and slow snow inside some of the turns. The test riders got harder too: a run is now judged by a rider two levels better than its sign.
+
+**Why.** The designer noticed that on a course full of banked turns the quickest way was to aim straight and ignore them. If one answer is always right, there is nothing to decide.
+
+- We measured every run with a rider who touches nothing, one who takes the shortest line, and one who follows the turns. The shortest line won on nearly all of them. On one course a rider who hardly leaned got down 12 times of 12, and faster than everybody who turned.
+- The reason was plain geometry: the track was almost as wide as its swings, so a nearly straight line fitted inside it. Obstacles and slow snow alone didn't change that. Narrower and wider swings did.
+- Then the slow snow became useful. It lies inside some turns and not others, so the short way is right in one and wrong in the next. For the best rider we can build, inside, middle and outside now come out within a few percent.
+- That rider tries about a dozen ways on every 0.4 seconds, rides each of them in its head, and keeps the best. It is the first of our test riders who knows what lies behind the next bend.
+- For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
