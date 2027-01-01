@@ -406,6 +406,7 @@ private:
     double rolled_ = 0;                       // how much of the board's roll onto one end is drawn with that, 0 to 1
     double tucked_ = 0, drives_ = 0, timed_ = 0, pushed_ = 9;  // a tap, as drawn: legs up, legs down, how well that was timed, and s since
     double stomped_ = 0, stompWas_ = 0, sinceStomp_ = 9;       // the last landing that was stomped, and s since
+    double sprung_ = 0;                       // how much of an ollie the arms still show in the air, 0 to 1
     double loads_ = 0;                        // how far the tail is bent for an ollie, as drawn, 0 to 1
     double reared_ = 0;                       // how far the board stands up on its tail (or its nose, negative) as drawn, rad
     double stoop_ = 0, short_ = 0;            // how far the body bends down for the snow, 0 to 1, and how much too far off the hand still was, m
@@ -792,6 +793,20 @@ private:
         reared_ += (goes - reared_) * (1 - std::exp(-dt / (s.fall != board::Fall::None ? 0.12 : 0.045)));
         const double up = std::fabs(reared_);
         rolled_ = 0;
+        // Seen from behind, an ollie is a rider folded down low with the front arm thrown up, and the other low and wide.
+        // Off the snow the arm goes on up and stays there while the nose does.
+        if (s.hopped && s.airborne && s.airTime < 0.05 && loads_ > 0.2) sprung_ = std::max(sprung_, loads_);
+        else if (!s.airborne || s.airTime > 0.30) sprung_ *= std::exp(-dt / 0.10);
+        const auto arms = [&](const Vec3& front, const Vec3& back, double much) {
+            const double ahead = s.travel * face, turned = f.hipsTurn + f.chestTurn, c = std::cos(turned), n = std::sin(turned);
+            for (const bool first : {true, false}) {
+                const Vec3& h = first ? front : back;
+                Vec3& hand = (first ? 1 : -1) * ahead > 0 ? f.left : f.right;
+                const double x = h.x * (first ? 1 : -1) * ahead;
+                hand = hand + (Vec3{x * c - h.y * n, h.y * c + x * n, h.z} - hand) * much;
+            }
+        };
+        if (s.airborne && sprung_ > 0.01) arms({0.16, 0.24, 0.62}, {0.34, -0.46, 0.10}, 0.95 * smooth(s.airTime / 0.08) * sprung_);
         if (up < 0.002) { reared_ = 0; return; }
         const double end = reared_ > 0 ? -face : face, out = 0.62;
         const double far = smooth((up - 0.60) / 0.50) * (1 - loads_), tall = smooth(up / 0.5) * (1 - far) * (1 - loads_);
@@ -830,12 +845,12 @@ private:
         to(hangs, far);
         // Bending the tail for an ollie they stay low and sit right back over that foot, front leg long and front arm up ahead.
         Figure sits;
-        sits.hips = {end * 0.42, -0.10, 0.60};
-        sits.hipsForward = 0.55; sits.chestForward = 0.25; sits.hipsSide = end * 0.30; sits.chestSide = end * 0.22;
+        sits.hips = {end * 0.50, -0.16, 0.44};
+        sits.hipsForward = 0.75; sits.chestForward = 0.20; sits.hipsSide = end * 0.30; sits.chestSide = end * 0.22;
         sits.headTurn = turned; sits.headSide = -end * 0.20; sits.knees = 0.35;
-        const Vec3 ahead{-end * 0.56, 0.06, 0.16}, behind{end * 0.40, -0.06, -0.24};
-        sits.left = end > 0 ? behind : ahead; sits.right = end > 0 ? ahead : behind;
+        sits.left = f.left; sits.right = f.right;
         to(sits, 0.9 * smooth(loads_));
+        arms({0.30, 0.46, 0.44}, {0.30, -0.48, -0.10}, 0.95 * smooth(loads_));
     }
 
     void reachOut(Figure& f, const board::State& s, double face, double look, double dt) {

@@ -389,6 +389,20 @@ public:
             throwGrain(from + s.up * 0.03, right * (side * hard * random(0.8, 3.6)) + s.up * (hard * random(0.5, all ? 3.8 : 3.0)) + s.vel * random(0.30, 0.70), much);
             drop(from.x - right.x * side * 0.05, from.y - right.y * side * 0.05, -much);
         }
+        // The tail bent for an ollie presses snow out to both sides and behind it, and kicks a lot more up as it springs.
+        const bool springs = s.airborne && s.hopped && tail_ > 0.2 && ground.surface.loose > 0 && course.keepsTracks(s.pos);
+        pressed_ += lies ? 200 * s.tail * dt : 0;
+        const int press = int(pressed_), kick = springs ? int(150 * tail_) : 0;
+        pressed_ -= press;
+        tail_ = s.airborne ? 0 : s.tail;
+        for (int i = 0; i < press + kick; ++i) {
+            if (int(grains.size()) >= maxGrains - 200) break;
+            const bool all = i >= press;
+            const double side = i % 2 ? 1 : -1, much = clump * random(3, 12);
+            const Vec3 from = ground.point - way * (random(0.36, 0.52) * tune.boardLength) + right * (side * ride.halfWidth * random(0.3, 1));
+            throwGrain(from + s.up * 0.03, right * (side * random(0.4, all ? 3.2 : 2.0)) + s.up * random(0.5, all ? 4.2 : 1.8) + s.vel * random(0.35, 0.75), much);
+            drop(from.x, from.y, -much);
+        }
     }
     // A puff thrown by somebody too far off to mark the fine snow.
     void plume(const Vec3& at, const Vec3& vel, double volume) {
@@ -742,7 +756,7 @@ private:
     Vec3 edge_, went_;      // where that was, and how fast it went
     double pours_ = 0, due_ = 0;  // s that it still comes, and grains not yet thrown
 
-    double fans_ = 0, stomp_ = 0;  // part of a grain still due, and State::stomp a step ago
+    double fans_ = 0, pressed_ = 0, stomp_ = 0, tail_ = 0;  // parts of a grain still due, and State::stomp and State::tail a step ago
 
     // How much the leading tip throws up as it ploughs through deep snow, 0 to 1.
     static double bow(const State& s) { return smooth(length(s.vel) / 9) * std::max(0.4 * smooth(4 * s.sink), smooth(s.buried / 0.05)); }
