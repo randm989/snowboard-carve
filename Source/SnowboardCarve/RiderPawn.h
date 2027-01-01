@@ -24,6 +24,7 @@
 #include "RideClock.h"
 #include "RideFilm.h"
 #include "RideMeasure.h"
+#include <optional>
 #include "Photos.h"
 #include "RiderPose.h"
 #include "RideTogether.h"

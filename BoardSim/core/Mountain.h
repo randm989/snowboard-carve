@@ -1479,6 +1479,22 @@ private:
                 if (clearOf(x, y, 2.6 - 0.5 * run) && forest(x, y) > 0.05) put(x, y, luck);
             }
         }
+        // And trunks stand at arm's length along both sides of a tree run, all the way, as in Josh's film. Openings keep the landings and the ways out clear.
+        for (size_t n = 0; n < trails.size(); ++n) {
+            const Trail& t = trails[n];
+            if (t.groomed || !glades::has(t.name)) continue;
+            for (int side : {-1, 1}) for (int p = 22 + side; p + 2 < int(t.points.size()); p += 4 + int(4 * grow::chance(p, int(n), 63 + side))) {
+                const Trail::Point &a = t.points[size_t(p - 1)], &b = t.points[size_t(p + 1)], &c = t.points[size_t(p)];
+                if (carvedAt(c.x, c.y) < 0.6) continue;
+                const bool lands = std::any_of(pieces_[n].begin(), pieces_[n].end(), [&](const Piece& j) { return j.shows() && p > j.at - 6 && p < j.at + 40; });
+                const double l = std::hypot(b.x - a.x, b.y - a.y), luck = grow::chance(p, int(n), 66 + side), crest = grow::ease((-side * bend(t, std::max(6, p), 5) - 0.02) / 0.03);  // on the crest of a bank, not in its face
+                const double off = side * (std::max(lands ? 3.45 : 0, 2.35 + 0.5 * crest) + 0.5 * giant(c.x, c.y) + 0.9 * luck * luck);
+                const double x = c.x - (b.y - a.y) / l * off, y = c.y + (b.x - a.x) / l * off;
+                bool room = forest(x, y) > 0.05 && groomed(x, y) < 0.02;
+                for (int k = std::max(0, p - 40); room && k < std::min(int(t.points.size()), p + 40); ++k) room = std::hypot(t.points[size_t(k)].x - x, t.points[size_t(k)].y - y) > 2.25;  // the next turn may come back this way
+                if (room && clearOf(x, y, 1.6)) put(x, y, grow::hash(p, int(n), 69 + side));
+            }
+        }
         const double step = 4.6;
         const int first = int(-beyond / step), rows = int((length + beyond) / step) - first;
         std::vector<std::vector<std::array<double, 2>>> seeds(static_cast<size_t>(rows));
@@ -2088,7 +2104,7 @@ inline void Mountain::openLandings() {
         const Trail& t = trails[n];
         if (t.groomed || !glades::has(t.name)) continue;
         const auto land = [&](int lip) {
-            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 38); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, i < lip + 24 ? 4.6 : 3.6});
+            for (int i = std::max(0, lip - 4); i < std::min(int(t.points.size()), lip + 38); i += 3) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, i < lip + 24 ? 3.3 : 3.0});
         };
         for (const Piece& p : pieces_[n]) if (p.shows()) land(int(p.at));
         land(endsOf(t.points).lip);

@@ -14,39 +14,95 @@
 /** Reads and writes run in the background, so the game never waits for the controller. */
 struct FDualSensePad::FDevice
 {
+	enum class EMake
+	{
+		PS5,
+		PS4,
+		Switch
+	};
+	/** What is known of one before it is used. */
+	struct FKind
+	{
+		FString Path;
+		int64 Id = 0;
+		EMake Make = EMake::PS5;
+		bool bWireless = false;
+		bool bAnswers = false; // Windows says something about it
+		int32 InSize = 0, OutSize = 0, AskSize = 0; // of the longest report, which is what Windows wants to be given
+	};
+	static constexpr int32 Longest = 1024;
+
 	HANDLE File = INVALID_HANDLE_VALUE;
 	OVERLAPPED Reading = {}, Writing = {};
-	uint8 In[dualsense::inputSize] = {}, Out[dualsense::outputSize] = {};
-	bool bReading = false, bWriting = false;
-	const bool bOlder; // a PS4 controller
+	uint8 In[Longest] = {}, Out[Longest] = {}, Last[dualsense::outputSize] = {};
+	bool bReading = false, bWriting = false, bFull = false;
+	const FKind Has;
+	switchpad::Talk Talk;
+	uint32 Count = 0;
+	double HeardAt = 0.0, SaidAt = 0.0;
 
-	FDevice(HANDLE InFile, bool bInOlder) : File(InFile), bOlder(bInOlder)
+	FDevice(HANDLE InFile, const FKind& InKind) : File(InFile), Has(InKind), Talk(InKind.bWireless)
 	{
 		Reading.hEvent = CreateEventW(nullptr, 1, 0, nullptr);
 		Writing.hEvent = CreateEventW(nullptr, 1, 0, nullptr);
+		if (Has.bWireless && Has.Make != EMake::Switch)
+		{
+			uint8 Ask[Longest] = {dualsense::askMore}; // what it answers does not matter, only that it was asked
+			if (!HidD_GetFeature(File, Ask, static_cast<ULONG>(Has.AskSize)))
+			{
+				UE_LOG(LogTemp, Display, TEXT("The controller was not asked for full reports (error %u)"), static_cast<uint32>(GetLastError()));
+			}
+		}
+		HeardAt = FPlatformTime::Seconds();
 	}
 
 	~FDevice()
 	{
 		CancelIoEx(File, nullptr);
-		DWORD Count = 0;
+		DWORD Bytes = 0;
 		if (bReading)
 		{
-			GetOverlappedResult(File, &Reading, &Count, 1); // the buffers must outlive the transfers
+			GetOverlappedResult(File, &Reading, &Bytes, 1); // the buffers must outlive the transfers
 		}
 		if (bWriting)
 		{
-			GetOverlappedResult(File, &Writing, &Count, 1);
+			GetOverlappedResult(File, &Writing, &Bytes, 1);
 		}
 		CloseHandle(Reading.hEvent);
 		CloseHandle(Writing.hEvent);
 		CloseHandle(File);
 	}
 
+	const TCHAR* GetName() const
+	{
+		return Has.Make == EMake::PS5 ? TEXT("PS5") : Has.Make == EMake::PS4 ? TEXT("PS4") : TEXT("Switch Pro");
+	}
+
 	bool StartRead()
 	{
-		bReading = ReadFile(File, In, sizeof(In), nullptr, &Reading) || GetLastError() == ERROR_IO_PENDING;
+		bReading = ReadFile(File, In, static_cast<DWORD>(Has.InSize), nullptr, &Reading) || GetLastError() == ERROR_IO_PENDING;
 		return bReading;
+	}
+
+	bool Parse(int32 Size, dualsense::Pad& Pad)
+	{
+		if (Has.Make == EMake::Switch)
+		{
+			return Talk.read(In, Size, Pad);
+		}
+		const bool bOlder = Has.Make == EMake::PS4;
+		if (!Has.bWireless)
+		{
+			return dualsense::read(In, Size, Pad, bOlder);
+		}
+		bool bIsFull = false;
+		const bool bGood = dualsense::readWireless(In, Size, Pad, bOlder, bIsFull);
+		if (bIsFull && !bFull)
+		{
+			UE_LOG(LogTemp, Display, TEXT("The controller sends full reports"));
+		}
+		bFull |= bIsFull;
+		return bGood;
 	}
 
 	/** False once the controller is gone. */
@@ -54,8 +110,8 @@ struct FDualSensePad::FDevice
 	{
 		for (int32 Index = 0; Index < 64; ++Index)
 		{
-			DWORD Count = 0;
-			if (!GetOverlappedResult(File, &Reading, &Count, 0))
+			DWORD Bytes = 0;
+			if (!GetOverlappedResult(File, &Reading, &Bytes, 0))
 			{
 				if (GetLastError() == ERROR_IO_INCOMPLETE)
 				{
@@ -64,7 +120,8 @@ struct FDualSensePad::FDevice
 				bReading = false;
 				return false;
 			}
-			Take(In, static_cast<int32>(Count));
+			HeardAt = FPlatformTime::Seconds();
+			Take(static_cast<int32>(Bytes));
 			if (!StartRead())
 			{
 				return false;
@@ -73,93 +130,210 @@ struct FDualSensePad::FDevice
 		return true;
 	}
 
-	/** Skipped while the last write is still going; the caller sends the newest state every frame. */
-	void Write(const uint8* Report)
+	/** Out of reach, though Windows has not given it up yet. Full reports come all the time, also while nobody touches it. */
+	bool IsSilent() const
 	{
-		DWORD Count = 0;
-		if (bWriting && !GetOverlappedResult(File, &Writing, &Count, 0) && GetLastError() == ERROR_IO_INCOMPLETE)
+		return Has.bWireless && (bFull || Has.Make == EMake::Switch) && FPlatformTime::Seconds() - HeardAt > 0.5;
+	}
+
+	bool IsWriting()
+	{
+		DWORD Bytes = 0;
+		bWriting = bWriting && !GetOverlappedResult(File, &Writing, &Bytes, 0) && GetLastError() == ERROR_IO_INCOMPLETE;
+		return bWriting;
+	}
+
+	/** Sends what is in Out. */
+	void Send()
+	{
+		bWriting = WriteFile(File, Out, static_cast<DWORD>(Has.OutSize), nullptr, &Writing) || GetLastError() == ERROR_IO_PENDING;
+	}
+
+	/** Skipped while the last write is still going; the caller sends the newest state every frame. */
+	void Say(const board::TriggerForce& Left, const board::TriggerForce& Right, double Heavy, double Light, int32 Player)
+	{
+		if (IsWriting())
 		{
 			return;
 		}
-		bWriting = false;
-		if (FMemory::Memcmp(Out, Report, sizeof(Out)) != 0)
+		const double Now = FPlatformTime::Seconds();
+		if (Has.Make == EMake::Switch)
 		{
-			FMemory::Memcpy(Out, Report, sizeof(Out));
-			bWriting = WriteFile(File, Out, static_cast<DWORD>(bOlder ? dualsense::olderOutputSize : dualsense::outputSize), nullptr, &Writing) || GetLastError() == ERROR_IO_PENDING;
+			FMemory::Memzero(Out);
+			if (Talk.next(Now, Heavy, Light, FMath::Max(1, Player), Out))
+			{
+				Send();
+			}
+			return;
 		}
+		const bool bOlder = Has.Make == EMake::PS4;
+		uint8 Report[dualsense::outputSize] = {};
+		if (bOlder)
+		{
+			dualsense::writeOlder(Heavy, Light, Report);
+		}
+		else
+		{
+			dualsense::write(Left, Right, Heavy, Light, Report);
+			if (Player > 0)
+			{
+				dualsense::number(Player, Report);
+			}
+		}
+		// Over the air a lost word would leave it shaking, or still, so it is told again now and then while it shakes.
+		const bool bAgain = Has.bWireless && (Heavy > 0.0 || Light > 0.0) && Now - SaidAt > 1.0;
+		if (FMemory::Memcmp(Last, Report, sizeof(Last)) == 0 && !bAgain)
+		{
+			return;
+		}
+		FMemory::Memcpy(Last, Report, sizeof(Last));
+		SaidAt = Now;
+		FMemory::Memzero(Out);
+		if (Has.bWireless)
+		{
+			dualsense::wrap(Report, bOlder, Count++, Out);
+		}
+		else
+		{
+			FMemory::Memcpy(Out, Report, bOlder ? dualsense::olderOutputSize : dualsense::outputSize);
+		}
+		Send();
 	}
 
-	/** The one with this number, or with less than 0 the first. Skipped counts those before it. */
-	static HANDLE Open(int32 Number, bool& bIsOlder, int32& Skipped)
+	static HANDLE Open(const FString& Path)
 	{
-		Skipped = 0;
+		return CreateFileW(*Path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+	}
+
+	/** Every one that is there, those on a cable first. One that is on a cable and in the air too is only there once. */
+	static TArray<FKind> Find()
+	{
+		TArray<FKind> All;
 		GUID Hid;
 		HidD_GetHidGuid(&Hid);
 		ULONG Length = 0;
 		if (CM_Get_Device_Interface_List_SizeW(&Length, &Hid, nullptr, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS || Length < 2)
 		{
-			return INVALID_HANDLE_VALUE;
+			return All;
 		}
 		TArray<WCHAR> Paths; // one after another, with an empty one at the end
 		Paths.SetNumZeroed(Length);
 		if (CM_Get_Device_Interface_ListW(&Hid, nullptr, Paths.GetData(), Length, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS)
 		{
-			return INVALID_HANDLE_VALUE;
+			return All;
 		}
-		for (const WCHAR* Path = Paths.GetData(); *Path; Path += wcslen(Path) + 1)
+		for (const bool bWireless : {false, true})
 		{
-			if (!FCString::Stristr(Path, TEXT("vid_054c")))
+			for (const WCHAR* Path = Paths.GetData(); *Path; Path += wcslen(Path) + 1)
 			{
-				continue; // opening every device in turn could stall a frame; the path names its maker, here Sony
+				FKind Kind;
+				Kind.Path = Path;
+				if (Kind.Path.Contains(TEXT("vid&")) == bWireless && Name(Kind))
+				{
+					if (const HANDLE Opened = Open(Kind.Path); Opened != INVALID_HANDLE_VALUE)
+					{
+						if (Measure(Opened, Kind) && !All.ContainsByPredicate([&](const FKind& Other) { return Other.Id == Kind.Id; }))
+						{
+							All.Add(Kind);
+						}
+						CloseHandle(Opened);
+					}
+				}
 			}
-			const HANDLE File = CreateFileW(Path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
-			if (File == INVALID_HANDLE_VALUE)
-			{
-				continue;
-			}
-			if (IsPad(File, Path, bIsOlder) && (Number < 0 || Skipped++ == Number))
-			{
-				return File;
-			}
-			CloseHandle(File);
 		}
-		return INVALID_HANDLE_VALUE;
+		return All;
 	}
 
-	/** Once Steam runs in this game, Windows answers nothing about a controller any more, though it still reads. Then its path has to do. */
-	static bool IsPad(HANDLE File, const WCHAR* Path, bool& bIsOlder)
+private:
+	/** The path says who made it, so that nothing else has to be opened: vid_054c&pid_0ce6 on a cable, vid&0002054c_pid&0ce6 over Bluetooth. */
+	static bool Name(FKind& Kind)
 	{
-		HIDD_ATTRIBUTES Who = {};
-		Who.Size = sizeof(Who);
-		const bool bAnswers = HidD_GetAttributes(File, &Who) != 0;
-		if (!bAnswers)
-		{
-			const WCHAR* Product = FCString::Stristr(Path, TEXT("vid_054c&pid_")); // written like this for one on a cable
-			Who.VendorID = Product ? dualsense::vendor : 0;
-			Who.ProductID = Product ? static_cast<USHORT>(FCString::Strtoi(Product + 13, nullptr, 16)) : 0;
-		}
-		if (Who.VendorID != dualsense::vendor)
+		const FString Path = Kind.Path.ToLower();
+		Kind.bWireless = Path.Contains(TEXT("vid&"));
+		const int32 Vendor = Path.Find(Kind.bWireless ? TEXT("vid&") : TEXT("vid_")), Product = Path.Find(Kind.bWireless ? TEXT("pid&") : TEXT("pid_"));
+		if (Vendor == INDEX_NONE || Product == INDEX_NONE)
 		{
 			return false;
 		}
-		bIsOlder = Who.ProductID == dualsense::olderProducts[0] || Who.ProductID == dualsense::olderProducts[1];
-		if (!bIsOlder && Who.ProductID != dualsense::products[0] && Who.ProductID != dualsense::products[1])
+		const int32 By = FCString::Strtoi(*Path.Mid(Vendor + (Kind.bWireless ? 8 : 4), 4), nullptr, 16);
+		const int32 Is = FCString::Strtoi(*Path.Mid(Product + 4, 4), nullptr, 16);
+		if (By == switchpad::vendor && Is == switchpad::product)
 		{
-			return false;
-		}
-		if (!bAnswers)
-		{
+			Kind.Make = EMake::Switch;
 			return true;
 		}
+		const bool bOlder = Is == dualsense::olderProducts[0] || Is == dualsense::olderProducts[1];
+		Kind.Make = bOlder ? EMake::PS4 : EMake::PS5;
+		return By == dualsense::vendor && (bOlder || Is == dualsense::products[0] || Is == dualsense::products[1]);
+	}
+
+	/** How long its reports are, and which one it is. Once Steam runs in this game, Windows answers nothing about a controller any more, though it still reads. */
+	static bool Measure(HANDLE Opened, FKind& Kind)
+	{
+		const bool bSwitch = Kind.Make == EMake::Switch;
 		PHIDP_PREPARSED_DATA Data = nullptr;
-		if (!HidD_GetPreparsedData(File, &Data))
+		if (HidD_GetPreparsedData(Opened, &Data))
 		{
+			HIDP_CAPS Caps = {};
+			Kind.bAnswers = HidP_GetCaps(Data, &Caps) == HIDP_STATUS_SUCCESS;
+			HidD_FreePreparsedData(Data);
+			Kind.InSize = Caps.InputReportByteLength;
+			Kind.OutSize = Caps.OutputReportByteLength;
+			Kind.AskSize = Caps.FeatureReportByteLength;
+		}
+		if (!Kind.bAnswers)
+		{
+			Kind.InSize = Kind.bWireless ? (bSwitch ? 362 : Kind.Make == EMake::PS4 ? 547 : 78) : 64;
+			Kind.OutSize = Kind.bWireless ? (bSwitch ? 49 : 547) : bSwitch ? 64 : Kind.Make == EMake::PS4 ? dualsense::olderOutputSize : dualsense::outputSize;
+		}
+		Kind.AskSize = FMath::Clamp(Kind.AskSize, 64, Longest);
+		const int32 Least = Kind.bWireless ? (bSwitch ? 49 : dualsense::wirelessSize) : bSwitch ? switchpad::reportSize : Kind.Make == EMake::PS4 ? dualsense::olderOutputSize : dualsense::outputSize;
+		if (Kind.InSize < 49 || Kind.InSize > Longest || Kind.OutSize < Least || Kind.OutSize > Longest)
+		{
+			UE_LOG(LogTemp, Display, TEXT("Passed over a controller with reports of %d and %d bytes: %s"), Kind.InSize, Kind.OutSize, *Kind.Path);
 			return false;
 		}
-		HIDP_CAPS Caps = {};
-		const bool bRead = HidP_GetCaps(Data, &Caps) == HIDP_STATUS_SUCCESS;
-		HidD_FreePreparsedData(Data);
-		return bRead && Caps.InputReportByteLength == dualsense::inputSize && Caps.OutputReportByteLength == (bIsOlder ? dualsense::olderOutputSize : dualsense::outputSize); // on a cable
+		Kind.Id = Identify(Opened, Kind);
+		return true;
+	}
+
+	/** Its own address, the same on a cable and over Bluetooth. Else a number made of its path, which is the same wherever it stays plugged in. */
+	static int64 Identify(HANDLE Opened, const FKind& Kind)
+	{
+		uint64 Address = 0;
+		if (Kind.bWireless)
+		{
+			WCHAR Serial[64] = {};
+			if (HidD_GetSerialNumberString(Opened, Serial, sizeof(Serial) - sizeof(WCHAR)))
+			{
+				Address = FCString::Strtoui64(Serial, nullptr, 16);
+			}
+		}
+		else if (Kind.Make != EMake::Switch)
+		{
+			uint8 Ask[Longest] = {static_cast<uint8>(Kind.Make == EMake::PS4 ? 0x12 : 0x09)};
+			for (int32 Try = 0; Try < 3 && Address == 0; ++Try)
+			{
+				if (HidD_GetFeature(Opened, Ask, static_cast<ULONG>(Kind.AskSize)))
+				{
+					for (int32 Byte = 6; Byte > 0; --Byte)
+					{
+						Address = Address << 8 | Ask[Byte];
+					}
+				}
+			}
+		}
+		constexpr uint64 Mask = (1ull << 48) - 1;
+		if ((Address & Mask) != 0)
+		{
+			return static_cast<int64>((Address & Mask) | 1ull << 48);
+		}
+		uint64 Hash = 1469598103934665603ull;
+		for (const TCHAR Letter : Kind.Path.ToLower())
+		{
+			Hash = (Hash ^ static_cast<uint64>(Letter)) * 1099511628211ull;
+		}
+		return static_cast<int64>((Hash & Mask) | 1ull << 49);
 	}
 };
 
@@ -171,15 +345,12 @@ bool FDualSensePad::IsGameInFront() const
 	return Process == GetCurrentProcessId() || pairwindows::isInFront(Beside);
 }
 
-TArray<int32> FDualSensePad::List()
+TArray<int64> FDualSensePad::List()
 {
-	TArray<int32> All;
-	bool bOlder = false;
-	int32 Count = 0;
-	FDevice::Open(MAX_int32, bOlder, Count); // finds none, but counts them
-	for (int32 Index = 0; Index < FMath::Min(Count, Xbox); ++Index)
+	TArray<int64> All;
+	for (const FDevice::FKind& Kind : FDevice::Find())
 	{
-		All.Add(Index);
+		All.Add(Kind.Id);
 	}
 	pairwindows::Pad Any;
 	for (int32 Index = 0; Index < XUSER_MAX_COUNT; ++Index)
@@ -215,7 +386,7 @@ void FDualSensePad::ReadXbox(double DeltaSeconds)
 	}
 	const uint32 Before = Pad.buttons;
 	Pad = dualsense::Pad();
-	bXbox = pairwindows::readPad(Which - Xbox, Now);
+	bXbox = pairwindows::readPad(static_cast<int32>(Which - Xbox), Now);
 	if (!bXbox)
 	{
 		return;
@@ -243,7 +414,7 @@ void FDualSensePad::ReadXbox(double DeltaSeconds)
 void FDualSensePad::Read(double DeltaSeconds)
 {
 	Pressed = 0;
-	if (Which >= Xbox)
+	if (IsXbox())
 	{
 		ReadXbox(DeltaSeconds);
 		return;
@@ -258,35 +429,43 @@ void FDualSensePad::Read(double DeltaSeconds)
 		{
 			return;
 		}
-		bool bOlder = false;
-		int32 Skipped = 0;
-		const HANDLE File = FDevice::Open(Which, bOlder, Skipped);
-		if (File == INVALID_HANDLE_VALUE)
+		for (const FDevice::FKind& Kind : FDevice::Find())
+		{
+			if (Which != First && Which != Kind.Id)
+			{
+				continue;
+			}
+			if (const HANDLE File = FDevice::Open(Kind.Path); File != INVALID_HANDLE_VALUE)
+			{
+				Device = MakeUnique<FDevice>(File, Kind);
+				if (Device->StartRead())
+				{
+					break;
+				}
+				Device.Reset();
+			}
+		}
+		if (!Device)
 		{
 			return;
 		}
-		Device = MakeUnique<FDevice>(File, bOlder);
-		if (!Device->StartRead())
-		{
-			Device.Reset();
-			return;
-		}
-		UE_LOG(LogTemp, Display, TEXT("%s controller connected"), bOlder ? TEXT("PS4") : TEXT("PS5"));
+		UE_LOG(LogTemp, Display, TEXT("%s controller connected%s, reports of %d and %d bytes%s"), Device->GetName(), Device->Has.bWireless ? TEXT(" over Bluetooth") : TEXT(""),
+			Device->Has.InSize, Device->Has.OutSize, Device->Has.bAnswers ? TEXT("") : TEXT(", guessed"));
 	}
-	const bool bThere = Device->ReadAll([this](const uint8* Report, int32 Size)
+	const bool bThere = Device->ReadAll([this](int32 Size)
 	{
 		const uint32 Before = Pad.buttons;
-		if (dualsense::read(Report, Size, Pad, Device->bOlder))
+		if (Device->Parse(Size, Pad))
 		{
 			Pressed |= Pad.buttons & ~Before;
 		}
 	});
 	if (!bThere)
 	{
-		UE_LOG(LogTemp, Display, TEXT("PlayStation controller disconnected"));
+		UE_LOG(LogTemp, Display, TEXT("Controller disconnected"));
 		Device.Reset();
 	}
-	if (!bThere || !IsGameInFront())
+	if (!bThere || Device->IsSilent() || !IsGameInFront())
 	{
 		Pad = dualsense::Pad();
 		Pressed = 0;
@@ -302,22 +481,13 @@ void FDualSensePad::Send(const board::TriggerForce& Left, const board::TriggerFo
 		if (Hard != Shaken) // each time takes Windows a moment
 		{
 			Shaken = Hard;
-			pairwindows::shakePad(Which - Xbox, bFront ? Heavy : 0.0, bFront ? Light : 0.0);
+			pairwindows::shakePad(static_cast<int32>(Which - Xbox), bFront ? Heavy : 0.0, bFront ? Light : 0.0);
 		}
 	}
 	if (Device)
 	{
-		uint8 Report[dualsense::outputSize] = {};
 		const bool bFront = IsGameInFront();
-		if (Device->bOlder)
-		{
-			dualsense::writeOlder(bFront ? Heavy : 0.0, bFront ? Light : 0.0, Report);
-		}
-		else
-		{
-			dualsense::write(bFront ? Left : board::TriggerForce(), bFront ? Right : board::TriggerForce(), bFront ? Heavy : 0.0, bFront ? Light : 0.0, Report);
-		}
-		Device->Write(Report);
+		Device->Say(bFront ? Left : board::TriggerForce(), bFront ? Right : board::TriggerForce(), bFront ? Heavy : 0.0, bFront ? Light : 0.0, Player);
 	}
 }
 
@@ -325,26 +495,32 @@ void FDualSensePad::Close()
 {
 	if (bXbox && Shaken != 0.0)
 	{
-		pairwindows::shakePad(Which - Xbox, 0.0, 0.0);
+		pairwindows::shakePad(static_cast<int32>(Which - Xbox), 0.0, 0.0);
 	}
 	bXbox = false;
 	Shaken = 0.0;
 	if (Device)
 	{
-		uint8 Report[dualsense::outputSize] = {};
-		if (Device->bOlder)
-		{
-			dualsense::writeOlder(0.0, 0.0, Report);
-		}
-		else
-		{
-			dualsense::write({}, {}, 0.0, 0.0, Report);
-		}
 		WaitForSingleObject(Device->Writing.hEvent, Device->bWriting ? 100 : 0);
-		Device->Write(Report);
+		Device->Say({}, {}, 0.0, 0.0, Player);
 		WaitForSingleObject(Device->Writing.hEvent, Device->bWriting ? 100 : 0);
 		Device.Reset();
 	}
+}
+
+int64 FDualSensePad::GetId() const
+{
+	return Device ? Device->Has.Id : bXbox ? Which : 0;
+}
+
+bool FDualSensePad::IsPlayStation() const
+{
+	return Device && Device->Has.Make != FDevice::EMake::Switch;
+}
+
+bool FDualSensePad::IsNintendo() const
+{
+	return Device && Device->Has.Make == FDevice::EMake::Switch;
 }
 
 #else
@@ -353,7 +529,10 @@ struct FDualSensePad::FDevice {};
 void FDualSensePad::Read(double) {}
 void FDualSensePad::Send(const board::TriggerForce&, const board::TriggerForce&, double, double) {}
 void FDualSensePad::Close() {}
-TArray<int32> FDualSensePad::List() { return {}; }
+TArray<int64> FDualSensePad::List() { return {}; }
+int64 FDualSensePad::GetId() const { return 0; }
+bool FDualSensePad::IsPlayStation() const { return false; }
+bool FDualSensePad::IsNintendo() const { return false; }
 
 #endif
 
@@ -361,8 +540,12 @@ FDualSensePad::FDualSensePad() = default;
 FDualSensePad::~FDualSensePad() { Close(); }
 bool FDualSensePad::IsConnected() const { return Device.IsValid() || bXbox; }
 
-void FDualSensePad::Choose(int32 InWhich)
+void FDualSensePad::Choose(int64 InWhich)
 {
+	if (InWhich > 0 && InWhich == GetId())
+	{
+		Which = InWhich; // the one that First found
+	}
 	if (InWhich != Which)
 	{
 		Close();

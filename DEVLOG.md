@@ -1139,6 +1139,9 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
 - Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
+- The designer then sailed through the rocks without turning once. We had only asked whether riders got down, never how little they had to do for it. Measured, one dead straight line ran 406 m, over seven breaks, to the finish, and a pro who never turned, jumped or braked had the best time of all.
+- Rocks didn't fix it, because there was always a line past them. Bending the lane did: every break is now halfway through a swing from one side to the other. The longest anybody can go without touching anything fell from 21.6 to 4.1 seconds.
+- In each bend the short way has a price: a log to hop, a rock, or slow snow. Our pro can't win by always going short, and always going wide costs a second or two. The best run mixes them.
 
 ## A tree run copied from a film, second by second
 
@@ -1168,6 +1171,20 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - About one in three of the first pictures had a black band across it. It was the photographer's own gloves, held up in front of the lens.
 - Three photographers stood exactly where riders come through. They were clear of the riders the tool had sent, but not of the next ones. A test now rides past every one of them.
 - A ride shows five pictures at most, the best ones. And the game asks where to save them instead of choosing a folder itself.
+
+**Pulling in, stretching out**
+
+- A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it, and in a flat spin the speed never changed. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
+
+## Two people on a couch
+
+**What.** Split screen on a TV with wireless controllers. PS5, PS4 and Switch Pro controllers can be read over Bluetooth now, not only on a cable, and two different kinds can play together. `TV.bat` starts the game over the whole screen.
+
+**Why.** A laptop on a table is a poor way to show somebody a game.
+
+- Over Bluetooth a PS5 controller starts out sending a short version of what it knows, until somebody reads a certain setting from it. Everything sent to it needs a checksum, or it is ignored without a word.
+- Controllers used to be counted: the first was Player 1's and the second Player 2's. When the first ran flat, the second became the first, and both players lost theirs at once. Each is known by its own address now and goes back to whoever had it.
+- A Switch Pro trigger is a button, and this game is all about pressing a little or a lot. It borrows what the keyboard does: tap to add a little, hold to add more.
 
 ## Adding to these notes
 

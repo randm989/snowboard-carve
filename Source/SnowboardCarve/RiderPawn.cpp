@@ -707,6 +707,7 @@ void ARiderPawn::TendControls()
 	const FSplitScreen& Split = Together->Split;
 	DualSense.Choose(GetHalf() ? Split.GetPad() : FDualSensePad::First);
 	DualSense.SetBeside(Split.GetOtherWindow());
+	DualSense.SetPlayer(GetHalf());
 }
 
 double ARiderPawn::ReadOtherPad(const FKey& Key) const
@@ -746,7 +747,7 @@ void ARiderPawn::DoWithFriends(const ui::Commands& Wanted)
 		Missions->leave();
 		Lessons.leave();
 		Raise(static_cast<board::CourseId>(Ui.course() - 1), 1.0);
-		Together->StartSplit(CourseNumber);
+		Together->StartSplit(CourseNumber, DualSense.GetId());
 		break;
 	case ui::Commands::Unsplit:
 		Together->EndSplit();
@@ -879,9 +880,14 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 		bFilmAhead = LaunchPicture::HasFilm();
 		In.filmLeft = bFilmAhead ? 60.0 : 0.0; // the title comes up on 0
 	}
+	if (DualSense.Get().buttons & (dualsense::ZL | dualsense::ZR))
+	{
+		In.trigger = 1.0;
+	}
 	bOtherPad |= In.trigger > 0.5 && !DualSense.IsConnected();
 	In.hasPad = DualSense.IsConnected() || (!GetHalf() && (bOtherPad || FSlateApplication::Get().IsGamepadAttached())); // also one that has not been touched yet
-	In.xbox = !DualSense.IsPlayStation();
+	In.nintendo = DualSense.IsNintendo();
+	In.xbox = !DualSense.IsPlayStation() && !In.nintendo;
 
 	float MouseX = 0.0f, MouseY = 0.0f;
 	int32 Width = 0, Height = 0;
@@ -967,7 +973,7 @@ const std::vector<ui::Vertex>& ARiderPawn::DrawUi(double Aspect)
 void ARiderPawn::RunMenus(double DeltaSeconds)
 {
 	// Lessons name the controls of whatever was used last.
-	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsPlayStation() ? board::Device::PlayStation : board::Device::Xbox;
+	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsPlayStation() ? board::Device::PlayStation : DualSense.IsNintendo() ? board::Device::Nintendo : board::Device::Xbox;
 	const ui::MenuInput Pressed = ReadMenuInput();
 	ui::Commands Wanted = Ui.update(PhotoCamera->IsAsking() ? ui::MenuInput() : Pressed, GetRideView(), DeltaSeconds);
 	if (FString Folder; PhotoCamera->TakeAnswer(Folder))
@@ -1266,21 +1272,23 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		return;
 	}
-	const auto Keys = [&](FKeyAxis& Axis, const FKey& Negative, const FKey& Positive, double Release)
+	const auto Keys = [&](FKeyAxis& Axis, const FKey& Negative, const FKey& Positive, double Release, dualsense::Button PadNegative = dualsense::Button(0), dualsense::Button PadPositive = dualsense::Button(0))
 	{
-		if (Player->WasInputKeyJustPressed(Negative))
+		if (Player->WasInputKeyJustPressed(Negative) || DualSense.WasJustPressed(PadNegative))
 		{
 			Axis.Press(-1);
 		}
-		if (Player->WasInputKeyJustPressed(Positive))
+		if (Player->WasInputKeyJustPressed(Positive) || DualSense.WasJustPressed(PadPositive))
 		{
 			Axis.Press(1);
 		}
-		Axis.Update(Player->IsInputKeyDown(Negative), Player->IsInputKeyDown(Positive), DeltaSeconds, Release, Ui.trials().on[board::Trials::Weight] ? 1.0 : 0.8);
+		const uint32 Held = DualSense.Get().buttons;
+		Axis.Update(Player->IsInputKeyDown(Negative) || (Held & PadNegative) != 0, Player->IsInputKeyDown(Positive) || (Held & PadPositive) != 0, DeltaSeconds, Release, Ui.trials().on[board::Trials::Weight] ? 1.0 : 0.8);
 	};
 	const auto Chosen = [&](ui::Action Action) { return FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(Action)].c_str()))); };
 	Keys(LeanKeys, Chosen(ui::Action::LeanLeft), Chosen(ui::Action::LeanRight), KeyRelease);
-	Keys(FeetKeys, Chosen(ui::Action::FootLeft), Chosen(ui::Action::FootRight), KeyRelease);
+	// Triggers that only click work as the keys do: a tap gives a little, holding gives more, and tapping on keeps it there.
+	Keys(FeetKeys, Chosen(ui::Action::FootLeft), Chosen(ui::Action::FootRight), KeyRelease, dualsense::ZL, dualsense::ZR);
 	Keys(TwistKeys, Chosen(ui::Action::TwistLeft), Chosen(ui::Action::TwistRight), TwistRelease);
 	Keys(ForeKeys, Chosen(ui::Action::LeanBack), Chosen(ui::Action::LeanForward), KeyRelease);
 	Keys(PressKeys, Chosen(ui::Action::BackFoot), Chosen(ui::Action::FrontFoot), TwistRelease);
