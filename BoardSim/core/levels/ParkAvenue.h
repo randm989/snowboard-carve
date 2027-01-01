@@ -2,6 +2,7 @@
 // the right, and so on. What sends a rider far stands on the straight parts, in one line, on a run half as wide as the other parks.
 // The crossings are narrow and turn, with walls on the outside and small jumps on the uphill side.
 // The big jumps go over ravines that cut right through the run. A lane leads round them on the right.
+// Between the jumps the straight parts jog aside by about the width of the street, so that going straight gets nobody to the next one.
 // It is a street that somebody began and never finished: lamps along the straight parts, a few row houses with nobody in them, cars
 // that have stood at the kerb all winter, and traffic lights over the way before every ravine, where a cross street would be.
 #pragma once
@@ -19,18 +20,26 @@ inline Layout parkAvenue() {
     l.wild = {8, 0, 0, 4.1, false, 0};
 
     // The way down, seen from above.
-    const Curve way = {{0, 105}, {400, 105}, {760, -105}, {1230, -105}, {1310, -86}, {1390, -84}, {1480, -22}, {1560, -18}, {1650, 46}, {1730, 50}, {1820, 100}, {2595, 100},
+    const Curve crosses = {{0, 105}, {400, 105}, {760, -105}, {1230, -105}, {1310, -86}, {1390, -84}, {1480, -22}, {1560, -18}, {1650, 46}, {1730, 50}, {1820, 100}, {2595, 100},
                        {2690, 40}, {2770, 34}, {2920, -65}, {3280, -65}, {3490, 45}, {4420, 45}};
-    l.half = {{0, 14}, {40, 14}, {90, 19}, {340, 19}, {430, 8.5}, {740, 8.5}, {800, 20}, {940, 20}, {1010, 14}, {1200, 14}, {1250, 8.5}, {1810, 8.5}, {1850, 11}, {1965, 11}, {1990, 20}, {2100, 20},
-              {2150, 11}, {2215, 11}, {2240, 20}, {2350, 20}, {2400, 11}, {2465, 11}, {2490, 21}, {2590, 21}, {2660, 13}, {2710, 8.5}, {2910, 8.5}, {2960, 16}, {3260, 16},
-              {3320, 8.5}, {3470, 8.5}, {3550, 23}, {3830, 23}, {3880, 11}, {4030, 11}, {4060, 20}, {4120, 34}, {4210, 33}, {4420, 24}};
-    l.flat = {{0, 12}, {40, 12}, {90, 17}, {340, 17}, {430, 3}, {740, 3}, {800, 18}, {940, 18}, {1010, 12}, {1200, 12}, {1250, 3}, {1810, 3}, {1850, 10}, {1965, 10}, {1990, 18}, {2100, 18},
-              {2150, 10}, {2215, 10}, {2240, 18}, {2350, 18}, {2400, 10}, {2465, 10}, {2490, 19}, {2590, 19}, {2650, 3}, {2910, 3}, {2960, 14}, {3260, 14},
-              {3320, 3}, {3470, 3}, {3550, 21}, {3830, 21}, {3880, 10}, {4030, 10}, {4060, 16}, {4130, 29}, {4210, 28}, {4420, 21}};
+    // Where it points straight down it still jogs, a block to one side and back, between whatever stands on it. A jog is about as wide as the
+    // street there, so that nobody gets from one jump to the next without turning.
+    const Curve jogs = {{0, 0}, {35, 0}, {88, 15}, {182, 15}, {236, -11}, {318, -11}, {400, 0}, {770, 0}, {845, 16}, {944, 16}, {990, -7}, {1044, -7}, {1086, 15}, {1136, 15}, {1178, -7}, {1226, -7}, {1275, 0},
+                        {1840, 0}, {1895, -12}, {2034, -12}, {2125, 16}, {2284, 16}, {2375, -14}, {2534, -14}, {2600, 0}, {2905, 0}, {2966, 10}, {3132, 10}, {3184, -12}, {3222, -12}, {3290, 0},
+                        {3496, 0}, {3560, 11}, {3676, 11}, {3718, -11}, {3812, -11}, {3864, 13}, {4074, 13}, {4164, -12}, {4268, -12}, {4312, 11}, {4420, 11}};
+    std::vector<Curve::Key> bends;
+    for (double x = 0; x <= l.length; x += 4) bends.push_back({x, crosses(x) + jogs(x)});
+    const Curve way = Curve::through(bends);
+    l.half = {{0, 14}, {40, 14}, {90, 14.5}, {340, 14.5}, {430, 8.5}, {740, 8.5}, {800, 17.5}, {940, 17.5}, {990, 12}, {1226, 12}, {1250, 8.5}, {1810, 8.5}, {1850, 11}, {1965, 11}, {1990, 16}, {2100, 15},
+              {2150, 11}, {2215, 11}, {2240, 16}, {2350, 15}, {2400, 11}, {2465, 11}, {2490, 16}, {2590, 16}, {2660, 13}, {2710, 8.5}, {2910, 8.5}, {2960, 16}, {3260, 16},
+              {3320, 8.5}, {3470, 8.5}, {3550, 23}, {3830, 23}, {3880, 11}, {4030, 11}, {4060, 20}, {4120, 18}, {4210, 17}, {4420, 17}};
+    l.flat = {{0, 12}, {40, 12}, {90, 13}, {340, 13}, {430, 3}, {740, 3}, {800, 16}, {940, 16}, {990, 10.5}, {1226, 10.5}, {1250, 3}, {1810, 3}, {1850, 10}, {1965, 10}, {1990, 14}, {2100, 13},
+              {2150, 10}, {2215, 10}, {2240, 14}, {2350, 13}, {2400, 10}, {2465, 10}, {2490, 14}, {2590, 14}, {2650, 3}, {2910, 3}, {2960, 14}, {3260, 14},
+              {3320, 3}, {3470, 3}, {3550, 21}, {3830, 21}, {3880, 10}, {4030, 10}, {4060, 16}, {4130, 16}, {4210, 15}, {4420, 15}};
     // A wall on the outside of every turn, the steeper the tighter it is.
     std::vector<Curve::Key> left, right;
     for (double x = 0; x <= l.length; x += 12) {
-        const double bend = (way(x + 14) + way(x - 14) - 2 * way(x)) / (14 * 14), wall = l.flat(x) > 6 ? 0 : 27 * std::min(1.0, std::fabs(bend) / 0.008);
+        const double bend = (way(x + 14) + way(x - 14) - 2 * way(x)) / (14 * 14), wall = (l.flat(x) > 6 ? 16 : 27) * std::min(1.0, std::fabs(bend) / 0.008);
         left.push_back({x, tangent(5 + (bend > 0 ? wall : 0))});
         right.push_back({x, tangent(5 + (bend < 0 ? wall : 0))});
     }
@@ -65,7 +74,7 @@ inline Layout parkAvenue() {
     // On the left a tunnel that ends in a lip (below, after `wander`), on the right two in the open. Then three walls to fly over, from
     // one side to the other, each wider on top than the last.
     row(902, 40, 46, 8, {{StepDown, 3.5}, {Middling, 12}});
-    for (auto [x, y, deck] : {std::array{978.0, -4.0, 0.6}, {1058.0, 4.0, 1.3}, {1138.0, -4.0, 2.0}}) l.quarters.push_back({x, x + 76, y, 0, 1.8, 38 / 57.29577951308232, deck, 9, 0, 14, 18});
+    for (auto [x, y, deck] : {std::array{990.0, -3.0, 0.6}, {1084.0, 3.0, 1.3}, {1176.0, -3.0, 2.0}}) l.quarters.push_back({x, x + 56, y, 0, 1.8, 38 / 57.29577951308232, deck, 9, 0, 14, 18});
     for (const Curve::Key& k : {Curve::Key{1210, 9}, {1240, 8.5}, {1810, 8.5}}) pitch.push_back(k);
 
     // Three ravines, and three ways over them: a table top with a hole in it, a step up to the far side, and a step down that is the longest of them.
@@ -88,10 +97,11 @@ inline Layout parkAvenue() {
     // The yard of the ironworks: hardly steep, so that nobody comes to the metal too fast, but for one row down a steep bank. What stands on it follows `wander`.
     for (const Curve::Key& k : {Curve::Key{2570, 6}, {2640, 8.5}, {2920, 8}, {2950, 7}, {3098, 7}, {3106, 18}, {3136, 21}, {3150, 7}, {3270, 7}, {3330, 8.5}, {3500, 8}, {3570, 9}, {3600, 14}, {3780, 14}, {3815, 7},
                                 {3880, 7}, {3900, 17}, {3950, 17}, {3984, 14}, {4002, 34}, {4050, 38}, {4066, 36}, {4094, 4}, {4170, 5}, {4420, 7}}) pitch.push_back(k);
+    for (Curve::Key& k : pitch) k.value = std::max(k.value, 8.8);  // a jog across the hill takes some of it away, and nobody should come to a stop there
     l.pitch = pitch;
 
-    // Two pipes side by side, with one ridge between them to fly over.
-    for (double y : {-10.5, 10.5}) l.pipes.push_back({3570, 3815, y, 2.2, 5, 66 / 57.29577951308232, 25, 30, 1.4});
+    // Two pipes side by side, with one ridge between them to fly over. Halfway they stop, and the next two begin a street's width further right.
+    for (double y : {-10.5, 10.5}) for (auto [x0, x1] : {std::pair{3570.0, 3688.0}, {3706.0, 3815.0}}) l.pipes.push_back({x0, x1, y, 2.2, 5, 66 / 57.29577951308232, 20, 22, 1.4});
 
     // The last one.
     l.tabletop(3956.7, 3984, 32, 56, 0, 13, 5.8);
@@ -101,7 +111,7 @@ inline Layout parkAvenue() {
         t.side = t.right = t.half < 5 ? 2.5 : 6;
         for (double x : {t.lip, t.knuckle}) l.paintAcross(x, t.y, t.half - 0.4);
     }
-    l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1888, 22}, {1948, 31}, {2066, 0}, {2196, -31}, {2320, 0}, {2448, 29}, {2540, 27}, {2610, 14}, {2670, 0}}, {{1835, 7}, {1910, 9}, {1965, 10}, {2010, 14}, {2110, 14}, {2170, 10}, {2230, 10}, {2275, 14}, {2365, 14}, {2420, 10}, {2600, 10}, {2670, 8}}});
+    l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1888, 22}, {1948, 31}, {2104, 0}, {2196, -29}, {2342, 0}, {2448, 29}, {2540, 27}, {2610, 14}, {2670, 0}}, {{1835, 7}, {1910, 9}, {1965, 11}, {2010, 16}, {2110, 15}, {2170, 11}, {2230, 10}, {2275, 14}, {2365, 14}, {2420, 10}, {2600, 10}, {2670, 8}}});
     l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3912, 32}, {3950, 27}, {3990, 29}, {4030, 38}, {4085, 27}, {4150, 36}, {4230, 0}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
     l.sections = {{0, "The first two blocks", "Three jumps side by side, then three more. The low ones are for speed."},
                   {395, "Crossing left", "Street left, alley straight on. Handrails and ledges on the street's uphill side."},
@@ -125,7 +135,7 @@ inline Layout parkAvenue() {
     }
     // An arrow where the ridge between the pipes begins.
     l.paint({{3584, -2.8, 0}, {3572, 0, 0}, {3584, 2.8, 0}});
-    for (double y : {-19.5, 0.0, 19.5}) l.paintAlong(3600, 3782, [&](double) { return y; });
+    for (double y : {-19.5, 0.0, 19.5}) for (auto [from, to] : {std::pair{3600.0, 3674.0}, {3720.0, 3782.0}}) l.paintAlong(from, to, [&](double) { return y; });
     l.wander(way, 0.8, 1);
     // Where the street crosses the hill it takes a block at a time, and an alley cuts the corners: straight on where the street turns, and back over it at the next one.
     l.crossing("first-alley", "The Alley", "Straight on where the street turns. Over the street and down its other side.", 418, 750, {{462, 95}, {520, 59}, {585, 0}, {640, -62}, {690, -97}}, 8);
@@ -205,8 +215,8 @@ inline Layout parkAvenue() {
     for (double x : {1902.0, 2158.0, 2420.0, 3926.0}) l.sights.push_back({Sight::Signal, x, 0, heads(x)});
     for (auto [x, side] : {std::pair{58.0, 1}, {276.0, -1}, {1000.0, 1}, {3066.0, -1}, {4236.0, 1},
               // Blocks on both sides wherever the street goes straight, so that each stretch of the park reads as a street from its top.
-              {120.0, -1}, {180.0, 1}, {226.0, -1}, {806.0, -1}, {850.0, 1}, {936.0, -1}, {1050.0, -1}, {1100.0, 1}, {1150.0, -1}, {2000.0, -1}, {2060.0, -1}, {2250.0, -1}, {2310.0, -1}, {2500.0, -1}, {2550.0, -1}, {2966.0, 1}, {3010.0, -1}, {3120.0, 1}, {3190.0, -1}, {3240.0, 1},
-              {3580.0, -1}, {3610.0, 1}, {3680.0, 1}, {3740.0, -1}, {3790.0, 1}, {4080.0, -1}, {4150.0, -1}}) for (int k = 0; k < 3; ++k) kerb(Sight::House, x + 8 * k, side, 7.5);
+              {120.0, -1}, {180.0, 1}, {226.0, -1}, {806.0, -1}, {850.0, 1}, {936.0, -1}, {1050.0, -1}, {1100.0, 1}, {1150.0, -1}, {2000.0, -1}, {2110.0, -1}, {2250.0, -1}, {2360.0, 1}, {2500.0, -1}, {2550.0, -1}, {2966.0, 1}, {3010.0, -1}, {3120.0, 1}, {3190.0, -1}, {3240.0, 1},
+              {3580.0, -1}, {3610.0, 1}, {3680.0, 1}, {3740.0, -1}, {3790.0, 1}, {4080.0, -1}, {4160.0, 1}}) for (int k = 0; k < 3; ++k) kerb(Sight::House, x + 8 * k, side, 7.5);
     for (auto [x, side] : {std::pair{86.0, 1}, {93.0, 1}, {262.0, -1}, {348.0, 1}, {826.0, 1}, {990.0, 1}, {1176.0, -1}, {1876.0, -1}, {2302.0, -1}, {3056.0, -1}, {3222.0, 1}, {3690.0, -1}, {4228.0, 1}, {4330.0, -1}})
         kerb(Sight::Cab, x, side, 3.4, 0.12 * std::sin(x));
     BitMix small;
