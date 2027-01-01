@@ -56,10 +56,13 @@ inline Layout longWay() {
          {{2845, 16}, {2895, -14}, {2942, -37}, {2985, -30}, {3025, -30}, {3075, -39}, {3130, -14}}, 9},
     };
 
-    l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 433, {14.0, 0.10, 30, 2.4, 11, 0.9});
+    l.tread = 1.0;  // both tree runs have big turns with high banks, like Tree Run
+    l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 433,
+              {{40, 26}, {-44, 32}, {-44, 3}, {42, 36}, {-40, 34}, {0, 14}, {0, 36, {Piece::Kick, 10, 0.7}}, {44, 30}, {-42, 32}, {0, 18}}, 2.8, 11);
     l.cutBack(l.ways.back().line, l.line, l.half, 250);
     l.cutBack(l.ways.back().line, l.line, l.half, 330);
-    l.treeWay("zipper", "The Zipper", "Tight and quick. Let the banks turn you.", 1750, 2290, {{1750, -4}, {1830, -38}, {2070, -38}, {2160, -31}, {2205, -30}, {2290, -8}}, 1832, 2166, 2190, {13.5, 0.11, 30, 2.3, 8, 0.9});
+    l.treeWay("zipper", "The Zipper", "Tight and quick. Let the banks turn you.", 1750, 2290, {{1750, -4}, {1830, -38}, {2070, -38}, {2160, -31}, {2205, -30}, {2290, -8}}, 1832, 2166, 2190,
+              {{32,26},{-36,34},{-36,3},{36,38},{-32,36},{0,20},{0,40,{Piece::Kick,14,0.7}},{-34,30},{34,34},{34,3},{-34,34},{32,32},{0,18}}, 2.8, 8);
     for (double at : {1890.0, 1985.0, 2080.0}) l.cutBack(l.ways.back().line, l.line, l.half, at);
 
     // Wooded ridges keep the ways out of each other's sight.
@@ -136,7 +139,7 @@ inline Layout longWay() {
     l.arch(Sight::Arch, 1960, 0, 1.15);
     l.arch(Sight::Bent, 2105, 0, 2.1);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
-    l.breakUp(92, l.length - 75, 66, 12, {});
+    l.breakUp(92, l.length - 75, 66, 21, {});
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return std::fabs(b.x - 1900) < 2 || std::fabs(b.x - 928) < 2; }), l.bits.end());  // one held whoever had nearly stopped, the other lay just where the run bends
     l.strew(100, 3095, 40, 1, {0.3, 0.4, 1.2, 0, 1, 1.5, 1.3, 0.5, 1, 0.5, 0.9, 0.7, 0.4, 0.2});
     for (Bit& b : l.bits) if (b.kind == Bit::Beam && std::fabs(b.x - 1882) < 1) b.y -= 1.5;  // whoever stopped just above it slid straight into its end

@@ -1185,43 +1185,74 @@ struct Layout {
     // Big turns that are held for two to four seconds, and not many of them, are what makes a real one (see `blueprint`).
     struct Bend { double to, length; struct { Piece::Kind kind; double at, size; } bump{Piece::Hop, 0, 0}; };
     struct Laid { Curve line, wide; double end; };  // `wide` is half its width by y, for `half`: more where it runs across the hill. `end` is the x of its end
-    // `room` is how far the nearest trunks stand from the middle.
-    Laid treeTurns(double x0, double y0, const std::vector<Bend>& bends, double room, unsigned luckySeed, std::vector<Piece>& made) {
-        const double rad = 3.14159265358979 / 180, step = 0.25;
+    struct Step { double x, y, heading; };  // every quarter of a metre
+    static constexpr double stride = 0.25;
+    static std::vector<Step> trackOf(double x, double y, const std::vector<Bend>& bends, double longer, std::vector<Piece>& made) {
         const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
-        struct Step { double x, y, heading; };
         std::vector<Step> track;
-        double x = x0, y = y0, was = 0;
+        double was = 0;
         for (const Bend& b : bends) {
-            const int n = int(std::lround(b.length / step));
+            const int n = int(std::lround(longer * b.length / stride));
             // It begins to turn softly, holds it, and lets go softly.
             std::vector<double> share(size_t(n) + 1, 0);
             for (int i = 0; i < n; ++i) { const double t = (i + 0.5) / n; share[size_t(i) + 1] = share[size_t(i)] + ease(t / 0.3) * ease((1 - t) / 0.3); }
             for (int i = 0; i < n; ++i) {
-                const double heading = (was + (b.to - was) * share[size_t(i)] / share.back()) * rad;
-                if (b.bump.size > 0 && std::fabs(i * step - b.bump.at) < step / 2) made.push_back({b.bump.kind, x, b.bump.size});
+                const double heading = (was + (b.to - was) * share[size_t(i)] / share.back()) * 3.14159265358979 / 180;
+                if (b.bump.size > 0 && std::fabs(i * stride - longer * b.bump.at) < stride / 2) made.push_back({b.bump.kind, x, b.bump.size});
                 track.push_back({x, y, heading});
-                x += step * std::cos(heading); y += step * std::sin(heading);
+                x += stride * std::cos(heading); y += stride * std::sin(heading);
             }
             was = b.to;
         }
-        std::vector<Curve::Key> keys, clear;
-        const double in = std::tan(track.front().heading), out = std::tan(was * rad);
-        for (double d = 40; d > 0; d -= 2) keys.push_back({x0 - d, y0 - d * in});
-        clear = {{x0 - 20, 30}, {x0 - 4, room + 0.3}};
-        double last = -1e9;
-        for (const Step& s : track) if (s.x - last > 0.5) { keys.push_back({s.x, s.y}); clear.push_back({s.x, (room + 0.3) / std::cos(s.heading)}); last = s.x; }
-        for (double d = 1; d < 60; d += 2) keys.push_back({x + d, y + d * out});
-        clear.push_back({x + 1, 5}); clear.push_back({x + 14, 26});
+        track.push_back({x, y, was * 3.14159265358979 / 180});
+        return track;
+    }
+    // Trunks along both sides of a track, the nearest `room` from its middle.
+    void trunksAlong(const std::vector<Step>& track, double room, unsigned luckySeed) {
         unsigned luckily = luckySeed * 7919u + 3u;
         const auto luck = [&] { luckily = luckily * 1664525u + 1013904223u; return double(luckily >> 8) / 16777216.0; };
-        for (double hand : {-1.0, 1.0}) for (double at = 2; at < double(track.size()) * step - 1; at += 2.2 + 1.8 * luck()) {
-            const Step& s = track[size_t(at / step)];
+        for (double hand : {-1.0, 1.0}) for (double at = 2; at < double(track.size() - 1) * stride - 1; at += 2.2 + 1.8 * luck()) {
+            const Step& s = track[size_t(at / stride)];
             const double off = hand * (room + 0.35 + 1.1 * luck() * luck()), tx = s.x - off * std::sin(s.heading), ty = s.y + off * std::cos(s.heading);
             // The next turn may come back this way.
             if (std::all_of(track.begin(), track.end(), [&](const Step& o) { return std::hypot(o.x - tx, o.y - ty) > room + 0.3; })) tree(tx, ty);
         }
+    }
+    // `room` is how far the nearest trunks stand from the middle.
+    Laid treeTurns(double x0, double y0, const std::vector<Bend>& bends, double room, unsigned luckySeed, std::vector<Piece>& made) {
+        const std::vector<Step> track = trackOf(x0, y0, bends, 1, made);
+        const double in = std::tan(track.front().heading), out = std::tan(track.back().heading), x = track.back().x, y = track.back().y;
+        std::vector<Curve::Key> keys, clear;
+        for (double d = 40; d > 0; d -= 2) keys.push_back({x0 - d, y0 - d * in});
+        clear = {{x0 - 20, 30}, {x0 - 4, room + 0.3}};
+        double last = -1e9;
+        for (size_t i = 0; i + 1 < track.size(); ++i) if (const Step& s = track[i]; s.x - last > 0.5) { keys.push_back({s.x, s.y}); clear.push_back({s.x, (room + 0.3) / std::cos(s.heading)}); last = s.x; }
+        for (double d = 1; d < 60; d += 2) keys.push_back({x + d, y + d * out});
+        clear.push_back({x + 1, 5}); clear.push_back({x + 14, 26});
+        trunksAlong(track, room, luckySeed);
         return {Curve::through(keys), Curve::through(clear), x};
+    }
+    // The same as a way beside the run, like the other `treeWay`. Its turns lie along `middle` and fill what is between `in` and `out`: they
+    // are all made longer or shorter for that, so keep near the metres there are, and end on 0.
+    Way& treeWay(const char* key, const char* name, const char* hint, double x0, double x1, const Curve& middle, double in, double out, double lip, const std::vector<Bend>& bends, double room, unsigned luckySeed) {
+        Way w{key, name, hint, x0, x1, 0.0, 2.4, surfaces::chopped, true, lip};
+        std::vector<Piece> none;
+        const double longer = (out - in) / trackOf(0, 0, bends, 1, none).back().x;
+        std::vector<Step> track = trackOf(in, 0, bends, longer, w.pieces);
+        const double drift = track.back().y / (track.back().x - in);
+        for (Step& s : track) s.y += middle(s.x) - drift * (s.x - in);
+        for (size_t i = 0; i + 1 < track.size(); ++i) track[i].heading = std::atan2(track[i + 1].y - track[i].y, track[i + 1].x - track[i].x);
+        std::vector<Curve::Key> keys, clear = {{x0, 2.4}, {in - 4, 2.4}};
+        for (double x = x0 - 60; x < in - 1; x += 2) keys.push_back({x, middle(x)});
+        double last = -1e9;
+        for (const Step& s : track) if (s.x - last > 0.5) { keys.push_back({s.x, s.y}); clear.push_back({s.x, 2.4 / std::cos(s.heading)}); last = s.x; }
+        for (double x = last + 1; x < x1 + 60; x += 2) keys.push_back({x, middle(x)});
+        clear.push_back({last + 4, 2.4});
+        w.line = Curve::through(keys);
+        w.half = Curve::through(clear);
+        trunksAlong(track, room, luckySeed);
+        ways.push_back(w);
+        return ways.back();
     }
     // How far to each side of a way out the trees are felled: more and more toward the run, so that it is seen from the woods.
     static double clears(const Way& w, double x) { return 2.6 + 3 * std::max(0.0, std::min(1.0, (x - w.x0) / 20)); }
