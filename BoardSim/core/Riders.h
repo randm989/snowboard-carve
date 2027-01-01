@@ -105,12 +105,12 @@ struct Rival {
     int falls = 0;           // into gaps
 };
 namespace racers {
-inline constexpr Skill beginner{"beginner", 0.20, 0.035, 3.8, 0.60, 0.50, 7.6, 1.25, 1.5, 0};
-inline constexpr Skill medium{"medium", 0.15, 0.02, 5, 0.78, 0.80, 11, 1.2, 1.9, 0};
+inline constexpr Skill beginner{"beginner", 0.20, 0.035, 3.8, 0.59, 0.47, 7.1, 1.25, 1.5, 0};
+inline constexpr Skill medium{"medium", 0.14, 0.017, 5, 0.82, 0.88, 12.2, 1.17, 1.9, 0};
 inline constexpr Skill expert{"expert", 0.10, 0.006, 6, 0.95, 1.15, 99, 1.1, 2.0, 0};
 // Whoever signs up for a race with gaps in it has done them before: calmer hands, and hardly slower into them.
-inline constexpr Skill beginnerOverGaps{"beginner", 0.15, 0.014, 5, 0.72, 0.70, 9.5, 1.15, 1.8, 0};
-inline constexpr Skill mediumOverGaps{"medium", 0.13, 0.011, 5.5, 0.85, 0.90, 12, 1.1, 2, 0};
+inline constexpr Skill beginnerOverGaps{"beginner", 0.15, 0.013, 5, 0.71, 0.65, 8.7, 1.15, 1.8, 0};
+inline constexpr Skill mediumOverGaps{"medium", 0.12, 0.010, 5.5, 0.87, 0.96, 13.3, 1.1, 2, 0};
 }  // namespace racers
 
 class Riders {
