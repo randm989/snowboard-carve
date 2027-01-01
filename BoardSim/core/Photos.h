@@ -71,8 +71,10 @@ public:
         if (p.wants == Photographer::Carve) {
             const double hard = s.airborne ? 0 : carved(s);
             hardest_ = std::max(hardest_, hard);
-            if (hardest_ < 1.5 || (hard > 0.93 * hardest_ && s.pos.x < p.passes) || !seen(c, p, s)) return nullptr;
+            const bool past = s.pos.x >= p.passes;
+            if ((!past && (hardest_ < 1.5 || hard > 0.93 * hardest_)) || !seen(c, p, s)) return nullptr;
             taken_ = true;
+            if (hardest_ < 1.5) return take(c, s, Photo::Passing, 1);
             return take(c, s, Photo::Carving, 1.5 + 0.45 * hardest_);
         }
         if (s.airborne) {

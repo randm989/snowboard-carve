@@ -1164,6 +1164,10 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - In Unreal the first picture had a black sky and none of the ink. The engine leaves the whole look out of a picture that is taken only once, unless the camera is told to remember what it saw.
 - With the whole cliff in it, the rider is still only about 70 of 1,440 pixels tall. So the photographer presses twice: the wide one, and a moment later a close one of the rider alone.
 - The close one showed what nobody had seen in the wide one: after a slow jump the rider was half behind the snow that hangs over the edge. That snow is only painted, so the photographer didn't know about it. Now they do, and wait a little longer.
+- Then eleven more runs got them, one to six each: at jumps, at the hardest point of a banked turn, and below a chute as the rider shoots out with the snow they threw up behind them. Green runs have none, because nothing there is worth a picture. A tool looks for the spots with test riders, and somebody still has to look at every picture.
+- About one in three of the first pictures had a black band across it. It was the photographer's own gloves, held up in front of the lens.
+- Three photographers stood exactly where riders come through. They were clear of the riders the tool had sent, but not of the next ones. A test now rides past every one of them.
+- A ride shows five pictures at most, the best ones. And the game asks where to save them instead of choosing a folder itself.
 
 ## Adding to these notes
 
