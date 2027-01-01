@@ -1137,6 +1137,16 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
 - Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
 
+## A tree run copied from a film, second by second
+
+**What.** Tree Run is now seven big banked turns with trunks at arm's length, and a kicker back onto the open run.
+
+**Why.** The designer sent a 33 second film of a real tree run: this, from beginning to end. We had been adding more and tighter bends for weeks.
+
+- We measured how far the picture pans between frames. The real run has 7 turns in 28 seconds, each held for 2 to 4. Ours had a bend every second or two that swung about 11 degrees to a side. The real ones swing about 50.
+- Bigger turns were not harder. The track runs across the hill, so riders go slower. A wider packed floor and a gentler hill helped the test riders most, and standing trees further back helped less than we thought.
+- The banks looked fine in the pictures. Measured, most were a few centimetres high.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
