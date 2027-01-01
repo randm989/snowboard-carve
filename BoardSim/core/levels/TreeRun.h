@@ -1,6 +1,6 @@
-// Looking ahead: a packed track, one rider wide, that dodges from tree to tree. It is slow and it is tight. Only its
-// bends are banked. Drops, gaps, humps and boulders keep it busy, three ways lead out to the open run beside it, and it ends in
-// a dip and a kicker back onto that.
+// Looking ahead: off the open run and into the trees, seven big banked turns on a track one rider wide, and a kicker back out.
+// Laid after a real one, turn by turn and second by second (Josh, 2027-01-01): about 3 s from turn to turn, each held for 2 to 4 s, one straight
+// in the middle with a kicker on it, and trunks at arm's length all the way.
 #pragma once
 #include "../Layout.h"
 
@@ -8,27 +8,28 @@ namespace board::levels_ {
 
 inline Layout treeRun() {
     Layout l;
-    l.length = 400;
+    l.length = 376;
     l.wild = {7, 0, 0, 9.9};
-    // It begins steep, like the start of a boarder cross (Josh, 2026-12-30), and falls away again behind the last kicker.
-    l.pitch = {{0, 18}, {5, 18}, {15, 6.5}, {30, 6.5}, {40, 6}, {60, 6.4}, {90, 6.8}, {300, 6.8}, {318, 6.5}, {334, 7}, {341, 11}, {350, 11}, {372, 7}};
+    // It begins steep, like the start of a boarder cross (Josh, 2026-12-30). The track runs across the hill for most of its way, so the hill is steeper than it rides.
+    l.pitch = {{0, 20}, {3, 20}, {10, 6}, {60, 7.5}, {90, 8}, {150, 8}, {170, 6.5}, {218, 6.5}, {236, 8}, {284, 8}, {300, 8}, {317, 11}, {330, 11}, {350, 7}};
     l.snow = surfaces::untouched;
     l.chop = {{10, 0}, {26, 0.08}, {40, 0}};
-    // The bends come closer together and get tighter on the way down.
-    l.line = l.treeRun(0.0, 44, 318, {{{60, 20.4}, {170, 18}, {280, 16.8}}, {{60, 0.037}, {170, 0.052}, {280, 0.056}}, 11, 2.3, 18, 0.95}, l.pieces);
-    l.carved = {{26, 0}, {42, 1}};
-    l.kicker = 340;
-    // The open run beside it, and three ways to it for whoever has had enough.
-    const Curve open = {{14, 4}, {38, 16}, {68, 28}, {110, 36}, {250, 36}, {320, 30}, {372, 10}};
-    l.ways.push_back({"road", "The Easy Way", "Groomed all the way. The trees will still be there.", 16, 372, open, {{16, 5}, {70, 9}, {320, 9}, {372, 7}}, surfaces::groomed, false, 0, false});
-    for (double x : {100.0, 170.0, 238.0}) l.cutBack(l.line, open, 9.0, x);
-    l.half = {{28, 34}, {48, 2.6}, {318, 2.6}, {338, 5}, {352, 26}};
-    l.woods = {{34, 0.2}, {52, 0.85}, {338, 0.85}, {356, 0.1}};
-    l.patches = {{-60, 14, -60, 60, surfaces::groomed}, {336, 460, -45, 45, surfaces::groomed}};
+    l.tread = 1.0;
+    const Layout::Laid track = l.treeTurns(34, 0, {{38, 30}, {-46, 32}, {-46, 3}, {42, 38}, {50, 16}, {-18, 36}, {-18, 60, {Piece::Kick, 40, 0.7}}, {50, 40}, {-42, 34}, {-42, 8}, {4, 22}, {4, 24}}, 2.8, 5, l.pieces);
+    l.line = track.line;
+    l.carved = {{22, 0}, {36, 1}};
+    l.kicker = track.end - 2;
+    // The open run it leaves, and three ways back to that for whoever has had enough.
+    const Curve open = {{12, -2}, {40, -14}, {70, -24}, {110, -26}, {250, -24}, {310, -16}, {350, 4}};
+    l.ways.push_back({"road", "The Easy Way", "Groomed all the way. The trees will still be there.", 14, 350, open, {{14, 5}, {60, 8}, {300, 8}, {350, 7}}, surfaces::groomed, false, 0, false});
+    for (double x : {78.0, 196.0, 262.0}) l.cutBack(l.line, open, 8.0, x);
+    l.half = track.wide;
+    l.woods = {{34, 0.2}, {48, 0.9}, {314, 0.9}, {330, 0.1}};
+    l.patches = {{-60, 12, -60, 60, surfaces::groomed}, {312, 436, -45, 45, surfaces::groomed}};
     l.sections = {{0, "Into the trees", "Find the packed track. It's one board wide."},
                   {60, "Let the banks turn you", "Look where the track goes next. Your feet will follow."},
-                  {200, "Speeding up", "The corners come up faster now. Look two ahead."},
-                  {305, "Back onto the run", "Stay straight and loose. The trees open up ahead."}};
+                  {166, "Out of the long one", "Stay straight and loose. A kicker, then the next turn."},
+                  {280, "Back onto the run", "One more turn, then up and out."}};
     return l;
 }
 

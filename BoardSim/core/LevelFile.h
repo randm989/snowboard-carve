@@ -318,13 +318,14 @@ private:
         one(all, "route", [&](Part& p) {
             const Json* v = p.get("legs", Json::List);
             const double first = p.number("start", 0, -65, 65);
-            banks_ = tangent(p.number("banks", 28, 0, 50)); dig_ = p.number("dig", 0.9, 0, 1); share_ = p.number("bankShare", 0, 0, 0.9); pinch_ = p.number("pinch", 1, 0.5, 1); const double ramp = p.flag("steady", false) ? 0.24 : 0;
+            banks_ = tangent(p.number("banks", 28, 0, 50)); dig_ = p.number("dig", 0.9, 0, 1); share_ = p.number("bankShare", 0, 0, 0.9); pinch_ = p.number("pinch", 1, 0.5, 1); const double steady = p.flag("steady", false) ? 0.24 : 0;
             if (!v || v->list.empty() || v->list.size() > 80) { fail(p.j.line, "route needs \"legs\", a list of 1 to 80 bends: [[metres along the run, degrees off straight down, metres the bend takes], ...]"); return; }
             std::vector<Road::Leg> legs{{0, first}};
             double last = 0;
             for (const Json& b : v->list) {
-                if (b.kind != Json::List || b.list.size() != 3 || b.list[0].kind != Json::Number || b.list[1].kind != Json::Number || b.list[2].kind != Json::Number) { fail(b.line, "route: each bend is [metres along the run, degrees off straight down, metres the bend takes]"); return; }
+                if (b.kind != Json::List || b.list.size() < 3 || b.list.size() > 4 || (b.list.size() == 4 && b.list[3].kind != Json::Number) || b.list[0].kind != Json::Number || b.list[1].kind != Json::Number || b.list[2].kind != Json::Number) { fail(b.line, "route: each bend is [metres along the run, degrees off straight down, metres the bend takes]"); return; }
                 const double at = within(b.list[0], "route: the middle of a bend", b.list[0].number, 0, end_), to = within(b.list[1], "route: where it heads after a bend", b.list[1].number, -65, 65), over = within(b.list[2], "route: the length of a bend", b.list[2].number, 10, 600);
+                const double ramp = b.list.size() > 3 ? within(b.list[3], "route: the share of a bend in which it gets tight", b.list[3].number, 0.06, 0.5) : steady;
                 if (at - over / 2 < last - 0.5) { fail(b.line, "route: the bend at " + say(at) + " m begins before the one above it has ended"); return; }
                 const double tight = over / ((ramp > 0 ? 1 / (1 - ramp) : 1.5) * std::max(1e-6, std::fabs(to - legs.back().heading) / 57.29578));
                 if (tight < 14) fail(b.line, "route: the bend at " + say(at) + " m is a sharp corner, " + say(std::round(tight)) + " m round. Let it take at least " + say(std::ceil(over * 14 / tight)) + " m");
@@ -337,7 +338,7 @@ private:
         // The hill.
         l_.pitch = all.curve("pitch", 10.0, -15, 50);
         l_.line = all.curve("line", 0.0, -100, 100);
-        l_.half = all.curve("width", 26.0 / 2, 3, 160, 0.5);
+        l_.half = all.curve("width", 26.0 / 2, 2, 160, 0.5);
         const bool banked = all.has("bankLeft") || all.has("bankRight");
         l_.flat = all.curve("flat", 0.0, 0, 160, 0.5);
         if (banked && !all.has("flat")) l_.flat = scaled(l_.half, 0.5);
@@ -357,6 +358,9 @@ private:
         l_.remote = all.flag("remote", false);
         l_.marked = all.flag("poles", false);
         one(all, "race", [&](Part& p) { const double at = p.number("start", 5, 1, 60); l_.startLine = road_ ? road_->x(at) : at; own_.level.race = true; });
+        own_.level.skills = all.flag("skills", false);
+        if (own_.level.skills && own_.level.race && fine()) fail(all.j.line, "a run is a \"race\" or a \"skills\" run, not both");
+        every(all, "restarts", 60, [&](Part& p) { const double x = p.x(); if (!l_.restarts.empty() && x <= l_.restarts.back().x) { fail(p.j.line, p.name + " has to come after the one before it"); return; } l_.restarts.push_back({road_ ? road_->x(x) : x, p.number("speed", 9, 1, 25)}); });
         l_.wild = {8, 0.3, 0.3, double(l_.seed % 97) / 7, true, 0};
         one(all, "ground", [&](Part& p) { l_.wild = {p.number("woodsEdge", 8, 0, 20), p.number("across", 0.3, 0, 1.5), p.number("along", 0.3, 0, 1.5), p.number("luck", l_.wild.luck, 0, 1000), p.flag("clumps", true), p.number("benches", 0, 0, 1)}; });
         double most = 0;
@@ -405,13 +409,13 @@ private:
             if (b.deep > 6 && b.cliff() && !b.lost) fail(p.j.line, p.name + ": nobody gets back up from " + say(b.deep) + " m down a cliff, so \"lost\" has to be true. Or make \"face\" wider");
             l_.brinks.push_back(b);
         });
-        every(all, "gaps", 10, [&](Part& p) { const double x = p.x(); straight(p, x); const double gap = p.number("gap", 2.5, 0.5, 14), deep = p.number("depth", 14, 3, 40); Notch n{x, gap, deep, p.number("past", 22, 4, 60)}; if (p.has("bridge")) { n.bridge = p.off("bridge", none); n.broad = p.number("bridgeWidth", 5, 2, 30) / 2; } l_.notches.push_back(n); });
+        every(all, "gaps", 24, [&](Part& p) { const double x = p.x(); straight(p, x); const double gap = p.number("gap", 2.5, 0.5, 14), deep = p.number("depth", 14, 3, 40); Notch n{x, gap, deep, p.number("past", 22, 4, 60)}; if (p.has("bridge")) { n.bridge = p.off("bridge", none); n.broad = p.number("bridgeWidth", 5, 2, 30) / 2; } l_.notches.push_back(n); });
 
         // What is ridden on purpose.
         every(all, "jumps", 40, [&](Part& p) {
             const double x = p.x(), y = mid(x) + p.off(), wide = p.number("width", 8, 2, 60), run = p.number("runUp", 8, 3, 40), high = p.number("height", 0.8, 0.1, 4);
             if (high > run / 4) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m. It has to be at least four times as long as it is high");
-            Rise r{run, high, p.number("crest", 0.4, 0.1, 3), tangent(p.number("landing", 15, 4, 40)), p.number("foot", 2.5, 0.5, 20), p.number("gap", 0, 0, 20), p.number("scoop", 0, 0, 2)};
+            Rise r{run, high, p.number("crest", 0.4, 0.1, 30), tangent(p.number("landing", 15, 4, 80)), p.number("foot", 2.5, 0.1, 20), p.number("gap", 0, 0, 20), p.number("scoop", 0, 0, 2)};
             r.second = p.number("second", 0, 0, 5); r.notch = p.number("notch", 0, 0, 1);
             if (r.second > 0 && r.gap < 4) fail(p.j.line, p.name + ": \"second\" is how high the far side stands, so \"gap\" has to say how far away that is, 4 m or more");
             l_.flowJump(x, y, wide, r, p.flag("poles", true));

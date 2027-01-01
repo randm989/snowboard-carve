@@ -1039,12 +1039,13 @@ The second round came from a video of somebody riding slowly with remarkable bal
 
 ## A tap that pumps (31 December)
 
-The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a fifth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
 - At race speed the first version threw riders into the air. The snow behind a bump drops away faster than a body falls. Folded legs now let the board follow it down until they are straight, and a tap a few metres before the top never leaves the snow.
 - The ollie gets back just what it took to bend the tail, so a stiff board pops higher but needs longer to load.
+- It worked, but nobody could have found the timing without being told. Now a good pump stands the rider up tall with a fan of snow and a crunch, and a bad one throws them back with their arms in the air and only a slap of the board.
 
 ## A busy day at the resort
 
@@ -1107,6 +1108,18 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Black teeth stood on the lip of the first gap. A painted line that lies too close to a sharp edge hangs over it, and the part that should clear the snow gets lifted by metres. It lies 70 cm back now.
 - Pumping now pays by itself. Four rollers, half a metre high and 13 m apart: tapped near each top, a rider comes out 4 km/h faster than one who does nothing, and never leaves the snow. Tapped in the dips, they come out 6 km/h slower. There is no bonus in the code, only the rider's weight.
 - A never-braking rider still gets down Elbow Room only every second time. That is on purpose.
+## Hard drops, and bank to bank to bank
+
+**What.** All four Boarder Cross runs have hard drops now, where nearly level snow ends at a sheer edge 1.6 m high. Each has one stretch of six or seven walls in a row, a new one about every 36 m, with no straight between them.
+
+**Why.** The designer liked the jumps, the landings and the steep drops, but saw no real edge anywhere, and no place where one goes from bank to bank.
+
+- The turns already touched each other. What felt like a straight was the time in which one wall faded out and the next one grew, about 30 m of it. Letting both happen within half the distance did more than moving the turns.
+- Tight turns had thrown nearly everybody before. This time they swing less far to each side, 33 degrees and not 44, and the wall above the first one is longer. Nearly all the good test riders get through.
+- A drop onto an even slope lands harder the faster one comes. So the hill behind the edge starts shallow and steepens the way a rider falls.
+- On two runs a rider who never brakes fell 30 m below the drop, each time. The landing wasn't the fault. Two slightly flatter turns above it cured it.
+- The small shelves, liked as they were, turned out to be the hardest landings of all. Their steep part was 7 m long, and every rider flew over it onto flatter snow. Now it starts gently behind the edge and goes on for 27 m, and a landing that felt like a jump off a 5 m wall feels like one off a chair. The price: riders leave a shelf faster, so the turns behind them had to grow.
+
 ## Somebody to race
 
 - The race courses had a clock but nobody to beat. Now a beginner, a middling rider and an expert start beside the player, on the same physics, with no help when they fall behind.
@@ -1116,7 +1129,25 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 **Kenny's Cliff.** A 9.5 m cliff with a cornice, built so that a backflip has time to come round. The first version was a lone boulder. Now it is one of five cliffs along a ridge, with a chute on either side and waist-deep powder below. That much snow threw every test rider over the nose, until the game learned that light powder doesn't hold a buried nose back. The chutes, meant as the easy way, first threw every rider who was still turning at the top. The test riders had missed it, because they always leveled out in the air.
 
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
+- At first the cliff came last, after half a minute of steep riding, and people sailed off it at 80 km/h, far past the soft snow. But the jump it is meant to be is a slow one: roll up at about 10 mph, clear the rocks, drop. So now it comes first, right after the start. At that speed a backflip only works if the jump is let go right at the edge, because the head swings down before the rider is clear of it.
 - In the first tests everybody who simply rolled off the edge fell on landing. The hill was fine. The scripted riders did nothing in the air, so the board came down level on a steep slope. Real riders lean forward to match the hill, and once the test riders did too, they rode away.
+
+## Skills runs: one lane and no way around
+
+**What.** A new kind of run with much less freedom: one lane a few meters wide, with an edge or a wall beside it and a break to jump every couple of seconds. The first is "Single File": a shelf along a wall, a slot with walls on both sides, a row of blocks, rocks to weave through, and a narrow snow bridge beside one of the jumps. The model was a film of a rider on a built course of that sort, read frame by frame.
+
+- Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
+- Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
+
+## A tree run copied from a film, second by second
+
+**What.** Tree Run is now seven big banked turns with trunks at arm's length, and a kicker back onto the open run.
+
+**Why.** The designer sent a 33 second film of a real tree run: this, from beginning to end. We had been adding more and tighter bends for weeks.
+
+- We measured how far the picture pans between frames. The real run has 7 turns in 28 seconds, each held for 2 to 4. Ours had a bend every second or two that swung about 11 degrees to a side. The real ones swing about 50.
+- Bigger turns were not harder. The track runs across the hill, so riders go slower. A wider packed floor and a gentler hill helped the test riders most, and standing trees further back helped less than we thought.
+- The banks looked fine in the pictures. Measured, most were a few centimetres high.
 
 ## Adding to these notes
 

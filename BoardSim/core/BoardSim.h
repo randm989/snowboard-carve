@@ -281,7 +281,7 @@ struct Tuning {
     // A tap of the same button lifts the legs for a beat and puts them back down, without a jump. Over a crest and down its
     // far side that is a pump, and right at a touchdown it is a stomp. Off unless switched on, see Trials.h.
     double pumps = 0;             // 1 with it
-    double tapMost = 0.20;        // held for less than this it is a tap, s
+    double tapMost = 0.105;       // held for less than this it is a tap, s: one of a tenth of a second still is
     // Held longer it is a jump, and how long says which: a small hop, a full one, and in the end one off the tail as well.
     double hopMost = 0.50;        // held for less than this it is a small hop, s
     double hopPush = 0.65;        // the share of the push that goes into that one
@@ -402,6 +402,7 @@ struct State {
     double held = 0;          // how long the button has been down, s; it, beat, stomp and touched only with Tuning::pumps
     double tail = 0;          // how far the tail, whichever end that is now, is bent for an ollie, 0 to 1
     double owed = 0;          // speed that a press has brought so far, before it is clear whether it is a tap, m/s
+    double worked = 0;        // speed that the last tap has brought, or cost, m/s. Only for what shows and tells how well it was timed
     double stomp = 0;         // how well the last landing was stomped, 0 to 1, fading
     double touched = 9;       // since the last landing, s
     double reach = 0;         // how fast the legs are straightening after snow that falls away, m/s in the ride's own time
@@ -419,6 +420,8 @@ struct State {
     Vec3 bow;                 // which way over the hill the body is wound up for a flip, up to 1 long
     Vec3 swung;               // how far a flip has carried the board from where it would be without, m
     double flipped = 0;       // how far they have flipped since they last left the ground, kept after landing, rad, always positive
+    // How well timed the push of a tap is while it lasts: 1 brings as much as a good roller gives, below 0 it costs speed.
+    double timing() const { return beat == 2 && !airborne ? std::tanh(worked / 0.12) : 0; }
     bool flips() const { return dot(flip, flip) > 0; }
     double handLeft = 0, handRight = 0;  // how far each of the rider's own hands is held out, for the snow or for the board, 0 to 1
     double handDown = 0;      // how much of its weight the one on the side they lean to has on the snow, 0 to 1
@@ -735,7 +738,7 @@ private:
         s.leanTarget = s.lean; s.pitchTarget = s.pitch;
         s.leanRate = s.pitchRate = s.leanGoes = s.pitchGoes = s.feetGoes = s.twistGoes = s.shiftyGoes = s.sideUsual = s.spring = s.spin = s.spent = s.tuck = 0;
         s.arms = s.over = s.flip = s.bow = s.swung = {};
-        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = s.reach = s.tail = s.owed = 0;
+        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = s.reach = s.tail = s.owed = s.worked = 0;
         s.beat = 0;
         s.catching = false;
         s.rolling = {};
@@ -1258,6 +1261,8 @@ private:
         const Vec3 gives = pumped(in, turns, folds);
         const double speed = length(s.vel);
         s.vel = s.vel + gives;
+        if (in.jump && s.held < 0.02) s.worked = 0;
+        if (speed > 0.1) s.worked += dot(gives, s.vel) / std::max(0.1, length(s.vel));
         if (!in.jump || speed < 0.1) { s.owed = 0; return; }
         const Vec3 way = s.vel * (1 / std::max(0.1, length(s.vel)));
         if (s.held < tune.tapMost) { s.owed += dot(gives, way); return; }
