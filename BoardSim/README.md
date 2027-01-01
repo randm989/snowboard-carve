@@ -93,7 +93,7 @@ Out of speed on the flat, the player pushes the lean stick forward (W on the key
 
 ## Tryouts: balancing on the tail, levelled landings, a hand that saves
 
-Three experiments, each off until switched on under New features (`Trials::Ends`, `Level`, `Saves`; all their dials are 0 in `Tuning`, so the ride is unchanged without them). `tests/test_tryouts.cpp` checks them.
+Three experiments under New features (`Trials::Ends`, `Level`, `Saves`; all their dials are 0 in `Tuning`, so the ride is unchanged without them). The balance starts on since 2027-01-01, the other two off. Both sticks about 60% back, or up, get the board up on that end. `core/Glides.h` names what a rider is doing on a box, a rail or the snow (`FiftyFifty`, `BoardSlide`, `TailButter`, `NoseButter`, and whether it is crooked), for anything that wants to ask. `tests/test_tryouts.cpp` checks them.
 
 **On the tail or the nose.** The board can stand up on one end (`State::reared`, rad, positive on the tail). It gets there when a landing leaves it tipped (what is left of the angle to the slope after the knees have given), or when the feet lift one end while the body is over the other. The feet then stand on that end alone and can press only a little either side of it, so the lean does the balancing: a body too far in brings the board down, one too far out goes over. Past `rearMost` it is a fall as before. A board on its end turns freely, has half its edge and heaps up less snow; in soft snow the end sinks instead. `Animator::onOneEnd` draws it: up to about 30 degrees they stand tall with arms wide, and from there it blends into hips out past the end, chest folded over and one hand by the snow.
 

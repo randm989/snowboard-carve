@@ -40,7 +40,9 @@ public:
     Input help(const Input& raw, const Input& aimed, const State& s, const Ground& ground, const Tuning& tune, double dt) {
         const Vec3 path = SideHold::path(s, ground, tune.pace), down = onPlane(ground.down, s.up);
         double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
-        const bool up = std::fabs(s.reared) > 0.1 && !tail_.on();
+        // Or on the way there: feet and body both well over the same end. Across the hill in a stop, leaning back isn't along the board.
+        const bool goesUp = tune.rears > 0 && leans() && !s.airborne && !raw.jump && !side_.rolling() && raw.feet * aimed.fore > 0 && std::min(std::fabs(raw.feet), std::fabs(aimed.fore)) > 0.4;
+        const bool up = (std::fabs(s.reared) > 0.1 || goesUp) && !tail_.on();
         spins_ = up || (spins_ && !s.airborne && s.fall == Fall::None && std::fabs(raw.twist) > 0.15);
         const bool butters = spins_;  // on its tail the board spins as far as they turn it, and as it comes down for as long as they still do
         if (holds && !butters) side_.follow(turn, clamp(raw.feet + (leans() ? 0 : raw.fore), -1, 1), s, path, down, dt);

@@ -1121,11 +1121,11 @@ private:
         double nearest = -tune.stance, furthest = tune.stance;  // where the feet can press, m toward the nose
         if (tune.rears > 0) {
             const double wanted = -wants / limit * tune.stance, firm = tune.rears * (1 - smooth(under.depth / 0.2));
-            const auto from = [&](int end) { return tune.rearFrom + (tune.rearPulls - tune.rearFrom) * smooth((s.feet * end - 0.5) / 0.4); };
+            const auto from = [&](int end) { return tune.rearFrom + (tune.rearPulls - tune.rearFrom) * smooth((s.feet * end - 0.3) / 0.4); };
             const double out = wanted < 0 ? -wanted - from(-1) : wanted - from(1);
             // Only for who asks for it with their feet and their body, or is already past what those can bring back. A bump, a brake or sitting back over
             // the tail takes the feet to the end of their reach too, and there the board stays on the snow as it always has.
-            const double asks = smooth((s.feet * sign(wanted) - 0.7) / 0.2) * smooth((s.pitchTarget * sign(wanted) / tune.maxFore - 0.45) / 0.2), goes = smooth((tipping * sign(wanted) / limit - tune.rearLate) / 0.25);
+            const double asks = smooth((s.feet * sign(wanted) - 0.45) / 0.2) * smooth((s.pitchTarget * sign(wanted) / tune.maxFore - 0.25) / 0.2), goes = smooth((tipping * sign(wanted) / limit - tune.rearLate) / 0.25);
             const double up = -sign(wanted) * firm * std::max({asks, goes, onEnd()}) * clamp((out + 0.5 * tune.rearRoom) / tune.rearOut, 0, tune.rearMost) * (wanted > 0 ? tune.rearNose : 1);
             s.reared += (up - s.reared) * (1 - std::exp(-dt / tune.rearTime));
             const int end = s.reared > 0 ? -1 : 1;
