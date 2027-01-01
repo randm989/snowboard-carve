@@ -15,6 +15,7 @@
 #ifndef Exe
 	#define Exe "Heelside.exe"
 #endif
+#define Runtime "Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe"
 #define Uninstaller "{1F0B6B52-6C5B-4B1C-9C0B-4E1B6C5D7A21}"
 
 [Setup]
@@ -54,6 +55,8 @@ Name: "{autoprograms}\Heelside"; Filename: "{app}\{#Exe}"; WorkingDir: "{app}"
 Name: "{autodesktop}\Heelside"; Filename: "{app}\{#Exe}"; WorkingDir: "{app}"; Tasks: desktop
 
 [Run]
+; Microsoft's part that the game needs. Most computers have it; where it is missing, Windows asks for permission once.
+Filename: "{app}\{#Runtime}"; Parameters: "/quiet /norestart"; Verb: runas; StatusMsg: "Installing Microsoft Visual C++..."; Flags: shellexec waituntilterminated skipifdoesntexist; Check: NeedsRuntime
 Filename: "{app}\{#Exe}"; WorkingDir: "{app}"; Description: "Ride now"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\{#Exe}"; WorkingDir: "{app}"; Flags: nowait; Check: IsUpdate
 
@@ -65,6 +68,16 @@ const
 function IsUpdate: Boolean;
 begin
 	Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+{ The game is built with Visual C++ 14.50, and its runtime may not be older than that. }
+function NeedsRuntime: Boolean;
+var
+	Major, Minor: Cardinal;
+begin
+	Result := not (RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Major', Major)
+		and RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Minor', Minor)
+		and ((Major > 14) or ((Major = 14) and (Minor >= 50))));
 end;
 
 function InitializeSetup: Boolean;

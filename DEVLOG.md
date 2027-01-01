@@ -1169,6 +1169,13 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - A skater pulls their arms in to spin faster, and that is conservation of angular momentum: the closer the weight is to the axis, the faster it has to go round. Flips in the game already followed it, but the body hardly showed it. Now a rider who hurries a spin or a flip folds up, and one who holds it back stretches out.
 
+## An installer that is also the updater (1 January 2027)
+
+- Friends got the game as a zip, and every new version meant another zip and another folder. Now one file installs it, and the same file run over an older version replaces that one.
+- The hard part is what not to touch. The game keeps saves and players' own levels in its own folder, so "delete the old version" would take them too. Each version therefore leaves a list of its files behind, and the next one deletes only what is on that list. A level of ours that the player has changed is kept beside the new one.
+- Before the game was ever packed this way, a pretend game went through it all on a Windows machine at GitHub: install, play, update while it is running, go back to an older one, uninstall, install again.
+- Riding together needed both to be Steam friends. Now the host gets five digits, and whoever types them is on the same hill.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
