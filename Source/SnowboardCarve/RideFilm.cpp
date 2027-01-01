@@ -21,7 +21,7 @@
 
 namespace
 {
-	constexpr int32 RidesKept = 40;
+	constexpr int32 RidesKept = 200;  // one evening of short tries is already more than 40
 	constexpr double WorthKeeping = 8.0; // s
 	constexpr double RunUpStep = 1.0 / 30.0;
 	constexpr double LeastClock = 1e-5; // s, because the engine's own clock must go forward
