@@ -16,10 +16,10 @@ namespace board {
 
 // Lies in the shared memory, so it is plain numbers only. Fresh memory is all zeros.
 struct Pair {
-    static constexpr uint32_t mark = 0x48500002;           // raise it when anything here changes
+    static constexpr uint32_t mark = 0x48500003;           // raise it when anything here changes
     static constexpr uint64_t partner = uint64_t(1) << 63; // the address of the other half
     static constexpr uint32_t room = 1u << 20;             // bytes on their way to one half
-    enum Device : int32_t { Nothing = -2, Keys = -1 };     // or a controller, counted from 0
+    enum Device : int32_t { Nothing = -2, Keys = -1 };     // or the number of a controller, above 0 (PadSeats.h)
 
     // One writes and the other reads, so nobody has to wait. What finds no room is lost, like on a network.
     struct Way {
@@ -64,7 +64,7 @@ struct Pair {
     struct Half {
         std::atomic<uint64_t> window;  // its number in Windows, once there is one
         std::atomic<uint32_t> ready;   // its picture can be seen
-        std::atomic<int32_t> device;   // what steers it
+        std::atomic<int64_t> device;   // what steers it
     };
 
     std::atomic<uint32_t> made;
@@ -89,14 +89,6 @@ struct Pair {
         if (whole && !half) return {x, y, w, h};
         if (stacked) return half ? Place{x, y + h / 2, w, h - h / 2} : Place{x, y, w, h / 2};
         return half ? Place{x + w / 2, y, w - w / 2, h} : Place{x, y, w / 2, h};
-    }
-    // Who gets what, by how many controllers there are (Josh, 2026-12-25). The first player always has one, as a keyboard
-    // has too few keys for two. The second gets the other controller, or the keyboard when there is none. Only two
-    // controllers can be swapped.
-    static void share(int pads, bool swapped, int32_t& first, int32_t& second) {
-        first = pads > 0 ? 0 : int32_t(Nothing);
-        second = pads > 1 ? 1 : int32_t(Keys);
-        if (swapped && pads > 1) std::swap(first, second);
     }
 };
 
