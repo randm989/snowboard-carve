@@ -33,6 +33,7 @@ int main() {
         r.events.clear();
     }
     const auto& all = r.race();
+    expect(r.person(all[1].id)->sim.s.board == Boards::Race && r.person(all[1].id)->sim.tune.sidecut == Boards::at(Boards::Race).sidecut, "they ride the race board");
     std::printf("       %.1f s, %.1f s, %.1f s\n", all[0].time, all[1].time, all[2].time);
     expect(down() && all[2].time > 40 && all[2].time < all[1].time && all[1].time < all[0].time, "all of them get down, in the order of how good they are");
     expect(r.place(all[2].time - 1) == 1 && r.place(all[1].time - 1) == 2 && r.place(all[0].time - 1) == 3 && r.place(all[0].time + 1) == 4, "the player's place goes by the times");
