@@ -848,14 +848,14 @@ private:
     // Settings are screens of their own, because left and right change a setting there.
     struct Tab { const char* name; board::Rating rating; };
     static const std::vector<Tab>& tabsOf(Screen of) {
-        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Boarder cross", board::Rating::Race}, {"Freeride", board::Rating::Open}, {"Whitebox", board::Rating::Whitebox}, {"Yours", board::Rating::Yours}};
+        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Boarder cross", board::Rating::Race}, {"Skills", board::Rating::Skills}, {"Freeride", board::Rating::Open}, {"Whitebox", board::Rating::Whitebox}, {"Yours", board::Rating::Yours}};
         static const std::vector<Tab> lessons(levels.begin(), levels.begin() + 3), none;
         return of == Map ? levels : of == Lessons ? lessons : none;
     }
     static int tabFor(const WayDown& way) {
         if (way.item < ownItem) return tabFor(Map, way.race ? board::Rating::Race : way.rating);
         const board::OwnLevel& own = *board::ownLevels()[size_t(way.item - ownItem)];
-        return tabFor(Map, !own.whitebox ? board::Rating::Yours : own.level.race ? board::Rating::Race : board::Rating::Whitebox);
+        return tabFor(Map, !own.whitebox ? board::Rating::Yours : own.level.race ? board::Rating::Race : own.level.skills ? board::Rating::Skills : board::Rating::Whitebox);
     }
     static bool tabbed(Screen of) { return of == Map || of == Lessons; }
     static int tabFor(Screen of, board::Rating rating) {
@@ -2845,7 +2845,7 @@ private:
         return out;
     }
 
-    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Yours ? rust : rating == board::Rating::Whitebox ? wash : rating == board::Rating::Race ? ink : rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
+    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Yours ? rust : rating == board::Rating::Whitebox ? wash : rating == board::Rating::Race || rating == board::Rating::Skills ? ink : rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
     void ratingSign(board::Rating rating, Point at, double size, double strength = 1, double turn = 0) { ratingSign(rating, at, size, fade(ratingColor(rating), strength), turn); }
     void ratingSign(board::Rating rating, Point at, double size, const Color& color, double turn = 0) {
         if (rating == board::Rating::Park) c_.turned(Dot, at, size * 1.75, size * 1.05, turn, color);  // resorts mark their parks with an orange oval
@@ -2853,6 +2853,7 @@ private:
         else if (rating == board::Rating::Whitebox) c_.turned(Solid, at, size * 1.1, size * 1.1, turn, color);
         else if (rating == board::Rating::Open) c_.turned(Tree, at, size, size * 1.5, turn, color);
         else if (rating == board::Rating::Race) for (int i = 0; i < 9; i += 2) c_.sprite(Solid, at.x + (i % 3 - 1.5) * size * 0.42, at.y + (i / 3 - 1.5) * size * 0.42, size * 0.42, size * 0.42, color);  // a chequered flag
+        else if (rating == board::Rating::Skills) for (int i = -1; i < 2; ++i) c_.sprite(Solid, at.x + (i * 0.3 - 0.21) * size, at.y + (i * 0.42 - 0.13) * size, size * 0.42, size * 0.26, color);  // steps down
         else gradeSign(Grade(int(rating)), at, rating == board::Rating::DoubleBlack ? size * 0.85 : size, color, turn);
     }
 

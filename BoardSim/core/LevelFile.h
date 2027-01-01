@@ -337,7 +337,7 @@ private:
         // The hill.
         l_.pitch = all.curve("pitch", 10.0, -15, 50);
         l_.line = all.curve("line", 0.0, -100, 100);
-        l_.half = all.curve("width", 26.0 / 2, 3, 160, 0.5);
+        l_.half = all.curve("width", 26.0 / 2, 2, 160, 0.5);
         const bool banked = all.has("bankLeft") || all.has("bankRight");
         l_.flat = all.curve("flat", 0.0, 0, 160, 0.5);
         if (banked && !all.has("flat")) l_.flat = scaled(l_.half, 0.5);
@@ -357,6 +357,9 @@ private:
         l_.remote = all.flag("remote", false);
         l_.marked = all.flag("poles", false);
         one(all, "race", [&](Part& p) { const double at = p.number("start", 5, 1, 60); l_.startLine = road_ ? road_->x(at) : at; own_.level.race = true; });
+        own_.level.skills = all.flag("skills", false);
+        if (own_.level.skills && own_.level.race && fine()) fail(all.j.line, "a run is a \"race\" or a \"skills\" run, not both");
+        every(all, "restarts", 60, [&](Part& p) { const double x = p.x(); if (!l_.restarts.empty() && x <= l_.restarts.back().x) { fail(p.j.line, p.name + " has to come after the one before it"); return; } l_.restarts.push_back({road_ ? road_->x(x) : x, p.number("speed", 9, 1, 25)}); });
         l_.wild = {8, 0.3, 0.3, double(l_.seed % 97) / 7, true, 0};
         one(all, "ground", [&](Part& p) { l_.wild = {p.number("woodsEdge", 8, 0, 20), p.number("across", 0.3, 0, 1.5), p.number("along", 0.3, 0, 1.5), p.number("luck", l_.wild.luck, 0, 1000), p.flag("clumps", true), p.number("benches", 0, 0, 1)}; });
         double most = 0;
@@ -405,7 +408,7 @@ private:
             if (b.deep > 6 && b.cliff() && !b.lost) fail(p.j.line, p.name + ": nobody gets back up from " + say(b.deep) + " m down a cliff, so \"lost\" has to be true. Or make \"face\" wider");
             l_.brinks.push_back(b);
         });
-        every(all, "gaps", 10, [&](Part& p) { const double x = p.x(); straight(p, x); const double gap = p.number("gap", 2.5, 0.5, 14), deep = p.number("depth", 14, 3, 40); Notch n{x, gap, deep, p.number("past", 22, 4, 60)}; if (p.has("bridge")) { n.bridge = p.off("bridge", none); n.broad = p.number("bridgeWidth", 5, 2, 30) / 2; } l_.notches.push_back(n); });
+        every(all, "gaps", 24, [&](Part& p) { const double x = p.x(); straight(p, x); const double gap = p.number("gap", 2.5, 0.5, 14), deep = p.number("depth", 14, 3, 40); Notch n{x, gap, deep, p.number("past", 22, 4, 60)}; if (p.has("bridge")) { n.bridge = p.off("bridge", none); n.broad = p.number("bridgeWidth", 5, 2, 30) / 2; } l_.notches.push_back(n); });
 
         // What is ridden on purpose.
         every(all, "jumps", 40, [&](Part& p) {
