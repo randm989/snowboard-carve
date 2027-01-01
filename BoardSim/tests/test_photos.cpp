@@ -118,8 +118,15 @@ int main() {
                     }
                     came += there;
                 }
+                CHECK(std::fabs(mid - r.trackCentre((who.x0 + who.x1) / 2)) < 25, "  %s at %.0f m: the run still goes by there", l.name, who.x);
                 CHECK((got > 0 || !came) && near > 2, "  %s at %.0f m: %d taken of %d who got there, nobody closer than %.1f m", l.name, who.x, got, came, near);
             }
+        }
+        {
+            Photos alone;
+            const Vec3 lens{0, 0, 1.6}, at{20, 0, 0};
+            const auto hides = [&](const Vec3& who) { alone.others = {who}; return alone.behind(lens, at); };
+            CHECK(hides({5, 0, 0}) && hides({4, 1.2, 0}) && hides({14, 2.5, 0}) && !hides({5, 6, 0}) && !hides({24, 0, 0}) && !hides({-3, 0, 0}) && !hides({19, 2, 0}), "nobody is taken from behind somebody's back, but company beside or behind them is fine");
         }
         Photos photos;  // more chances than pictures
         const Course r(CourseId::Ricochet);

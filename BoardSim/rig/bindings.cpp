@@ -453,6 +453,8 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     errands.prepare(sim.tune, sim.s);
     sim.step(eased, g, *course, mine);
     if (out_) runOut.slow(sim.s, 1.0 / 120);
+    photos.others.clear();
+    for (const Other& o : nearby(riders.get(), &company)) photos.others.push_back(o.pos);
     if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = *p; crew.took(*p); }
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
