@@ -67,7 +67,7 @@ inline Layout kennysRun() {
                                        {45, 66, 6, 5, 19}, {85, 66, 7, 5, 20}, {130, -52, 7, 6, 21}, {146, 62, 7, 5, 22}, {190, -50, 7, 6, 23}, {222, 48, 6, 5, 24}, {262, -50, 8, 6, 25}, {290, 46, 7, 5, 26}}) stand(edge + x, y, int(n), wide, int(salt));
     l.breakUp(200, 385, 42, 7, {1, 0, 0.9, 0, 1, 0.8, 0.6, 0, 0.8, 0.9, 0.8, 0.9, 0.3, 0});
 
-    l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, wait until you're right at the edge. Easy way's the chute on either side."},
+    l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, let go just before the edge. Easy way's the chute on either side."},
                   {edge + 6, "The powder", "Bottomless in here. Sit back and let it run."},
                   {in - 40, "Into the trees", "Slow down and find the packed track. Let the banks turn you."},
                   {lip + 4, "Out the other side", "Turn around and look at that thing."}};
