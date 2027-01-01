@@ -9,7 +9,7 @@ The video is H.264, bt709, silent. `<same name>.times.csv` says which moment of 
 
 ## 1. A ride
 
-- **One that was played.** The game keeps the last 40 rides of 8 s or more in `Saved/Rides`, named by time and level, about 2 MB a minute. `ride=latest` is the newest. After going back to a saved spot a new one begins.
+- **One that was played.** The game keeps the last 200 rides of 8 s or more in `Saved/Rides`, named by time and level, about 2 MB a minute. `ride=latest` is the newest. After going back to a saved spot a new one begins.
 - **One by a scripted rider**, made without Unreal in under a second:
 
       g++ -std=c++20 -O2 -IBoardSim/core Film/film.cpp -o BoardSim/build/film
