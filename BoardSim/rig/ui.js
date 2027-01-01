@@ -62,6 +62,9 @@ export class Ui {
     document.title = this.text(sim.uiName());
   }
 
+  // A painting made on the way, in place of any other of that name.
+  hang(name, picture) { if (this.hung[name]) this.gl.deleteTexture(this.hung[name]); delete this.hung[name]; this.paintings[name] = picture; this.write(name); this.sim.uiPainting(picture.width / picture.height); }
+
   // Text for the simulation, left where it will look for it, and text from it.
   write(text) { const b = new TextEncoder().encode(text), p = this.sim.uiWords(b.length); new Uint8Array(this.sim.memory.buffer, p, b.length).set(b); }
   text(address) { const m = new Uint8Array(this.sim.memory.buffer); return new TextDecoder().decode(m.subarray(address, m.indexOf(0, address))); }

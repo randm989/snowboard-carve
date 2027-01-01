@@ -13,6 +13,7 @@
 #include "Lessons.h"
 #include "LightLevel.h"
 #include "Missions.h"
+#include "Photos.h"
 #include "Practice.h"
 #include "RideCamera.h"
 #include "RideClock.h"
@@ -120,6 +121,8 @@ struct RideView {
     enum Live { Off, Nobody, BuiltIn, Listens };  // changing the level by talking to Claude, for development only (LiveEdit.h in Source): there is no such thing, nobody listens, this run has no file, or go ahead
     int live = Off;
     std::string talk;                            // what is said about that
+    const std::vector<board::Photo>* photos = nullptr;  // taken of the player on this run. The pictures hang in ui::paintings() once they are made
+    std::string photoSaid;                       // where the one saved last went, or what went wrong
     double skip = 0, cover = 0;                  // how strongly to offer the way straight to the top, and how much bare paper lies over the ride, 0..1
 };
 
@@ -132,6 +135,7 @@ struct Commands {
     bool back = false;            // to the saved spot, or as restart when there is none
     bool saveSpot = false, quit = false;
     bool saveClip = false;        // the last seconds of the ride, as a video
+    int savePhoto = -1;           // this picture from RideView::photos, for the player to keep
     bool skip = false;            // straight to the top of the lift
     bool settingsChanged = false; // apply `settings` and store `save()`
     enum Friends { NoChange, Host, Join, Invite, GoTo, Leave, Split, Swap, Stack, Unsplit, Agree, Stay };  // Agree: ready for the next hill, or for the host, off to it now; Stay: not after all
@@ -564,6 +568,8 @@ private:
     double holding_ = 0;               // how long that button has been down in this ride
     double danger_ = 0;                // strain, following slowly
     bool newBest_ = false;
+    int photo_ = 0, photoKept_ = -1, pushed_ = 0;  // the picture in the middle, the one saved last, and which way the stick is
+    double photoAt_ = 0, pushedFor_ = 0;           // where the row of them stands, on its way there
     double bestBefore_ = 0;            // s, what it was before this ride, or 0
     int easiest_ = board::Helper::Expert;  // the most help there has been in this ride, whose time it counts for
     std::string section_, found_, came_;  // came_: the last one the host told of
@@ -1245,6 +1251,15 @@ private:
         if (words != section_) { section_ = words; sectionSince_ = 0; }
         if (!named() && !finding()) sectionSince_ += dt;  // a hint waits its turn
 
+        // The pictures from the way down, to look through while the rider comes to a stop. Everything else a button does at the end it still does.
+        const bool album = browses(ride);
+        if (album) {
+            const int n = int(ride.photos->size()), turns = browse(in, dt);
+            if (turns) photo_ = std::max(0, std::min(n - 1, photo_ + turns));
+            if (std::fabs(photo_ - photoAt_) < 0.002) photoAt_ = photo_; else photoAt_ += (photo_ - photoAt_) * (1 - std::exp(-std::min(dt, 0.05) / 0.07));
+            if (((in.pressed & Square) || has(in, "F")) && hangs(size_t(photo_))) { out.savePhoto = photo_; photoKept_ = photo_; }
+        } else if (ended_ <= 0) { photo_ = 0; photoAt_ = 0; photoKept_ = -1; }
+
         // A jump over the line is not a wish to start again.
         const bool confirm = ended_ > 1 && !due_ && ((in.pressed & Cross) || has(in, "SpaceBar"));
         bool onward = (in.pressed & Triangle) || has(in, "Enter");
@@ -1275,14 +1290,57 @@ private:
         if (m && m->failed && (gone ? m->gonePast : byItself(*m) && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
-        if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
+        if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m && !album) out.saveSpot = true;
         if (onMountain() && ((in.pressed & Down) || has(in, "Tab"))) { open(Map); return; }
         // Another camera, without leaving the ride.
         cameraSince_ += dt;
-        const int turn = (in.pressed & Right) || has(in, "C") ? 1 : in.pressed & Left ? -1 : 0;
+        const int turn = album ? 0 : (in.pressed & Right) || has(in, "C") ? 1 : in.pressed & Left ? -1 : 0;
         if (turn) { nextCamera(turn); cameraSince_ = 0; out.settingsChanged = true; }
         if (out.restart || out.back || down) jump_ = false;
         if (out.restart || out.back) { fallen_ = ended_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); riding_ = std::max(riding_, 4.5); }  // the name is known by now, and a hint can come at once
+    }
+
+    // ---------- pictures from the way down ----------
+
+    static bool hangs(size_t i) { return paintings().count(board::Photo::painting(i)) > 0; }
+    bool browses(const RideView& ride) const { return ended_ > 0 && ride.photos && !ride.photos->empty() && !lesson(ride) && !mission(ride) && !practicing(); }
+    // One picture on or back, for a press, a key or a push of the stick.
+    int browse(const MenuInput& in, double dt) {
+        int way = (in.pressed & Right) || has(in, "Right") || has(in, "D") ? 1 : (in.pressed & Left) || has(in, "Left") || has(in, "A") ? -1 : 0;
+        const int pushed = in.stickX > 0.55 ? 1 : in.stickX < -0.55 ? -1 : 0;
+        if (pushed != pushed_) { pushed_ = pushed; pushedFor_ = -0.4; if (pushed && ended_ > 0.6) way = pushed; }  // one still held from riding isn't meant for this
+        else if (pushed && (pushedFor_ += dt) > 0.22) { pushedFor_ = 0; way = pushed; }
+        return way;
+    }
+    void drawAlbum(const RideView& ride, const std::string& head, const std::string& words) {
+        const auto& all = *ride.photos;
+        const double show = rise(ended_, 0.5, 0.95);
+        if (show <= 0) return;
+        const double w = c_.width, h = 690, wide = std::min(w - 50, 1080.0), left = (w - wide) / 2, top = 15 + 20 * (1 - show), mid = w / 2, high = 486, middle = top + 90 + high / 2;
+        written_.push_back({left, top, wide, h});
+        sheet(left, top, wide, h, show);
+        c_.text(ui::Title, head, mid, top + 44, 38, fade(ink, show), Align::Centre);
+        rich(balanced(words, 18, wide - 80), mid, top + 73, 18, fade(wash, show), Align::Centre);
+        // The one in the middle is large, and its neighbours look in from the sides, as far as the paper goes. The nearest is drawn last, on top.
+        std::vector<int> order;
+        for (int i = 0; i < int(all.size()); ++i) if (std::fabs(i - photoAt_) < 2.2) order.push_back(i);
+        std::sort(order.begin(), order.end(), [&](int a, int b) { return std::fabs(a - photoAt_) > std::fabs(b - photoAt_); });
+        for (int i : order) {
+            const double off = i - photoAt_, far = std::min(1.0, std::fabs(off)), size = 1 - 0.42 * far, shape = all[size_t(i)].shape;
+            double tall = high * size, across = tall * shape;
+            if (const double room = (wide - 60) * size; across > room) { across = room; tall = across / shape; }
+            const double x = mid + off * wide * 0.335 - across / 2, y = middle - tall / 2, clear = show * (1 - 0.45 * far) * (1 - rise(std::fabs(off), 1.2, 2));
+            const double rim = 9 * size;
+            c_.sprite(Solid, x - rim + 4, y - rim + 5, across + 2 * rim, tall + 2 * rim, fade(ink, 0.3 * clear));
+            c_.sprite(Solid, x - rim, y - rim, across + 2 * rim, tall + 2 * rim, fade({0.985f, 0.975f, 0.95f, 1}, clear));
+            if (!c_.painting(board::Photo::painting(size_t(i)), x, y, across, tall, clear)) c_.sprite(Solid, x, y, across, tall, fade(wash, 0.35 * clear));  // still being made
+        }
+        const bool kept = photoKept_ == photo_ && !ride.photoSaid.empty();
+        const double under = top + 90 + high + 34;
+        c_.text(Body, kept ? ride.photoSaid : all.size() > 1 ? std::to_string(photo_ + 1) + " of " + std::to_string(all.size()) : "Somebody got a picture of you", mid, under, 19, fade(kept ? rust : ink, show), Align::Centre);
+        const std::string look = all.size() > 1 ? key("d-pad", "Left") + (pad_ ? "" : " " + key("", "Right")) + " look through    " : "";
+        rich(layout(look + key("square", "F") + " save picture", 18, wide - 60), mid, under + 29, 18, fade(ink, show), Align::Centre);
+        rich(layout(onward(), 17, wide - 60), mid, top + h - 20, 17, fade(wash, show), Align::Centre);
     }
 
     // ---------- practicing one spot ----------
@@ -1937,7 +1995,8 @@ private:
             else if (newBest_ && !best.empty()) words = std::string("New personal best, ") + by + " faster than " + best + ".";
             else if (!best.empty()) words = gap < 0.005 ? "Level with your best." : std::string(by) + " behind your best, " + best + ".";
             if (racing(ride)) words = outcome(*ride.riders, ride.finish) + words;
-            card(board::RideClock::told(ride.finish), words, onward(), ended_);
+            if (browses(ride)) drawAlbum(ride, board::RideClock::told(ride.finish), words);
+            else card(board::RideClock::told(ride.finish), words, onward(), ended_);
             return;
         }
         const double best = record("time.", timed(level(), easiest_));
@@ -1946,7 +2005,8 @@ private:
         else if (best > 0) std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
         else std::snprintf(t, sizeof t, "%.1f s. Ride top to bottom to set a time.", ride.finish);
         if (practicing()) std::snprintf(t, sizeof t, "%.1f s from your spot.", ride.finish);
-        card("Made it down", t, onward(), ended_);
+        if (browses(ride)) drawAlbum(ride, "Made it down", t);
+        else card("Made it down", t, onward(), ended_);
     }
     // What the buttons do at the end of a run.
     std::string onward() const {

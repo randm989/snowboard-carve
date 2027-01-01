@@ -1148,6 +1148,16 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Bigger turns were not harder. The track runs across the hill, so riders go slower. A wider packed floor and a gentler hill helped the test riders most, and standing trees further back helped less than we thought.
 - The banks looked fine in the pictures. Measured, most were a few centimetres high.
 
+## Photographers beside the run
+
+**What.** Somebody with a camera stands below the big cliff of Kenny's Run and takes your picture as you jump. At the finish the game rides the last meters for you and lays the pictures out to look through and save.
+
+**Why.** The designer remembered white water rafting trips, where photographers wait at the good spots and sell you the picture at the end. It also gives people something to share, and there was never anything to do after the finish line anyway.
+
+- A photographer needs two things: a list of what has to be in the picture, and a sense of timing. The game works out where the jump will go the moment the board leaves the snow, and waits for the point where all of the rider stands out against the sky.
+- The first spot was right at the edge of the landing, as close as possible. It was also in the way of everybody who took the easy way round. Further off with a longer lens the angle is the same and nobody has to ride around them.
+- The first pictures were upright, like a phone's. The cliff is wide, so to fit all of it the rider became a speck. Square ones show the rider a quarter larger.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

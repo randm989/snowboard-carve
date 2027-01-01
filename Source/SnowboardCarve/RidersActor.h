@@ -5,6 +5,7 @@
 #include "Company.h"
 #include "LiftRide.h"
 #include "Nearby.h"
+#include "PhotoCrew.h"
 #include "Ghosts.h"
 #include "Riders.h"
 #include "Voices.h"
@@ -48,6 +49,8 @@ public:
 	void EndRide() { KeepGhosts(); }
 	/** The player was put somewhere else at once, by the lift, or, with bFell, above the gap they fell into, and a race goes on. */
 	void Moved(const board::State& State, bool bFell = false);
+	/** One of the photographers pressed the button. */
+	void Took(const board::Photo& Photo) { Crew.took(Photo); }
 	/** Once a frame, before Draw: whoever shares the chair with the player. */
 	void PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tuning, double DeltaSeconds);
 	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. Friends may be null. */
@@ -98,6 +101,7 @@ private:
 	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FPieces& Pieces);
 
 	FPieces PeoplePieces, TrackPieces, CastPieces;
+	board::PhotoCrew Crew;
 	UPROPERTY() TObjectPtr<const AScenery> Land;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;

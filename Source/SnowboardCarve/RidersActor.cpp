@@ -57,6 +57,7 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 		}
 	}
 	Hill = &Course;
+	Crew.clear();
 	Riders = MakeUnique<board::Riders>(Course);
 	Land = &Scenery;
 	Riders->setLight(Scenery.GetDaylight(), &Scenery.GetShadeMap());
@@ -268,6 +269,8 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	{
 		Riders->drawGuest(One->Body, One->Wears, One->State, 0.0, Snow, From);
 	}
+	static const board::Tuning Plain;
+	Crew.draw(*Riders, *Hill, Snow, Plain, Riders->playerState(), From, DeltaSeconds);
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);
 	Riders->events.clear();

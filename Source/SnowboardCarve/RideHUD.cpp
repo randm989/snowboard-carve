@@ -12,6 +12,7 @@
 #include "OpeningFilm.h"
 #include "RideLook.h"
 #include "RideMeasure.h"
+#include "RidePhotos.h"
 #include "RiderPawn.h"
 #include "TextureResource.h"
 
@@ -64,6 +65,13 @@ void ARideHUD::FindPaintings()
 
 const FTexture* ARideHUD::GetPainting(const FString& Name)
 {
+	if (const ARiderPawn* Rider = Cast<ARiderPawn>(GetOwningPawn())) // made on the way down, and never kept here
+	{
+		if (const FTexture* Photo = Rider->GetPhotos().Find(Name))
+		{
+			return Photo;
+		}
+	}
 	TObjectPtr<UTexture2D>* Known = Paintings.Find(Name);
 	if (!Known)
 	{

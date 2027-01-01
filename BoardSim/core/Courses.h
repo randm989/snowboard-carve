@@ -650,6 +650,7 @@ public:
         return gone < 1 ? 0 : std::max(0.0, bare(x, y) + gone - z);
     }
     const std::vector<Sight>& sights() const { return l_.sights; }
+    const std::vector<Photographer>& photographers() const { return l_.photographers; }
     double acrossAt(const Sight& s) const { return l_.line(s.x) + s.off; }
     const std::vector<RiverBed>& rivers() const { return rivers_; }
     bool inRiver(double x, double y, double room = 0) const {  // the banks count, and `room` m beside them

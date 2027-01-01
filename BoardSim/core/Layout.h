@@ -540,6 +540,15 @@ struct Sight {
     }
 };
 
+// Somebody with a camera beside the run, who waits there for the player to come by. Photos.h says when they press the button and how they aim.
+struct Photographer {
+    double x, y;                      // where they stand, y as everything else of a layout
+    std::vector<Vec3> shows;          // what has to be in the picture besides the rider: x, y, and m over the snow there
+    double x0, x1, y0, y1;            // a rider in here is theirs to take
+    double passes;                    // whoever goes by without a jump is taken at this x
+    double shape = 0.8;               // of the picture, its width over its height
+};
+
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real
 // runs, measured from the air and from laser scans of the ground; see "Runs like real ones" in the README.
 struct Wild {
@@ -614,6 +623,7 @@ struct Layout {
     std::vector<Brink> brinks;
     std::vector<Notch> notches;
     std::vector<Sight> sights;
+    std::vector<Photographer> photographers;
     Wild wild;
     std::vector<Island> islands;
     std::vector<Bit> bits;        // small things to ride over, see Bits.h. Most come from `breakUp`
@@ -939,6 +949,7 @@ struct Layout {
         for (Snap& t : snaps) t.y = moved(t.x, t.y);
         for (Bit& b : bits) { b.y = moved(b.x, b.y); b.yaw += std::atan(lean(b.x)); }
         for (Pole& p : poles) p.y = moved(p.x, p.y);
+        for (Photographer& p : photographers) { p.y = moved(p.x, p.y); shift((p.x0 + p.x1) / 2, p.y0, p.y1); for (Vec3& v : p.shows) v.y = moved(v.x, v.y); }
         for (Dye& d : dyes) for (Vec3& p : d.through) p.y = moved(p.x, p.y);
         double most = 0;
         for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));

@@ -24,6 +24,7 @@
 #include "RideClock.h"
 #include "RideFilm.h"
 #include "RideMeasure.h"
+#include "Photos.h"
 #include "RiderPose.h"
 #include "RideTogether.h"
 #include "SavedSpot.h"
@@ -35,6 +36,7 @@ class SWidget;
 class UCameraComponent;
 class UOpeningFilm;
 class UPoseableMeshComponent;
+class URidePhotos;
 class URideSoundPlayer;
 
 /** What the player is asking for, after keyboard and gamepad are combined. */
@@ -105,6 +107,7 @@ public:
 	/** What to say about saved spots, and how strongly. */
 	const board::SavedSpots& GetSpots() const { return *Spots; }
 	const UOpeningFilm& GetFilm() const { return *Film; }
+	const URidePhotos& GetPhotos() const { return *PhotoCamera; }
 	/** How much of the opening film's picture still covers the hill, 0 to 1. */
 	double GetFilmCover() const { return Ui.film(); }
 	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
@@ -202,6 +205,9 @@ private:
 	mutable ui::FriendsView CrewView;
 	TUniquePtr<board::StandIn> Stand; // plays, when a film says so
 	TUniquePtr<FRideMeasure> Measure; // only with -measure
+	TUniquePtr<board::Photos> Photos = MakeUnique<board::Photos>(); // what the photographers beside the run have taken
+	TUniquePtr<board::RunOut> Out = MakeUnique<board::RunOut>();	// rides once the finish is behind them
+	int32 PhotoDue = -1;			 // to be taken with the next picture of the ride
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
 	board::RideClock Timer;
@@ -238,4 +244,5 @@ private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY() TObjectPtr<URideSoundPlayer> Sound;
 	UPROPERTY() TObjectPtr<UOpeningFilm> Film;
+	UPROPERTY() TObjectPtr<URidePhotos> PhotoCamera;
 };

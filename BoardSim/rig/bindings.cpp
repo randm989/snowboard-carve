@@ -22,6 +22,7 @@
 #include "../core/Life.h"
 #include "../core/LiftRide.h"
 #include "../core/PathRider.h"
+#include "../core/PhotoCrew.h"
 #include "../core/Pupil.h"
 #include "../core/StandIn.h"
 #include "../core/RideCamera.h"
@@ -72,6 +73,17 @@ static ui::GameUi menu;
 static ui::RideView rideView();
 static RideCamera camera;
 static LiftRide lift;
+static Photos photos;
+static PhotoCrew crew;
+static RunOut runOut;
+static int photoDue = -1, photoKeep = -1;  // for the page: one to take now, and one to put where the player finds it
+static std::string photoSaid;
+static void dropPhotos() {
+    for (size_t i = 0; i < photos.album.size(); ++i) ui::paintings().erase(Photo::painting(i));
+    photos.clear();
+    photoDue = photoKeep = -1;
+    photoSaid.clear();
+}
 static Lost lost;                      // over a cliff, and back on the run
 static std::vector<std::unique_ptr<rider::Animator>> alsoUp;  // and those in the chairs behind
 static rider::Animator besideMe;       // whoever shares the chair
@@ -95,6 +107,8 @@ static void raise(CourseId id, double steepness) {
     ghosts.over();
     pretend.reset();
     lift.cancel();
+    runOut.clear();
+    crew.clear();
     course = std::make_unique<Course>(id, steepness);
     life.reset();  // these read the scenery
     riders.reset();
@@ -154,6 +168,7 @@ static void resetRide() {
         if (errands.chair() > 0 && errands.partner(wears, theirGoofy)) { lift.board(sim.s, menu.settings.goofy, *course, errands.chair(), wears, theirGoofy); lift.also = errands.along(); alsoUp.clear(); snow.reset(sim.s.pos); besideMe.reset(); facing = sim.s.vel; }
     }
     spots.clear();
+    dropPhotos();
     timer.reset();
     hands = {};
     advice.clear();
@@ -212,6 +227,7 @@ static void returnToSpot() {
     life->restored();
     riders->restored(sim.s); voices.reset();
     ghosts.returned(clock_);
+    photos.again();
     coach.reset();
     timer.returned(*course, sim.s, clock_);
     hands = {};
@@ -428,11 +444,14 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     helper.holds = menu.trials().on[Trials::Holds];
     helper.whips = menu.trials().on[Trials::Whips];
     sim.tune.assist = Helper::assistOf(helper.level);
-    hands = errands.plays() ? errands.play(sim.s, *course, 1.0 / 120) : scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, 1.0 / 120);
+    const bool out_ = lessons.current() < 0 && !errands.chosen() && !menu.practicing() && runOut.on(*course, sim.s, finish);
+    hands = errands.plays() ? errands.play(sim.s, *course, 1.0 / 120) : out_ ? runOut.ride(*course, sim.s, 1.0 / 120) : scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, 1.0 / 120);
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
     errands.prepare(sim.tune, sim.s);
     sim.step(eased, g, *course, mine);
+    if (out_) runOut.slow(sim.s, 1.0 / 120);
+    if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = int(photos.album.size()) - 1; crew.took(*p); }
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
     coach.record(sim.s, eased, 1.0 / 120);
@@ -964,6 +983,7 @@ static ui::RideView rideView() {
     v.lesson = &lessons.view(); v.mission = &errands.view(); v.advice = advice;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
+    v.photos = &photos.album; v.photoSaid = photoSaid;
     v.stick = &stick;
     v.riders = riders.get();
     v.camera = &camera; v.trees = scenery ? &scenery->trees : nullptr;
@@ -1134,6 +1154,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     } else placed = false;
     if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
     if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }
+    if (c.savePhoto >= 0) photoKeep = c.savePhoto;
     if (c.saveSpot) {
         if (down) looking = !looking;  // there is no balance to save
         else marked = spots.save(wholeRide(), hands);
@@ -1269,6 +1290,7 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
     riders->hours = hours;
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
+    crew.draw(*riders, *course, snow, sim.tune, sim.s, {x, y, z}, dt);
     if (lift.companion()) {
         Input theirs;
         int seed;
@@ -1295,6 +1317,14 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
     voices.update(*riders, sim.s, dt);
     riders->events.clear();
 }
+// A photographer pressed the button: number, eye, target, lens and shape. Or -1. Asked once.
+EXPORT(photoToTake) const double* photoToTake() {
+    out[0] = photoDue;
+    if (photoDue >= 0) { const Photo& p = photos.album[size_t(photoDue)]; const double v[] = {p.eye.x, p.eye.y, p.eye.z, p.target.x, p.target.y, p.target.z, p.fov, p.shape}; std::copy(std::begin(v), std::end(v), out + 1); }
+    photoDue = -1;
+    return out;
+}
+EXPORT(photoToSave) int photoToSave() { const int i = photoKeep; photoKeep = -1; if (i >= 0) photoSaid = "Saved with your downloads"; return i; }
 EXPORT(ridersVertices) const float* ridersVertices() { return &riders->mesh.vertices[0].x; }  // as for life
 EXPORT(ridersCast) const float* ridersCast() { return riders->cast.vertices.empty() ? nullptr : &riders->cast.vertices[0].x; }  // only casts shadows
 EXPORT(ridersCastCount) int ridersCastCount() { return int(riders->cast.vertices.size()); }

@@ -1,0 +1,88 @@
+// The photographers: who is taken, when, and whether what has to be in the picture is.
+#include "Boards.h"
+#include "Courses.h"
+#include "Photos.h"
+#include "Pilot.h"
+#include <cstdio>
+using namespace board;
+
+static constexpr double DT = 1 / 120.0;
+static int failed = 0;
+#define CHECK(ok, ...) do { const bool is = ok; failed += !is; std::printf(is ? "pass  " : "FAIL  "); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+
+static bool shows(const Photo& p, const Vec3& at) {
+    const Vec3 d0 = p.target - p.eye, f = d0 * (1 / length(d0)), r0 = cross({0, 0, 1}, f), r = r0 * (1 / length(r0)), u = cross(f, r), d = at - p.eye;
+    const double z = dot(d, f), tall = std::tan(p.fov / 114.59);
+    return z > 0 && std::fabs(dot(d, u) / z) < tall && std::fabs(dot(d, r) / z) < tall * p.shape;
+}
+
+// Down to `to`, over the edge at y or along the run's own line.
+struct Went { Photos photos; std::vector<State> at; State end; double finish = 0; };
+static Went go(const Course& c, double y, bool over, double speed, double to, bool lies = false) {
+    const double from = levels_::kennysCliff - 40;
+    Went w;
+    const Ground at = c.sample(from, y);
+    BoardSim b;
+    b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
+    PilotOptions o;
+    o.speed = 11;
+    o.lane = [&](double x) { return over ? y + (c.trackCentre(x) - y) * std::max(0.0, std::min(1.0, (x - levels_::kennysCliff - 50) / 60)) : c.trackCentre(x); };
+    Pilot pilot(c, skills::expert, 3, o);
+    for (double t = 0; t < 60 && b.s.pos.x < to; t += DT) {
+        Input in = pilot(b.s, DT);
+        if (b.s.airborne) in.fore = 0.7;
+        b.step(in, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+        if (lies && b.s.pos.x > levels_::kennysCliff + 9 && b.s.fall == Fall::None) b.s.fall = Fall::OverNose;
+        if (w.photos.step(c, b.s, b.tune, DT)) w.at.push_back(b.s);
+        if (b.s.fall != Fall::None && !lies) break;
+        if (lies && length(b.s.vel) < 0.1 && b.s.pos.x > levels_::kennysCliff + 9) break;
+    }
+    w.end = b.s;
+    return w;
+}
+
+int main() {
+    const Course c(CourseId::KennysRun);
+    CHECK(c.photographers().size() == 1, "somebody with a camera stands at Kenny's Cliff");
+    const Photographer& p = c.photographers()[0];
+    const Vec3 eye = Photos::eyeOf(c, p);
+    std::printf("      eye %.1f %.1f %.1f\n", eye.x, eye.y, eye.z);
+    for (double x : {-0.5, 8.0, 16.0}) for (double y : {-8.0, 0.0, 8.0}) { const double at = levels_::kennysCliff + x; CHECK(Photos::sky(c, eye, {at, y, c.hill(at, y) + 0.9}) > -1, "they can see the cliff at %.0f m past the edge, y %.0f", x, y); }
+    for (double speed : {4.0, 5.0, 8.0, 12.0}) for (double y : {-8.0, 0.0, 7.0}) {
+        const Went w = go(c, y, true, speed, levels_::kennysCliff + 60);
+        if (w.at.empty()) std::printf("      ended at %.1f %.1f, fall %d, %.1f m/s\n", w.end.pos.x, w.end.pos.y, int(w.end.fall), length(w.end.vel));
+        CHECK(w.at.size() >= 1 && w.photos.album[0].kind == Photo::Flying, "from %.0f m/s at y %.0f: %zu taken", speed, y, w.at.size());
+        if (w.at.empty()) continue;
+        const State& s = w.at[0];
+        const Photo& f = w.photos.album[0];
+        bool all = shows(f, s.pos) && shows(f, s.pos + Vec3{0, 0, 1.8});
+        for (const Vec3& v : p.shows) all = all && shows(f, {v.x, v.y, c.hill(v.x, v.y) + v.z});
+        const double sky = Photos::sky(c, eye, s.pos + Vec3{0, 0, 0.9}) * 57.3;
+        CHECK(all && sky > 0.5, "  after %.2f s in the air, %.1f m out, sky %.1f degrees under them, lens %.0f, %s in it", s.airTime, s.pos.x - levels_::kennysCliff, sky, f.fov, all ? "everything" : "not everything");
+    }
+    { const Went w = go(c, 19, false, 5, levels_::kennysCliff + 60); CHECK(w.at.size() == 1 && w.photos.album[0].kind != Photo::Fallen, "down the chute: one, as they pass"); }
+    { const Went w = go(c, 0, true, 5, levels_::kennysCliff + 60, true); CHECK(w.at.size() == 2 && w.photos.album[1].kind == Photo::Fallen, "a fall is taken too, once"); }
+    {   // The end: nobody steers, and they stand still soon enough.
+        int stood = 0;
+        double far = 0;
+        for (int i = 0; i < 12; ++i) {
+            const Course& r = c;
+            const Ground at = r.sample(r.length - 2, r.trackCentre(r.length - 2) + i - 6);
+            BoardSim b;
+            b.reset(at.point, onPlane({1, 0.06 * (i - 6), 0}, at.normal), 8 + i);
+            RunOut out;
+            double t = 0;
+            for (; t < 12 && b.s.fall == Fall::None; t += DT) {
+                const bool on = out.on(r, b.s, b.s.pos.x > r.length ? 30 : 0);
+                b.step(on ? out.ride(r, b.s, DT) : Input{}, r.sample(b.s.pos.x, b.s.pos.y), r, DT);
+                if (on) out.slow(b.s, DT);
+            }
+            if (b.s.fall != Fall::None) std::printf("      %d fell, %d, after %.1f s at %.0f m\n", i, int(b.s.fall), t, b.s.pos.x - r.length);
+            stood += b.s.fall == Fall::None && length(b.s.vel) < 0.01;
+            if (length(b.s.vel) > 0.01) std::printf("      %d still at %.2f m/s, air %d, %.0f m on\n", i, length(b.s.vel), b.s.airborne, b.s.pos.x - r.length);
+            far = std::max(far, b.s.pos.x - r.length);
+        }
+        CHECK(stood >= 11 && far < 60, "past the finish %d of 12 come to a stand by themselves, within %.0f m", stood, far);
+    }
+    return failed;
+}

@@ -726,7 +726,23 @@ function advance(dt) {
   tell(sim.sceneVoice(), () => words(sim.sceneClip()), paused && !sim.telling() ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
-function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }
+// A photographer's picture (core/Photos.h): the ride as it is now, seen from where they stand, cut out of the middle of a frame nobody sees.
+const photoEye = new THREE.PerspectiveCamera(), album = [];
+function snap(x, y, z, tx, ty, tz, fov, shape) {
+  photoEye.copy(camera); photoEye.up.set(0, 1, 0); photoEye.position.copy(conv(x, y, z)); photoEye.lookAt(conv(tx, ty, tz)); photoEye.fov = fov; photoEye.updateProjectionMatrix();
+  others.update(0, photoEye); look.render(scene, photoEye);
+  const from = renderer.domElement, to = document.createElement('canvas'); to.height = from.height; to.width = Math.round(from.height * shape);
+  to.getContext('2d').drawImage(from, (from.width - to.width) / 2, 0, to.width, to.height, 0, 0, to.width, to.height);
+  others.update(0, camera);
+  return to;
+}
+function takePhotos() {
+  const [i, ...from] = doubles(sim.photoToTake(), 9);
+  if (i >= 0) ui.hang('photo' + i, album[i] = snap(...from));
+  const keep = sim.photoToSave();
+  if (keep >= 0 && album[keep]) album[keep].toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `Heelside ${keep + 1}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); });
+}
+function render() { takePhotos(); sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
 
 // With #manual a test moves the clock. `pad` is { lean, left, right, twist, press, id } or null, and
@@ -739,7 +755,7 @@ const setPad = p => {
   if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
-if (location.hash.includes('manual')) window.rig = { bulbs, cabin, rider,
+if (location.hash.includes('manual')) window.rig = { album, takePhotos, snap, bulbs, cabin, rider,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },

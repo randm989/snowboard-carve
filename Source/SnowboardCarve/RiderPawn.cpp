@@ -32,6 +32,7 @@
 #include "OpeningFilm.h"
 #include "RHI.h"
 #include "RideLook.h"
+#include "RidePhotos.h"
 #include "RideSound.h"
 #include "RidersActor.h"
 #include "SceneryActor.h"
@@ -115,6 +116,9 @@ ARiderPawn::ARiderPawn()
 	Camera->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
 	Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
 	Camera->PostProcessSettings.AutoExposureBias = 0.0f;
+
+	PhotoCamera = CreateDefaultSubobject<URidePhotos>(TEXT("PhotoCamera"));
+	PhotoCamera->SetupAttachment(RootComponent);
 }
 
 void ARiderPawn::BeginPlay()
@@ -457,6 +461,7 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 		Lift->cancel(); // before its course goes
 		CourseNumber = Number;
 		Steepness = NewSteepness;
+		Out->clear();
 		Sound->Forget();
 		const FLoadTime Time(TEXT("a hill, in all"));
 		TendLight(); // first, so that the shadows are worked out once
@@ -511,6 +516,10 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Lift->cancel();
 	Lost.clear();
 	LastStretch.clear();
+	Out->clear();
+	Photos->clear();
+	PhotoCamera->Clear();
+	PhotoDue = -1;
 	Together->Session.placed();
 	Course->PressRide(Together->Session.sharesSnow()); // before anything reads the ground
 	const board::Vec3 Place{From.x, From.y, 0.0};
@@ -910,6 +919,8 @@ ui::RideView ARiderPawn::GetRideView() const
 		View.clip = TCHAR_TO_UTF8(*Clips->GetLine());
 		View.clipStrength = Clips->GetStrength();
 	}
+	View.photos = &Photos->album;
+	View.photoSaid = PhotoCamera->GetLine();
 	View.returns = Spots->returns() + (bPartWay ? 1 : 0);
 	View.friends = Crew ? &CrewView : Together ? &Together->GetView() : nullptr;
 	View.riders = Course->GetRiders() ? Course->GetRiders()->GetPeople() : nullptr;
@@ -1017,6 +1028,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	{
 		const FString Level = UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name);
 		Clips->Save(GetHalf() ? FString::Printf(TEXT("%s, player %d"), *Level, GetHalf()) : Level); // two players may press in the same second
+	}
+	if (Wanted.savePhoto >= 0)
+	{
+		PhotoCamera->Save(Wanted.savePhoto, UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name));
 	}
 	DoWithFriends(Wanted);
 	if (Wanted.quit)
@@ -1228,6 +1243,7 @@ void ARiderPawn::ReturnToSpot()
 	Sound->Reset();
 	Accumulator = FallTime = 0.0;
 	Timer.returned(*Course->GetCourse(), Sim.s, Timer.time);
+	Photos->again();
 	KeepNewRide(Lessons.current() >= 0 || IsTogether());
 }
 
@@ -1588,7 +1604,9 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Helper.holds = Ui.trials().on[board::Trials::Holds];
 		Helper.whips = Ui.trials().on[board::Trials::Whips];
 		Sim.tune.assist = board::Helper::assistOf(Helper.level);
-		Hands = Measure ? Measure->Ride(Sim.s, StepSeconds) : Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds)
+		const bool bFree = Lessons.current() < 0 && !Missions->chosen();
+		const bool bOut = bFree && !Ui.practicing() && Out->on(Hill, Sim.s, Timer.finish);
+		Hands = Measure ? Measure->Ride(Sim.s, StepSeconds) : bOut ? Out->ride(Hill, Sim.s, StepSeconds) : Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds)
 			: Stand ? Stand->ride(Sim.s, Ground, Sim.tune, StepSeconds, Missions.Get())
 			: Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
@@ -1596,6 +1614,15 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			const FTimedWork Timed(EWork::Ride);
 			Sim.step(Input, Ground, Hill, OwnSeconds);
+		}
+		if (bOut && !Measure)
+		{
+			Out->slow(Sim.s, StepSeconds);
+		}
+		if (bFree && Photos->step(Hill, Sim.s, Sim.tune, StepSeconds))
+		{
+			PhotoDue = static_cast<int32>(Photos->album.size()) - 1;
+			Course->GetRiders()->Took(Photos->album.back());
 		}
 		if (!Session.sharesSnow()) // else it goes to everybody
 		{
@@ -1852,7 +1879,24 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, IsReplay() ? OthersLate / StepSeconds : Blend);
 	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	static const std::vector<board::Grain> Still;
-	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation(), Life ? Life->gusts.haze : Still);
+	const std::vector<board::Grain>& Haze = Life ? Life->gusts.haze : Still;
+	if (PhotoDue >= 0)
+	{
+		// People and flying snow are drawn for one pair of eyes, so first for the photographer's and then again for the player's.
+		const board::Photo& Photo = Photos->album[static_cast<size_t>(PhotoDue)];
+		const FVector Eye = ToUnreal(Photo.eye) * ToCentimetres, Way = (ToUnreal(Photo.target) * ToCentimetres - Eye).GetSafeNormal();
+		const double Late = IsReplay() ? OthersLate / StepSeconds : Blend;
+		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Eye, Way, 0.0, Late);
+		Course->GetSnow()->Draw(State, *Course->GetCourse(), Eye, Haze);
+		PhotoCamera->Take(Photo, PhotoDue, Camera->PostProcessSettings);
+		PhotoDue = -1;
+		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Camera->GetComponentLocation(), Camera->GetForwardVector(), 0.0, Late);
+	}
+	else if (Timer.finish > 0.0)
+	{
+		PhotoCamera->Develop(); // the player has nothing to do now, and won't feel it
+	}
+	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation(), Haze);
 }
 
 /** All of it is worked out in BoardSim/core/RideCamera.h, which the browser page shares. */
