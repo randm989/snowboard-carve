@@ -826,6 +826,7 @@ private:
         if (!races) o.lane = [this, self](double x) { return lane(*self, x); };
         else o.lane = [this, bridges = p.part->bridges, aside = p.part->aside, until = ownLanes()](double x) {
             double y = course.trackCentre(x) + aside * smooth((until + 70 - x) / 70);
+            y += (aside < 0 ? -1 : 1) * std::max(4.0, course.trackHalf(course.length) - 2) * smooth((x - course.length + 4) / 26);  // out of the way once they are down
             if (bridges) for (const Notch& n : course.notches()) if (n.broad > 0) y += n.bridge * smooth((x - n.x + 60) / 38) * smooth((n.x + n.gap + 45 - x) / 35);
             return y;
         };
@@ -1014,7 +1015,7 @@ private:
             }
             // Whoever is down or sits there scrambles aside.
             p.scoot = 0;
-            if ((p.doing == Doing::Fallen || p.doing == Doing::Sit || p.doing == Doing::Stand) && !p.part && !s.airborne && length(s.vel) < 1 && me_.fall == Fall::None && when > 0.2 && when < 4.5) {
+            if ((p.doing == Doing::Fallen || p.doing == Doing::Sit || p.doing == Doing::Stand) && (!p.part || (p.part->hands && p.home)) && !s.airborne && length(s.vel) < 1 && me_.fall == Fall::None && when > 0.2 && when < 4.5) {
                 const double beside = to.y - closing.y * when, side = beside < 0 ? -1 : 1;
                 if (std::fabs(beside) < 2.4) p.scoot = 1.5 * side;
             }
@@ -1601,6 +1602,7 @@ private:
                 if (!rub && length(a.sim.s.vel - b.sim.s.vel) > tune.hard) { knock(a, b.sim.s); knock(b, a.sim.s); } else part_(a, to * -1);
             }
             const Vec3 to = a.sim.s.pos - me_.pos;
+            if (a.part && a.part->hands && (a.home || me_.pos.x > course.length)) continue;  // the race is over, and nobody should fall over who won it
             if (a.part && a.part->hands && a.doing == Doing::Ride && me_.fall == Fall::None && length(to) < tune.elbows) {
                 // They go round the player, never through: aside sooner than ahead or behind, and no faster into them than they can give way.
                 const Vec3 way = flat(me_.vel) > 1 ? Vec3{me_.vel.x, me_.vel.y, 0} * (1 / flat(me_.vel)) : Vec3{1, 0, 0}, right{-way.y, way.x, 0};
