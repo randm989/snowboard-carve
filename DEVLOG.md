@@ -1138,6 +1138,9 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 - Speed is what makes a narrow lane fair. At 70 km/h nobody got down the first version. Nearly flat decks with the steepness kept for the landings hold it at about 50, and then the same lane works.
 - Scripted riders who start at the top never found the worst fault. Put back after a drop, they were too slow for the next break: from 4 of the 16 places nobody ever made it. A test now drops somebody off every few meters of it and checks that they can ride on.
+- The designer then sailed through the rocks without turning once. We had only asked whether riders got down, never how little they had to do for it. Measured, one dead straight line ran 406 m, over seven breaks, to the finish, and a pro who never turned, jumped or braked had the best time of all.
+- Rocks didn't fix it, because there was always a line past them. Bending the lane did: every break is now halfway through a swing from one side to the other. The longest anybody can go without touching anything fell from 21.6 to 4.1 seconds.
+- In each bend the short way has a price: a log to hop, a rock, or slow snow. Our pro can't win by always going short, and always going wide costs a second or two. The best run mixes them.
 
 ## A tree run copied from a film, second by second
 
