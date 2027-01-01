@@ -88,6 +88,7 @@ struct Part {
     enum Learns { Nothing, Edge, Lean, Twist } learns = Nothing;
     Regular self;          // who they are, from Regulars::named
     int board = Boards::AllMountain;  // what they ride
+    double upright = 1;    // times as much air in their way, for somebody who doesn't dare to crouch at speed
     Tuning plain;          // the ride as it is on the first board, and the end that it was fitted for, or 0 before
     int leads = 0;
     double rubbed = -1;    // s into the race when they last touched the player
@@ -109,12 +110,11 @@ struct Rival {
     int falls = 0;           // into gaps
 };
 namespace racers {
-inline constexpr Skill beginner{"beginner", 0.20, 0.035, 3.8, 0.59, 0.47, 7.1, 1.25, 1.5, 0};
-inline constexpr Skill medium{"medium", 0.13, 0.013, 5.3, 0.84, 0.88, 12.4, 1.17, 2, 0};
-inline constexpr Skill expert{"expert", 0.10, 0.006, 6, 0.95, 1.15, 99, 1.1, 2.0, 0};
-// Whoever signs up for a race with gaps in it has done them before: calmer hands, and hardly slower into them.
-inline constexpr Skill beginnerOverGaps{"beginner", 0.15, 0.013, 5, 0.71, 0.65, 8.7, 1.15, 1.8, 0};
-inline constexpr Skill mediumOverGaps{"medium", 0.12, 0.010, 5.5, 0.87, 0.96, 13.3, 1.1, 2, 0};
+// None of them slows down by braking: on a narrow course that only swings them wide, into the net. They differ in how steady
+// their hands are and in how low they dare to crouch (Part::upright).
+inline constexpr Skill beginner{"beginner", 0.14, 0.013, 5, 0.95, 1.05, 99, 1.1, 2, 0};
+inline constexpr Skill medium{"medium", 0.12, 0.010, 5.5, 0.95, 1.1, 99, 1.1, 2, 0};
+inline constexpr Skill expert{"expert", 0.10, 0.006, 6, 0.95, 1.15, 99, 1.1, 2, 0};
 }  // namespace racers
 
 class Riders {
@@ -887,7 +887,8 @@ private:
             part.self = Regulars::named(e.name, e.manner, e.voice);
             part.aside = e.aside;
             part.board = Boards::Race;
-            part.hands = course.notches().empty() || e.hands == &racers::expert ? e.hands : e.hands == &racers::beginner ? &racers::beginnerOverGaps : &racers::mediumOverGaps;
+            part.hands = e.hands;
+            part.upright = e.hands == &racers::expert ? 1 : e.hands == &racers::medium ? 1.5 : course.fatal() ? 2.1 : 2.5;  // over gaps with no bridge it takes some speed
             part.bridges = e.hands == &racers::beginner;
             part.speed = e.hands->speed;
             part.skill = 0.5;
@@ -1148,6 +1149,7 @@ private:
         if (part.leads == 0) part.plain = p.sim.tune; else p.sim.tune = part.plain;
         part.leads = leads;
         Boards::fit(p.sim.tune, part.board, leads);
+        p.sim.tune.airDrag *= part.upright;
     }
     void wentDown(Person& p, Snow& snow) {
         const State& s = p.sim.s;
