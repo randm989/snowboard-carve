@@ -89,7 +89,7 @@ inline constexpr Level levels[] = {
     {CourseId::MineRoad, "mine-road", "The Mine Road", "Hairpins and quiet feet", "An old road, shallow and narrow, back and forth across the hill. Little kickers all along its uphill side.", levels_::mineRoad, Rating::Green},
     {CourseId::Sidewinder, "sidewinder", "Sidewinder", "Staying loose", "Long and easy, and never straight. Cliffs up top, coils in the middle, a wide face to finish.", levels_::sidewinder, Rating::Green},
     {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Blue, true},
-    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 2},
+    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 3},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 3},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 2},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A boardercross track: banked turns that run into each other, jumps, hard drops, and rollers to pump.", levels_::boarderCross, Rating::Blue, false, 9, true},
