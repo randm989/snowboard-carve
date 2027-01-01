@@ -4,7 +4,7 @@
 //
 // A photographer knows two things: what has to be in the picture besides the rider, and that they want the rider in the air, standing
 // out against the sky. So once somebody leaves the snow they work out where that flight will go, pick the moment in it when there is
-// the most sky round the rider, and wait for that. Whoever goes round without a jump is taken as they pass, and whoever falls there is taken once more.
+// the most sky round the rider, and wait for that. Some press once more right after, zoomed in on the rider. Whoever goes round without a jump is taken as they pass, and whoever falls there is taken once more.
 //
 //     if (const Photo* p = photos.step(course, state, tune, dt))    each step: take it now, as number photos.album.size() - 1
 #pragma once
@@ -24,7 +24,7 @@ struct Photo {
     double fov = 30;           // from top to bottom, degrees
     double shape = 0.8;        // width over height
     int by = 0;                // which of the photographers
-    enum Kind { Flying, Passing, Fallen } kind = Flying;
+    enum Kind { Flying, Passing, Fallen, Closer } kind = Flying;
     static std::string painting(size_t number) { return "photo" + std::to_string(number); }  // what the menus call it, see ui::paintings()
 };
 
@@ -32,6 +32,7 @@ class Photos {
 public:
     static constexpr size_t most = 8;        // in one run
     static constexpr double eyes = 1.6;      // m over the snow
+    static constexpr double zooms = 0.15;    // s from the wide picture to the closer one. The hosts make one picture a frame, so not at once
     std::vector<Photo> album;                // of this run, the first one first
 
     void clear() { album.clear(); again(); }  // at the top, or on another run
@@ -44,7 +45,7 @@ public:
             for (size_t i = 0; i < all.size(); ++i) if (inside(all[i], s.pos)) near_ = int(i);
             if (near_ < 0) return nullptr;
             taken_ = fell_ = false;
-            due_ = -1;
+            due_ = zoom_ = -1;
             down_ = 0;
             if (s.fall != Fall::None) fell_ = true;
         }
@@ -55,11 +56,12 @@ public:
             if (!fell_ && down_ > 0.6) { fell_ = taken_ = true; return take(c, s, Photo::Fallen); }
             return nullptr;
         }
+        if (zoom_ >= 0 && s.airborne && s.airTime >= zoom_) { zoom_ = -1; return take(c, s, Photo::Closer); }
         if (taken_) return nullptr;
         if (s.airborne) {
             // Worked out again every tenth of a second, because a rider who tucks or flips doesn't fly quite as a stone does.
             if (due_ < 0 || s.airTime > planned_ + 0.1) { planned_ = s.airTime; due_ = best(c, p, s, tune.gravity); }
-            if (due_ >= 0 && s.airTime >= due_) { taken_ = true; return take(c, s, Photo::Flying); }
+            if (due_ >= 0 && s.airTime >= due_) { taken_ = true; if (p.closer > 0) zoom_ = s.airTime + zooms; return take(c, s, Photo::Flying); }
         } else {
             due_ = -1;
             if (s.pos.x > p.passes) { taken_ = true; return take(c, s, Photo::Passing); }
@@ -69,16 +71,37 @@ public:
 
     static Vec3 eyeOf(const Course& c, const Photographer& p) { return {p.x, p.y, c.hill(p.x, p.y) + eyes}; }
 
+    // The hill as it is seen: with the snow that hangs out over the edge of a cliff (Scenery::buildCliffs), which nobody can stand on.
+    static double snow(const Course& c, double x, double y) {
+        const double z = c.hill(x, y);
+        for (const Ledge& e : c.ledges()) {
+            if (!e.crag || y <= e.y0 || y >= e.y1) continue;
+            const double past = x - e.lip(y), size = 1.3 * std::min(1.0, e.tall(y) / 4.5);
+            if (past > -0.35 && past < 1.5 * size) return std::max(z, c.hill(e.lip(y) - 0.35, y) - 0.3 * past * past / size);
+        }
+        return z;
+    }
+
     // How far a spot stands out over whatever is behind it, seen from there: rad above the hill's outline, less than 0 in front of snow, -1 if hidden.
     static double sky(const Course& c, const Vec3& eye, const Vec3& at) {
         const double dx = at.x - eye.x, dy = at.y - eye.y, flat = std::max(0.5, std::hypot(dx, dy)), up = (at.z - eye.z) / flat;
         double skyline = -10;
-        for (double r = 3; r < flat + 90; r += r < flat ? 4 : 2.5) {
-            const double rises = (c.hill(eye.x + dx * r / flat, eye.y + dy * r / flat) - eye.z) / r;
-            if (r < flat - 1 && rises > up) return -1;
+        for (double r = 3; r < flat + 90; r += r < flat - 9 ? 4 : r < flat + 6 ? 0.5 : 2.5) {  // closely by the edge they came off
+            const double rises = (snow(c, eye.x + dx * r / flat, eye.y + dy * r / flat) - eye.z) / r;
+            if (r < flat - 0.3 && rises > up) return -1;
             if (r > flat) skyline = std::max(skyline, rises);
         }
         return std::atan(up) - std::atan(skyline);
+    }
+
+    // The rider alone, and so much of what is round them.
+    static Photo zoomed(const Course& c, const Photographer& p, const State& s) {
+        Photo out;
+        out.eye = eyeOf(c, p);
+        out.shape = p.shape;
+        out.target = s.pos + s.up * 0.9 - Vec3{0, 0, 0.12 * p.closer};  // more of the cliff than of the sky
+        out.fov = 2 * std::atan(p.closer / 2 / std::max(1.0, length(out.target - out.eye))) * 57.29578;
+        return out;
     }
 
     // Everything that has to be in it, with the rider, as close as that allows.
@@ -118,14 +141,15 @@ public:
 private:
     int near_ = -1;
     bool taken_ = false, fell_ = false;
-    double due_ = -1, planned_ = 0, down_ = 0;  // s in the air: when to press, and when that was worked out
+    double due_ = -1, zoom_ = -1, planned_ = 0, down_ = 0;  // s in the air: when to press, when to press again, and when the first was worked out
 
     static Vec3 unit(const Vec3& v) { return v * (1 / std::max(1e-9, length(v))); }
     static bool inside(const Photographer& p, const Vec3& at) { return at.x > p.x0 && at.x < p.x1 && at.y > p.y0 && at.y < p.y1; }
 
     const Photo* take(const Course& c, const State& s, Photo::Kind kind) {
         if (album.size() >= most) return nullptr;
-        Photo one = frame(c, c.photographers()[size_t(near_)], s);
+        const Photographer& p = c.photographers()[size_t(near_)];
+        Photo one = kind == Photo::Closer ? zoomed(c, p, s) : frame(c, p, s);
         one.by = near_;
         one.kind = kind;
         album.push_back(one);
@@ -139,10 +163,10 @@ private:
         for (; t < 5; t += 0.05) {
             if (t > 0.1 && at.z < c.hill(at.x, at.y) + 0.2) break;
             out += std::hypot(goes.x, goes.y) * 0.05;
-            if (const double since = s.airTime + t; since > 0.2) {
+            if (const double since = s.airTime + t; since > 0.2 && at.z > snow(c, at.x, at.y) + 0.1) {  // out of the snow that hangs over the edge
                 // All of them against the sky is what counts, and some room round that is better still. Then that they are well away from the
                 // lip, and how high they are: with no sky behind any of it, the top of the flight is the moment.
-                const double clear = sky(c, eye, at + Vec3{0, 0, 0.9}) * length(at - eye);  // m
+                const double clear = sky(c, eye, at) * length(at - eye);  // m, from the board up
                 const double worth = std::min(clear, 1.0) + 0.15 * std::min(std::max(0.0, clear - 1), 4.0) + 0.6 * std::min(1.0, out / 3) + 0.15 * (at.z - s.pos.z);
                 if (worth > top) { top = worth; when = since; }
             }

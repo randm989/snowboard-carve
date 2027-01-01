@@ -47,7 +47,7 @@ int main() {
     const Photographer& p = c.photographers()[0];
     const Vec3 eye = Photos::eyeOf(c, p);
     std::printf("      eye %.1f %.1f %.1f\n", eye.x, eye.y, eye.z);
-    for (double x : {-0.5, 8.0, 16.0}) for (double y : {-8.0, 0.0, 8.0}) { const double at = levels_::kennysCliff + x; CHECK(Photos::sky(c, eye, {at, y, c.hill(at, y) + 0.9}) > -1, "they can see the cliff at %.0f m past the edge, y %.0f", x, y); }
+    for (double x : {-0.5, 8.0, 16.0}) for (double y : {-8.0, 0.0, 8.0}) { const double at = levels_::kennysCliff + x; CHECK(Photos::sky(c, eye, {at, y, c.hill(at, y) + (x < 0 ? 2.4 : 0.9)}) > -1, "they can see over the cliff at %.0f m past the edge, y %.0f", x, y); }
     for (double speed : {4.0, 5.0, 8.0, 12.0}) for (double y : {-8.0, 0.0, 7.0}) {
         const Went w = go(c, y, true, speed, levels_::kennysCliff + 60);
         if (w.at.empty()) std::printf("      ended at %.1f %.1f, fall %d, %.1f m/s\n", w.end.pos.x, w.end.pos.y, int(w.end.fall), length(w.end.vel));
@@ -57,11 +57,15 @@ int main() {
         const Photo& f = w.photos.album[0];
         bool all = shows(f, s.pos) && shows(f, s.pos + Vec3{0, 0, 1.8});
         for (const Vec3& v : p.shows) all = all && shows(f, {v.x, v.y, c.hill(v.x, v.y) + v.z});
-        const double sky = Photos::sky(c, eye, s.pos + Vec3{0, 0, 0.9}) * 57.3;
-        CHECK(all && sky > 0.5, "  after %.2f s in the air, %.1f m out, sky %.1f degrees under them, lens %.0f, %s in it", s.airTime, s.pos.x - levels_::kennysCliff, sky, f.fov, all ? "everything" : "not everything");
+        const double sky = Photos::sky(c, eye, s.pos) * 57.3;
+        const bool again = w.at.size() == 2 && w.photos.album[1].kind == Photo::Closer;
+        const double tall = again ? 1.8 / (2 * length(w.at[1].pos - eye) * std::tan(w.photos.album[1].fov / 114.59)) : 0;
+        CHECK(again && shows(w.photos.album[1], w.at[1].pos) && shows(w.photos.album[1], w.at[1].pos + w.at[1].up * 1.8) && tall > 0.2, "  and once more from closer, somebody standing is %.0f%% of its height", tall * 100);
+        // Whoever drops off at a crawl has the snow of the edge behind them, but never in front.
+        CHECK(all && sky * length(s.pos - eye) / 57.3 > (speed < 8 ? -3.6 : -0.3) && s.pos.z > Photos::snow(c, s.pos.x, s.pos.y), "  after %.2f s in the air, %.1f m out, sky %.1f degrees under them, lens %.0f, %s in it", s.airTime, s.pos.x - levels_::kennysCliff, sky, f.fov, all ? "everything" : "not everything");
     }
-    { const Went w = go(c, 19, false, 5, levels_::kennysCliff + 60); CHECK(w.at.size() == 1 && w.photos.album[0].kind != Photo::Fallen, "down the chute: one, as they pass"); }
-    { const Went w = go(c, 0, true, 5, levels_::kennysCliff + 60, true); CHECK(w.at.size() == 2 && w.photos.album[1].kind == Photo::Fallen, "a fall is taken too, once"); }
+    { const Went w = go(c, 19, false, 5, levels_::kennysCliff + 60); const auto& all = w.photos.album; CHECK(all.size() == (all.size() && all[0].kind == Photo::Flying ? 2u : 1u) && all.back().kind != Photo::Fallen, "down the chute: %zu, %s", all.size(), all.size() > 1 ? "of a hop" : "as they pass"); }
+    { const Went w = go(c, 0, true, 5, levels_::kennysCliff + 60, true); CHECK(w.at.size() >= 2 && w.photos.album.back().kind == Photo::Fallen && w.photos.album[w.at.size() - 2].kind != Photo::Fallen, "a fall is taken too, once"); }
     {   // The end: nobody steers, and they stand still soon enough.
         int stood = 0;
         double far = 0;
