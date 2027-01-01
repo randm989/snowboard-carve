@@ -1179,6 +1179,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The reason was plain geometry: the track was almost as wide as its swings, so a nearly straight line fitted inside it. Obstacles and slow snow alone didn't change that. Narrower and wider swings did.
 - Then the slow snow became useful. It lies inside some turns and not others, so the short way is right in one and wrong in the next. For the best rider we can build, inside, middle and outside now come out within a few percent.
 - That rider tries about a dozen ways on every 0.4 seconds, rides each of them in its head, and keeps the best. It is the first of our test riders who knows what lies behind the next bend.
+- Then seven groomed runs got the same. Making a run narrower closed the doors of its side ways: the wall of the run stood across them, and on one of them nobody of 48 got through. Now a run keeps its width where a side way leaves and comes back.
 - For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
 
 ## Adding to these notes
