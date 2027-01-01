@@ -547,6 +547,7 @@ struct Photographer {
     double x0, x1, y0, y1;            // a rider in here is theirs to take
     double passes;                    // whoever goes by without a jump is taken at this x
     double shape = 0.8;               // of the picture, its width over its height
+    double closer = 0;                // m from top to bottom of a second picture of the same jump, of the rider alone. 0 for none
 };
 
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real
