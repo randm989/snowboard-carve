@@ -404,6 +404,8 @@ private:
     std::array<double, 2> trail_{}, grab_{};  // how far each hand, left and right, has gone to the snow and to the board
     double leads_ = 1, leans_ = 1;            // 1 when the left foot leads, and when they lean over the toes, else -1
     double rolled_ = 0;                       // how much of the board's roll onto one end is drawn with that, 0 to 1
+    double tucked_ = 0, drives_ = 0, timed_ = 0, pushed_ = 9;  // a tap, as drawn: legs up, legs down, how well that was timed, and s since
+    double stomped_ = 0, stompWas_ = 0, sinceStomp_ = 9;       // the last landing that was stomped, and s since
     double loads_ = 0;                        // how far the tail is bent for an ollie, as drawn, 0 to 1
     double reared_ = 0;                       // how far the board stands up on its tail (or its nose, negative) as drawn, rad
     double stoop_ = 0, short_ = 0;            // how far the body bends down for the snow, 0 to 1, and how much too far off the hand still was, m
@@ -675,6 +677,7 @@ private:
             (i ? f.right : f.left) = h;
         }
         reachOut(f, s, face, look, dt);  // before a fall has its say, which takes the arms over
+        tapped(f, s, ahead, dt);
         onOneEnd(f, s, face, dt);
         // In a slow fall the knees and hips fold toward the snow and both arms reach for it, straight down from the shoulders or behind them.
         const double catching = guard * gently;
@@ -721,6 +724,60 @@ private:
             for (int i = 0; i < figureSize; ++i) numbers(f)[i] += (numbers(seat)[i] - numbers(f)[i]) * smooth(sit_);
         }
         return f;
+    }
+
+    // A tap of the jump button. The knees come right up under the arms, and then the legs push. Pushed down the back of a bump the
+    // rider stands tall over the front foot and throws the arms down. Pushed against the snow as it comes up it throws them back instead, arms
+    // in the air. Tapped at the touchdown, they sink into the landing and stand on it, wide and low.
+    void tapped(Figure& f, const board::State& s, double ahead, double dt) {
+        const auto toward = [&](double& v, double to, double up, double down) { v += (to - v) * (1 - std::exp(-dt / (to > v ? up : down))); };
+        const bool rides = s.fall == board::Fall::None && !s.airborne;
+        if (rides && s.stomp > stompWas_ + 0.25) stomped_ = std::min(1.0, 0.3 + s.stomp), sinceStomp_ = 0;
+        stompWas_ = s.stomp;
+        sinceStomp_ += dt;
+        if (s.fall != board::Fall::None || (s.airborne && s.airTime > 0.15)) stomped_ = 0;
+        const double late = sinceStomp_ - 0.45, stands = stomped_ * smooth(sinceStomp_ / 0.06) * (1 - smooth(late / 0.35)), sinks = stomped_ * smooth(sinceStomp_ / 0.06) * (1 - smooth((sinceStomp_ - 0.10) / 0.14));
+        const bool pushing = rides && s.beat == 2;
+        toward(tucked_, rides && s.beat == 1 ? 1 : pushing ? smooth((s.coil - 0.25) / 0.5) : 0, 0.05, 0.05);
+        if (pushing) timed_ = s.timing(), pushed_ = 0;
+        pushed_ += dt;
+        toward(drives_, pushing ? smooth((0.80 - s.coil) / 0.25) : rides && pushed_ < 0.18 ? 1 : 0, 0.04, 0.12);
+        const double tuck = tucked_ * (1 - stands), drive = drives_ * (1 - stands), good = drive * std::max(0.25, timed_), bad = drive * std::max(0.0, -timed_);
+        if (tuck + drive + stands < 0.01) return;
+        // Where a hand goes, told along the board and across it, however far the shoulders are turned.
+        const double turned = f.hipsTurn + f.chestTurn, c = std::cos(turned), n = std::sin(turned);
+        const auto arm = [&](bool front, const Vec3& h, double much) {
+            Vec3& hand = (front ? 1 : -1) * ahead > 0 ? f.left : f.right;
+            const double x = h.x * (front ? 1 : -1) * ahead;
+            hand = hand + (Vec3{x * c - h.y * n, h.y * c + x * n, h.z} - hand) * much;
+        };
+        // The hips go straight down toward the board, whatever it is tipped to, or up from it.
+        const auto reach = [&](double tall, double much) { const double now = length(f.hips); f.hips = f.hips * (1 + (tall / std::max(0.1, now) - 1) * much); };
+        // Seen from behind, what shows is how tall they are and how far the arms reach out over the toes and heels.
+        reach(0.42, tuck);
+        f.hipsForward += 0.40 * tuck;
+        f.chestForward += 0.15 * tuck;
+        arm(true, {0.30, 0.50, 0.14}, 0.9 * tuck);
+        arm(false, {0.34, -0.32, 0.16}, 0.9 * tuck);
+        reach(1.0, good);
+        f.hips.x += 0.14 * ahead * good;
+        f.hipsForward *= 1 - 0.65 * good;
+        f.chestForward *= 1 - 0.75 * good;
+        f.chestSide += 0.14 * ahead * good;
+        for (const bool front : {true, false}) arm(front, {0.24, -0.10, -0.54}, 0.95 * good);
+        reach(0.60, bad);
+        f.hips.x -= 0.20 * ahead * bad;
+        f.chestSide -= 0.35 * ahead * bad;
+        f.hipsForward -= 0.20 * bad;
+        arm(true, {0.26, 0.40, 0.56}, bad);
+        arm(false, {0.38, -0.34, 0.50}, bad);
+        reach(0.56 - 0.12 * sinks / std::max(0.01, stomped_), stands);
+        f.hipsForward += (0.50 - f.hipsForward) * 0.9 * stands;
+        f.chestForward += (-0.05 - f.chestForward) * 0.9 * stands;
+        arm(true, {0.30, 0.56, 0.06 + 0.30 * sinks}, 0.95 * stands);
+        arm(false, {0.36, -0.42, 0.02 + 0.30 * sinks}, 0.95 * stands);
+        f.headForward = clamp(-(f.hipsForward + f.chestForward) * 0.85, -0.95, 0.5);
+        f.flex = std::min(0.09, f.flex + 0.035 * std::max(0.0, timed_) * drive + 0.045 * sinks);
     }
 
     // A hand held out on purpose. In a carve the one on the low side goes down to the snow, and the body gets as low as

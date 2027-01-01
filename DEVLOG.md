@@ -1039,12 +1039,13 @@ The second round came from a video of somebody riding slowly with remarkable bal
 
 ## A tap that pumps (31 December)
 
-The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a fifth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
 - At race speed the first version threw riders into the air. The snow behind a bump drops away faster than a body falls. Folded legs now let the board follow it down until they are straight, and a tap a few metres before the top never leaves the snow.
 - The ollie gets back just what it took to bend the tail, so a stiff board pops higher but needs longer to load.
+- It worked, but nobody could have found the timing without being told. Now a good pump stands the rider up tall with a fan of snow and a crunch, and a bad one throws them back with their arms in the air and only a slap of the board.
 
 ## A busy day at the resort
 

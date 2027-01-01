@@ -164,6 +164,14 @@ public:
         }
         // Pushing off for a jump squeezes the snow, or slaps something hard, but more quietly than coming down.
         if (up && s.airborne && !wasAirborne_ && s.hopped) hit[solid > 0.5 ? Clapped : Puffed] = 0.12 * rise(dot(s.vel, s.up), 0.5, 3.5);
+        // An ollie knocks as the tail lets go.
+        if (up && s.airborne && !wasAirborne_ && s.hopped && s.tail > 0.3) hit[Clapped] = std::max(hit[Clapped], 0.45 * s.tail);
+        // A tap that pays squeezes the snow in one good crunch. One that costs speed is only the board slapping. A stomped landing is both at once.
+        const double pushes = up ? s.timing() : 0;
+        if (s.beat != 2) pushTold_ = false;
+        if (!pushTold_ && std::fabs(pushes) > 0.45) { pushTold_ = true; hit[pushes > 0 ? Landed : Clapped] = std::max(hit[pushes > 0 ? Landed : Clapped], pushes > 0 ? 0.55 * (1 - 0.8 * solid) : 0.22); }
+        if (up && s.stomp > stomp_ + 0.25) hit[Landed] = std::max(hit[Landed], (0.5 + 0.5 * s.stomp) * (1 - 0.8 * solid)), hit[Clapped] = std::max(hit[Clapped], 0.5 * s.stomp);
+        stomp_ = s.stomp;
         // Pushing along: a click as the binding opens, a boot in the snow at every push, and the stamp back in.
         if (up && s.foot > 0 && foot_ <= 0) hit[SetDown] = 0.18;
         if (up && s.foot >= 1 && (foot_ < 1 || std::floor(s.strides) > std::floor(strides_))) hit[Patted] = 0.35;
@@ -210,6 +218,8 @@ private:
     double sinceTouch_ = 0, coming_[Touching::PartCount] = {}, met_[Touching::PartCount] = {}, since_[Touching::PartCount] = {};  // each part: how fast it is coming down, and how fast it just met the snow, m/s
     bool watched_ = false, rising_ = false;
     double blow_ = 0, rut_ = 0, sinceCrossed_ = 1e9, foot_ = 0, strides_ = 0;
+    bool pushTold_ = false;  // this tap has been heard
+    double stomp_ = 0;
     double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;

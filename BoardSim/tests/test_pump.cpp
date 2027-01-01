@@ -1,7 +1,11 @@
 // The tap of the jump button (Trials::Pump): speed from bumps by its timing alone, no hop, and a landing it helps with.
 //   BoardSim/check.sh pump
 #include "../core/Courses.h"
+#include "../core/Rumble.h"
+#include "../core/Snow.h"
+#include "../core/SoundFeel.h"
 #include "../core/Trials.h"
+#include <memory>
 #include <cstdio>
 #include <vector>
 using namespace board;
@@ -72,7 +76,7 @@ int main() {
         BoardSim a = rider(true, 11, 0.12), b = a;
         double air = 0;
         for (int i = 0; i < 480; ++i) {
-            for (BoardSim* s : {&a, &b}) { Input in; in.jump = s == &a && i % 100 >= 40 && i % 100 < 52; Ground g; g.point = {s->s.pos.x, s->s.pos.y, -std::tan(0.12) * s->s.pos.x}; g.normal = {std::sin(0.12), 0, std::cos(0.12)}; s->step(in, g, DT); }
+            for (BoardSim* s : {&a, &b}) { Input in; in.jump = s == &a && i % 100 >= 40 && i % 100 < 49; Ground g; g.point = {s->s.pos.x, s->s.pos.y, -std::tan(0.12) * s->s.pos.x}; g.normal = {std::sin(0.12), 0, std::cos(0.12)}; s->step(in, g, DT); }
             air += a.s.airborne;
         }
         CHECK(air == 0 && std::fabs(length(a.s.vel) - length(b.s.vel)) < 0.02, "on an even slope a tap does not leave the snow and is worth %.3f m/s", length(a.s.vel) - length(b.s.vel));
@@ -91,9 +95,37 @@ int main() {
                 }
                 return length(b.s.vel);
             };
-            const double plain = after(9, false), jump = after(9, true), tap = after(0.15, true) - after(0, true);
+            const double plain = after(9, false), jump = after(9, true), tap = after(0.08, true) - after(0, true);
             CHECK(std::fabs(jump - plain) < 0.02 && (bend > 0 ? tap < -0.1 : tap > 0.05), "pressed as the snow turns %s, a tap is worth %.2f m/s and getting down for a jump %.3f", bend > 0 ? "up" : "down", tap, jump - plain);
         }
+    }
+    {
+        // How well a tap was timed can be seen in the snow, heard and felt, and a tap on an even slope does none of it.
+        struct Told { double timing = 0, snow = 0, crunch = 0, slap = 0, heavy = 0, light = 0; };
+        const auto told = [](double lead, double high) {  // lead: m before the top
+            static const Course hill(CourseId::BunnyHill);
+            BoardSim b = rider(true, 15, 0.14); SoundFeel sound; Rumble rumble; auto snow = std::make_unique<Snow>(); Told a; int at = -1;
+            snow->reset(b.s.pos);
+            for (int i = 0; i < 400 && (at < 0 || i - at < 75); ++i) {
+                const double x = b.s.pos.x, k = tau / 13, down = std::tan(0.14), slope = x < 13 ? 0 : -high / 2 * k * std::sin(k * (x - 19.5)), all = slope - down, n = std::sqrt(1 + all * all);
+                if (at < 0 && x >= 32.5 - lead) at = i;
+                Input in; in.jump = at >= 0 && i - at < 9;
+                Ground g; g.point = {x, 0, (x < 13 ? 0 : high / 2 * (std::cos(k * (x - 19.5)) + 1)) - down * x}; g.normal = {-all / n, 0, 1 / n};
+                b.step(in, g, DT);
+                const size_t was = snow->grains.size();
+                snow->taps(b.s, b.tune, g, hill, DT);
+                a.snow += double(snow->grains.size() - was);
+                sound.update(b.s, g.surface, DT); rumble.update(b.s, 0, 0, 0, DT);
+                if (std::fabs(b.s.timing()) > std::fabs(a.timing)) a.timing = b.s.timing();
+                a.crunch = std::max(a.crunch, sound.hit[SoundFeel::Landed]); a.slap = std::max(a.slap, sound.hit[SoundFeel::Clapped]);
+                a.heavy = std::max(a.heavy, rumble.heavy); a.light = std::max(a.light, rumble.light);
+            }
+            return a;
+        };
+        const Told good = told(1, 0.5), bad = told(7.5, 0.5), even = told(1, 0);
+        CHECK(good.timing > 0.8 && good.snow > 40 && good.crunch > 0.3 && good.slap == 0 && good.heavy > 0.4, "a tap at the top: timing %.2f, %.0f bits of snow, crunch %.2f, slap %.2f, knock %.2f", good.timing, good.snow, good.crunch, good.slap, good.heavy);
+        CHECK(bad.timing < -0.8 && bad.snow == 0 && bad.crunch == 0 && bad.slap > 0.1 && bad.heavy < 0.05 && bad.light > 0.1, "in the dip: timing %.2f, %.0f bits of snow, crunch %.2f, slap %.2f, knock %.2f, flutter %.2f", bad.timing, bad.snow, bad.crunch, bad.slap, bad.heavy, bad.light);
+        CHECK(std::fabs(even.timing) < 0.1 && even.snow == 0 && even.crunch == 0 && even.slap == 0, "on an even slope: timing %.2f, %.0f bits of snow, no sound", even.timing, even.snow);
     }
     {
         // How long it is held says which jump it is.
@@ -102,7 +134,7 @@ int main() {
             for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) { Input in; in.jump = i >= 30 && i < 30 + int(std::lround(held / DT)); Ground g; g.point = {b.s.pos.x, b.s.pos.y, 0}; b.step(in, g, DT); top = std::max(top, b.s.pos.z); }
             return b.s.fall == Fall::None ? top : -1;
         };
-        const double tap = jump(0.15, 0, true), hop = jump(0.3, 0, true), late = jump(0.48, 0, true), full = jump(0.55, 0, true), most = jump(0.95, 0, true), ollie = jump(1.4, 0, true), before = jump(0.95, 0, false);
+        const double tap = jump(0.08, 0, true), hop = jump(0.3, 0, true), late = jump(0.48, 0, true), full = jump(0.55, 0, true), most = jump(0.95, 0, true), ollie = jump(1.4, 0, true), before = jump(0.95, 0, false);
         CHECK(tap < 0.01 && hop > 0.15 && late < 0.75 * full && full > 0.93 * most, "tapped %.2f m, held 0.3 s %.2f, 0.48 s %.2f, 0.55 s %.2f, 0.95 s %.2f", tap, hop, late, full, most);
         CHECK(std::fabs(most - before) < 0.005, "the full one is as high as it always was, %.2f m, %.2f without the switch", most, before);
         CHECK(ollie > 1.25 * most && ollie < 1.7 * most, "off the bent tail %.2f m", ollie);
