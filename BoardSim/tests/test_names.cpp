@@ -236,7 +236,7 @@ int main() {
     fresh();
     view.finish = 30;
     for (int i = 0; i < 90; ++i) step();
-    did = step(ui::Triangle);
+    did = step(ui::Cross);
     CHECK(did.course > 0 && did.course != 1 && menu.course() == 1, "a host with friends picks the next hill and stays on this one");
     friends.plan = {other, -1, 1, 3, true, 5};
     did = step(ui::Triangle);

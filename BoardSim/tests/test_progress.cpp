@@ -225,6 +225,24 @@ int main() {
         CHECK(!saved.has("goal.clean.bunny-hill") && !saved.has("goal.fast.bunny-hill"), "from a saved spot neither counts");
     }
 
+    // ---------- the buttons at an end ----------
+    {
+        Game g;
+        g.menu.startRide(1); g.at = 1; g.begin(); g.ride(60, 0);
+        g.press(ui::Right);
+        const std::string marked = g.menu.ahead();
+        g.view.time = 50; g.tick(ui::Triangle);
+        CHECK(g.last.restart && g.menu.lesson() < 0 && g.menu.course() == 1, "the top button rides the same again");
+        g.ride(60, 0); g.press(ui::Right);
+        g.tick(ui::Cross);
+        CHECK(!g.last.restart && g.menu.lesson() >= 0 && marked == Lessons::titleOf(g.menu.lesson()), "the bottom one goes to what is marked: %s", marked.c_str());
+        g.settle(); g.lesson.failed = true;
+        for (int i = 0; i < 30; ++i) g.tick();
+        const int same = g.menu.lesson();
+        g.tick(ui::Cross);
+        CHECK(g.last.restart && g.menu.lesson() == same, "and tries again where that is all there is");
+    }
+
     // ---------- boards ----------
     {
         Game g;
@@ -278,8 +296,7 @@ int main() {
             g.ride(way == 2 ? 500 : 20, 0);
             const int now = g.open();
             still = now > most ? 0 : still + 1; most = std::max(most, now);
-            if ((g.lesson.active || (g.at == int(CourseId::Mountain) + 1 && !g.mission.active)) && !g.menu.ahead().empty()) g.press(ui::Triangle);  // no finish there, so they ask
-            const bool menu = g.menu.paused();
+            if ((g.lesson.active || (g.at == int(CourseId::Mountain) + 1 && !g.mission.active)) && !g.menu.ahead().empty()) g.press(g.lesson.active ? ui::Cross : ui::Triangle);  // no finish there, so they ask
             int cards = 0;
             const std::string before = g.menu.ahead();
             if (!before.empty()) {
@@ -288,7 +305,7 @@ int main() {
                 for (int i = 0; i < 5 && g.menu.aheadAt() != (way == 3 ? rides % cards : std::min(way, cards - 1)); ++i) g.press(ui::Right);
             } else if (g.at == int(CourseId::Mountain) + 1 && !g.mission.active) { g.title(); g.pick("Trail map"); g.press(ui::Cross); continue; }  // off the line: they look at the map
             if (rides < 12 || (way == 3 && std::getenv("LOUD"))) log += g.menu.ahead() + "; ";
-            g.press(menu ? ui::Cross : ui::Triangle);
+            g.press(ui::Cross);
             if (g.menu.paused() && !g.mission.active) { CHECK(false, "the card %s leads nowhere", g.menu.ahead().c_str()); break; }
         }
         std::printf("      %s\n", log.c_str());
