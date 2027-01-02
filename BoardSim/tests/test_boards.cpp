@@ -210,6 +210,7 @@ int main() {
     // ---------- choosing one ----------
     ui::GameUi menu;
     CHECK(menu.board() == All, "a new player has the first board");
+    menu.settings.everything = true;  // test_progress earns them
     menu.settings.board = Wide;
     ui::GameUi later;
     later.load(menu.save());

@@ -535,7 +535,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 `core/Boards.h` holds the boards a player can pick, each as things one could measure on it: the curve of its edge, its width, how stiff it is from nose to tail and against being twisted, and the area of its base. The race board adds four that are neutral on the others: how fast its base slides, how far back the feet stand, how much wider the nose is than the tail, and how far the tail turns up. `Boards::fit` turns those into the numbers in `Tuning` with the same sums for every board. The all-mountain board is what the rest are measured against, so it comes out exactly as the ride was before there were any others. `tests/test_boards.cpp` checks that to the last bit, and how the others differ. A stiff board passes bumps on harder, but not landings: its legs hold as big a drop as on the first (`legLimit`). On any board a landing counts by the speed into the slope, so falling along a steep one costs nothing.
 
 - **Riding backwards** is no case of its own. `fit` is told which end leads (`State::travel`). A flat tail ploughs and digs in sooner, and with more board behind the feet than ahead it wants to swap ends. On a twin both ways come out the same, which is tested. The race board is about 7% faster nose first and no faster than the first one tail first.
-- **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it.
+- **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it. What earns it is a line in `Progress::boards`.
 - **Lessons and the campaign's classes** always use the all-mountain, since what they ask for was tried out on it.
 - **How each looks:** `State::board` says which one it is, set by `Trials::apply`. It goes along in films, in the moments of `core/Replay.h` (three bits, so eight boards; the third is the highest bit of the time) and so to friends and ghosts. `Look/decks.hlsl` paints the top and the base for both hosts, by where a point is on the rest pose, and leaves the all-mountain as the model is painted. `Boards::size` makes the model as wide and long as its base says, by stretching its three bones (`Animator::stretch`). `core/BoardFlex.h` bends a soft one more. Riders seen from afar get a simpler version of the same paint in `core/RiderFigure.h`, and so does the picture in the menu.
 - `Trials::apply` calls `fit` after the switches, before each step. A scripted rider has to be told the board's edge in `PilotOptions::sidecut`.
@@ -556,6 +556,21 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 ## Menus and HUD
 
 `core/GameUi.h` is every menu and the riding HUD, and `core/Ui.h` turns it into triangles from one picture, `Look/ui.png`. It reads the ride and never changes it. The host passes it keys, pad and mouse, draws the triangles and carries out its `Commands`. In the page that is `rig/bindings.cpp` and `rig/ui.js`.
+
+### What opens when
+
+The mountain opens step by step (`core/Progress.h`), so that a first visit isn't forty choices at once. `GameUi` keeps what was done and asks that table what it opens.
+
+- **Runs:** three are open at the start, all the others are painted without a name. The next three are on the map with the one thing that opens each, and Enter there goes and earns it. `Progress::runs` has a line for every run: the lane it belongs to (`Ride`, `Skill`, `Find`), its key, and its `Ask`. One condition each. A run without a line opens after a number of finished runs (`otherwise`).
+- **Two goals:** Fast is under the time in `Progress::paces`, Clean is without a crash. Both are off the screen while riding, and only count from the top. A careful rider misses the limit and a good one makes it, so measure it again when a run is laid anew.
+- **Three ways on** after a ride (`lookAhead`): one to ride, one skill, one to find or to do with somebody. Players should always have about three ways to get further in the whole game. That's why there are lanes, not three ways to open each run.
+- **The test run:** "I already ride" on the title goes to Knuckles. Down it with no more than three falls opens everything up to black.
+- **Boards:** the all-mountain first, the others for goals and side trails (`Progress::boards`). The race board comes last, for winning the hardest Boarder Cross (`hardestRace`), because it is quicker nearly everywhere and would settle the pick. Its best times are kept beside the others (`time.<run>~race`), and no Fast time needs it: they are all measured on the all-mountain. Before a run, B or square on the map shows what it asks of a board (`core/Demands.h`, read off the run itself) next to the boards.
+- **Menus:** Lessons, Missions, Board and Practice a spot come up when they would help (`Progress::menus`), each with a line that says why.
+- **Never locked:** a run somebody has finished, and riding with friends. Settings, Riding, "Open everything" opens the lot. It is on for a save from before there was any of this.
+- **For testing:** `everything=0` and `met=1` in the save, or "Pass to a friend" on the title, which starts from nothing and gives the owner everything back.
+
+`tests/test_progress.cpp` plays the menus as four people with different habits and checks that nobody runs out of ways on. A new run needs a line in `runs`, and one in `paces` if it has an end.
 
 ## Snow
 
