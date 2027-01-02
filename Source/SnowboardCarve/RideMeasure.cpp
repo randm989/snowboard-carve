@@ -57,7 +57,12 @@ namespace
 
 FTimedWork::FTimedWork(EWork InWork) : Work(InWork), Began(bCounting ? FPlatformTime::Cycles64() : 0)
 {
-	TRACE_CPUPROFILER_EVENT_MANUAL_START(WorkNames[static_cast<int32>(Work)]);
+#if CPUPROFILERTRACE_ENABLED
+	if (bool(CpuChannel))
+	{
+		FCpuProfilerTrace::OutputBeginDynamicEvent(WorkNames[static_cast<int32>(Work)]); // the usual macro would keep the first name for all
+	}
+#endif
 }
 
 FTimedWork::~FTimedWork()
