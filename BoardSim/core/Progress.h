@@ -33,7 +33,16 @@ struct Progress {
         return all;
     }
     // s, or 0 for a run without goals: those on the mountain have no finish, and most whiteboxes are still changing.
+    // The same for the parts of the story, by "story/" and their key: s on the board from the top, without the talking. Where speed isn't the point
+    // it isn't here, and Fast is something else: see GameUi::reach. From scripted riders, 2027-01-02: one who rides briskly makes it, one who brakes for
+    // the bends doesn't. On the packed track of "clearing" everybody is about as quick, so there it's a stop or a fall that misses it.
+    static const std::vector<Pace>& story() {
+        static const std::vector<Pace> all = {{"story/sidewinder", 225, 0}, {"story/clearing", 126, 0}, {"story/easy-money", 150, 0}, {"story/one-more", 125, 0},
+            {"story/off-the-mountain", 125, 0}, {"story/good-riddance", 95, 0}, {"story/put-it-back", 125, 0}};
+        return all;
+    }
     static double limit(const std::string& run, double length) {
+        for (const Pace& p : story()) if (run == p.run) return p.limit;
         for (const Pace& p : paces()) if (run == p.run) return std::round(p.limit * (length > 0 ? length / p.length : 1));
         return 0;
     }

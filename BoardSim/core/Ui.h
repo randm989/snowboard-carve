@@ -104,9 +104,13 @@ public:
         stroke(which, path, thick, color);
     }
 
+    // How far somebody is with a run or a mission, as a dot in its name: these letters are drawn as one, in any face, size and direction (see names
+    // in GameUi.h). Empty, half full and full. Each brings its own space before it, so it never stands alone on the next line.
+    static constexpr char RingDot = 1, HalfDot = 2, FullDot = 3;
+
     static double textWidth(Face face, const std::string& words, double size) {
         double w = 0;
-        for (char c : words) w += glyph(face, c).advance;
+        for (char c : words) w += isDot(c) ? dotWide * faces[face].size : glyph(face, c).advance;
         return w * size / faces[face].size;
     }
 
@@ -115,6 +119,7 @@ public:
         const double k = size / faces[face].size;
         if (align != Align::Left) x -= textWidth(face, words, size) * (align == Align::Centre ? 0.5 : 1);
         for (char c : words) {
+            if (isDot(c)) { dot(c, {x + 0.6 * size, y - 0.31 * size}, 0.56 * size, 0, color); x += dotWide * size; continue; }
             const Glyph& g = glyph(face, c);
             if (g.w > 0) {
                 const double l = x + g.left * k, t = y - g.top * k;
@@ -129,6 +134,7 @@ public:
         const double k = size / faces[face].size, c = std::cos(angle), s = std::sin(angle);
         double x = 0;
         for (char letter : words) {
+            if (isDot(letter)) { const double u = x + 0.6 * size, v = -0.31 * size; dot(letter, {at.x + u * c - v * s, at.y + u * s + v * c}, 0.56 * size, angle, color); x += dotWide * size; continue; }
             const Glyph& g = glyph(face, letter);
             const auto p = [&](double u, double v) { return Point{at.x + u * c - v * s, at.y + u * s + v * c}; };
             const double l = x + g.left * k, t = -g.top * k, r = l + g.w * k, b = t + g.h * k;
@@ -160,6 +166,18 @@ public:
     }
 
 private:
+    static constexpr double dotWide = 0.9;  // of the size of the letters
+    static bool isDot(char c) { return c >= RingDot && c <= FullDot; }
+    void dot(char which, Point at, double wide, double angle, const Color& color) {
+        if (which == FullDot) { turned(Dot, at, wide, wide, angle, color); return; }
+        arc(StrokeThin, at, wide * 0.42, 0, 6.2832, wide * 0.3, color);
+        if (which != HalfDot) return;
+        // The lower half of the same dot.
+        const Rect& r = sprites[Dot];
+        const double c = std::cos(angle), s = std::sin(angle), h = wide / 2;
+        const auto p = [&](double x, double y) { return Point{at.x + x * c - y * s, at.y + x * s + y * c}; };
+        quad(p(-h, 0), p(h, 0), p(h, h), p(-h, h), r.x, r.y + r.h / 2, r.x + r.w, r.y + r.h, color);
+    }
     static const Glyph& glyph(Face face, char c) { return faces[face].glyphs[c >= 32 && c < 127 ? c - 32 : '?' - 32]; }
 };
 
