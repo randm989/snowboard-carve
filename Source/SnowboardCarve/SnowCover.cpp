@@ -460,16 +460,17 @@ void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>&
 	// In blocks, so that what is not in the air costs nothing: a block is a section of its own, and an empty one is hidden and left alone.
 	constexpr int32 Block = 120, Blocks = (board::Snow::maxGrains + board::Gusts::mostHaze + Block - 1) / Block;
 	const int32 Clumps = static_cast<int32>(Snow.grains.size()), Flying = Clumps + static_cast<int32>(Haze.size());
-	TArray<FVector> Points, Normals;
-	TArray<FVector2D> UVs;
-	TArray<FColor> Colors;
-	Points.SetNumZeroed(Block * 4);
+	TArray<FVector> Normals;
 	Normals.Init(FVector::UpVector, Block * 4);
-	UVs.SetNumZeroed(Block * 4);
-	Colors.SetNumZeroed(Block * 4);
 	if (Spray->GetNumSections() == 0)
 	{
 		TArray<int32> Triangles;
+		TArray<FVector> Points;
+		TArray<FVector2D> UVs;
+		TArray<FColor> Colors;
+		Points.SetNumZeroed(Block * 4);
+		UVs.SetNumZeroed(Block * 4);
+		Colors.SetNumZeroed(Block * 4);
 		for (int32 A = 0; A < Block * 4; A += 4)
 		{
 			Triangles.Append({A, A + 1, A + 2, A + 1, A + 3, A + 2});
@@ -482,6 +483,22 @@ void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>&
 			Spray->SetMeshSectionVisible(Section, false);
 		}
 	}
+	struct FSquares
+	{
+		TArray<FVector> Points;
+		TArray<FVector2D> UVs;
+		TArray<FColor> Colors;
+	};
+	TArray<FSquares> Squares;
+	Squares.SetNum(FMath::Min(Blocks, FMath::DivideAndRoundUp(Flying, Block)));
+	ParallelFor(Squares.Num(), [&](int32 Section)
+	{
+		FSquares& Of = Squares[Section];
+		Of.Points.SetNumUninitialized(Block * 4);
+		Of.UVs.SetNumUninitialized(Block * 4);
+		Of.Colors.SetNumUninitialized(Block * 4);
+		FillSpray(Section * Block, Eye, Haze, Above, Of.Points, Of.UVs, Of.Colors);
+	}, Squares.Num() < 3 ? EParallelForFlags::ForceSingleThread : EParallelForFlags::None);
 	for (int32 Section = 0; Section < Blocks; ++Section)
 	{
 		const bool bUsed = Section * Block < Flying;
@@ -491,8 +508,7 @@ void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>&
 		}
 		if (bUsed)
 		{
-			FillSpray(Section * Block, Eye, Haze, Above, Points, UVs, Colors);
-			Spray->UpdateMeshSection(Section, Points, Normals, UVs, Colors, TArray<FProcMeshTangent>());
+			Spray->UpdateMeshSection(Section, Squares[Section].Points, Normals, Squares[Section].UVs, Squares[Section].Colors, TArray<FProcMeshTangent>());
 		}
 	}
 }

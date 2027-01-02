@@ -1,5 +1,6 @@
 #include "RidersActor.h"
 
+#include "Async/ParallelFor.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
@@ -23,8 +24,9 @@ ARiders::ARiders()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	People = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("People"));
 	Tracks = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Tracks"));
+	FarTracks = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("FarTracks"));
 	Cast = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Cast"));
-	for (UProceduralMeshComponent* Mesh : {People.Get(), Tracks.Get(), Cast.Get()})
+	for (UProceduralMeshComponent* Mesh : {People.Get(), Tracks.Get(), FarTracks.Get(), Cast.Get()})
 	{
 		Mesh->SetupAttachment(RootComponent);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -59,6 +61,10 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 	Hill = &Course;
 	Crew.clear();
 	Riders = MakeUnique<board::Riders>(Course);
+	Riders->trails.spread = [](size_t Parts, const std::function<void(size_t)>& Do)
+	{
+		ParallelFor(static_cast<int32>(Parts), [&Do](int32 Part) { Do(static_cast<size_t>(Part)); });
+	};
 	Land = &Scenery;
 	Riders->setLight(Scenery.GetDaylight(), &Scenery.GetShadeMap());
 	Voices = board::Voices(static_cast<uint32>(FMath::Rand())); // or every game would open with the same words
@@ -76,6 +82,7 @@ void ARiders::Clear()
 	Voices.reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
+	FarTracks->SetVisibility(false);
 	Cast->SetCastShadow(false);
 }
 
@@ -280,7 +287,8 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	if (TrackVersion != Riders->trails.version)
 	{
 		TrackVersion = Riders->trails.version;
-		Show(Tracks, Riders->trails.mesh, TrackPieces);
+		ShowRows(Tracks, 11, Riders->trails.banks, TrackPieces);
+		ShowRows(FarTracks, 2, Riders->trails.bands, FarTrackPieces);
 	}
 }
 
@@ -292,40 +300,85 @@ void ARiders::Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FP
 {
 	constexpr int32 Size = 3072;
 	const int32 Count = static_cast<int32>(Shape.indices.size());
-	Mesh->SetVisibility(Count > 0);
-	if (Count == 0)
+	// In the last piece, the corners left over all sit on its first one.
+	Fill(Mesh, Pieces, FMath::DivideAndRoundUp(Count, Size), Size, [&](int32 Piece, int32 Index) -> const board::Shape::Vertex&
+	{
+		const int32 First = Piece * Size;
+		return Shape.vertices[Shape.indices[First + Index < Count ? First + Index : First]];
+	}, [] { return TArray<int32>(); });
+}
+
+/** The same for tracks, which are all strips between two rows of Across corners. Those are shared by the triangles, so there is far less to send. */
+void ARiders::ShowRows(UProceduralMeshComponent* Mesh, int32 Across, const std::vector<std::array<unsigned, 2>>& Strips, FPieces& Pieces)
+{
+	const int32 Each = 3072 / (2 * Across), Count = static_cast<int32>(Strips.size());
+	Fill(Mesh, Pieces, FMath::DivideAndRoundUp(Count, Each), Each * 2 * Across, [&](int32 Piece, int32 Index) -> const board::Shape::Vertex&
+	{
+		const int32 Strip = Piece * Each + Index / (2 * Across), Corner = Index % (2 * Across);
+		const std::vector<board::Shape::Vertex>& Vertices = Riders->trails.mesh.vertices;
+		return Strip < Count ? Vertices[Strips[Strip][Corner / Across] + Corner % Across] : Vertices[Strips[Piece * Each][0]];
+	}, [&]
+	{
+		TArray<int32> Triangles;
+		Triangles.Reserve(Each * (Across - 1) * 6);
+		for (int32 Strip = 0; Strip < Each; ++Strip)
+		{
+			for (int32 Side = 0; Side + 1 < Across; ++Side)
+			{
+				const int32 A = Strip * 2 * Across + Side, B = A + Across;
+				Triangles.Append({A, A + 1, B, A + 1, B + 1, B});
+			}
+		}
+		return Triangles;
+	});
+}
+
+/** Fills Used pieces of Size corners each. Corner(Piece, Index) gives one, and Join() the triangles of a new piece, or none if its corners simply count up. */
+template <class CornerType, class JoinType>
+void ARiders::Fill(UProceduralMeshComponent* Mesh, FPieces& Pieces, int32 Used, int32 Size, const CornerType& Corner, const JoinType& Join)
+{
+	Mesh->SetVisibility(Used > 0);
+	if (Used == 0)
 	{
 		return;
 	}
-	Points.SetNumUninitialized(Size);
-	Normals.SetNumUninitialized(Size);
-	Colors.SetNumUninitialized(Size);
-	const int32 Used = FMath::DivideAndRoundUp(Count, Size);
+	if (Corners.Num() < Used)
+	{
+		Corners.SetNum(Used);
+	}
+	ParallelFor(Used, [&](int32 Piece)
+	{
+		FCorners& Of = Corners[Piece];
+		Of.Points.SetNumUninitialized(Size);
+		Of.Normals.SetNumUninitialized(Size);
+		Of.Colors.SetNumUninitialized(Size);
+		for (int32 Index = 0; Index < Size; ++Index)
+		{
+			const board::Shape::Vertex& Vertex = Corner(Piece, Index);
+			Of.Points[Index] = FVector(Vertex.x, Vertex.y, Vertex.z) * 100.0;
+			Of.Normals[Index] = FVector(Vertex.nx, Vertex.ny, Vertex.nz);
+			float Paint[3];
+			scarf::color(Vertex.tone, Paint);
+			Of.Colors[Index] = FColor(static_cast<uint8>(255.0f * Paint[0]), static_cast<uint8>(255.0f * Paint[1]), static_cast<uint8>(255.0f * Paint[2]));
+		}
+	}, Used < 3 ? EParallelForFlags::ForceSingleThread : EParallelForFlags::None);
 	for (int32 Piece = 0; Piece < Used; ++Piece)
 	{
-		const int32 First = Piece * Size;
-		for (int32 Index = 0; Index < Size; ++Index)
-		{
-			// In the last piece, the corners left over all sit on its first one.
-			const board::Shape::Vertex& Corner = Shape.vertices[Shape.indices[First + Index < Count ? First + Index : First]];
-			Points[Index] = FVector(Corner.x, Corner.y, Corner.z) * 100.0;
-			Normals[Index] = FVector(Corner.nx, Corner.ny, Corner.nz);
-			float Paint[3];
-			scarf::color(Corner.tone, Paint);
-			Colors[Index] = FColor(static_cast<uint8>(255.0f * Paint[0]), static_cast<uint8>(255.0f * Paint[1]), static_cast<uint8>(255.0f * Paint[2]));
-		}
+		const FCorners& Of = Corners[Piece];
 		if (Piece < Pieces.Made)
 		{
-			Mesh->UpdateMeshSection(Piece, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
+			Mesh->UpdateMeshSection(Piece, Of.Points, Of.Normals, TArray<FVector2D>(), Of.Colors, TArray<FProcMeshTangent>());
 			continue;
 		}
-		TArray<int32> Triangles;
-		Triangles.SetNumUninitialized(Size);
-		for (int32 Index = 0; Index < Size; ++Index)
+		TArray<int32> Triangles = Join();
+		if (Triangles.IsEmpty())
 		{
-			Triangles[Index] = Index;
+			for (int32 Index = 0; Index < Size; ++Index)
+			{
+				Triangles.Add(Index);
+			}
 		}
-		Mesh->CreateMeshSection(Piece, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->CreateMeshSection(Piece, Of.Points, Triangles, Of.Normals, TArray<FVector2D>(), Of.Colors, TArray<FProcMeshTangent>(), false);
 		Mesh->SetMaterial(Piece, GetDefault<URideLook>()->Prop.LoadSynchronous());
 	}
 	for (int32 Piece = FMath::Min(Used, Pieces.Shown); Piece < FMath::Max(Used, Pieces.Shown); ++Piece)
