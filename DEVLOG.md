@@ -1236,6 +1236,12 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
 - Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
 
+**A stomp that nobody could see**
+
+- A well-timed tap at a landing already had its own pose: the rider sank in and stood low. But every big landing folds the legs, and deeper than that, so the two looked the same. An animation has to be compared with what the player sees without it, not with standing still.
+- Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
+- The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

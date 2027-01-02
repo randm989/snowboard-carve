@@ -116,6 +116,7 @@ static void raise(CourseId id, double steepness) {
     riders.reset();
     air.reset();
     scenery = std::make_unique<Scenery>(*course);
+    snow.stones = scenery->stones();
     life = std::make_unique<Life>(*course, *scenery);
     life->setLight(day, &shade);
     life->blasts = &blasts;
