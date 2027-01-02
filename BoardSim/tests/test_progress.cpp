@@ -219,10 +219,63 @@ int main() {
         CHECK(g.has("goal.clean.bunny-hill") && !g.has("goal.fast.bunny-hill"), "slow and standing is Clean");
         g.press(ui::Up); g.ride(25, 1);
         CHECK(g.has("goal.fast.bunny-hill") && g.has("open.boarder-cross"), "quick is Fast, with a fall too, and opens what wants that");
+        const auto dot = [](Game& of) { return int(of.menu.dotOf("bunny-hill")); };
+        CHECK(!g.has("goal.both.bunny-hill") && dot(g) == ui::GameUi::Half, "a Fast ride and a Clean one are half a dot");
+        g.press(ui::Up); g.ride(25, 0);
+        CHECK(g.has("goal.both.bunny-hill") && dot(g) == ui::GameUi::Full, "one ride that is both fills it");
+        Game again(g.menu.save()), old("told=1\ndone.bunny-hill=1\ngoal.fast.bunny-hill=1\ngoal.clean.bunny-hill=1\n"), plain("told=1\ndone.bunny-hill=1\n"), never;
+        CHECK(dot(again) == ui::GameUi::Full && dot(old) == ui::GameUi::Half && dot(plain) == ui::GameUi::Empty && dot(never) == ui::GameUi::NoDot, "and it's still full the next day. An older save has half of it, and a run that was never finished none");
         Game saved;
         saved.menu.startRide(1); saved.at = 1; saved.begin(); saved.view.returns = 1;
         saved.ride(20, 0);
         CHECK(!saved.has("goal.clean.bunny-hill") && !saved.has("goal.fast.bunny-hill"), "from a saved spot neither counts");
+    }
+
+    // ---------- the same for the story ----------
+    for (const Mission& m : missions()) {
+        const std::string key = std::string("story/") + m.key;
+        const int i = int(&m - missions().data());
+        Game g("told=1\nmet=1\neverything=1\n");
+        // In s on the board, falls, and how it was otherwise: whether a class needed one run only, and nobody had to wait.
+        const auto ride = [&](double took, int spills, bool well) {
+            g.menu.startMission(i); g.at = int(m.course) + 1; g.begin(); g.mission.active = true; g.mission.mission = &m;
+            g.mission.ridden = took; g.mission.spills = spills; g.mission.once = well; g.mission.waited = well ? 0 : 2;
+            g.ride(60, 0);
+            return int(g.menu.dotOf(key));
+        };
+        const double limit = P::limit(key, 0), quick = limit > 0 ? limit - 1 : 20, slow = limit + 9;
+        if (!m.story) { ride(quick, 0, true); CHECK(!g.has("goal.clean." + key), "%s has its stars, and no dot", m.title); continue; }
+        const int none = ride(slow, 2, false), fast = ride(quick, 1, true), both = ride(slow, 0, false), one = ride(quick, 0, true);
+        CHECK(none == ui::GameUi::Empty && fast == ui::GameUi::Half && both == ui::GameUi::Half && one == ui::GameUi::Full && (limit > 0 || m.school || m.credits), "%s: empty, half with one or with both from two rides, and full for one that was both", m.title);
+        CHECK(g.menu.save().find("open.stiff") == std::string::npos, "and it opens no board");
+    }
+
+    // ---------- where going back would cost the ride ----------
+    {
+        const auto tries = [](Game& g) {  // a hold, the d-pad and the keyboard, on the board and lying in the snow
+            bool back = false, up = false;
+            for (const bool down : {false, true}) {
+                g.state.fall = down ? Fall::WashedOut : Fall::None;
+                for (int i = 0; i < 20; ++i) { ui::MenuInput in; in.hasPad = true; in.held = ui::Circle; in.pressed = i == 0 ? uint32_t(ui::Circle) : 0; g.view.course = &courseOf(g.at); g.last = g.menu.update(in, g.view, 0.05); back = back || g.last.back || g.last.restart; up = up || g.last.getUp; if (back) break; }
+                if (!back) { g.tick(ui::Up); back = g.last.back || g.last.restart; }
+            }
+            g.state.fall = Fall::None; g.tick();
+            return std::make_pair(back, up);
+        };
+        int races = 0; bool held = true, upright = true, others = true;
+        for (const Level& l : levels) if (!l.story && l.id != CourseId::Mountain && (l.race || l.id == CourseId::BunnyHill || l.id == CourseId::Gully)) {
+            Game g("told=1\nmet=1\neverything=1\n");
+            g.menu.startRide(int(l.id) + 1); g.at = int(l.id) + 1; g.begin(); g.settle(); g.view.time = 5; g.tick();
+            const auto did = tries(g);
+            if (l.race) { ++races; held = held && !did.first; upright = upright && did.second; g.press(ui::Options); bool is = g.pick("Restart"); held = held && is; }
+            else others = others && did.first;
+        }
+        CHECK(races >= 1 && held && upright, "in a race (%d of them) no button goes back. A tap gets them up, and the menu restarts", races);
+        CHECK(others, "and on other runs they all still do");
+        Game g("told=1\nmet=1\neverything=1\n");
+        g.menu.startMission(8); g.at = int(missions()[8].course) + 1; g.begin(); g.mission.active = true; g.mission.mission = &missions()[8]; g.settle(); g.view.time = 5; g.mission.time = 20; g.tick();
+        const auto did = tries(g);
+        CHECK(!did.first && did.second, "nor on a mission");
     }
 
     // ---------- the buttons at an end ----------

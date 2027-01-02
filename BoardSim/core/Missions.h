@@ -63,6 +63,11 @@ struct MissionView {
     bool waiting = false;  // the group has pulled over for the player
     int waited = 0;        // how often they have
     int falls = 0;         // the player's
+    // For the two goals of a mission (Progress.h), all of it since they last stood at the top: s that they rode, how often they fell or had to be
+    // put back, and whether a class has needed one run only.
+    double ridden = 0;
+    int spills = 0;
+    bool once = true;
     int cue = 0;           // how far a live scene has got, counted from 1 through Mission::cues
     Vec3 spot;             // and the place that it is about
     Vec3 holder, faces;    // where whoever has the gem on them stands, and which way their chest looks
@@ -317,6 +322,7 @@ public:
         track_.clear();
         loose_ = spoilt_ = told_ = 0;
         down_ = false;
+        if (!staged() || (stage_ == Hill && (!mission_.school || top_))) { ridden_ = 0; spills_ = 0; }
         if (staged()) gather(ran); else falls_ = 0;
         course.swell = {};
         course.gem = {};
@@ -424,6 +430,8 @@ public:
             view_.people[i].pos = p->sim.s.pos; view_.people[i].vel = p->sim.s.vel;
             if (searching()) view_.people[i].faces = squarely(p->sim.s, p->animator.goofy);
         }
+        if ((stage_ == Hill || stage_ == Onward) && !over_ && !gone.on() && !holds()) ridden_ += dt;
+        view_.ridden = ridden_; view_.spills = spills_; view_.once = runs_ <= 1;
         if (moved_) { view_.cue = int(mission_.cues.size()); view_.time += dt; view_.spot = s.pos + s.up * 1.12; return; }  // they only stand there
         warn(s, riders, course, dt);
         if (chased()) { chase(s, riders, course, dt); return; }
@@ -432,7 +440,7 @@ public:
         if (!running()) return;
         view_.time += dt;
         const bool fell = s.fall != Fall::None;
-        if (fell && !down_) ++falls_;
+        if (fell && !down_) { ++falls_; ++spills_; }
         down_ = fell;
         remember(s, riders);
         if (mission_.school) { teach(s, riders, dt); return; }
@@ -477,6 +485,8 @@ private:
     int going_ = -1;                       // the stage it wants, once the paper covers everything
     double cover_ = 0, bare_ = 0, off_ = 0;  // how much of it there is, s before it goes, and s since the chair
     int runs_ = 0;
+    double ridden_ = 0;
+    int spills_ = 0;                       // see MissionView
     bool top_ = false;                     // this run is the first
     // The partner's own lessons. They have the same moves shown to them, at other moments than the player.
     Word theirs_;                          // the last heard of the other player
@@ -1030,7 +1040,7 @@ private:
         if (holds()) { watch(s, riders, course, dt); return; }
         view_.time += dt;
         const bool fell = s.fall != Fall::None;
-        if (fell && !down_) ++falls_;
+        if (fell && !down_) { ++falls_; ++spills_; }
         down_ = fell;
         far_ = std::max(0, int(s.pos.x));
         if (s.pos.x > course.length) over_ = true;
@@ -1207,7 +1217,7 @@ private:
     bool moved_ = false;                   // the ground was swapped under them, see Mission::top
     const Mission& onto() const { for (const Mission& m : missions()) if (!std::strcmp(m.key, mission_.top)) return m; return mission_; }
     double foot() const { return moved_ ? onto().from.at + 6 : loops() ? mission_.from.at + 14 : levelOf(mission_.course).layout().length + 14; }  // past the line, where it gets flatter
-    void fresh() { gone.clear(); behind_ = 1e9; wants_ = Gone::Nothing; stage_ = Stage(first()); going_ = -1; cover_ = 0; moved_ = false; runs_ = falls_ = caught_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }
+    void fresh() { gone.clear(); behind_ = 1e9; wants_ = Gone::Nothing; stage_ = Stage(first()); going_ = -1; cover_ = 0; moved_ = false; runs_ = falls_ = caught_ = spills_ = 0; ridden_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }
     // Everybody is put in their places.
     void gather(double ran) {
         if (mission_.outing && stage_ == Hill) school.begin(); else school.again();  // from the top
@@ -1285,8 +1295,8 @@ private:
     void finish(const State& s, const Riders& riders) {
         view_.passed = true;
         view_.stars = std::max(1, 3 - falls_ / 2);
-        if (chased()) { view_.result = caught_ == 0 ? "It never caught you." : caught_ == 1 ? "It caught you once." : "It caught you " + std::to_string(caught_) + " times."; view_.stars = std::max(1, 3 - caught_ - falls_ / 2); }
-        else if (mission_.outing) view_.result = "Down in " + clock(view_.time) + ".";
+        if (chased()) { view_.result = caught_ == 0 ? "It never caught you." : caught_ == 1 ? "It caught you once." : "It caught you " + std::to_string(caught_) + " times."; view_.result += " Down in " + clock(ridden_) + "."; view_.stars = std::max(1, 3 - caught_ - falls_ / 2); }
+        else if (mission_.outing) view_.result = "Down in " + clock(ridden_) + ".";
         else view_.result = (runs_ == 1 ? std::string("One run") : std::to_string(runs_) + " runs") + (falls_ == 0 ? " and no falls." : falls_ == 1 ? " and 1 fall." : " and " + std::to_string(falls_) + " falls.");
         tell(s, riders);
     }
@@ -1570,6 +1580,7 @@ private:
     // Somebody is gone. The first time of each kind doesn't cost them the run, unless something is behind them.
     void lose(Gone::Kind how, const Course& course, double hole = 0) {
         if (gone.on() || wants_ != Gone::Nothing) return;
+        ++spills_;
         wants_ = how; over_what_ = &course; hole_ = hole;
         view_.ends = how; view_.gone = true;
         view_.spared = !taught[how] && !chased();
