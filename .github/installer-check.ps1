@@ -14,13 +14,13 @@ New-Item -ItemType Directory -Force $work | Out-Null
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$work\p.exe" "$work\p.cs"
 
 # The user name goes out of a program, in both ways that it can be written there, and the program still runs.
-'class N { static int Main() { return "C:\\Users\\somebody\\src".Length + "https://somebody.example".Length; } }' | Set-Content "$work\n.cs"
+'class N { static int Main() { return "\\Users\\somebody\\src".Length + "https://somebody.example".Length; } }' | Set-Content "$work\n.cs"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$work\n.exe" "$work\n.cs"
-[IO.File]::AppendAllText("$work\n.exe", 'c:\users\Somebody\a.cpp')
+[IO.File]::AppendAllText("$work\n.exe", '\users\Somebody\a.cpp')
 $long = (Get-Item "$work\n.exe").Length
 $left = Hide-Name "$work\n.exe" 'somebody' @('somebody.example')
 $ran = Start-Process "$work\n.exe" -PassThru -Wait
-Check ($left -eq 0 -and (Get-Item "$work\n.exe").Length -eq $long -and $ran.ExitCode -eq 45) 'the user name goes out of a program, which still runs'
+Check ($left -eq 0 -and (Get-Item "$work\n.exe").Length -eq $long -and $ran.ExitCode -eq 43) 'the user name goes out of a program, which still runs'
 Check ((Hide-Name "$work\n.exe" 'somebody') -eq 1) 'and is counted where it stays'
 
 function Pretend($version, $files) {
@@ -34,8 +34,8 @@ function Pretend($version, $files) {
 	& $iscc /Qp "/DVersion=$version" "/DSource=$game" "/DOutput=$work" Release\Heelside.iss
 	if ($LASTEXITCODE) { throw "the installer for $version was not built" }
 }
-function Install($version, $more) {
-	$p = Start-Process "$work\Heelside-Setup-$version.exe" (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$work\$version.log") + $more) -PassThru -Wait
+function Install($version) {
+	$p = Start-Process "$work\Heelside-Setup-$version.exe" @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$work\$version.log") -PassThru -Wait
 	return $p.ExitCode
 }
 function Said($name) { if (Test-Path "$app\$name") { Get-Content -Raw "$app\$name" } else { '(gone)' } }
