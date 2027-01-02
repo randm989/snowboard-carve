@@ -1957,7 +1957,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	else if (!bPhotoTried && Timer.finish <= 0.0 && !Course->GetCourse()->photographers().empty())
 	{
 		bPhotoTried = true; // at the top of the run, where a stop isn't felt
-		PhotoCamera->Take(board::Photos::frame(*Course->GetCourse(), Course->GetCourse()->photographers().front(), Sim.s), 0, Camera->PostProcessSettings);
+		PhotoCamera->Take(Photos->frame(*Course->GetCourse(), Course->GetCourse()->photographers().front(), Sim.s, board::Photo::Passing), 0, Camera->PostProcessSettings);
 		PhotoCamera->Clear();
 	}
 	else if (Timer.finish > 0.0)
