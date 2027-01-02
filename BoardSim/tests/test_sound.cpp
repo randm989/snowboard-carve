@@ -127,6 +127,15 @@ int main() {
       const auto on = [](const Surface& g, double edge, double skid = 0) { SoundFeel sound; State s; s.vel = {10, 0, 0}; s.edge = edge; s.skid = skid; for (int i = 0; i < 120; ++i) sound.update(s, g, 1.0 / 120); return sound; };
       const SoundFeel ice = on(surfaces::ice(), 0), iced = on(surfaces::ice(), 0.5);
       CHECK(ice.level[S::Skim] < 0.3 && ice.level[S::Slice] == 0 && iced.level[S::Slice] > 3 * ice.level[S::Skim], "ice is quiet flat, %.2f, and an edge in it isn't, %.2f", ice.level[S::Skim], iced.level[S::Slice]);
+      // Partly icy ground is drawn as sheets with snow between. A board sounds like the one it is on.
+      const Surface patchy = mix(surfaces::groomed, surfaces::ice(), 0.38);
+      double most[2][3] = {}; bool met[2] = {};
+      for (double x = 0; x < 60; x += 1.5) { SoundFeel sound; State s; s.vel = {10, 0, 0}; s.pos = {x, 7, 0}; s.edge = 0.5; s.sideForce = 0.5; s.skid = 0.5; s.slip = 3;
+        for (int i = 0; i < 120; ++i) sound.update(s, patchy, 1.0 / 120);
+        const int black = Sheets::at(x, 7, patchy.icy); met[black] = true;
+        int k = 0; for (int loop : {S::Slice, S::Scrub, S::Biting}) most[black][k++] = sound.level[loop]; }
+      CHECK(met[0] && met[1] && most[1][0] > 0.5 && most[1][0] > 2 * most[1][1] && most[0][0] < most[0][1], "a sheet of ice on a patchy hill cuts, %.2f over %.2f of scrubbing, and the snow beside it scrubs, %.2f over %.2f", most[1][0], most[1][1], most[0][1], most[0][0]);
+      CHECK(most[0][2] == most[1][2], "and the warnings are the same on both");
       double last = 0, sharp = 0; bool rises = true;
       for (double e : {0.2, 0.4, 0.6, 0.8, 1.0}) { const SoundFeel m = on(surfaces::metal, e); const double harsh = 0.5 * m.level[S::Whet] + m.level[S::Grind]; rises = rises && harsh > last && m.edgePitch >= sharp; last = harsh; sharp = m.edgePitch; }
       CHECK(rises && last > 0.9, "metal gets harsher with every bit of edge, up to %.2f", last);

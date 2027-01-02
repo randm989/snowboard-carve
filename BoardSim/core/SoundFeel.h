@@ -20,6 +20,7 @@
 // as they come down on it, in a tumble as well as on the way up again.
 #pragma once
 #include "BoardSim.h"
+#include "Sheets.h"
 #include <algorithm>
 #include <iterator>
 
@@ -98,8 +99,11 @@ public:
         std::fill(std::begin(hit), std::end(hit), 0.0);
         const bool up = s.fall == Fall::None;
         const double speed = length(s.vel), force = std::fabs(s.sideForce);
-        const double snow = std::min(1.0, under.hold), moving = rise(speed, 0.2, 3);
-        const double solid = 1 - std::min(1.0, std::max(under.hold, under.loose));  // ice and metal: deep snow holds an edge badly too, but is loose
+        // Partly icy ground is drawn as sheets of black ice with snow between them, so a board on a sheet sounds like one on ice. The warnings go by how the ground really holds.
+        sheet_ += ((Sheets::at(s.pos.x, s.pos.y, under.icy) ? 1 - rise(under.loose, 0.9, 1.4) : 0.0) - sheet_) * (1 - std::exp(-dt / 0.06));
+        const double glazed = sheet_ * (1 - surfaces::ice().hold);
+        const double holds = std::min(1.0, under.hold), snow = std::min(holds, 1 - glazed), moving = rise(speed, 0.2, 3);
+        const double solid = std::max(glazed, (1 - std::min(1.0, std::max(under.hold, under.loose))) * (1 - rise(under.icy, 0, 0.06)));  // ice and metal: deep snow holds an edge badly too, but is loose
         const double metal = solid * rise(solid, 0.9, 1) * (1 - under.icy) * (1 - rise(under.scrape, 0.08, 0.11));  // smoother than wood or rock
         const double rough = solid * rise(solid, 0.9, 1) * (1 - under.icy) - metal, ice = solid - metal - rough;
         double want[LoopCount] = {};
@@ -150,7 +154,7 @@ public:
             // is flat it is too late to act.
             const double soon = s.edge + limit((s.edge - edge_) / dt * foresee, 0.3);
             const double raised = std::max(0.0, -(s.slip < 0 ? -1 : 1) * soon);
-            const double thin = snow * rise(std::fabs(s.slip), thinFrom, thinFrom + 3) * (1 - rise(raised, 0.04, 0.16));
+            const double thin = holds * rise(std::fabs(s.slip), thinFrom, thinFrom + 3) * (1 - rise(raised, 0.04, 0.16));
             want[Slipping] = std::max(warning * over, 0.8 * loosening);
             // Snow running over a buried nose drags like a catch does, and louder as it goes under.
             want[Biting] = std::max(std::max(s.catching ? 1.0 : 0.0, 0.9 * rise(noseWarning(s), 0.1, 0.8)), std::max(warning * (1 - over), std::max(heap, 0.8 * thin)));
@@ -252,7 +256,7 @@ private:
     int beat_ = 0;
     double paid_ = 0, weight_ = 0, heavy_ = 0;  // the best of this tap, how much longer the bass lasts, s, and how strong it is
     double stomp_ = 0, missed_ = 0;
-    double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
+    double falling_ = 0, airTime_ = 0, edge_ = 0, sheet_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;
     static double rise(double v, double from, double to) {
