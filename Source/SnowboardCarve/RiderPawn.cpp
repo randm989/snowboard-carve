@@ -1,4 +1,5 @@
 #include "RiderPawn.h"
+#include "PhotoSights.h"
 
 #include "LevelFile.h"
 #include "Algo/Find.h"
@@ -521,6 +522,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	LastStretch.clear();
 	Out->clear();
 	Photos->clear();
+	Photos->sights = board::photoSights(*Course->GetCourse(), Course->GetScenery()->GetAround());
 	PhotoCamera->Clear();
 	PhotoDue.reset();
 	Together->Session.placed();
@@ -1663,6 +1665,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		}
 		if (bFree)
 		{
+			Photos->sun = board::photoSun(Course->GetScenery()->GetDaylight());
 			Photos->others.clear();
 			for (const board::Other& Each : board::nearby(Course->GetRiders()->GetPeople(), &Together->Session.company))
 			{
@@ -1954,7 +1957,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	else if (!bPhotoTried && Timer.finish <= 0.0 && !Course->GetCourse()->photographers().empty())
 	{
 		bPhotoTried = true; // at the top of the run, where a stop isn't felt
-		PhotoCamera->Take(board::Photos::frame(*Course->GetCourse(), Course->GetCourse()->photographers().front(), Sim.s), 0, Camera->PostProcessSettings);
+		PhotoCamera->Take(Photos->frame(*Course->GetCourse(), Course->GetCourse()->photographers().front(), Sim.s, board::Photo::Passing), 0, Camera->PostProcessSettings);
 		PhotoCamera->Clear();
 	}
 	else if (Timer.finish > 0.0)

@@ -114,7 +114,7 @@ inline constexpr Level levels[] = {
     {CourseId::Groundswell, "groundswell", "Groundswell", "Reading what's coming", "A quiet run through the woods, until the snow starts rolling like the sea.", levels_::groundswell, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
-    {CourseId::OnceMore, "once-more", "One More", "Letting it run", "A wide, plain run that nobody has built anything on.", levels_::onceMore, Rating::Black, true},
+    {CourseId::OnceMore, "once-more", "One More", "Letting it run", "A plain run through old woods that nobody has built anything on.", levels_::onceMore, Rating::Black, true},
     {CourseId::ValleyRoad, "valley-road", "The Valley Road", "Committing", "The long way off the mountain.", levels_::valleyRoad, Rating::Black, true},
     {CourseId::NightTrail, "night-trail", "The Track", "Not letting go", "One track, down through the trees in the dark.", levels_::nightTrail, Rating::DoubleBlack, true},
     {CourseId::HomeRun, "home-run", "The Way Down", "Nothing in particular", "A wide, easy run to the lift.", levels_::homeRun, Rating::Green, true},
@@ -314,6 +314,7 @@ public:
         settle();
         lay();
         plant();
+        roofs();
         show();
         if (l_.paths.empty() && !remote() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
@@ -623,7 +624,9 @@ public:
         double over = 0;
         for (const FlowJump& j : l_.jumps) over += stands(j, x, y);
         z += top > 0 && over > 0 ? std::max(top, over) : top + over;
-        for (const Pipe& p : l_.pipes) z += stands(p, x, y);
+        double piped = 0;
+        for (const Pipe& p : l_.pipes) piped = std::max(piped, stands(p, x, y));  // two side by side share one level ridge
+        z += piped;
         for (const Quarter& q : l_.quarters) z += q.at(x, y - l_.route(x));
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
@@ -688,13 +691,35 @@ public:
         const double off = y - l_.line(x), open = n.broad > 0 ? ease((std::fabs(off - n.bridge) - n.broad) / Notch::wall) : 1;
         return in <= 0 ? 0 : in * open * (1 - ease((std::fabs(off) - l_.half(x) - 3) / n.past));
     }
+    // And down a crack, 0 to 1.
+    double cracked(const Crack& k, double x, double y) const {
+        if (x < k.x - std::fabs(k.lean) - 2 || x > k.x + k.gap + std::fabs(k.lean) + 3) return 0;
+        const double across = y - l_.line(x) - k.off;
+        if (std::fabs(across) >= k.half) return 0;
+        return ease((x - k.from(across)) / Crack::wall) * ease((k.to(across) - x) / Crack::wall);
+    }
+    // Whether somebody who rides down there from x0 to x1 comes within `room` m of one, to either side.
+    bool crackAhead(double x0, double x1, double off, double room) const {
+        return std::any_of(l_.cracks.begin(), l_.cracks.end(), [&](const Crack& k) { return k.x + k.gap > x0 && k.x < x1 && std::fabs(off - k.off) < k.half + room; });
+    }
+    // For somebody who wants to ride `off` m right of the line and has from..to to do it in: where to be at x instead, to get past the cracks. Each at the end that is nearer, if there is room.
+    double pastCracks(double x, double off, double from, double to) const {
+        for (const Crack& k : l_.cracks) if (x > k.x - 45 && x < k.x + 14 && std::fabs(off - k.off) < k.half + 2.5) {
+            const double left = k.off - k.half - 2.5, right = k.off + k.half + 2.5, aim = right > to || (left >= from && off < k.off) ? left : right;
+            off += (aim - off) * ease((x - k.x + 45) / 32) * ease((k.x + 14 - x) / 8);
+        }
+        return off;
+    }
+    const std::vector<Crack>& cracks() const { return l_.cracks; }
     double notched(double x, double y) const {  // m that the gaps take away there
         double deep = 0;
         for (const Notch& n : l_.notches) deep += n.deep * cuts(n, x, y);
+        for (const Crack& k : l_.cracks) deep = std::max(deep, k.deep * cracked(k, x, y));
         return deep;
     }
     bool inNotch(double x, double y) const {  // or hanging on its far edge
-        return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
+        return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; })
+            || std::any_of(l_.cracks.begin(), l_.cracks.end(), [&](const Crack& k) { const double a = y - l_.line(x) - k.off; return k.open(a) > 0.2 && x > k.from(a) && x < k.to(a) + 0.6; });
     }
     double bitAt(double x, double y) const { const Bits& b = mountain ? mountain->bits : bits_; return b.empty() ? 0 : b.height(x, y); }  // how much of the hill is one of them
     const std::vector<Bit>& bits() const { return mountain ? mountain->bits.all() : bits_.all(); }
@@ -739,6 +764,15 @@ public:
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
+    // Where the floor of the run has broken away beside a wall (a lost Brink that begins inside the run), how far to the right of the middle the way goes: up on the wall.
+    double dodge(double x) const {
+        double most = 0;
+        for (const Brink& b : l_.brinks) if (b.lost && b.off < -1 && x > b.x0 - 32 && x < b.x1 + 36) {
+            const double to = -b.side * (l_.heaveHalf - 3) * ease((x - b.x0 + 32) / 26) * ease((b.x1 + 36 - x) / 26);
+            if (std::fabs(to) > std::fabs(most)) most = to;
+        }
+        return most;
+    }
     const std::vector<FlowJump>& jumps() const { return l_.jumps; }  // those that land downhill
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
     const std::vector<Piece>& pieces() const { return l_.pieces; }  // what goes up and down along it
@@ -796,7 +830,7 @@ public:
         const int f = mountain ? -1 : featureAt(x, y);
         if (f < 0) return bare(x, y);
         const Feature& shape = features[size_t(f)];
-        const bool snow = shape.kind == Feature::Ramp || shape.kind == Feature::Lead;
+        const bool snow = shape.kind == Feature::Ramp || shape.kind == Feature::Lead || shape.roof;
         return snow && x > shape.x0 + 0.1 && x < shape.x1 - 0.1 && y > shape.y0 + 0.1 && y < shape.y1 - 0.1 ? heightOn(f, x, y) : bare(x, y);
     }
 
@@ -829,11 +863,11 @@ public:
         if (run) s = mix(s, run->snow, run->packed);
         if (!l_.ribs.empty()) s = mix(s, surfaces::deep, ease(Rib::all(l_.ribs, x, y - l_.route(x)) / 1.2));
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
-        for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
+        for (const Pipe& p : l_.pipes) if (const double k = lines(p, x, y); k > 0) s = mix(s, surfaces::scraped(), k);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
         const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) s = mix(s, p.surface, k);
-        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
+        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, surfaces::scraped(), k);
         for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
             const double up = stands(m, x, v) / (m.height * in);
             s = mix(s, surfaces::firm, in * (1 - ease((up - 0.18) / 0.3)));
@@ -882,6 +916,7 @@ public:
     // How strongly to draw snow that others have packed, 0..1.
     double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).shown, troughAt(x, y)); }
     const std::vector<Quarter>& quarters() const { return l_.quarters; }
+    const std::vector<Pipe>& pipes() const { return l_.pipes; }
     const std::vector<Rib>& ribs() const { return l_.ribs; }
     double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
     // How high the moguls stand there, m.
@@ -911,7 +946,6 @@ public:
         if (mountain) return mountain->iceAt(x, y);
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
-        for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
         const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
@@ -923,6 +957,9 @@ public:
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
+        // The snow sags toward a crack before it breaks, so that one sees it from above, where its own edge hides it.
+        for (const Crack& k : l_.cracks) if (const double a = y - l_.line(x) - k.off; std::fabs(a) < k.half + 1 && x > k.x - 8 && x < k.x + k.gap + 8)
+            grey = std::max(grey, 0.75 * ease(1 - (k.from(a) - x) / 2.5) * ease(1 - (x - k.to(a)) / 1.5) * ease((k.half + 1 - std::fabs(a)) / 1.5));
         return l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
     }
     // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it
@@ -954,7 +991,9 @@ public:
         if (mountain) return mountain->sample(x, y);
         const int f = featureAt(x, y);
         const double e = 0.02;  // slopes are taken along one shape, never across its edge
-        double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e), log = 0;
+        double left = y - e, right = y + e;
+        for (const Pipe& p : l_.pipes) if (x > p.x0 && x < p.x1) for (double side : {-1.0, 1.0}) if (const double lip = p.y + side * lipOf(p, x); lip > left && lip < right) (lip > y ? right : left) = y;
+        double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), dy = (heightOn(f, x, right) - heightOn(f, x, left)) / (left == y - e && right == y + e ? 2 * e : right - left), log = 0;
         if (const Bit* b = bits_.empty() ? nullptr : bits_.beam(x, y)) {  // goes down as the hill does, but its top is level from side to side however the hill leans
             double a, out;
             b->place(x, y, a, out);
@@ -988,7 +1027,7 @@ public:
         double best = 1e9;
         for (int i : bins_[bin(x)]) {
             const Feature& f = features[size_t(i)];
-            if ((f.kind != Feature::Box && f.kind != Feature::Rail) || x < f.x0 || x > f.x1) continue;
+            if ((f.kind != Feature::Box && f.kind != Feature::Rail) || f.roof || x < f.x0 || x > f.x1) continue;
             const double out = std::fabs(y - f.middle(x)) - f.halfAt(x);
             if (out < base && out < best) { best = out; on = &f; }
         }
@@ -1003,6 +1042,9 @@ public:
         held.point = {x, y, z};
         held.surface = surfaces::lying(on->surface, k);
         held.rut = 0;
+        if (on->hollow()) return held;  // the board lies in it and can't tip over it, and the bends carry the rider
+        held.over = cross(held.normal, Vec3{1, (on->middle(x + e) - on->middle(x - e)) / (2 * e), 0});
+        held.over = held.over * (std::max(0.5, 1 - off / 0.2) / board::length(held.over));
         return held;
     }
 
@@ -1320,6 +1362,8 @@ private:
         if (past < 0) return e.tall(y) * ease(1 + past / e.run) + e.wedge(past, y);
         return (e.tall(y) + e.wedge(0, y)) * (1 - ease(past / e.face()));
     }
+    // How far out from its middle a pipe's wall ends, where the walls stand as steep as they do at x.
+    static double lipOf(const Pipe& p, double x) { return p.floor + p.radius * std::sin(p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink)); }
     static double stands(const Pipe& p, double x, double y) {
         if (x <= p.x0 || x >= p.x1) return 0;
         const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
@@ -1329,13 +1373,11 @@ private:
         return p.radius * (1 - std::cos(steep)) * (1 - ease((out - wide - p.deck) / 9));
     }
 
-    // How much of the snow is a pipe's own, and how icy it is there: not on the flat bottom, and more as the wall curves up.
-    struct Lined { double part = 0, ice = 0; };
-    static Lined lines(const Pipe& p, double x, double y) {
-        if (x <= p.x0 || x >= p.x1) return {};
+    // How much of the snow is a pipe's own, 0..1: cut and ridden until it is one step short of ice, from deck to deck.
+    static double lines(const Pipe& p, double x, double y) {
+        if (x <= p.x0 || x >= p.x1) return 0;
         const double out = std::fabs(y - p.y) - p.floor, wide = p.radius * std::sin(p.steep), there = ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
-        const double part = std::min(1.0, 2 * there) * (1 - ease((out - wide - p.deck) / 3));
-        return {part, part * p.ice * ease(out / (0.4 * wide)) * (1 - ease((out - wide - 0.5) / 1.5))};
+        return std::min(1.0, 2 * there) * (1 - ease((out - wide - p.deck) / 3));
     }
 
     static double cover(const Patch& p, double x, double y) {
@@ -1375,10 +1417,11 @@ private:
     double heightOn(int f, double x, double y) const {
         if (f < 0) return bare(x, y);
         const Feature& on = features[size_t(f)];
-        return bare(x, y) + above(on, x, y) + (on.kind == Feature::Box || on.kind == Feature::Rail ? notched(x, y) : 0);
+        return bare(x, y) + above(on, x, y) + ((on.kind == Feature::Box && !on.roof) || on.kind == Feature::Rail ? notched(x, y) : 0);
     }
 
-    static double above(const Feature& f, double x, double y) {
+    double above(const Feature& f, double x, double y) const {
+        if (f.roof) return std::max(0.0, (*f.roof)(x) - bare(x, y));
         const double u = (x - f.x0) / (f.x1 - f.x0);
         switch (f.kind) {
         case Feature::Ramp: return f.height * u * u;
@@ -1544,6 +1587,69 @@ private:
         }
     }
 
+    // Houses to ride over, see Roof.
+    void roofs() {
+        std::shared_ptr<const Curve> last;
+        for (size_t i = 0; i < l_.roofs.size(); ++i) {
+            const Roof& r = l_.roofs[i];
+            const double end = r.x1 + r.drift;
+            const double from = bare(r.x0, r.y) + r.high, to = bare(r.x1, r.y) + r.low, slope = (to - from) / (r.x1 - r.x0);
+            std::vector<Curve::Key> keys{{r.x0 - 12, from - 12 * slope}, {r.x0, from}, {(r.x0 + r.x1) / 2, (from + to) / 2}, {r.x1, to}};
+            if (r.drift > 0) for (double by : {0.0, 12.0}) keys.push_back({end + by, bare(end + by, r.y)});
+            else keys.push_back({r.x1 + 12, to + 12 * slope});
+            const auto lies = std::make_shared<const Curve>(Curve::through(keys));
+            features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+                const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+                return f.kind == Feature::Trunk && x > r.x0 - r.gap - r.run - 20 && x < end + (r.drift > 0 ? 45 : 0) && std::fabs(y - r.y) < r.half + 3;
+            }), features.end());
+            if (r.run > 0) {  // level across, or a street that leans sends everybody off to one side
+                const double lip = r.x0 - r.gap, foot = lip - r.run, a = bare(foot, r.y), b = bare(lip, r.y);
+                std::vector<Curve::Key> way;
+                for (double u = -0.2; u < 1.25; u += 0.1) way.push_back({foot + u * r.run, a + (b - a) * u + (u > 0 ? r.rise * u * u : 0)});
+                features.push_back({Feature::Ramp, foot, lip, r.y - 4, r.y + 4, r.rise, surfaces::groomed});
+                features.back().roof = std::make_shared<const Curve>(Curve::through(way));
+            }
+            double tall = 0;
+            for (double x = r.x0; x < end; x += 1) tall = std::max(tall, (*lies)(x) - bare(x, r.y));
+            features.push_back({Feature::Box, r.x0, r.drift > 0 ? end : end - 0.4, r.y - r.half, r.y + r.half, tall, surfaces::groomed});
+            features.back().roof = lies;
+            l_.sights.erase(std::remove_if(l_.sights.begin(), l_.sights.end(), [&](const Sight& s) { return s.x > r.x0 - r.gap - r.run - 4 && s.x < end + 16 && std::fabs(acrossAt(s) - r.y) < r.half + 5; }), l_.sights.end());
+            for (double x = r.x0 + Roof::house / 2 - 0.15; x < r.x1; x += Roof::house) {
+                const double y = r.y + r.faces * 4.5;  // its front. The roof shows nowhere through the snow
+                l_.sights.push_back({Sight::House, x, y - l_.line(x), r.faces < 0 ? 0 : pi, 1, (*lies)(x + Roof::house / 2) - 0.05 - Roof::tall - bare(x, y)});
+                // Its chimney stands out of the snow, at the back.
+                const double cx = x + r.faces * 2.45, cy = y - r.faces * 8.2, top = bare(x, y) + l_.sights.back().up + 12.2;
+                features.push_back({Feature::Boulder, cx - 0.6, cx + 0.6, cy - 0.6, cy + 0.6, top - bare(cx, cy), surfaces::rock});
+                features.back().drawn = false;
+            }
+            if (i && l_.roofs[i - 1].bridge > 0) {
+                // It leaves one roof level with its snow and comes down to the next, and swings on the way.
+                const Roof& a = l_.roofs[i - 1];
+                const double gap = r.x0 - a.x1, over = 1.5, x0 = a.x1 - over, mid = a.y + a.faces * 2.7;
+                // On the street's side, and it leaves whoever rides it heading for the middle of the roof.
+                const Curve way = {{0, 0}, {a.bridge / 3, -0.6 * a.faces}, {2 * a.bridge / 3, 0.6 * a.faces}, {a.bridge, 0}}, aside = {{0, 0}, {a.bridge, r.y - a.y}};
+                const Curve top = Curve::through({{-4, (*last)(x0 - 4)}, {0, (*last)(x0) + 0.03}, {over, (*last)(a.x1) + 0.05}, {over + gap, (*lies)(r.x0) + 0.25}, {a.bridge, (*lies)(x0 + a.bridge) + 0.05}, {a.bridge + 4, (*lies)(x0 + a.bridge + 4)}});
+                const auto off = [&](double u) { return way(u) + aside(u); };
+                MetalLine b;
+                b.half = 1.0;
+                std::vector<Curve::Key> offs, ups, leans;
+                double out = 0, most = 0;
+                for (double u = -2; u <= a.bridge + 2; u += 0.5) offs.push_back({u, off(u)});
+                for (double u = 0; u <= a.bridge + 0.01; u += 0.5) {
+                    const double x = x0 + u, y = mid + off(u), turn = (off(u + 1.5) - 2 * off(u) + off(u - 1.5)) / 2.25, ends = ease(std::min(u, a.bridge - u) / 4);
+                    const double lean = ends * std::max(-0.15, std::min(0.15, -turn * 22 * 22 / 15.3));
+                    ups.push_back({u, top(u) + std::fabs(lean) * b.half + 0.03 * ends - bare(x, y)});
+                    leans.push_back({u, lean - (bare(x, y + 0.5) - bare(x, y - 0.5))});
+                    out = std::max(out, std::fabs(off(u)) + 1.5 * b.half); most = std::max(most, ups.back().value);
+                }
+                b.off = Curve::through(offs); b.up = Curve::through(ups); b.lean = Curve::through(leans); b.dish = Curve({{0, 0}, {3, 0.08}, {a.bridge - 3, 0.08}, {a.bridge, 0}});
+                features.push_back({Feature::Box, x0, x0 + a.bridge, mid - out, mid + out, most, surfaces::metal});
+                features.back().bend = std::make_shared<const MetalLine>(std::move(b));
+            }
+            last = lies;
+        }
+    }
+
     // Clears the trees round what there is to see, and makes solid what a rider could run into.
     void show() {
         for (const Bit& b : l_.bits)  // nor does a tree stand in the way to or from the small ones
@@ -1583,7 +1689,8 @@ private:
             case Sight::Lamp: solid(0, 0, 0.3, 5); break;
             case Sight::Signal: for (double b : {-14.5, 14.5}) solid(0, b, 0.3, 8); break;
             case Sight::Cab: for (double a : {-1.4, 0.0, 1.4}) solid(a, 0, 0.9, 1.5); break;
-            case Sight::House: for (double a : {-2.6, 0.0, 2.6}) for (double b : {1.6, 4.5, 7.4}) solid(a, b, 1.6, 10); break;
+            case Sight::House: if (s.up < -0.5) break;  // the snow on its roof is what is solid, see `roofs`
+                for (double a : {-2.6, 0.0, 2.6}) for (double b : {1.6, 4.5, 7.4}) solid(a, b, 1.6, 10); break;
             case Sight::Lot: for (double a : {-7.6, 7.6}) for (double b : {-9.0, -3.0, 3.0, 9.0}) solid(a, b, 2.4, 1.6); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
             case Sight::OldTree: solid(0, 0, 0.6, 8); break;

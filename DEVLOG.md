@@ -996,6 +996,14 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Then somebody measured the jumps. A lip that rises 11 degrees on a 13 degree hill still points down. Research for real snow parks asks for a take-off above the horizon and a landing three times as wide as the lip, so the lips are steeper now and the hill falls away under the landing.
 - Mistake: the last round was handed over without the test that looks for steps and flat spots in the snow. Two other sessions found six failures.
 
+## Halfpipes that take you back (2 January)
+
+The designer could not land a single jump in the halfpipes. Every one went over the edge and came down on the flat on top. The saved rides agreed: no flight longer than a second ended inside.
+
+The walls were to blame. They leaned outward by 15 to 24 degrees at the top, so riding off the edge always carried a rider outward as well as up. Only a jump timed just right made up for it, and our test riders had only ever tried jumps like that. The walls now stand 84 degrees at the top, as good as upright, and the rider's legs push off the last bit of wall. In 58 test rides straight up and off the edge, all 58 came down inside.
+
+The black ice on the walls is gone too. It is snow now, packed one step short of ice, and boards hardly mark it.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
@@ -1039,7 +1047,7 @@ The second round came from a video of somebody riding slowly with remarkable bal
 
 ## A tap that pumps (31 December)
 
-The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to three eighths of a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
@@ -1175,6 +1183,7 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - About one in three of the first pictures had a black band across it. It was the photographer's own gloves, held up in front of the lens.
 - Three photographers stood exactly where riders come through. They were clear of the riders the tool had sent, but not of the next ones. A test now rides past every one of them.
 - In the real game another rider filled the front of two pictures. Photographers now wait until nobody is between them and you, and if that takes too long they don't press at all.
+- The designer's verdict on the first close pictures: a good jump, but it could be anywhere. It can't be just the rider, it has to be the rider in relation to something else. So the close ones are gone. Every picture of a jump now takes in where you left the snow and where you'll land, and every carve the line you cut and a tree, a rock or a lift beside it. With nothing of that in view they don't press. Most of them had to move further down the hill, to where both ends of a jump can be seen at once.
 - A ride shows five pictures at most, the best ones. And the game asks where to save them instead of choosing a folder itself.
 
 **Pulling in, stretching out**
@@ -1206,6 +1215,8 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
 - The slow snow inside some turns was a choice nobody could see: white on white. Grey patches looked like tree shadows, and plain black dashes like confetti. Short brush strokes, thin at both ends like the cuts boards leave, show from about 40 m.
 - The black runs, Easy Street, Sidewinder and the big mountain's groomed runs went through the same. Their lesson: a slow patch has to swing with the run. As a straight box on the map it slowed the riders who followed the bend more than those who cut it. And slow snow on a flat stretch is a trap, where whoever stops can't start again, so how slow it may be now goes by the flattest spot under it.
+- It didn't last. The designer rode it and asked what that chopped snow beside the banks was supposed to be. A bad line has to look like one, so now rocks lie there. Black ice would read as well, but inside a bend nobody could hold an edge on it, not even our best riders.
+- Rocks put at the tightest spot of each turn threw every rival. So now a script sends sixty to a hundred riders down without any, looks where each turn is ridden, and puts the rocks just inside of that. Two smaller traps: three rocks with room between them made a pocket that whoever fell in couldn't leave, and a rival who got up above a rock rode straight into it again.
 - The big mountain's runs follow the fall line, and narrower bends would have moved every tree and sign. Instead they lie a little aslant, now to the left and now to the right, as real ones do across a hillside. It helped the clock more than the hands: the shortest way gains 1 to 5% now on most of them, not 5 to 10%, but on the greens a board still glides for 7 to 19 seconds before anybody has to steer.
 
 ## An installer that is also the updater (1 January 2027)
@@ -1235,6 +1246,38 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - Two walls in a row turned out to have three answers: crawl over, lean forward over the top, or fly the lot. Too slow rolls back, too fast hits the second wall. Nobody planned the lean. It comes from the physics.
 - On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
 - Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
+
+## Story runs that can't be pointed straight down (2 January 2027)
+
+- The designer won one of the story's runs without a single turn. Our test riders had never shown it, because they follow the middle of a run and turn where it turns. So there is a new one that looks for the laziest way down. On that run it went 700 m and 30 seconds without touching the stick.
+- Bends on open snow don't help, since a player cuts straight across them. What helped was trees on the inside, and swings clearly wider than the run itself.
+- A wall to ride up stood beside easy, flat snow, so nobody rode it. Now the floor beside it breaks away. The first test riders all fell in: they braked on the wall and slid off it. They had to be told what a wall is before they could show whether it can be ridden.
+- Ten new trees made one run look far easier in our numbers, 75 to 100%. There were now enough of them for the test rider to take the whole run for a forest and ride it in its careful style. The run hadn't become easier at all.
+
+## The copies were straight (2 January 2027)
+
+- Single File got "a fantastic fantastic run". The two courses copied from videos didn't: they went straight down all the way, because the real ones do. What makes a real course hard to ride isn't always what makes it good to play.
+- So both kept their features and got a new lane. Each bend has its outside raised into a bank, and the lane heads the other way after it. On the pump track the rolls now lie in the bends.
+- Our test rider said the new lane couldn't be ridden. It was wrong again: when two ways down looked alike it kept the one that missed the rail, and threw the other away.
+- On the first new version the rider who did nothing but follow the middle got nearly to the end, because every rail lay exactly in the middle. Moving them 80 cm aside ended that.
+
+**A stomp that nobody could see**
+
+- A well-timed tap at a landing already had its own pose: the rider sank in and stood low. But every big landing folds the legs, and deeper than that, so the two looked the same. An animation has to be compared with what the player sees without it, not with standing still.
+- Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
+- The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
+
+**A rail where leaning did nothing**
+
+- "We slide off way too easily." Measured, it was worse than that: full left, full right or hands off, the rider left the rail at exactly the same spot. No edge works on metal, and the lean had never been wired to anything else there.
+- Real riders lean the other way, which tips the board over the rail and brings it back. The ride now does that with a small push, and with nothing that holds anyone in the middle.
+- The first version also let the feet steady themselves too well: a rider with no hands on the pad stayed on bent rails they used to slide off. Most of that came out again, so that the lean is what saves you. The wavy boxes, loved for making you lean, were left exactly as they were.
+
+**Barrel rolls, and a pump as big as the racers do it**
+
+- Spins and flips were already wound up with the stick while jump is held. Now the triggers, which set the edges, wind up a roll. Riders nearly always leave a lip on an edge, so that edge doesn't count, only what is squeezed on top of it.
+- No new code was needed in the air. A roll is a flip about another axis, so leaning to hurry it or hold it back worked at once. Landing didn't: a few degrees too far over the nose can be ridden out, a few degrees over the edge can't, unless the rider catches it with a lean.
+- Pumping a roller now folds the rider right up and then stands them tall in the dip, where they would otherwise be at their lowest. On flat ground a tap looks like what it is: a low, wide stance that steadies them a little.
 
 ## Adding to these notes
 

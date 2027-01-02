@@ -363,7 +363,7 @@ int main() {
     for (double lip : {174.0, 316.0}) { bool all = true; for (double v = 9; v <= 14; v += 1) { const auto r = ride(CourseId::BigPark, -10, v, still, lip + 30, lip - 10); all = all && r.s.fall == Fall::None && r.metal && r.air > 0.2; }
         CHECK(all, "big park, the kicker at %.0f m from 9 to 14 m/s: onto the box and off its end", lip); }
     { Course c(CourseId::BigPark); double steep = 0; for (double y = 3; y < 9; y += 0.05) steep = std::max(steep, std::atan((c.hill(672, y + 0.01) - c.hill(672, y)) / 0.01) * 57.3);
-      CHECK(steep > 70 && steep < 80 && c.hill(672, 10) - c.hill(672, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(672, 10) - c.hill(672, 0), steep); }
+      CHECK(steep > 80 && steep < 87 && c.hill(672, 10) - c.hill(672, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(672, 10) - c.hill(672, 0), steep); }
     { Course c(CourseId::TreeRun); const Feature* tree = nullptr; for (auto& f : c.features) if (f.kind == Feature::Trunk && std::fabs(f.y0 - c.trackCentre(f.x0)) > 12) { tree = &f; break; }  // out in the woods, where no bank of the track turns the board away
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7 * ridePace);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
@@ -452,6 +452,7 @@ int main() {
             if (c.cavern().any() && x > c.cavern().x0 && x < c.cavern().x2 && std::fabs(y - c.trackCentre(x)) > c.trackHalf(x) - 1) continue;  // the rock walls of a cavern
             const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return x > l.x - l.turns - 4.5 && x < l.x + 4.5; });
             if (std::any_of(c.notches().begin(), c.notches().end(), [x](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 1; })) continue;  // cut out on purpose; test_lost looks at them
+            if (std::any_of(c.cracks().begin(), c.cracks().end(), [&](const Crack& k) { return c.cracked(k, x - 0.7, y) + c.cracked(k, x, y) + c.cracked(k, x + 0.7, y) > 0; })) continue;  // the same
             if (std::any_of(c.pillows().begin(), c.pillows().end(), [&](const Pillow& p) { return p.at(x - 0.1, y) > 0 || p.at(x + 0.1, y) > 0; })) continue;  // they drop off on purpose; test_pillows rides them
             if (std::any_of(c.heaves().begin(), c.heaves().end(), [x](const Heave& h) { return h.sharp && x > h.up.first() - 1 && x < h.up.last() + 1; })) continue;  // a kicker and its landing, which have edges; test_once_more looks at them
             if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { return j.shape.steep > 2 && j.past(x, y) > -0.1 && j.past(x, y) < j.shape.back() + 0.1; })) continue;  // the face of a hard drop: an edge on purpose, a metre long

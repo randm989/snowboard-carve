@@ -98,7 +98,10 @@ public:
             in.twist = clamp((s.shifty + off) / tune.airTwist, -1, 1);
         } else if (!s.airborne && !crouched) {
             const double off = std::remainder(goal - across, 6.283185307);
-            const double swing = leans() ? 1.7 * (1 + front) : 2.5;  // rad/s; a player who leans needs time for it, less over the front foot
+            static const Tuning first;
+            // rad/s; a player who leans needs time for it, less over the front foot and none on a rail. A board that is slow to turn stays so.
+            const bool rail = tune.railTips > 0 && length(ground.over) > 0;
+            const double swing = (rail ? 3.0 : leans() ? 1.7 * (1 + front) : 2.5) * (tune.twistRate / first.twistRate);
             const double bends = speed > 1 ? s.sideForce * way * g / speed : 0;  // the path itself is turning
             const double want = clamp(3 * off, -swing, swing) * smooth(std::max(rolls ? 1 : brake, (std::fabs(off) - 0.06) / 0.15));
             in.twist = clamp(want / tune.twistRate * 1.3 + 0.3 * (want + bends * brake - s.yawRate / tune.pace) * std::min(1.0, std::fabs(want)), -1, 1);

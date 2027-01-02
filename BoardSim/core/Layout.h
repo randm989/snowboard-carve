@@ -103,6 +103,7 @@ struct Feature {
     bool drawn = true;   // or something else is there to be seen, see Sight
     bool grown = false;  // of a tree: an old fir, half as tall again as the others, to be seen from far off
     std::shared_ptr<const MetalLine> bend;  // of a box or a rail that is not straight, or not as high all along
+    std::shared_ptr<const Curve> roof;      // of snow on a roof, and of the kicker up to it: how high it lies at x, whatever the hill does under it
     // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
     static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
     double metalHalf() const { return bend ? bend->half : kind == Rail ? bar / 2 : (y1 - y0) / 2; }
@@ -116,6 +117,7 @@ struct Feature {
         return bend->up(u) + bend->lean(u) * v + bend->dish(u) * v * v;
     }
     bool covers(double x, double y) const { return !bend || std::fabs(y - middle(x)) <= halfAt(x) + (kind == Rail ? baseHalf : 0); }
+    bool hollow() const { return kind == Box && bend && bend->dish((x1 - x0) / 2) > 0; }  // as all boxes are that swing from side to side
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -329,7 +331,7 @@ struct FlowJump {
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
-struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6, ice = 0.5; };
+struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6; };
 // A curved wall of snow running down the hill, `steep` (rad) at its lip. With one face it is a quarter pipe: ride up it, turn, and come
 // down again. With two it is a spine jump: ride up one face, fly over the top and land on the other. It bends with a winding run.
 struct Quarter {
@@ -533,6 +535,19 @@ struct Notch {
     double to(double y) const { return x + 0.35 + gap - (less > 0 ? less * std::max(0.0, std::min(1.0, 0.5 + side * (y - mid) / 12)) : 0) + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
 };
 
+// A crack in the snow of a steep face, as they open where all of it creeps down over smooth rock: a mouth across the hill, widest in its middle, between walls
+// of rock. It takes only a part of the run, so there is a way past it, and whoever ends up in it is lost, as in a Notch.
+struct Crack {
+    double x, off, half;              // its upper edge, how far right of the line its middle is, and how far it reaches to each side of that, m
+    double gap = 6, lean = 0;         // m down the hill where it is widest, and how much further down its right end lies than its middle
+    double deep = 14;
+    static constexpr double wall = 0.5;
+    // `across` is m right of its middle. Where the edges are there, or nothing at its ends.
+    double from(double across) const { return x + lean * across / half + 0.25 * gap * (1 - open(across)) + 0.25 * std::sin(0.9 * across + x); }
+    double to(double across) const { return from(across) + gap * open(across) + 0.3 * std::sin(0.7 * across + 2 * x) * open(across); }
+    double open(double across) const { const double u = across / half; return u * u >= 1 ? 0 : std::pow(1 - u * u, 0.4); }
+};
+
 // A track in the snow from before anybody came down today. It keeps `off` metres to the right of the middle of the run, whose bends it
 // follows. A mission lays them (Missions.h), and one can ask the player to stay with them (Following.h).
 struct Trace {
@@ -555,6 +570,19 @@ struct Sight {
     }
 };
 
+// A row of houses to ride over, their roofs deep in snow: from x0 to x1, its middle at y, and then a drift from the last of them down to the
+// hill. The houses stand as deep in the snow as it takes. Course works it out, as the hill under it has to be known.
+struct Roof {
+    double x0, x1, y;
+    double high, low;                 // over the hill where it begins and where the houses end, m
+    double drift = 0;                 // how long the way down from it is. 0: it ends at a wall
+    double run = 0, rise = 0, gap = 12;  // of the kicker in front of it, m, if any: how long, how high, and the air after it
+    int faces = -1;                   // which side the doors are on, -1 the left
+    double half = 4.3;
+    double bridge = 0;                // with a wavy box of metal from it to the next one: how long, m
+    static constexpr double house = 8, tall = 9.7;
+};
+
 // Somebody with a camera beside the run, who waits there for the player to come by. Photos.h says when they press the button and how they aim.
 struct Photographer {
     double x, y;                      // where they stand, y as everything else of a layout
@@ -562,7 +590,6 @@ struct Photographer {
     double x0, x1, y0, y1;            // a rider in here is theirs to take
     double passes;                    // whoever goes by without a jump is taken at this x. Past x1 they aren't taken at all
     double shape = 0.8;               // of the picture, its width over its height
-    double closer = 0;                // m from top to bottom of a second picture of the same jump, of the rider alone. 0 for none
     enum Wants { Air, Carve, Trail } wants = Air;  // a jump, a turn at its hardest, or somebody coming past `passes` with their snow in the air behind them
     double high = 0;                  // the picture takes in at least this much of the hill from top to bottom, m
 };
@@ -640,9 +667,11 @@ struct Layout {
     std::vector<Pole> poles;      // none, please: use `dyes`
     std::vector<Dye> dyes;        // lines painted on the snow, see `paint`, `paintAcross` and `paintAlong`. `wander` takes them along
     std::vector<Brink> brinks;
+    std::vector<Crack> cracks;    // like notches, each over a part of the run
     std::vector<Notch> notches;
     std::vector<Sight> sights;
     std::vector<Photographer> photographers;
+    std::vector<Roof> roofs;      // in the order they are ridden
     Wild wild;
     std::vector<Island> islands;
     std::vector<Bit> bits;        // small things to ride over, see Bits.h. Most come from `breakUp`
@@ -1111,6 +1140,10 @@ struct Layout {
         for (FlowJump j : jumps0) { j.yaw += road.heads(j.lip); moved(j.lip, j.y); jumps.push_back(j); }
         for (Pole p : poles0) { moved(p.x, p.y); poles.push_back(p); }
         for (Notch n : notches0) { n.mid = spotOn(road, n.x, n.mid).y; n.x = road.x(n.x); notches.push_back(n); }
+        for (Brink& b : brinks) {
+            const double k = (slope(b.x0) + slope((b.x0 + b.x1) / 2) + slope(b.x1)) / 3;
+            b.x0 = road.x(b.x0); b.full = road.x(b.full); b.last = road.x(b.last); b.x1 = road.x(b.x1); b.off *= k; b.face *= k;
+        }
         for (Dye d : dyes0) { for (Vec3& p : d.through) moved(p.x, p.y); dyes.push_back(d); }
         for (Bit b : bits0) { b.yaw += road.heads(b.x); moved(b.x, b.y); bits.push_back(b); }
         for (Rollers& r : rollers) { const double s = r.x0; r.yaw = road.heads(s); r.y = spotOn(road, s, middle(s)).y; r.half = half0(s) + 1; r.x0 = road.x(s); }

@@ -4,6 +4,7 @@
 // Fails only if nobody can finish some level.
 #include "Pilot.h"
 #include "some_levels.h"
+#include "../playtest/Pro.h"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -145,6 +146,7 @@ static Across across(const Course& c, const Feature& f, double turn) {
         const double middle = (f.y0 + f.y1) / 2;
         const Ground at = c.sample(f.x0 + 0.5, middle + way * (f.metalHalf() - 0.1));
         BoardSim b;
+        b.tune.railTips = 0;  // how long it lies there, not how well they keep it there: see test_rails
         b.reset(at.point, onPlane({1, 0.1 * way, 0}, at.normal), 6 * ridePace);
         for (double t = 0; t < 3 && b.s.fall == Fall::None && b.s.pos.x < f.x1 - 1; t += DT) {
             Input in;
@@ -247,6 +249,17 @@ static int ways(const char* only) {
             }
             const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
             const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
+            if (level.id == CourseId::Spines || level.id == CourseId::Knuckles) {  // hard runs without an easy way: no fixed line gets through, and none should. Only who looks ahead does
+                pro::Options o; o.line = lane; o.half = [&](double x) { const Way* q = on(x); return q ? q->half(x) : c.trackHalf(x); };
+                o.from = w.x0; o.speed = 8; o.to = std::min(w.x1 + 30, c.length); o.keep = 24;
+                const pro::Ride best = pro::ride(c, o);
+                o.may = [](double, double off) { return std::fabs(off) < 0.2; };
+                const pro::Ride held = pro::ride(c, o);
+                const bool ok = best.down && !held.down;
+                std::printf("%s  %s: the best rider %s, and down its middle %s\n", ok ? "pass" : "FAIL", w.name, best.down ? "gets back from it" : "falls", held.down ? "it takes no turning" : "nobody gets through");
+                bad += !ok;
+                continue;
+            }
             constexpr int rides = 48, notes = 12;  // of 12 it was luck how many get back: one way got 7 and then 10
             const bool tight = level.rating == Rating::Black || level.id == CourseId::TreeRun;
             const double goal = std::min(w.x1 + 30, c.length);  // one may lead all the way down
@@ -304,7 +317,7 @@ static int straights(const char* only) {
             }
             if (x - x0 > best) { best = x - x0; at = x0; }
         }
-        const bool ok = best < 0.85 * c.length || level.id == CourseId::OnceMore;  // plain and wide on purpose, for what comes up on it
+        const bool ok = best < 0.85 * c.length;
         std::printf("%s  %s: the longest straight line on it is %.0f of %.0f m, from %.0f m\n", ok ? "pass" : "FAIL", level.name, best, c.length, at);
         bad += !ok;
     }

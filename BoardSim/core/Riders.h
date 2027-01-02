@@ -634,7 +634,7 @@ private:
 
     // The run at x: its middle and half its width.
     double middle(const Person& p, double x) const {
-        if (!course.mountain) return course.trackCentre(x);
+        if (!course.mountain) return course.trackCentre(x) + course.dodge(x);
         const auto& t = course.mountain->trails[size_t(p.trail)].points;  // x always goes down the hill
         const auto after = std::lower_bound(t.begin(), t.end(), x, [](const Trail::Point& a, double at) { return a.x < at; });
         if (after == t.begin()) return t.front().y;
@@ -681,7 +681,10 @@ private:
         // They stop just past the finish, so on a wide run they come in to one side and leave the middle to the player.
         if (const double t = clamp((x - bottom() + 60) / 60, 0, 1); t > 0 && !course.mountain && !p.part && wide > 10)
             off = mix(off, std::copysign(std::max(8.0, std::fabs(off)), p.offset), t * t * (3 - 2 * t));
-        return middle(p, x) + clamp(off, -wide, wide);
+        if (!course.mountain) off /= 1 + std::fabs(course.dodge(x));  // up on a wall they all take the same way
+        off = clamp(off, -wide, wide);
+        off = course.pastCracks(x, off, -wide, wide);
+        return middle(p, x) + off;
     }
 
     // ---------- people ----------
@@ -1078,12 +1081,16 @@ private:
         if (std::fabs(g.point.z - s.pos.z) < 0.05) s.pos = g.point;
     }
 
-    // Out of the net and back toward the track, for somebody who went down beside it in a race. They would only ride into it again.
+    // Out of the net, or from behind a rock, and back toward the track, for somebody who went down there in a race. They would only ride into it again.
     void regain(Person& p, double dt) {
         State& s = p.sim.s;
         const double off = s.pos.y - course.trackCentre(s.pos.x), over = std::fabs(off) - std::max(2.0, course.trackHalf(s.pos.x) - 3);
-        if (over <= 0 || s.airborne || length(s.vel) > 1) return;
-        const Ground g = course.sample(s.pos.x - (over > 2 ? 0.5 * dt : 0), s.pos.y - (off < 0 ? -2.5 : 2.5) * dt);
+        bool rock = false;
+        for (const Feature& f : course.features) rock = rock || (f.kind == Feature::Boulder && f.x1 > s.pos.x - 1 && f.x0 < s.pos.x + 9 && f.y0 < std::max(s.pos.y + 1.5, course.trackCentre(s.pos.x)) && f.y1 > std::min(s.pos.y - 1.5, course.trackCentre(s.pos.x)));  // ahead, or between them and the track
+        if ((over <= 0 && !rock) || s.airborne || length(s.vel) > 1) return;
+        const double in = off < 0 ? 1 : -1;
+        const bool free = course.clear(s.pos.x, s.pos.y + 0.8 * in, 0.5);  // else up the hill first, past the rock
+        const Ground g = course.sample(s.pos.x - (!free ? 2 : over > 2 ? 0.5 : 0) * dt, s.pos.y + (free ? 2.5 * in * dt : 0));
         if (std::fabs(g.point.z - s.pos.z) < 0.08) s.pos = g.point;
     }
 
@@ -1139,7 +1146,7 @@ private:
             p.sink += (deep - p.sink) * 2 * dt / 0.05;
         }
         trails.note(p.id, s, p.sim.tune, g, near);
-        if (!near) spray(p, snow, dt);
+        if (!near && g.surface.loose > 0 && !Sheets::at(s.pos.x, s.pos.y, g.surface.icy)) spray(p, snow, dt);
         if (const int i = int(s.pos.x); (p.teacher) && i >= 0) {
             if (int(p.path.size()) <= i) p.path.resize(size_t(i) + 40, -1e9f);
             p.path[size_t(i)] = float(s.pos.y);

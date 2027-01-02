@@ -23,6 +23,7 @@
 #include "../core/LiftRide.h"
 #include "../core/PathRider.h"
 #include "../core/PhotoCrew.h"
+#include "../core/PhotoSights.h"
 #include "../core/Pupil.h"
 #include "../core/StandIn.h"
 #include "../core/RideCamera.h"
@@ -116,6 +117,8 @@ static void raise(CourseId id, double steepness) {
     riders.reset();
     air.reset();
     scenery = std::make_unique<Scenery>(*course);
+    photos.sights = photoSights(*course, *scenery);
+    snow.stones = scenery->stones();
     life = std::make_unique<Life>(*course, *scenery);
     life->setLight(day, &shade);
     life->blasts = &blasts;
@@ -453,6 +456,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     errands.prepare(sim.tune, sim.s);
     sim.step(eased, g, *course, mine);
     if (out_) runOut.slow(sim.s, 1.0 / 120);
+    photos.sun = photoSun(day);
     photos.others.clear();
     for (const Other& o : nearby(riders.get(), &company)) photos.others.push_back(o.pos);
     if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = *p; crew.took(*p); }
@@ -492,10 +496,11 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
     for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
-EXPORT(sounds) double* sounds() {  // a level for each loop, then both pitches, then each hit
+EXPORT(sounds) double* sounds() {  // a level for each loop, then the pitch of each of the three kinds, then each hit
     double* p = std::copy(std::begin(sound.level), std::end(sound.level), out);
     *p++ = sound.pitch;
     *p++ = sound.windPitch;
+    *p++ = sound.edgePitch;
     std::copy(std::begin(hits), std::end(hits), p);
     std::fill(std::begin(hits), std::end(hits), 0.0);
     return out;
@@ -639,7 +644,7 @@ EXPORT(courseLength) double courseLength() { return course->length; }
 EXPORT(featureCount) int featureCount() { return int(course->features.size()); }
 EXPORT(feature) double* feature(int i) {
     const Feature& f = course->features[size_t(i)];
-    const double v[] = {double(f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
+    const double v[] = {double(f.roof ? Feature::Lead : f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }

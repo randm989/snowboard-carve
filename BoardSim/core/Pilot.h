@@ -63,8 +63,8 @@ public:
         if (o_.speed > 0) k_.speed = o_.speed;
         phase_ = random() * 6.28;
         for (const Feature& f : c.features) things_.push_back(&f);
-        for (const Feature* f : things_) trees_ += f->kind == Feature::Trunk && std::fabs(f->y0 - middle(f->x0)) < wide(f->x0) - 1;
-        if (trees_ * 100 < c.length) trees_ = std::min(trees_, 9);  // a few on a long run don't make it a wood
+        for (const Feature* f : things_) trees_ += f->kind == Feature::Trunk && !f->grown && std::fabs(f->y0 - middle(f->x0)) < wide(f->x0) - 1;
+        if (trees_ * 100 < c.length) trees_ = std::min(trees_, 9);  // a few on a long run don't make it a wood, and neither do old firs that stand at a bend
         // It leaves logs to ride along and tunnels to others: coming onto either from the side is no way to do it.
         for (const Bit& b : c.bits()) if (b.kind == Bit::Beam || b.kind == Bit::Tunnel) {
             const bool under = b.kind == Bit::Tunnel;
@@ -127,7 +127,7 @@ private:
     static double wrap(double a) { return std::remainder(a, 6.28318530718); }
     double hand(double& at, double want, double dt) { return at = clamp(at + clamp(want - at, -k_.hand * dt, k_.hand * dt), -1, 1); }
 
-    double middle(double x) const { return o_.middle ? o_.middle(x) : c_.trackCentre(x); }
+    double middle(double x) const { return o_.middle ? o_.middle(x) : c_.trackCentre(x) + c_.dodge(x); }
     double wide(double x) const { return o_.wide ? o_.wide(x) : c_.trackHalf(x); }
     // Whether a gap in the snow is less than `before` ahead, or less than `after` behind.
     bool leaping(double x, double before, double after) const {
@@ -305,6 +305,8 @@ private:
             if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         // And at a hole right across the way: a board turned to brake on the wave before it goes into it.
         for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
+        // Nor on a wall with nothing beside it: a board turned across slides back down and off the edge.
+        for (double d : {0.0, 12.0, 24.0}) if (c_.dodge(x_ + d) != 0) { if (!o_.precise) wantSpeed = 99; taking_ = true; break; }
         // Nor does anybody brake in front of a gap.
         if (leaping(x_, 32, 12)) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         if (flying(x_, 32, 0)) { if (!o_.precise) wantSpeed = 99; taking_ = true; }

@@ -56,13 +56,22 @@
     {"x": 1623, "off": 0, "width": 20, "runUp": 12, "height": 2.2, "crest": 0.4, "landing": 7, "foot": 5, "sides": 8, "gap": 5, "second": 1.6}
   ],
   "rollers": [{"x": 820, "count": 4, "spacing": 13, "height": 0.5}],
-  // Cut-up snow inside every wall: the short way costs speed.
-  "snowPatches": [{"from": 111.6, "to": 172.4, "left": 1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 229.4, "to": 259.6, "left": -1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 313.3, "to": 347.7, "left": 0, "right": 9.5, "snow": "medium", "amount": 1, "blend": 2}, {"from": 356.3, "to": 390.7, "left": -9.5, "right": -1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 542.5, "to": 582.5, "left": -9.5, "right": 1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 693, "to": 757, "left": -9.5, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 770.1, "to": 810.9, "left": 1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 968.6, "to": 1018.4, "left": -9.5, "right": 1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1196, "to": 1244, "left": -9.5, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 1256.7, "to": 1310.3, "left": 1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1460.5, "to": 1500.5, "left": -1, "right": 9.5, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1690.1, "to": 1730.9, "left": 0, "right": 9.5, "snow": "medium", "amount": 1, "blend": 2}],
+  // Rocks inside most of the walls, just inside of where riders go: the closer one dares to pass, the shorter the way.
+  "boulders": [{"x": 143, "off": 4.57, "size": 1.25}, {"x": 144.85, "off": 4.75, "size": 0.9}, {"x": 142.25, "off": 6.39, "size": 1.5},
+    {"x": 270, "off": 5.95, "size": 1.25}, {"x": 268.3, "off": 6.13, "size": 0.9}, {"x": 270.9, "off": 7.77, "size": 1.5},
+    {"x": 334, "off": 5.88, "size": 1.25}, {"x": 335.97, "off": 6.06, "size": 0.9}, {"x": 333.37, "off": 7.7, "size": 1.5},
+    {"x": 348, "off": -6.4, "size": 1.25}, {"x": 346.15, "off": -6.58, "size": 0.9}, {"x": 348.75, "off": -8.22, "size": 1.5},
+    {"x": 576, "off": -9.69, "size": 1.25}, {"x": 577.7, "off": -9.87, "size": 0.9}, {"x": 575.1, "off": -11.51, "size": 1.5},
+    {"x": 747, "off": -5.71, "size": 1.25}, {"x": 745.03, "off": -5.9, "size": 0.9}, {"x": 747.63, "off": -7.54, "size": 1.5},
+    {"x": 792, "off": 4, "size": 1.25}, {"x": 793.85, "off": 4.18, "size": 0.9}, {"x": 791.25, "off": 5.82, "size": 1.5},
+    {"x": 1306, "off": 4.31, "size": 1.25}, {"x": 1304.15, "off": 4.5, "size": 0.9}, {"x": 1306.75, "off": 6.14, "size": 1.5},
+    {"x": 1482, "off": 4, "size": 1.25}, {"x": 1483.7, "off": 4.19, "size": 0.9}, {"x": 1481.1, "off": 5.83, "size": 1.5},
+    {"x": 1736, "off": 9.38, "size": 1.25}, {"x": 1734.03, "off": 9.56, "size": 0.9}, {"x": 1736.63, "off": 11.2, "size": 1.5}],
   // Where to tap jump on the rollers.
   "lines": [{"points": [[1332.3, -10.0], [1332.3, 10.0]], "width": 0.6}, {"points": [[825, -2.5], [825, 2.5]], "width": 0.3}, {"points": [[838, -2.5], [838, 2.5]], "width": 0.3}, {"points": [[851, -2.5], [851, 2.5]], "width": 0.3}, {"points": [[864, -2.5], [864, 2.5]], "width": 0.3}],
   "hints": [
     {"x": 0, "name": "Out of the gate", "hint": "Jump at the lip. The slope behind it is steep."},
-    {"x": 96, "name": "Seven in a row", "hint": "Rough snow inside a wall is slow, but it is short. Your call, every time."},
+    {"x": 96, "name": "Seven in a row", "hint": "Rocks lie inside the walls. The closer you pass, the shorter. Your call, every time."},
     {"x": 454, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
     {"x": 810, "name": "Pump it", "hint": "Tap jump at each line."},
     {"x": 952, "name": "The way down", "hint": "High in. The wall lets you out into a steep drop."},

@@ -100,7 +100,7 @@ int main() {
                 if (k >= Scenery::Seen) {  // these may stand in the open or fly, but only the trestle and the arch over a way down, buoys and goats where there is something to bump into, and traffic lights whose posts stand clear of it
                     const int over = k - Scenery::Seen;
                     if (p.z - s.drawnLand(p.x, p.y) > 3) continue;  // high enough to ride under
-                    outside = outside && ((over == Sight::Elk && id == int(CourseId::LongWay) && p.x > 3160 && p.x < 3290) || over == Sight::Trestle || over == Sight::Arch || over == Sight::Bent || over == Sight::OldTree || over == Sight::Balloon || over == Sight::Feather || over == Sight::StartArch || over == Sight::Glider || over == Sight::BlackIce || (over == Sight::Signal && course.trackHalf(p.x) < 12.5) || ((over == Sight::Buoy || over == Sight::Goat) && !course.clear(p.x, p.y, 0.1)) || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
+                    outside = outside && ((over == Sight::Elk && id == int(CourseId::LongWay) && p.x > 3160 && p.x < 3290) || over == Sight::Trestle || over == Sight::Arch || over == Sight::Bent || over == Sight::OldTree || over == Sight::Balloon || over == Sight::Feather || over == Sight::StartArch || over == Sight::Glider || over == Sight::BlackIce || (over == Sight::House && std::any_of(course.layout().roofs.begin(), course.layout().roofs.end(), [&](const Roof& r) { return p.x > r.x0 - 1 && p.x < r.x1 + 1 && std::fabs(p.y - r.y) < 6; })) || (over == Sight::Signal && course.trackHalf(p.x) < 12.5) || ((over == Sight::Buoy || over == Sight::Goat) && !course.clear(p.x, p.y, 0.1)) || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
                     continue;
                 }
                 // The rock of its boulders and cliffs, which leans out of the snow.
@@ -129,7 +129,7 @@ int main() {
         for (double x = -25; x < course.length + 120; x += 1.7)
             for (double y : {-course.halfWidth, course.halfWidth, -30.0, 5.0}) {
                 joined = joined && std::fabs(s.land(x, y) - course.hill(x, y)) < 1e-9;
-                joined = joined && std::fabs(s.land(x, y * 1.0002) - s.land(x, y)) < (course.brinks().empty() ? 0.05 : 0.1);  // steeper on the face of a cliff
+                joined = joined && std::fabs(s.land(x, y * 1.0002) - s.land(x, y)) < (course.notched(x, y) > 0 ? 0.3 : course.brinks().empty() ? 0.05 : 0.1);  // steeper on the face of a cliff, and upright in a crack
             }
         check(joined, id, "the land leaves a step at the hill's edge");
         double top = -1e9;

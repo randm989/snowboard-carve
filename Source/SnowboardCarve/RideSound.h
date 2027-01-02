@@ -41,11 +41,20 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Sinking;
 	/** The tail swung round the front foot. */
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Sweeping;
-	/** Ice and metal. */
+	/** Wood and rock. */
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Hard;
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Wind;
 	/** The higher part of the wind, which comes in as the ride gets fast. */
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Rush;
+	/** Ice under a flat board, and under an edge. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Skim;
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Slice;
+	/** A box or a rail under a flat board, under an edge, and under one pressed hard. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Waxed;
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Whet;
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Grind;
+	/** The bass that comes back with the board after a pump that was timed well. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Weight;
 
 	/** Leaning further than the edge holds. */
 	UPROPERTY(Config, EditAnywhere, Category = "Warnings") TSoftObjectPtr<USoundBase> Slipping;
@@ -64,6 +73,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Patted;
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Knelt;
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Setdown;
+	/** A landing stomped well, on top of the landing itself. */
+	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Plumped;
 
 	/** One for each kind of fall, in the order of board::Fall. */
 	UPROPERTY(Config, EditAnywhere, Category = "Falls") TSoftObjectPtr<USoundBase> Washed;

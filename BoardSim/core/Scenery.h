@@ -4,6 +4,7 @@
 #pragma once
 #include "Courses.h"
 #include "ShadeMap.h"
+#include "Stones.h"
 
 namespace board {
 
@@ -142,7 +143,7 @@ public:
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
             buildLifts();
-            buildBits();
+            noting([this] { buildBits(); });
             return;
         }
         buildLand();
@@ -151,8 +152,9 @@ public:
         buildBrinks();
         buildCliffs();
         buildNotches();
+        buildCracks();
         buildCavern();
-        buildBits();
+        noting([this] { buildBits(); });
         buildFences();
         putSigns();
         for (const Sight& it : c.sights()) {
@@ -167,6 +169,33 @@ public:
         buildRocks();
         buildCountry();
         if (!c.fold.empty()) clothe();
+    }
+
+    // Where the rocks, logs and stumps drawn on and beside the run show through the snow, as high up as a board meets them.
+    // The open edges (buildBrinks) are left out: they are so steep that the ride has no loose snow there either.
+    std::shared_ptr<const Stones> stones() const {
+        auto all = std::make_shared<Stones>();
+        const auto tri = [&](const Vec3& a, const Vec3& b, const Vec3& c) {
+            const double wide = std::max({length(b - a), length(c - b), length(a - c)}), snow = course.height(a.x, a.y);
+            if (std::min({a.z, b.z, c.z}) > snow + 0.35 + 1.5 * wide || std::max({a.z, b.z, c.z}) < snow - 1.5 * wide) return;  // far over it, or buried
+            const int n = std::min(60, 1 + int(wide / (Stones::cell * 0.8)));
+            for (int i = 0; i <= n; ++i) for (int k = 0; i + k <= n; ++k) {
+                const Vec3 p = a + (b - a) * (double(i) / n) + (c - a) * (double(k) / n);
+                if (all->at(p.x, p.y)) continue;
+                const double over = p.z - course.height(p.x, p.y);
+                if (over > 0.01 && over < 0.35) all->spots.insert(Stones::key(p.x, p.y));
+            }
+        };
+        const auto shape = [&](const Shape& s, size_t from, size_t to, const Placement& p) {
+            const double c = std::cos(p.yaw), d = std::sin(p.yaw);
+            const auto at = [&](size_t i) { const auto& v = s.vertices[s.indices[i]]; return Vec3{p.x + p.scale * (v.x * c - v.y * d), p.y + p.scale * (v.x * d + v.y * c), p.z + p.scale * v.z}; };
+            for (size_t i = from; i + 2 < to; i += 3) if (s.vertices[s.indices[i]].tone < 0.5) tri(at(i), at(i + 1), at(i + 2));  // the paler ones are snow that lies on it
+        };
+        for (Kind kind : {RockLow, RockTall, RockSplit})
+            for (const Placement& p : placements[kind])  // they lean so little that it is left out
+                if (course.mountain || (p.x > -5 && p.x < course.length + 5 && std::fabs(p.y - course.trackCentre(p.x)) < course.trackHalf(p.x) + 3 + p.scale)) shape(shapes[kind], 0, shapes[kind].indices.size(), p);
+        for (const auto& [from, to] : hard_) shape(cable, from, to, {0, 0, 0, 0, 1, 0});
+        return all;
     }
 
     double mist(double as) const { return course.fold.mist(as); }  // the air over it, for Look/ink.hlsl
@@ -1194,7 +1223,7 @@ public:
         box(house, {1.7, -0.5, 3.0}, {3.3, 0, 3.2}, 0.3, 0.97);
         for (int k = 0; k < 4; ++k) box(house, {1.7, -0.35 * (k + 1), -4.5}, {3.3, -0.35 * k, 1.0 - 0.25 * k}, 0.42, 0.95);
         for (double x : {1.75, 3.25}) { bar(house, {x, -1.4, 0.1}, {x, -1.4, 1.15}, 0.035, 0.035, 0.05, 4); bar(house, {x, -1.4, 1.15}, {x, -0.05, 1.95}, 0.035, 0.035, 0.05, 4); }
-        box(house, {-3.0, 4.0, 9.5}, {-1.9, 5.0, 11.3}, 0.28, 0.95);  // a chimney
+        box(house, {-3.0, 7.7, 9.5}, {-1.9, 8.7, 12.2}, 0.28, 0.95);  // a chimney, at the back, where whoever rides over the roof has room beside it
 
         // A small wooden house with deep snow on its roof, seen from its garden: that side is along x and looks along -y. Light in the windows, a porch and a stack of wood.
         Shape& cottage = of(Sight::Cottage);
@@ -2105,6 +2134,10 @@ public:
         }
     }
 
+    // Keeps which part of `cable` was made by it, for `stones`.
+    template <class Make> void noting(const Make& make) { const size_t from = cable.indices.size(); make(); hard_.push_back({from, cable.indices.size()}); }
+    std::vector<std::pair<size_t, size_t>> hard_;
+
     // The open edges beside a run: a face of rock over the steep snow, which it follows closely enough to ride and fall on.
     void buildBrinks() {
         for (const Brink& b : course.brinks()) {
@@ -2401,6 +2434,27 @@ public:
             for (int i = 0; (i + 1) * wide < 2 * half; ++i) for (int k = 0; k + 1 < rows; ++k) {
                 const Vec3 p = at(i, k), q = at(i + 1, k), r = at(i, k + 1), s = at(i + 1, k + 1), out{far ? -1.0 : 1.0, 0, 0.3};
                 if (p.z - at(i, rows - 1).z < 1) continue;
+                const double tone = 0.05 + 0.18 * noise(p.y / 3, k * 1.7 + 170) + 0.12 * chance(i, k + 1840);
+                face(cable, p, q, r, out, tone);
+                face(cable, q, s, r, out, tone * (0.5 + 0.8 * chance(i, k + 1860)));
+            }
+        }
+    }
+
+    // The same for the cracks in a face.
+    void buildCracks() {
+        for (const Crack& c : course.cracks()) for (int far : {0, 1}) {
+            constexpr double wide = 1.1;
+            constexpr int rows = 6;
+            const int many = std::max(2, int(2 * c.half / wide));
+            const auto at = [&](int i, int k) {
+                const double a = -c.half + 0.2 + (2 * c.half - 0.4) * i / many, t = k / (rows - 1.0), into = (far ? -1 : 1) * std::min(0.4 + 0.2 * t + (k ? 0.35 * (chance(i, k + 1820 + 40 * far) - 0.3) : 0), 0.45 * (c.to(a) - c.from(a)));
+                const double edge = far ? c.to(a) : c.from(a), x = edge + into, y = course.layout().line(edge) + c.off + a;
+                const double top = course.hill(edge - into * 0.05, y), low = course.hill((c.from(a) + c.to(a)) / 2, y);
+                return Vec3{x, y, top - 0.12 + (low - top) * t};
+            };
+            for (int i = 0; i < many; ++i) for (int k = 0; k + 1 < rows; ++k) {
+                const Vec3 p = at(i, k), q = at(i + 1, k), r = at(i, k + 1), s = at(i + 1, k + 1), out{far ? -1.0 : 1.0, 0, 0.3};
                 const double tone = 0.05 + 0.18 * noise(p.y / 3, k * 1.7 + 170) + 0.12 * chance(i, k + 1840);
                 face(cable, p, q, r, out, tone);
                 face(cable, q, s, r, out, tone * (0.5 + 0.8 * chance(i, k + 1860)));
