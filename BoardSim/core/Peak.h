@@ -19,11 +19,11 @@ inline double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t
 
 // The way down, as u and v: along the top, over the cornice where it is low, right of the first band of rock and of the teeth below it, left of the second band.
 struct Spot { double u, v; };
-inline constexpr Spot line[] = {{4, 0}, {40, 0}, {75, 2}, {105, 10}, {126, 17}, {160, 19}, {215, 20}, {270, 20}, {318, 17}, {362, 17}, {405, 15}, {450, 10}, {500, 0}, {545, -19}, {565, -22}, {600, -15}, {635, 1}, {655, 4}, {690, 0}, {725, -17}, {745, -20}, {775, -13}, {815, -3}, {860, 0}, {900, -2}};
+inline constexpr Spot line[] = {{4, 0}, {40, 0}, {75, 2}, {105, 10}, {126, 17}, {160, 19}, {215, 20}, {270, 20}, {318, 17}, {362, 17}, {400, 12}, {440, 1}, {480, -12}, {520, -20}, {565, -23}, {590, -17}, {620, -6}, {655, 1}, {680, 0}, {710, -12}, {745, -21}, {775, -13}, {815, -3}, {860, 0}, {900, -2}};
 
 // Bands of rock right across the lower half, one on each of its steps, and the middles of the gaps in them, 9 m wide. No gap lies below another, so there is no way down here without turning hard.
 struct Band { double u; double gaps[3]; };
-inline constexpr Band bands[] = {{565, {-22, 21, 52}}, {655, {4, -43, 37}}, {745, {-20, 19, -60}}};
+inline constexpr Band bands[] = {{565, {-22, 21, 52}}, {655, {1, -43, 37}}, {745, {-20, 19, -60}}};
 inline constexpr double gapHalf = 4.5;
 
 // How high the crest stands, against the top of Long Way Home. The upper half keeps the shape it always had. From the second band of rock on
