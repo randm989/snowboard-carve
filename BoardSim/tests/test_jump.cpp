@@ -189,6 +189,7 @@ int main() {
         const auto tilted = [](double a) { return Vec3{std::sin(a), 0, std::cos(a)}; };
         // `wind` is the stick while the button is held, right and up. In the air it is let go, unless `aims`: then it hurries
         // the flip along or holds it back to be round by the landing, which starts `drop` under the lip.
+        double squeeze = 0, held = 0, side = 0;  // the triggers: more on the right, or the left below 0, once jump is held, and what was held before
         const auto flip = [&](double drop, double right, double up, bool aims, double back = 1, double before_lip = 0) {
             const Vec3 down{std::cos(before), 0, -std::sin(before)}, to = tilted(below);
             const double lip = 14.8, edge = -std::tan(before) * lip - drop;
@@ -199,13 +200,17 @@ int main() {
             int after = 0;
             for (int i = 0; i < 120 * 6 && b.s.fall == Fall::None && after < 120; ++i) {
                 Input hand; hand.jump = before_lip > 0 ? i >= 24 && !b.s.airborne && b.s.pos.x < lip - before_lip : i >= 24 && i < 84;
+                const double edge_ = i < 24 ? held : b.s.airborne ? 0 : hand.jump ? held + squeeze : held;
+                hand.right = std::max(0.0, edge_), hand.left = std::max(0.0, -edge_);
                 if (hand.jump) hand.lean = right, hand.fore = up;
                 else if (aims && b.s.airborne && b.s.airTime > 0.2) {
                     const double height = dot(b.s.pos + b.s.up * b.tune.flipAbout - to * b.tune.flipAbout - Vec3{lip, 0, edge}, to), sinks = -dot(b.s.vel, to), pull = 9.81 * 1.5625 * std::cos(below);
                     const double left = (-sinks + std::sqrt(sinks * sinks + 2 * pull * std::max(0.0, height))) / pull;
                     const double way = up * back > 0 ? -1 : 1, whole = 6.2832 + way * (below - before);
                     hand.fore = way * std::max(-1.0, std::min(1.0, ((whole - b.s.flipped) / std::max(0.05, left) - 5) / 2.5));
+                    if (squeeze != 0) hand.fore = 0, hand.lean = (squeeze * back > 0 ? -1 : 1) * std::max(-1.0, std::min(1.0, ((6.2832 - b.s.flipped) / std::max(0.05, left) - 5) / 2.5));
                 }
+                if (squeeze != 0 && f.landed) hand.lean = std::max(-1.0, std::min(1.0, -2 * b.s.lean));
                 const Input in = stick.aim(hand, b.s, 0.185, DT);
                 const bool past = b.s.pos.x > lip, was = b.s.airborne;
                 Ground g; g.normal = past ? to : tilted(before);
@@ -218,6 +223,7 @@ int main() {
                     if (was && b.s.airTime > 0.05) f.jolt = std::max(f.jolt, length((now - middle) * (1 / DT) - b.s.vel));
                     middle = now;
                 }
+                if (b.s.airborne && b.s.flipped > 1 && b.s.flipped < 2) side = b.s.up.y;
                 if (b.s.airborne && !f.landed) f.air = b.s.airTime, f.flipped = b.s.flipped * degrees, f.spun = b.s.spun * degrees;
                 if (was && !b.s.airborne && b.s.airTime > 0.3) f.landed = true, f.tilt = std::acos(std::min(1.0, dot(stood, to))) * degrees;
                 after += f.landed;
@@ -245,6 +251,22 @@ int main() {
         for (const auto& [right, up] : {std::pair{1.0, 0.0}, {1.0, 0.4}, {0.9, 0.55}, {0.0, 0.6}}) { const Flip f = flip(1, right, up, false); CHECK(f.flipped == 0 && (std::fabs(f.spun) > 300) == (right > 0), "stick at %.2f to the side and %.2f up: no flip, %.0f degrees of spin", right, up, f.spun); }
         { const Flip f = flip(1, 0.4, 0.9, true); CHECK(f.fall == Fall::None && f.flipped > 300 && std::fabs(f.spun) < 2, "a flip with a stray 0.4 to the side doesn't spin"); }
         { const Flip f = flip(1, 0.8, 0.8, true); CHECK(f.flipped > 300 && std::fabs(f.spun) > 300, "into the corner it is both"); }
+        // A trigger pressed on top of the edge they ride on winds up a roll.
+        double sides[2]; int k = 0;
+        for (double edge : {1.0, -1.0}) {
+            squeeze = edge;
+            int lands = 0; double spun = 0;
+            for (double drop : {1.0, 1.5, 2.0, 2.5, 3.0}) { const Flip f = flip(drop, 0, 0, true); lands += f.landed && f.fall == Fall::None && f.flipped > 300; spun = std::max(spun, std::fabs(f.spun)); }
+            sides[k++] = side;
+            CHECK(lands == 5 && spun < 2, "a barrel roll over the %s lands %d of 5, steered by leaning", edge > 0 ? "right" : "left", lands);
+        }
+        CHECK(sides[0] * sides[1] < -0.2, "      and the two triggers roll opposite ways (%.2f and %.2f)", sides[0], sides[1]);
+        double half[2]; k = 0;
+        for (double much : {1.0, 0.6}) { squeeze = much; half[k++] = flip(3, 0, 0, false).flipped; }
+        CHECK(half[1] > 60 && half[1] < 0.75 * half[0], "      squeezed 0.6 it rolls %.0f degrees, all the way %.0f", half[1], half[0]);
+        squeeze = 0; held = 0.3;
+        { const Flip f = flip(1, 0, 0, false); CHECK(f.flipped == 0, "      an edge that was already held gives no roll"); }
+        held = 0;
     }
     {   // Leaning in the air is a way on the screen, however fast the rider spins.
         double fore[3], aside[3];

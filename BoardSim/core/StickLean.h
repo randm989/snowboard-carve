@@ -43,6 +43,7 @@ public:
     }
 
     bool keepsFront = true;  // see Trials.h
+    bool rolls = true;       // the triggers wind up a roll while jump is held, see Trials.h
     bool feetApart = true;   // the feet have the other stick's up and down to themselves, see Trials.h
 
     // The other stick is the feet: sideways twists the board, and up presses the front foot down and lifts the back one.
@@ -73,7 +74,7 @@ public:
         quarter_ = 0;
         turned_ = true;
         letGo();
-        leant_ = {};
+        leant_ = {}; ridden_ = {0, 0};
     }
 
     // `dead` is how much weight toward the nose or tail is ignored, so that leaning to the side does not shift it by accident.
@@ -81,20 +82,21 @@ public:
         follow(s, dt);
         // On the hill, or in the air over level ground, whichever way up the rider is.
         const Vec3 high = s.airborne ? Vec3{0, 0, 1} : s.up, level = unit(onPlane(way_, high));
-        flip_ = 0;
+        flip_ = roll_ = 0;
         asked.toward = level * asked.fore + cross(high, level) * asked.lean;
         asked.toward = asked.toward * (1 / std::max(1.0, length(asked.toward)));
         asked.ahead = std::max(0.0, asked.fore);
         if (s.walks()) {  // the stick only steers now, and is no lean until some time after the foot is back in, or until it is let go
             letGo();
-            leant_ = {};
+            leant_ = {}; ridden_ = {0, 0};
             used_ = {asked.lean, asked.fore};
             slow_ = true;
             asked.lean = asked.fore = 0;
             return asked;
         }
         windUp(asked, s, dt);
-        asked.flips = level * flip_;
+        asked.flips = level * flip_ + cross(s.up, s.heading) * roll_;
+        asked.flips = asked.flips * (1 / std::max(1.0, length(asked.flips)));
         if (s.airborne) {  // what was spent on winding up doesn't tip them either
             asked.toward = level * past(asked.fore, dead) + cross(high, level) * asked.lean;
             asked.toward = asked.toward * (1 / std::max(1.0, length(asked.toward)));
@@ -145,14 +147,17 @@ private:
     Push held_;            // the lean that is kept while the button is down
     Push used_;            // what the stick was pushed for winding up. It is no lean until it comes back
     Feet before_{0, 0};    // how far the stick was over already when the button went down
+    Feet ridden_{0, 0};    // the triggers, left and right, as they were a moment ago, so that a squeeze together with the button still counts
+    Feet edges_{0, 0}, more_{0, 0};  // how far the triggers, left and right, were down when the button went down, and what they have been pressed since
+    double roll_ = 0;      // how far that winds them up for a roll, 1 over the right edge
     double flip_ = 0;      // how far it is wound up for a flip, 1 away from the camera
     double off_ = 0;       // s since the board last touched the snow
     bool pressed_ = false;
     bool slow_ = false;    // what is used was for pushing along, and takes longer to count again
     static constexpr double moment = 0.15, bump = 0.25, handsBack = 0.4, footBack = 1.2;  // s
-    static constexpr double flipFrom = 0.7;
+    static constexpr double flipFrom = 0.7, rollFrom = 0.3;
 
-    void letGo() { held_ = used_ = {}; before_ = {0, 0}; off_ = 0; pressed_ = slow_ = false; }
+    void letGo() { edges_ = more_ = {0, 0}; roll_ = 0; held_ = used_ = {}; before_ = {0, 0}; off_ = 0; pressed_ = slow_ = false; }
     // The stick while winding up. A flip has a wide dead zone, so a thumb that strays on its way to the side only spins, and the
     // further it is into a flip, the more it can stray to the side. Near the corners it is both at once.
     static Feet wound(double right, double up) {
@@ -168,11 +173,11 @@ private:
     static double unused(double used, double now) { return used * now <= 0 ? 0 : less(used, now); }
 
     void windUp(Input& in, const State& s, double dt) {
-        if (s.fall != Fall::None) { letGo(); leant_ = {}; return; }
+        if (s.fall != Fall::None) { letGo(); leant_ = {}; ridden_ = {0, 0}; return; }
         off_ = s.airborne ? off_ + dt : 0;
         if (off_ > bump) pressed_ = false;  // a jump held through the air for the next one starts afresh where it lands
         if (in.jump && !s.airborne) {
-            if (!pressed_) { held_ = leant_; before_ = wound(held_.lean, held_.fore); }
+            if (!pressed_) { edges_ = ridden_; held_ = leant_; before_ = wound(held_.lean, held_.fore); }
             pressed_ = true;
             slow_ = false;
             const Feet now = wound(in.lean, in.fore);
@@ -184,6 +189,12 @@ private:
                 flip_ += own;
             }
             flip_ = clamp(flip_);
+            if (rolls) {  // the edge they ride on into the jump stays as it is, and only what is pressed on top of that winds them up
+                edges_ = {std::min(edges_.twist, in.left), std::min(edges_.press, in.right)};
+                roll_ = past(further(in.right, edges_.press), rollFrom) - past(further(in.left, edges_.twist), rollFrom);
+                more_ = {in.left - edges_.twist, in.right - edges_.press};
+                in.left = edges_.twist; in.right = edges_.press;
+            } else roll_ = 0;
             in.twist = clamp(in.twist + further(now.twist, before_.twist));
             used_ = {in.lean - held_.lean, in.fore - held_.fore};
             in.lean = held_.lean; in.fore = held_.fore;
@@ -195,8 +206,11 @@ private:
         const double fades = s.airborne || s.coil > 0 ? 1 : std::exp(-dt / (slow_ ? footBack : handsBack));
         used_ = {unused(used_.lean, in.lean) * fades, unused(used_.fore, in.fore) * (slow_ ? 1 : fades)};
         in.lean -= used_.lean; in.fore -= used_.fore;
+        more_ = {unused(more_.twist, in.left) * fades, unused(more_.press, in.right) * fades};
+        in.left -= more_.twist; in.right -= more_.press;
         const double k = 1 - std::exp(-dt / moment);
         leant_.lean += (in.lean - leant_.lean) * k; leant_.fore += (in.fore - leant_.fore) * k;
+        ridden_ = {ridden_.twist + (in.left - ridden_.twist) * k, ridden_.press + (in.right - ridden_.press) * k};
     }
 
     static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }
