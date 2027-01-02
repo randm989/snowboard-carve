@@ -314,6 +314,7 @@ struct Tuning {
     double pumpDown = 0.30;       // how long the legs take to straighten again, s
     double pumpHolds = 0.15;      // how much of the weight legs that straighten keep on snow that falls away under them, in g
     double stompHolds = 0.25;     // how much more load a landing on legs that are just folding can take, as a share
+    double pumpWide = 0.12;       // how much further off balance the rider can be after any pump on the snow, as a share: feet set, weight in the middle
     double stompWide = 0.30;      // and how much further off balance the rider can be after it, as a share
     double stompTime = 1.0;       // until that is gone, s
     double stompLate = 0.12;      // how long after the touchdown a tap still steadies, s
@@ -432,6 +433,7 @@ struct State {
     double owed = 0;          // speed that a press has brought so far, before it is clear whether it is a tap, m/s
     double worked = 0;        // speed that the last tap has brought, or cost, m/s. Only for what shows and tells how well it was timed
     double stomp = 0;         // how well the last landing was stomped, 0 to 1, fading
+    double settled = 0;       // how much of that steadiness is left of the last pump, 0 to 1, fading
     double missed = 0;        // a tap meant for the last landing that came too early, down to -1, or too late, up to 1, fading. Only for what shows and tells it
     double touched = 9;       // since the last landing, s
     double reach = 0;         // how fast the legs are straightening after snow that falls away, m/s in the ride's own time
@@ -777,7 +779,7 @@ private:
         s.leanTarget = s.lean; s.pitchTarget = s.pitch;
         s.leanRate = s.pitchRate = s.leanGoes = s.pitchGoes = s.feetGoes = s.twistGoes = s.shiftyGoes = s.sideUsual = s.spring = s.spin = s.spent = s.tuck = 0;
         s.arms = s.over = s.flip = s.bow = s.swung = {};
-        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = s.missed = s.reach = s.tail = s.owed = s.worked = 0;
+        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = s.held = s.stomp = s.settled = s.missed = s.reach = s.tail = s.owed = s.worked = 0;
         s.beat = 0;
         s.catching = false;
         s.rolling = {};
@@ -879,6 +881,7 @@ private:
             if (rode && !fresh) pump(in, n - stood, (s.coil - bent) / dt);
             if (rode) s.touched += real;
             s.stomp = std::max(0.0, s.stomp - real / tune.stompTime);
+            s.settled = std::max(0.0, s.settled - real / tune.stompTime);
             if (rode && s.touched < tune.stompLate && in.jump && s.held <= 1.5 * real) s.stomp = std::max(s.stomp, 0.7);
             s.missed = s.missed > 0 ? std::max(0.0, s.missed - real) : std::min(0.0, s.missed + real);
             if (rode && s.beat == 1 && beat != 1 && s.stomp < 0.1 && s.missed == 0 && s.airTime > tune.stompFrom && s.touched < 0.45) s.missed = 1;
@@ -1005,7 +1008,7 @@ private:
         const double busy = in.jump || s.coil > 0 ? 1 : std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
         s.braced = std::max(busy, s.braced * std::exp(-real / tune.slackTime));
         const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance * (1 - tune.slowLess * (1 - smooth((speed - tune.slowFrom) / (tune.slowTo - tune.slowFrom))))) * (1 + tune.cradle * s.sink);
-        const double limit = (1 - 0.25 * onEnd() * (1 - s.grace)) * pressed * (footing + (1 - footing) * 0.5 * cut * eased()) * (1 + tune.graceWide * cut * eased()) * (1 + tune.stompWide * s.stomp) * absorbs * tune.gravity / tune.comHeight;
+        const double limit = (1 - 0.25 * onEnd() * (1 - s.grace)) * pressed * (footing + (1 - footing) * 0.5 * cut * eased()) * (1 + tune.graceWide * cut * eased()) * (1 + std::max(tune.stompWide * s.stomp, tune.pumpWide * s.settled)) * absorbs * tune.gravity / tune.comHeight;
         const double pushes = saves(load, real);
         const double props = (tune.handHolds * std::min(leans, tune.gravity) + pushes * smooth((std::fabs(s.lean) - 0.3) / 0.2)) / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
@@ -1289,7 +1292,7 @@ private:
         if (s.beat == 0) return false;
         const double fades = std::exp(-real / tune.jumpDown);
         s.wind *= fades; s.bow = s.bow * fades;
-        if (s.beat == 1) { s.coil = 1 - (1 - s.coil) * fades; if (s.coil > 0.85) s.beat = 2; }
+        if (s.beat == 1) { s.coil = 1 - (1 - s.coil) * fades; if (s.coil > 0.85) { s.beat = 2; if (!s.airborne) s.settled = 1; } }
         else { s.coil = std::max(0.0, s.coil - real / tune.pumpDown); if (s.coil <= 0) s.beat = 0; }
         return true;
     }

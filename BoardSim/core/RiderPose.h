@@ -519,7 +519,7 @@ private:
         // because good riders do so little with their legs that it hardly shows in a game.
         double bent = 0.04 + 0.32 * low, crouch = shaped ? 0.36 * std::pow(low, 1.5) : bent;
         for (double* c : {&bent, &crouch}) *c += (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
-        if (s.airborne) for (double* c : {&bent, &crouch}) *c += (0.24 - 0.14 * smooth(-rise / 4) - *c) * smooth(s.airTime / 0.25);  // a hop is not a jump
+        if (s.airborne) for (double* c : {&bent, &crouch}) *c += (0.36 - 0.16 * smooth(-rise / 4) - *c) * smooth(s.airTime / 0.25);  // a hop is not a jump
         // Curled up in a flip, more so when they hurry it along, and stretched out when they hold it back.
         const double fast_ = length(s.flip), hurried = s.flips() && tune.armTip > 0 ? clamp(dot(s.arms, s.flip) / (fast_ * tune.armTip), -1, 1) : 0;
         curled_ += ((s.airborne ? smooth(fast_ / 2.5) * (hurried > 0 ? 0.45 + 0.55 * hurried : 0.45 * (1 + hurried)) : 0) - curled_) * (1 - std::exp(-dt / 0.10));
@@ -652,7 +652,7 @@ private:
             // behind and long, or bent over like this its elbow would stand up beside the head.
             const double after = which * whipped;
             h = h + (Vec3{which * (0.65 - 0.27 * std::max(0.0, -after)), 0.18 - 0.38 * after, -0.09 - 0.19 * std::max(0.0, after) + 0.27 * std::max(0.0, -after)} - h) * (0.95 * whip);
-            if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
+            if (s.airborne) h = h + Vec3{which * 0.08, 0.08, 0.20} * smooth(s.airTime / 0.15);  // out in front and tense, ready for the snow
             if (curled_ > 0.01) h = h + (Vec3{which * 0.30, 0.34, -0.34} - h) * curled_;  // round the knees
             if (works > 0.02 && !s.flips()) {
                 const double turn = paddle_ + (i ? 2.7 : 0);
@@ -754,8 +754,8 @@ private:
         toward(tucked_, rides && s.beat == 1 ? 1 : pushing ? smooth((s.coil - 0.25) / 0.5) : 0, 0.05, 0.05);
         if (pushing) timed_ = s.timing(), pushed_ = 0;
         pushed_ += dt;
-        toward(drives_, pushing ? smooth((0.80 - s.coil) / 0.25) : rides && pushed_ < 0.18 ? 1 : 0, 0.04, 0.12);
-        const double other = 1 - std::max({sinks, stands, wrong}), tuck = tucked_ * other, drive = drives_ * other, good = drive * std::max(0.25, timed_), bad = drive * std::max(0.0, -timed_);
+        toward(drives_, pushing ? smooth((0.80 - s.coil) / 0.25) : rides && pushed_ < 0.28 && s.beat != 1 && s.held <= 0 ? 1 : 0, 0.04, 0.10);
+        const double other = 1 - std::max({sinks, stands, wrong}), tuck = tucked_ * other, drive = drives_ * other, good = drive * smooth((timed_ - 0.15) / 0.45), bad = drive * smooth((-timed_ - 0.15) / 0.45), set = std::max(0.0, drive - good - bad);
         if (tuck + drive + sinks + stands + wrong < 0.01) return;
         // Where a hand goes, told along the board and across it, however far the shoulders are turned.
         const double turned = f.hipsTurn + f.chestTurn, c = std::cos(turned), n = std::sin(turned);
@@ -767,17 +767,23 @@ private:
         // The hips go straight down toward the board, whatever it is tipped to, or up from it.
         const auto reach = [&](double tall, double much) { const double now = length(f.hips); f.hips = f.hips * (1 + (tall / std::max(0.1, now) - 1) * much); };
         // Seen from behind, what shows is how tall they are and how far the arms reach out over the toes and heels.
-        reach(0.42, tuck);
-        f.hipsForward += 0.40 * tuck;
-        f.chestForward += 0.15 * tuck;
-        arm(true, {0.30, 0.50, 0.14}, 0.9 * tuck);
-        arm(false, {0.34, -0.32, 0.16}, 0.9 * tuck);
-        reach(1.0, good);
+        // Racers swallow a roller whole, knees to the chest and arms up like wings, and then stamp down its back as long as they can get.
+        // Where a push gives nothing, they only sink into a low, wide stance over the middle of the board, and sit there for a moment.
+        reach(0.34, tuck);
+        f.hipsForward += 0.45 * tuck;
+        f.chestForward += 0.20 * tuck;
+        arm(true, {0.16, 0.54, 0.34}, 0.95 * tuck);
+        arm(false, {0.16, -0.54, 0.34}, 0.95 * tuck);
+        reach(0.56, set);
+        arm(true, {0.20, 0.50, -0.22}, 0.95 * set);
+        arm(false, {0.20, -0.50, -0.22}, 0.95 * set);
+        reach(1.02, good);
         f.hips.x += 0.14 * ahead * good;
         f.hipsForward *= 1 - 0.65 * good;
         f.chestForward *= 1 - 0.75 * good;
         f.chestSide += 0.14 * ahead * good;
-        for (const bool front : {true, false}) arm(front, {0.24, -0.10, -0.54}, 0.95 * good);
+        arm(true, {0.10, 0.34, -0.50}, 0.95 * good);
+        arm(false, {0.10, -0.38, -0.46}, 0.95 * good);
         reach(0.60, bad);
         f.hips.x -= 0.20 * ahead * bad;
         f.chestSide -= 0.35 * ahead * bad;
