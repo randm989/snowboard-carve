@@ -263,7 +263,10 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 		Riders->setLight(Land->GetDaylight(), &Land->GetShadeMap()); // the day goes by
 		Riders->hours = Land->GetHours();							 // and the snowcats set out by it
 	}
-	Riders->draw(Snow, From, Ahead, DeltaSeconds, Blend);
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsidePaintPeople);
+		Riders->draw(Snow, From, Ahead, DeltaSeconds, Blend);
+	}
 	if (Friends)
 	{
 		Friends->draw(*Riders, Snow, *Hill, From, Ahead, DeltaSeconds, Blend);
@@ -281,11 +284,13 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);
 	Riders->events.clear();
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSendPeople);
 	Show(People, Riders->mesh, PeoplePieces);
 	Cast->SetCastShadow(!Riders->cast.indices.empty()); // hiding it would not stop its shadow
 	Show(Cast, Riders->cast, CastPieces);
 	if (TrackVersion != Riders->trails.version)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSendTracks);
 		TrackVersion = Riders->trails.version;
 		ShowRows(Tracks, 11, Riders->trails.banks, TrackPieces);
 		ShowRows(FarTracks, 2, Riders->trails.bands, FarTrackPieces);
@@ -298,7 +303,7 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
  */
 void ARiders::Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FPieces& Pieces)
 {
-	constexpr int32 Size = 3072;
+	constexpr int32 Size = 6144;
 	const int32 Count = static_cast<int32>(Shape.indices.size());
 	// In the last piece, the corners left over all sit on its first one.
 	Fill(Mesh, Pieces, FMath::DivideAndRoundUp(Count, Size), Size, [&](int32 Piece, int32 Index) -> const board::Shape::Vertex&
@@ -311,7 +316,7 @@ void ARiders::Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FP
 /** The same for tracks, which are all strips between two rows of Across corners. Those are shared by the triangles, so there is far less to send. */
 void ARiders::ShowRows(UProceduralMeshComponent* Mesh, int32 Across, const std::vector<std::array<unsigned, 2>>& Strips, FPieces& Pieces)
 {
-	const int32 Each = 3072 / (2 * Across), Count = static_cast<int32>(Strips.size());
+	const int32 Each = 6144 / (2 * Across), Count = static_cast<int32>(Strips.size());
 	Fill(Mesh, Pieces, FMath::DivideAndRoundUp(Count, Each), Each * 2 * Across, [&](int32 Piece, int32 Index) -> const board::Shape::Vertex&
 	{
 		const int32 Strip = Piece * Each + Index / (2 * Across), Corner = Index % (2 * Across);

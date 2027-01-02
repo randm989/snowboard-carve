@@ -1380,7 +1380,9 @@ return (z + wild(x, y)) * evenAt(x);
                                    double near = 6.5;
                                    for (const Trail& t : trails) if (!t.groomed) for (const Trail::Point& p : t.points) if (std::fabs(p.x - x) < near) near = std::min(near, std::hypot(p.x - x, p.y - y));
                                    for (const Trail& t : cuts) for (const Trail::Point& p : t.points) near = std::min(near, std::hypot(p.x - x, p.y - y));
-                                   return near / 6.5 * (groomed(x, y) < 0.05 ? 1 : 0.5 - 0.3 * groomed(x, y));  // where a run crosses under the cable there may be no better
+                                   double middle = 1e9;  // of a groomed run: never there
+                                   for (const Trail& t : trails) if (t.groomed) for (size_t i = 0; i < t.points.size(); i += 2) if (std::fabs(t.points[i].x - x) < 12) middle = std::min(middle, std::hypot(t.points[i].x - x, t.points[i].y - y));
+                                   return near / 6.5 * (groomed(x, y) < 0.05 ? 1 : 0.5 - 0.3 * groomed(x, y)) * std::min(1.0, 0.1 + middle / 9);  // where a run crosses under the cable there may be no better
                                });
             const Lift& l = lifts.back();
             for (double up = -4; up < l.length + 4; up += 3) openings_.push_back({l.xAt(up, 0), l.yAt(up, 0), 6});
