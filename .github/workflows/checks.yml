@@ -116,7 +116,7 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y | Select-Object -Last 3
-          ./.github/installer-check.ps1
+          powershell -NoProfile -ExecutionPolicy Bypass -File .github/installer-check.ps1; exit $LASTEXITCODE  # the one on every Windows
   clip-look:
     name: What is in that clip
     needs: clips

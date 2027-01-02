@@ -50,12 +50,24 @@ if (-not $Packaged) {
 	if (-not $engine) { $engine = (Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.9').InstalledDirectory }
 	$Packaged = "$out\Windows"
 	if (Test-Path $Packaged) { Remove-Item -Recurse -Force $Packaged }
-	Run "$engine\Engine\Build\BatchFiles\RunUAT.bat" @('BuildCookRun', "-project=$root\SnowboardCarve.uproject", '-platform=Win64', '-clientconfig=Shipping', '-build', '-cook', '-stage', '-pak', '-prereqs', '-nodebuginfo', '-archive', "-archivedirectory=$out", '-utf8output', '-unattended', '-nop4')
+	try {
+		Run "$engine\Engine\Build\BatchFiles\RunUAT.bat" @('BuildCookRun', "-project=$root\SnowboardCarve.uproject", '-platform=Win64', '-clientconfig=Shipping', '-build', '-cook', '-stage', '-pak', '-prereqs', '-nodebuginfo', '-archive', "-archivedirectory=$out", '-utf8output', '-unattended', '-nop4')
+	} finally { git -C $root checkout --quiet -- Config/DefaultEngine.ini }  # packaging writes a token for Android in there
 }
 
 Step 'Cleaning up'
 $inside = "$Packaged\SnowboardCarve"
 if (Test-Path "$Packaged\SnowboardCarve.exe") { Move-Item -Force "$Packaged\SnowboardCarve.exe" "$Packaged\Heelside.exe" }
+foreach ($file in Get-ChildItem $Packaged -Recurse -File | Where-Object { $_.Length -lt 1GB }) {
+	$left = Hide-Name $file.FullName $env:USERNAME @(([uri]$site).Host)
+	if ($left) { Write-Warning "$($file.Name) still has the user name in it $left times. Look at it before this goes online." }
+}
+# A program that was damaged on the way stops at once.
+$game = Start-Process "$inside\Binaries\Win64\SnowboardCarve-Win64-Shipping.exe" 'SnowboardCarve', '-windowed', '-nofilm', '-nosound' -PassThru
+Start-Sleep 15
+if ($game.HasExited) { throw "The packaged game stops by itself ($($game.ExitCode))." }
+$game | Stop-Process -Force
+$game.WaitForExit()
 # What only we have a use for, and what is about us.
 foreach ($one in "$inside\Saved", "$inside\Saved_Two", "$Packaged\Manifest_NonUFSFiles_Win64.txt", "$Packaged\Manifest_UFSFiles_Win64.txt", "$Packaged\Manifest_DebugFiles_Win64.txt", "$inside\Binaries\Win64\D3D12\x64\d3d12SDKLayers.dll") { if (Test-Path $one) { Remove-Item -Recurse -Force $one } }
 Get-ChildItem $Packaged -Recurse -File | Where-Object { $_.Extension -eq '.pdb' -or $_.Name -like '*.report.md' -or $_.Name -like 'signpost*' } | Remove-Item -Force
@@ -63,22 +75,6 @@ Get-ChildItem $Packaged -Recurse -File | Where-Object { $_.Extension -eq '.pdb' 
 $ours = git -C $root ls-files Levels | Split-Path -Leaf
 Get-ChildItem "$inside\Levels" -File | Where-Object { $ours -notcontains $_.Name } | Remove-Item -Force
 foreach ($one in 'Heelside.exe', 'SnowboardCarve\AGENTS.md', 'SnowboardCarve\CLAUDE.md', 'SnowboardCarve\Levels\HOW-TO-MAKE-A-LEVEL.md', 'SnowboardCarve\BoardSim\data\mountain.bin') { if (-not (Test-Path "$Packaged\$one")) { throw "$one is missing from the package" } }
-# The compiler leaves the folder it ran in inside programs, and with it a person's name. The same length keeps them whole.
-$name = $env:USERNAME
-$latin = [Text.Encoding]::GetEncoding(28591)
-foreach ($file in Get-ChildItem $Packaged -Recurse -File | Where-Object { $_.Length -lt 1GB }) {
-	$text = $latin.GetString([IO.File]::ReadAllBytes($file.FullName))
-	$clean = $text
-	foreach ($found in @("Users\$name", "Users/$name", "Users\\$name")) {
-		foreach ($as in @($found, $latin.GetString([Text.Encoding]::Unicode.GetBytes($found)))) {
-			$blank = if ($as -eq $found) { $found.Substring(0, $found.Length - $name.Length) + ('x' * $name.Length) } else { $latin.GetString([Text.Encoding]::Unicode.GetBytes($found.Substring(0, $found.Length - $name.Length) + ('x' * $name.Length))) }
-			$clean = [regex]::Replace($clean, [regex]::Escape($as), $blank.Replace('$', '$$'), 'IgnoreCase')
-		}
-	}
-	if (-not [object]::ReferenceEquals($clean, $text) -and $clean -cne $text) { [IO.File]::WriteAllBytes($file.FullName, $latin.GetBytes($clean)); "took the user name out of $($file.Name)" }
-	$left = [regex]::Matches($clean, [regex]::Escape($name) + '|' + [regex]::Escape($latin.GetString([Text.Encoding]::Unicode.GetBytes($name))), 'IgnoreCase').Count
-	if ($left) { Write-Warning "$($file.Name) still has the user name in it $left times. Look at it before this goes online." }
-}
 Write-FileList $Packaged
 
 Step 'The installer'
