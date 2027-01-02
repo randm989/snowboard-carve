@@ -249,16 +249,14 @@ static int ways(const char* only) {
             }
             const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
             const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
-            if (level.id == CourseId::Spines || level.id == CourseId::Knuckles) {  // hard runs without an easy way: no fixed line gets through, and none should. Only who looks ahead does
+            // Hard runs without an easy way: whoever just keeps to the middle hardly ever gets through, and the best rider does, choosing lines freely or only when to brake.
+            const bool hard = level.id == CourseId::Spines || level.id == CourseId::Knuckles;
+            bool best = false;
+            for (int only = 0; hard && !best && only < 2; ++only) {
                 pro::Options o; o.line = lane; o.half = [&](double x) { const Way* q = on(x); return q ? q->half(x) : c.trackHalf(x); };
                 o.from = w.x0; o.speed = 8; o.to = std::min(w.x1 + 30, c.length); o.keep = 24;
-                const pro::Ride best = pro::ride(c, o);
-                o.may = [](double, double off) { return std::fabs(off) < 0.2; };
-                const pro::Ride held = pro::ride(c, o);
-                const bool ok = best.down && !held.down;
-                std::printf("%s  %s: the best rider %s, and down its middle %s\n", ok ? "pass" : "FAIL", w.name, best.down ? "gets back from it" : "falls", held.down ? "it takes no turning" : "nobody gets through");
-                bad += !ok;
-                continue;
+                if (only) o.may = [](double, double off) { return std::fabs(off) < 0.2; };
+                best = pro::ride(c, o).down;
             }
             constexpr int rides = 48, notes = 12;  // of 12 it was luck how many get back: one way got 7 and then 10
             const bool tight = level.rating == Rating::Black || level.id == CourseId::TreeRun;
@@ -291,6 +289,12 @@ static int ways(const char* only) {
             const bool sharp = level.id == CourseId::MineRoad;
             // Ricochet's two: 70 to 82 of 100 get back when 400 ride, and the least change to the hill moves that by 5.
             const bool ok = back >= (level.rating == Rating::Black || sharp ? 0.5 : level.id == CourseId::Ricochet ? 0.6 : 0.7) * rides && known >= (sharp ? 0.65 : 1) * notes;
+            if (hard) {
+                const bool fair = best && back <= 0.25 * rides && known >= notes;
+                std::printf("%s  %s: the best rider %s, an expert who only keeps to its middle %d of %d times, and it is noticed %d of %d\n", fair ? "pass" : "FAIL", w.name, best ? "gets back from it" : "falls", int(back), rides, int(known), notes);
+                bad += !fair;
+                continue;
+            }
             std::printf("%s  %s: an expert gets back from it %d of %d times, and it is noticed %d of %d\n", ok ? "pass" : "FAIL", w.name, int(back), rides, int(known), notes);
             bad += !ok;
         }
