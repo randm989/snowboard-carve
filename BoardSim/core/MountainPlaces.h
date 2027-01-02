@@ -686,7 +686,13 @@ public:
         const auto out = [](double u, double v) { return std::hypot(u / 34, v / 44) + 0.05 * std::sin(3 * std::atan2(v, u) + 1) + 0.03 * std::sin(5 * std::atan2(v, u)); };
         cut(s, 92, [&](double u, double v, double z) { return z + (level - z) * grow::ease((2.0 - out(u, v)) / 0.92); },
             [&](double u, double v) { return grow::ease((1.0 - out(u, v)) / 0.05) * (0.55 + 0.45 * grow::ease(0.5 + 1.2 * grow::noise(u / 9, v / 14, 94))); });  // blown clear in places
-        for (int i = 0; i < 5; ++i) { const Spot r = shift(s, 40 + 7 * grow::chance(i, 7, 95), -34 + 15 * i); boulder(r, i * 1.3, 0.9 + 0.9 * grow::chance(i, 8, 95)); }
+        for (int i = 0; i < 5; ++i) {
+            const double u = 40 + 7 * grow::chance(i, 7, 95);
+            Spot r = shift(s, u, -34 + 15 * i);
+            const auto free = [&](const Spot& at) { for (const Trail& t : m_.trails) for (const Trail::Point& p : t.points) if (std::hypot(p.x - at.x, p.y - at.y) < 5.5) return false; return true; };
+            for (int k = 1; k < 9 && !free(r); ++k) r = shift(s, u, -34 + 15 * i + (k % 2 ? 1 : -1) * k);  // whoever comes over the dam finds a gap
+            boulder(r, i * 1.3, 0.9 + 0.9 * grow::chance(i, 8, 95));
+        }
         found("The Tarn", s, 40, Place::Ice, 0.8, 0.3, 40);
     }
 
