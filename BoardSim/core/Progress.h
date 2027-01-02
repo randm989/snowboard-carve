@@ -28,10 +28,11 @@ struct Progress {
             {"bunny-hill", 32, 400}, {"mine-road", 130, 992}, {"sidewinder", 222, 2860}, {"ricochet", 116, 1587}, {"frozen-river", 62, 1080}, {"gully", 50, 920},
             {"boarder-cross", 101, 1342}, {"high-wire", 105, 1640}, {"tree-run", 39, 376}, {"bottomless", 42, 760}, {"park", 40, 690}, {"big-park-two", 160, 2835},
             {"park-avenue", 250, 4420}, {"top-to-bottom", 84, 1540}, {"goat-path", 45, 960}, {"kennys-run", 67, 802}, {"knuckles", 40, 920}, {"keyhole", 42, 968},
-            {"spines", 52, 1278}, {"long-way", 214, 3400}, {"impossible", 43, 850}, {"blasting", 75, 1145}, {"folding", 143, 2620}, {"lopsided", 127, 2420}, {"groundswell", 85, 1720}};
+            {"spines", 52, 1278}, {"long-way", 214, 3400}, {"impossible", 43, 850}, {"blasting", 75, 1145}, {"folding", 143, 2620}, {"lopsided", 127, 2420}, {"groundswell", 85, 1720},
+            {"own-single-file", 83, 900}, {"own-thirty-tries", 51, 545}, {"own-block-by-block", 46, 412}};  // 15% above the best a pro can do on them, see playtest/BestLine.h
         return all;
     }
-    // s, or 0 for a run without goals: those on the mountain have no finish, and a whitebox is still changing.
+    // s, or 0 for a run without goals: those on the mountain have no finish, and most whiteboxes are still changing.
     static double limit(const std::string& run, double length) {
         for (const Pace& p : paces()) if (run == p.run) return std::round(p.limit * (length > 0 ? length / p.length : 1));
         return 0;
@@ -82,6 +83,8 @@ struct Progress {
             {Skill, "own-pick-a-lane", {Clean, "park"}},
             {Skill, "bottomless", {Learn, "", Lessons::Soft}},
             {Skill, "own-single-file", {Learn, "", Lessons::Flick}},
+            {Skill, "own-thirty-tries", {Finish, "own-single-file"}},
+            {Skill, "own-block-by-block", {Finish, "own-thirty-tries"}},
             {Skill, "keyhole", {Learn, "", Lessons::Steep}},
 
             {Find, "mountain/Homeward", {Story, "", 1}},

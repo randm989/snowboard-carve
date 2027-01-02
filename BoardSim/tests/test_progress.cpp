@@ -150,7 +150,7 @@ int main() {
         }
         CHECK(once && real, "%zu runs open one after the other, each for one thing that there is", keys.size());
         bool fits = true;
-        for (const P::Pace& p : P::paces()) { bool is = false; for (const Level& l : levels) is = is || std::string(l.key) == p.run; fits = fits && is; }
+        for (const P::Pace& p : P::paces()) { bool is = false; for (const Level& l : levels) is = is || std::string(l.key) == p.run; if (std::string(p.run).rfind("own-", 0) == 0) is = std::ifstream("Levels/" + std::string(p.run).substr(4) + ".json").good(); fits = fits && is; }
         CHECK(fits, "every run with a time limit is there");
         CHECK(P::limit("bunny-hill", 400) == 32 && P::limit("bunny-hill", 800) == 64 && P::limit("mountain", 0) == 0, "a limit goes along with the length of its run");
     }

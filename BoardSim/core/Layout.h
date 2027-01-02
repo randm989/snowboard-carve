@@ -1423,14 +1423,15 @@ struct Layout {
     }
     // A box or a rail (`bar` over 0) that bends and goes up and down. `swings` are how far aside it is, m, and `heights` how high over the snow, both at
     // even distances from its near end to its far one, and round from one to the next. `speed` is what its bends lean for, m/s. With no `gap` there is a ramp of snow up to it, else a kicker
-    // that far in front, and below 0 nothing: then it has to begin level with the snow, to be ridden onto. Call this after `wander`, or it doesn't bend with the run.
-    void bent(double x, double y, double len, double width, double bar, const std::vector<double>& swings, std::vector<double> heights, double gap = 0, double speed = 17) {
+    // that far in front, and below 0 nothing: then it has to begin level with the snow, to be ridden onto. `aims` is how much further to the right its far end is, in one
+    // straight line from the near one. Call this after `wander`, or it doesn't bend with the run.
+    void bent(double x, double y, double len, double width, double bar, const std::vector<double>& swings, std::vector<double> heights, double gap = 0, double speed = 17, double aims = 0) {
         // Every swing is half a wave, and where the run goes across the hill they swing about the way it goes.
         std::vector<Curve::Key> keys, way;
         for (size_t i = 0; i < swings.size(); ++i) keys.push_back({len * double(i) / double(std::max<size_t>(1, swings.size() - 1)), swings[i]});
         const Curve aside = keys.empty() ? Curve(0) : Curve(keys);
         const double from = x + std::max(gap, 0.0);
-        for (double u = -4; u <= len + 4; u += 1) way.push_back({u, aside(u) + line(from + u) - line(from)});
+        for (double u = -4; u <= len + 4; u += 1) way.push_back({u, aside(u) + aims * u / len + line(from + u) - line(from)});
         if (heights.size() < 2) heights = {heights.empty() ? 0.35 : heights[0], heights.empty() ? 0.35 : heights[0]};
         MetalLine b;
         b.half = bar > 0 ? bar / 2 : width / 2;
@@ -1455,9 +1456,10 @@ struct Layout {
         b.lean = Curve::through(lean);
         b.up = Curve::through(high);
         if (most > 0.005) b.dish = Curve({{0, 0}, {3, 0.12 / b.half}, {len - 3, 0.12 / b.half}, {len, 0}});
-        const double first = b.up(0), wide = 2 * b.half;
-        if (gap > 0) jump(x, y, std::max(5.0, 9 * first), first + 0.1, wide + 1.6);
-        else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 18 * first), x, y - b.half - 0.5, y + b.half + 0.5, first + 0.02, surfaces::groomed});
+        const double first = b.up(0), wide = 2 * b.half, on = y + aside(0);  // the way up to it leads to where it begins
+        const double room = 0.5 + 6 * std::fabs(aims) / len;  // wider for a piece that is come up to from the side
+        if (gap > 0) jump(x, on, std::max(5.0, 9 * first), first + 0.1, wide + 1.6);
+        else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 18 * first), x, on - b.half - room, on + b.half + room, first + 0.02, surfaces::groomed});
         const double begins = x + std::max(gap, 0.15), reach = out + (bar > 0 ? Feature::baseHalf : 0);
         features.push_back({bar > 0 ? Feature::Rail : Feature::Box, begins, begins + len, y - reach, y + reach, tall, surfaces::metal, bar});
         features.back().bend = std::make_shared<const MetalLine>(std::move(b));

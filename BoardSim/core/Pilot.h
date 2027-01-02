@@ -43,6 +43,7 @@ struct PilotOptions {
     double steady = Tuning{}.steady;     // of the ride it is given
     double speed = 0;                    // instead of the skill's own, m/s
     int turn = 0;                        // it looks ahead once in 8 steps, and this is in which. A crowd takes turns, or all of it looks ahead in one picture
+    bool precise = false;                // steers until it is on the metal or off the lip, where others are calm well before it, and comes to a jump at the speed it was told
     std::function<double(double)> middle, wide;  // the run at x and half its width, instead of the course's line
 };
 
@@ -171,12 +172,13 @@ private:
         // Metal, a take-off or the air: whatever it was doing, it stops and stands still.
         quiet_ = metal_ = s.airborne;
         if (!s.airborne && !c_.mountain && c_.resting(Ground{}, s).surface.hold <= 0) quiet_ = metal_ = true;  // also with only an end of the board on it
-        quiet_ |= leaping(x_, 6, 12);  // over a gap, and until the board has settled
+        quiet_ |= !o_.precise && leaping(x_, 6, 12);  // over a gap, and until the board has settled
         bent_ = false;  // on metal that bends the body has to lean along
         for (double t : {0.0, 0.15, 0.3}) {
+            if (o_.precise && t > 0) break;
             const int f = c_.featureAt(x_ + s.vel.x * t, y_ + s.vel.y * t);
-            if (f >= 0 && c_.features[size_t(f)].ridden()) quiet_ = true;
-            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) { metal_ = true; bent_ |= !s.airborne && c_.features[size_t(f)].bend; }
+            if (f >= 0 && c_.features[size_t(f)].ridden() && !o_.precise) quiet_ = true;
+            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) { quiet_ = metal_ = true; bent_ |= !s.airborne && c_.features[size_t(f)].bend; }
         }
     }
 
@@ -300,18 +302,18 @@ private:
         taking_ = false;
         // Lined up with a big jump it lets the board run: slower, it only comes down on the deck.
         for (const Table& t : c_.tables())
-            if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+            if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         // And at a hole right across the way: a board turned to brake on the wave before it goes into it.
-        for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         // Nor does anybody brake in front of a gap.
-        if (leaping(x_, 32, 12)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
-        if (flying(x_, 32, 0)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        if (leaping(x_, 32, 12)) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
+        if (flying(x_, 32, 0)) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
         const Feature* kicker = nullptr;
         if (k_.speed > 7) for (auto f = std::lower_bound(things_.begin(), things_.end(), x_, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 75; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Ramp && t.height > 0.4 && lane(t.x1) > t.y0 && lane(t.x1) < t.y1) kicker = &t;
-            else if (t.kind == Feature::Box && kicker && t.x0 < kicker->x1 + 6 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+            else if (t.kind == Feature::Box && kicker && t.x0 < kicker->x1 + 6 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         }
         // Among trees it slows down with how many stand in the way ahead.
         int trees = 0;
@@ -374,7 +376,7 @@ private:
         brake = 0;
         const double over = v_ - wantSpeed;
         double tilt = 0;
-        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 4) && !swerving_) {
+        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 4 && !o_.precise) && !swerving_) {
             const double need = clamp(downHill_ - 0.05 - 0.0045 * v_ * v_ / g + 0.102 * over, 0, 0.8);
             if (over > (braking_ ? -1 : trees_ <= 10 ? 0 : hit_ < 1e8 ? 4 : 99) && need > (braking_ ? 0.03 : 0.07)) {
                 tilt = clamp(0.30 + 0.45 * need, 0.3, k_.maxEdge);

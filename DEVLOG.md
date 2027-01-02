@@ -1130,6 +1130,8 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 **Snow off the board.** Jump out of deep powder and a cloud of snow now streams off the board through the whole flip. The deeper the snow at the takeoff, the bigger the cloud, so a groomed jump throws almost nothing. Kenny's Cliff got knee-deep powder right up to its edge for it. Waist deep looked like the obvious choice, but then a backflip let go a meter early sank back into the snow before it ever left the cliff.
 
+The first cloud looked like an explosion. The board wasn't to blame: the lip of the cliff broke off under the rider and threw a plume up at 24 m/s. Now that is only a thin veil. What the board sheds is painted as mist instead of brush marks. It starts narrow at the back of the board, then widens and thins out along the path. The first version hid the rider completely from the player's own camera, so the mist between the two now thins out.
+
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
 - At first the cliff came last, after half a minute of steep riding, and people sailed off it at 80 km/h, far past the soft snow. But the jump it is meant to be is a slow one: roll up at about 10 mph, clear the rocks, drop. So now it comes first, right after the start. At that speed a backflip left a tenth of a second to let go of the jump. Half of that was our mistake: past the edge the game drew the cliff's face on upward, and heads hit it in empty air. Now a flip let go anywhere in the last meter and a half comes round.
 - Then it got a kicker on its edge, 30 cm high, as if a few amateurs had dug it with a shovel. That little heap took a good metre per second from riders who had only five, so the hill above had to give them more.
@@ -1224,6 +1226,15 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The goal times are measured, not guessed: a careful test rider has to miss them, and a good one has to make them.
 - Before boards became a reward we sent 16 test riders down the runs on each of the five. No board wins everywhere. The race board is 5 to 15% faster, and on one narrow ridge run only 4 of 16 stayed up on it, against all 16 on the first one. But a board that is quicker nearly everywhere still makes the pick dull, so it comes last: it goes to whoever wins the hardest Boarder Cross, and its best times are a list of their own.
 - A pretend player who takes a different kind of thing each time got stuck after about 20 rides. After a lesson the game only ever offered the next lesson, and a run on the big mountain ridden a second time had no end. Both only showed because the test played 90 rides in a row.
+
+## Two courses from two videos (1 January 2027)
+
+- The designer sent films of a very narrow slopestyle course and of a pump track cut from blocks of snow. We went through both a picture at a time and kept their order and their spacing.
+- Rails had to cross holes, and ours couldn't: metal stood on the snow under it, so it sank into every gap. Now it stands on the snow as it was before the gap was cut. A rail can also lie at an angle, and then it has to be met at that angle.
+- Our best test rider failed at those two rails for an hour, and we nearly made them easier. The rider was at fault: it stopped steering six meters before every gap, to come in calm. Steering right up to the metal, it got over both eight times of eight.
+- Two walls in a row turned out to have three answers: crawl over, lean forward over the top, or fly the lot. Too slow rolls back, too fast hits the second wall. Nobody planned the lean. It comes from the physics.
+- On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
+- Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
 
 ## Adding to these notes
 

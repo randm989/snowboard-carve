@@ -2475,7 +2475,12 @@ private:
     void drawResult(const RideView& ride, const std::string& head, const std::string& words) {
         std::string said = words + testWords(ride);
         if (!opened_.empty()) { if (said.back() != '.') said += "."; said += " " + newsWords() + "."; }
-        if (browses(ride)) { drawAlbum(ride, head, said + goalWords()); return; }
+        if (browses(ride)) {
+            const std::string goal = goalWords();
+            if (!goal.empty() && !said.empty() && said.back() != '.') said += ".";
+            drawAlbum(ride, head, said + goal);
+            return;
+        }
         const bool goals = !practicing() && board::Progress::hasGoals(level().key);
         card(head, said, onward(), ended_, ink, (goals ? 34 : 0) + (ahead_.empty() ? 0 : 130));
         const double show = rise(ended_, 0.2, 0.55);
