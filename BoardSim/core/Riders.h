@@ -721,6 +721,7 @@ private:
         p.energy = p.random(0.2, 1);
         p.heart = part(p.random(0.45, 1) + 0.2 * (p.nature.nerve - 0.5));
         p.animator = rider::Animator(r.goofy, 12);
+        p.animator.offBeat = 0.2 * (p.id % 5);  // not everybody's drawing changes in the same picture
         p.animator.scarf = p.animator.lively = false;  // those are the player's
         return made;
     }
@@ -837,6 +838,7 @@ private:
         o.middle = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->line(x) : middle(*self, x); };
         o.wide = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->half(x) : half(x); };
         if (p.part) o.sidecut = Boards::at(p.part->board).sidecut;
+        o.turn = p.id & 7;
         p.pilot = std::make_unique<Pilot>(course, skillOf(p), unsigned(p.id), std::move(o));
     }
 

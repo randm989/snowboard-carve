@@ -65,6 +65,7 @@ public:
     bool goofy = false;
     // Poses per second, for the drawn look of the trailer: 12 is "on twos". 0 is smooth.
     double posesPerSecond = 0;
+    double offBeat = 0;  // how far into a drawing's time the first one is over, 0 to 1, so that a crowd isn't drawn anew all at once
     // The body gives and the board flexes with the snow. Off for the many riders seen from afar.
     bool lively = true;
     // Somebody else's ride, moved elsewhere and seen late. A body that falls is not quite the one they see, so it keeps close to theirs.
@@ -107,7 +108,9 @@ public:
 
     void reset() {
         const bool was = lively, theirs = guest;
+        const double beat = offBeat;
         *this = Animator(goofy, posesPerSecond);
+        offBeat = beat;
         lively = was; guest = theirs;
     }
     explicit Animator(bool goofy_ = false, double posesPerSecond_ = 0) : goofy(goofy_), posesPerSecond(posesPerSecond_) {
@@ -219,7 +222,7 @@ public:
         wait_ -= dt;
         if (inStep ? !inStep->fresh_ : posesPerSecond > 0 && wait_ > 0) return;
         const double every = inStep ? inStep->posesPerSecond : posesPerSecond, held = every > 0 ? 1 / every : dt;
-        wait_ = every > 0 ? std::max(0.0, wait_ + held) : 0;
+        wait_ = every > 0 ? std::max(0.0, wait_ + held * (drawings_ == 0 ? 1 - offBeat : 1)) : 0;
         fresh_ = true;
         ++drawings_;
         if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
