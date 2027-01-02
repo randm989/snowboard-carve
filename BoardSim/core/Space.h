@@ -28,7 +28,7 @@ public:
 
     // How much of each sound goes in. What runs on and on fills up a roofed place, but is only noise as an echo.
     double send(SoundFeel::Loop l) const {
-        static const double g[] = {0.5, 0.45, 0.8, 0, 0, 1, 0.15, 0.3, 0.7, 0.1, 0.5, 0.1};
+        static const double g[] = {0.5, 0.45, 0.8, 0, 0, 1, 0.15, 0.3, 0.7, 0.1, 0.5, 0.1, 0.4, 0.8, 0.6, 0.9, 0.9, 0.3};
         static_assert(sizeof g / sizeof *g == SoundFeel::LoopCount, "one for each loop");
         return g[l] * (0.3 + 0.7 * inside);
     }

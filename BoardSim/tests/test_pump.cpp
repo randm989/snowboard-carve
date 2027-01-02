@@ -102,7 +102,7 @@ int main() {
     }
     {
         // How well a tap was timed can be seen in the snow, heard and felt, and a tap on an even slope does none of it.
-        struct Told { double timing = 0, snow = 0, crunch = 0, slap = 0, heavy = 0, light = 0; };
+        struct Told { double timing = 0, snow = 0, bass = 0, slap = 0, heavy = 0, light = 0; };
         const auto told = [](double lead, double high) {  // lead: m before the top
             static const Course hill(CourseId::BunnyHill);
             BoardSim b = riding(true, 15, 0.14); SoundFeel sound; Rumble rumble; auto snow = std::make_unique<Snow>(); Told a; int at = -1;
@@ -118,15 +118,15 @@ int main() {
                 a.snow += double(snow->grains.size() - was);
                 sound.update(b.s, g.surface, DT); rumble.update(b.s, 0, 0, 0, DT);
                 if (std::fabs(b.s.timing()) > std::fabs(a.timing)) a.timing = b.s.timing();
-                a.crunch = std::max(a.crunch, sound.hit[SoundFeel::Landed]); a.slap = std::max(a.slap, sound.hit[SoundFeel::Clapped]);
+                a.bass = std::max(a.bass, sound.level[SoundFeel::Weight]); a.slap = std::max(a.slap, sound.hit[SoundFeel::Clapped]);
                 a.heavy = std::max(a.heavy, rumble.heavy); a.light = std::max(a.light, rumble.light);
             }
             return a;
         };
         const Told good = told(1, 0.5), bad = told(7.5, 0.5), even = told(1, 0);
-        CHECK(good.timing > 0.8 && good.snow > 40 && good.crunch > 0.3 && good.slap == 0 && good.heavy > 0.4, "a tap at the top: timing %.2f, %.0f bits of snow, crunch %.2f, slap %.2f, knock %.2f", good.timing, good.snow, good.crunch, good.slap, good.heavy);
-        CHECK(bad.timing < -0.8 && bad.snow == 0 && bad.crunch == 0 && bad.slap > 0.1 && bad.heavy < 0.05 && bad.light > 0.1, "in the dip: timing %.2f, %.0f bits of snow, crunch %.2f, slap %.2f, knock %.2f, flutter %.2f", bad.timing, bad.snow, bad.crunch, bad.slap, bad.heavy, bad.light);
-        CHECK(std::fabs(even.timing) < 0.1 && even.snow == 0 && even.crunch == 0 && even.slap == 0, "on an even slope: timing %.2f, %.0f bits of snow, no sound", even.timing, even.snow);
+        CHECK(good.timing > 0.8 && good.snow > 40 && good.bass > 0.3 && good.slap == 0 && good.heavy > 0.4, "a tap at the top: timing %.2f, %.0f bits of snow, bass %.2f, slap %.2f, knock %.2f", good.timing, good.snow, good.bass, good.slap, good.heavy);
+        CHECK(bad.timing < -0.8 && bad.snow == 0 && bad.bass == 0 && bad.slap > 0.1 && bad.heavy < 0.05 && bad.light > 0.1, "in the dip: timing %.2f, %.0f bits of snow, bass %.2f, slap %.2f, knock %.2f, flutter %.2f", bad.timing, bad.snow, bad.bass, bad.slap, bad.heavy, bad.light);
+        CHECK(std::fabs(even.timing) < 0.1 && even.snow == 0 && even.bass == 0 && even.slap == 0, "on an even slope: timing %.2f, %.0f bits of snow, no sound", even.timing, even.snow);
     }
     {
         // How long it is held says which jump it is.
