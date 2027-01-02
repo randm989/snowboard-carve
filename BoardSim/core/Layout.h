@@ -116,6 +116,7 @@ struct Feature {
         return bend->up(u) + bend->lean(u) * v + bend->dish(u) * v * v;
     }
     bool covers(double x, double y) const { return !bend || std::fabs(y - middle(x)) <= halfAt(x) + (kind == Rail ? baseHalf : 0); }
+    bool hollow() const { return kind == Box && bend && bend->dish((x1 - x0) / 2) > 0; }  // as all boxes are that swing from side to side
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
