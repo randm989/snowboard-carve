@@ -1223,7 +1223,7 @@ public:
         box(house, {1.7, -0.5, 3.0}, {3.3, 0, 3.2}, 0.3, 0.97);
         for (int k = 0; k < 4; ++k) box(house, {1.7, -0.35 * (k + 1), -4.5}, {3.3, -0.35 * k, 1.0 - 0.25 * k}, 0.42, 0.95);
         for (double x : {1.75, 3.25}) { bar(house, {x, -1.4, 0.1}, {x, -1.4, 1.15}, 0.035, 0.035, 0.05, 4); bar(house, {x, -1.4, 1.15}, {x, -0.05, 1.95}, 0.035, 0.035, 0.05, 4); }
-        box(house, {-3.0, 4.0, 9.5}, {-1.9, 5.0, 11.3}, 0.28, 0.95);  // a chimney
+        box(house, {-3.0, 7.7, 9.5}, {-1.9, 8.7, 12.2}, 0.28, 0.95);  // a chimney, at the back, where whoever rides over the roof has room beside it
 
         // A small wooden house with deep snow on its roof, seen from its garden: that side is along x and looks along -y. Light in the windows, a porch and a stack of wood.
         Shape& cottage = of(Sight::Cottage);

@@ -88,3 +88,4 @@ models 1
 peak 1
 whip 1
 kenny 25
+rails 40

@@ -362,7 +362,7 @@ int main() {
     for (double lip : {174.0, 316.0}) { bool all = true; for (double v = 9; v <= 14; v += 1) { const auto r = ride(CourseId::BigPark, -10, v, still, lip + 30, lip - 10); all = all && r.s.fall == Fall::None && r.metal && r.air > 0.2; }
         CHECK(all, "big park, the kicker at %.0f m from 9 to 14 m/s: onto the box and off its end", lip); }
     { Course c(CourseId::BigPark); double steep = 0; for (double y = 3; y < 9; y += 0.05) steep = std::max(steep, std::atan((c.hill(672, y + 0.01) - c.hill(672, y)) / 0.01) * 57.3);
-      CHECK(steep > 70 && steep < 80 && c.hill(672, 10) - c.hill(672, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(672, 10) - c.hill(672, 0), steep); }
+      CHECK(steep > 80 && steep < 87 && c.hill(672, 10) - c.hill(672, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(672, 10) - c.hill(672, 0), steep); }
     { Course c(CourseId::TreeRun); const Feature* tree = nullptr; for (auto& f : c.features) if (f.kind == Feature::Trunk && std::fabs(f.y0 - c.trackCentre(f.x0)) > 12) { tree = &f; break; }  // out in the woods, where no bank of the track turns the board away
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7 * ridePace);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);

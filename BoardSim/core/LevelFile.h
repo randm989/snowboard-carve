@@ -429,7 +429,7 @@ private:
                 last = at + over / 2;
                 legs.push_back({at, to, over, ramp});
             }
-            for (const char* no : {"winding", "treeRun", "treeTrails", "islands", "pillows", "spines", "drops", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
+            for (const char* no : {"winding", "treeRun", "treeTrails", "islands", "pillows", "spines", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
             if (fine()) { road_ = std::make_unique<Road>(legs, end_); legs_ = legs; }
         });
         // The hill.
@@ -499,12 +499,13 @@ private:
             l_.ribs.push_back(r);
         });
         every(all, "cliffs", 30, [&](Part& p) { const double x = p.x(); straight(p, x); const double y0 = mid(x) + p.off("left", none), y1 = mid(x) + p.off("right", none); if (y1 < y0 + 4) { fail(p.j.line, p.name + ": \"right\" has to be at least 4 more than \"left\""); return; } const double height = p.number("height", 1.2, 0.3, 4); l_.cliff(x, y0, y1, height, p.number("runUp", 13, 6, 40)); });
-        every(all, "drops", 12, [&](Part& p) {  // an open edge beside the run
+        every(all, "drops", 60, [&](Part& p) {  // an open edge beside the run
             Brink b{p.x("from"), 0, 0, p.x("to"), p.pick("side", {"left", "right"}, -1) ? 1 : -1, p.number("off", 2.5, 0.5, 30), p.number("depth", none, 0.5, 90)};
-            if (b.x1 < b.x0 + 60) { fail(p.j.line, p.name + " has to be at least 60 m long"); return; }
+            const bool lost = p.flag("lost", b.deep > 6);
+            if (const double least = lost ? 24 : 60; b.x1 < b.x0 + least) { fail(p.j.line, p.name + " has to be at least " + say(least) + " m long"); return; }
             b.full = p.number("fullFrom", b.x0 + 0.2 * (b.x1 - b.x0), b.x0 + 5, b.x1 - 10); b.last = p.number("fullTo", b.x1 - 0.3 * (b.x1 - b.x0), b.x0 + 6, b.x1 - 5);
             if (b.last <= b.full) fail(p.j.line, p.name + ": \"fullTo\" has to come after \"fullFrom\"");
-            b.face = p.number("face", 8, 3, 80); b.lost = p.flag("lost", b.deep > 6);
+            b.face = p.number("face", 8, 3, 80); b.lost = lost;
             if (b.deep > 6 && b.cliff() && !b.lost) fail(p.j.line, p.name + ": nobody gets back up from " + say(b.deep) + " m down a cliff, so \"lost\" has to be true. Or make \"face\" wider");
             l_.brinks.push_back(b);
         });
@@ -546,7 +547,7 @@ private:
         every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 60), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); if (p.has("swings") || p.has("heights") || p.has("aims")) { bent(p, x, y, len, 0, bar, high); return; } l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
         every(all, "rockBeds", 20, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); if (b - a > 40) fail(p.j.line, p.name + " is longer than 40 m"); else l_.rockBed(a, b, y0, y1); });
         every(all, "pipes", 5, [&](Part& p) {
-            Pipe q{p.x("from"), p.number("to", none, 0, l_.length + 120), 0, p.number("floor", 3.2, 1, 12), p.number("radius", 6, 2, 15), p.number("steep", 70, 20, 85) / 57.29577951308232, p.number("grow", 25, 5, 100), p.number("sink", 30, 5, 100), p.number("deck", 5, 1, 20)};
+            Pipe q{p.x("from"), p.number("to", none, 0, l_.length + 120), 0, p.number("floor", 3.2, 1, 12), p.number("radius", 5, 2, 15), p.number("steep", 84, 20, 86) / 57.29577951308232, p.number("grow", 25, 5, 100), p.number("sink", 30, 5, 100), p.number("deck", 5, 1, 20)};
             if (q.x1 < q.x0 + q.grow + q.sink) { fail(p.j.line, p.name + " is too short: \"grow\" and \"sink\" have to fit between \"from\" and \"to\""); return; }
             q.y = mid(q.x0) + p.off();
             l_.pipes.push_back(q);
