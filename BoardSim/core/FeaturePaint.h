@@ -84,8 +84,9 @@ template <class Hill> std::vector<Vec3> bentBox(const Feature& f, Hill hill, dou
 }
 
 // A rail as it is drawn: one round tube, or two side by side when it is wide, on posts. Three corners to a triangle, and
-// cross(b - c, a - c) points out of the metal. `hill` gives the height of the snow.
-template <class Hill> std::vector<Vec3> railShape(const Feature& f, Hill hill) {
+// cross(b - c, a - c) points out of the metal. `hill` gives the height that it stands at, and
+// `floor` where its posts end: the same, but for a rail over a gap.
+template <class Hill, class Floor> std::vector<Vec3> railShape(const Feature& f, Hill hill, Floor floor) {
     std::vector<Vec3> all;
     constexpr int sides = 8;
     const auto tube = [&](const Vec3& a, const Vec3& b, const Vec3& across, const Vec3& over, double r) {
@@ -110,7 +111,7 @@ template <class Hill> std::vector<Vec3> railShape(const Feature& f, Hill hill) {
         for (int i = 0; i < posts; ++i) {
             const double x = f.x0 + 0.3 + (f.x1 - f.x0 - 0.6) * i / (posts - 1);
             const Vec3 head = on(x);
-            tube({x, head.y, head.z + r - f.metalTop(x, head.y) - 0.15}, head, {0, 1, 0}, {1, 0, 0}, 0.03);
+            tube({x, head.y, std::min(floor(x, head.y), head.z + r - f.metalTop(x, head.y)) - 0.15}, head, {0, 1, 0}, {1, 0, 0}, 0.03);
         }
     }
     return all;

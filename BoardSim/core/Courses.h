@@ -368,6 +368,9 @@ public:
     const std::vector<Layout::Restart>& restarts() const { return l_.restarts; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
+    // What a box or a rail stands on: the snow as it was before gaps were cut into it, so that metal can lead over one.
+    double metalBase(double x, double y) const { return hill(x, y) + notched(x, y); }
+
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
     double hill(double x, double y) const {
         double z;
@@ -576,7 +579,7 @@ public:
         if (heap != 0) z += heap;
         if (!l_.heaves.empty()) z += heaved(x, y);
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
-        for (const Notch& n : l_.notches) z -= n.deep * cuts(n, x, y);
+        z -= notched(x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].lid <= 0 && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (l_.cavern.any()) z -= sunk(x, y);
         for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (l_.trench > 0 ? -s.deep : -dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
@@ -635,6 +638,11 @@ public:
         const double off = y - l_.line(x), open = n.broad > 0 ? ease((std::fabs(off - n.bridge) - n.broad) / Notch::wall) : 1;
         return in <= 0 ? 0 : in * open * (1 - ease((std::fabs(off) - l_.half(x) - 3) / n.past));
     }
+    double notched(double x, double y) const {  // m that the gaps take away there
+        double deep = 0;
+        for (const Notch& n : l_.notches) deep += n.deep * cuts(n, x, y);
+        return deep;
+    }
     bool inNotch(double x, double y) const {  // or hanging on its far edge
         return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
     }
@@ -646,7 +654,7 @@ public:
     double under(double x, double y, double z) const {
         double gone = 0;
         for (const Brink& b : l_.brinks) if (b.lost) gone += b.deep * drops(b, x, y);
-        for (const Notch& n : l_.notches) gone += n.deep * cuts(n, x, y);
+        gone += notched(x, y);
         // Or through a hole that was made in the hill and given no floor.
         if (gone < 1 && models.digsAbout(x, y, 0) && z < bare(x, y) - 5 && models.ray({x, y, z + 1}, {0, 0, -1}, 60).tri < 0 && undug({x, y, z})) return bare(x, y) - z;
         return gone < 1 ? 0 : std::max(0.0, bare(x, y) + gone - z);
@@ -933,9 +941,9 @@ public:
             if (out < base && out < best) { best = out; on = &f; }
         }
         if (!on) return g;
-        const double off = std::max(0.0, best - feet), z = bare(x, y) + on->metalTop(x, y) - 0.5 * off * off, e = 0.02;
+        const double off = std::max(0.0, best - feet), z = bare(x, y) + notched(x, y) + on->metalTop(x, y) - 0.5 * off * off, e = 0.02;
         if (s.pos.z < z - 0.12) return g;
-        const auto top = [&](double a, double b) { return bare(a, b) + on->metalTop(a, b); };
+        const auto top = [&](double a, double b) { return bare(a, b) + notched(a, b) + on->metalTop(a, b); };
         const double dx = (top(x + e, y) - top(x - e, y)) / (2 * e), dy = (top(x, y + e) - top(x, y - e)) / (2 * e) + (y > on->middle(x) ? -off : off);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         Ground held = g;
@@ -1313,7 +1321,9 @@ private:
     }
 
     double heightOn(int f, double x, double y) const {
-        return bare(x, y) + (f < 0 ? 0 : above(features[size_t(f)], x, y));
+        if (f < 0) return bare(x, y);
+        const Feature& on = features[size_t(f)];
+        return bare(x, y) + above(on, x, y) + (on.kind == Feature::Box || on.kind == Feature::Rail ? notched(x, y) : 0);
     }
 
     static double above(const Feature& f, double x, double y) {

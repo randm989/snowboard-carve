@@ -47,8 +47,8 @@ int main() {
             const LessonStart to = lost.back(c);
             ahead += to.x > x;
             for (const Notch& n : c.notches()) holes += to.x > n.x - 8 && to.x < n.x + n.gap + 1;
-            int down = 0;
-            for (unsigned seed = 1; seed <= 2; ++seed) {
+            int down = BestLine::from(c, to, std::min(c.length, x + 45));
+            for (unsigned seed = 1; seed <= 2 && !down; ++seed) {
                 const Ground at = c.sample(to.x, to.y);
                 BoardSim b;
                 b.reset(at.point, onPlane(to.heading, at.normal), to.speed);
@@ -61,6 +61,25 @@ int main() {
         check(all > 60, std::to_string(all) + " ways over an edge");
         check(ahead == 0 && holes == 0, std::to_string(ahead) + " put somebody further down than they were, and " + std::to_string(holes) + " at a break");
         check(back == all, "from " + std::to_string(back) + " of the " + std::to_string(all) + " places they come back to, one rides on past where they fell");
+        // Whoever stops anywhere on the lane gets going again, or is taken out of the dip they stand in.
+        int held = 0;
+        for (double x = 2; x < c.length - 20; x += 3) {
+            if (c.inNotch(x, c.trackCentre(x))) continue;
+            const Ground at = c.sample(x, c.trackCentre(x));
+            BoardSim b;
+            b.reset(at.point, onPlane({1, 0, 0}, at.normal), 0);
+            Pilot p(c, skills::expert, 1);
+            Lost lost;
+            bool free = false;
+            for (double t = 0; t < 40 && !free && b.s.fall == Fall::None; t += 1 / 120.0) {
+                Input in = p(b.s, 1 / 120.0);
+                if (length(b.s.vel) < 1.5) { in.toward = {1, 0, 0}; in.ahead = 1; }  // pushes along with a foot
+                b.step(in, c.beneath(b.s), c, 1 / 120.0);
+                free = lost.step(b.s, c, 1 / 120.0) || b.s.pos.x > x + 25;
+            }
+            held += !free && b.s.fall == Fall::None && length(b.s.vel) < 0.5;
+        }
+        check(held == 0, std::to_string(held) + " places where somebody who stops is stuck");
         // These runs are meant to be too hard for most, so the one that has to get down is a pro. And it has to take some riding.
         const BestLine pro = BestLine::of(c, {BestLine::Any, true, true, 4});
         check(pro.clean, "a pro rides it clean" + (pro.clean ? ", in " + std::to_string(int(pro.time)) + " s" : ": only to " + std::to_string(int(pro.reached)) + " m"));

@@ -197,7 +197,7 @@ private:
     };
     void bent(Part& p, double x, double y, double len, double wide, double bar, double high) {
         std::vector<double> heights = p.numbers("heights", 0.1, 3);
-        l_.bent(x, y, len, wide, bar, p.numbers("swings", -12, 12), heights.empty() ? std::vector<double>{high} : heights, p.number("jumpGap", 0, 0, 8), p.number("speed", 17, 4, 40));
+        l_.bent(x, y, len, wide, bar, p.numbers("swings", -12, 12), heights.empty() ? std::vector<double>{high} : heights, p.number("jumpGap", 0, 0, 8), p.number("speed", 17, 4, 40), p.number("aims", 0, -4, 4));
     }
 
     static std::string plain(const std::string& s) {  // what a language model likes to write, in letters that the game has
@@ -440,10 +440,10 @@ private:
         every(all, "boxes", 40, [&](Part& p) {
             straight(p, p.x(), 6);
             const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 9, 2, 60), wide = p.number("width", 3, 0.4, 10), high = p.number("height", 0.2, 0.1, 1.5);
-            if (p.has("swings") || p.has("heights")) { bent(p, x, y, len, wide, 0, high); return; }
+            if (p.has("swings") || p.has("heights") || p.has("aims")) { bent(p, x, y, len, wide, 0, high); return; }
             if (p.has("jumpGap")) l_.jumpToBox(x, y, 6 + 4 * high, high + 0.1, p.number("jumpGap", 2, 0.5, 8), len, wide, high); else l_.box(x, y, len, wide, high);
         });
-        every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 60), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); if (p.has("swings") || p.has("heights")) { bent(p, x, y, len, 0, bar, high); return; } l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
+        every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 60), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); if (p.has("swings") || p.has("heights") || p.has("aims")) { bent(p, x, y, len, 0, bar, high); return; } l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
         every(all, "rockBeds", 20, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); if (b - a > 40) fail(p.j.line, p.name + " is longer than 40 m"); else l_.rockBed(a, b, y0, y1); });
         every(all, "pipes", 5, [&](Part& p) {
             Pipe q{p.x("from"), p.number("to", none, 0, l_.length + 120), 0, p.number("floor", 3.2, 1, 12), p.number("radius", 6, 2, 15), p.number("steep", 70, 20, 85) / 57.29577951308232, p.number("grow", 25, 5, 100), p.number("sink", 30, 5, 100), p.number("deck", 5, 1, 20)};
@@ -663,7 +663,7 @@ private:
             const Charge &a = l_.charges[i], &b = l_.charges[k];
             if (std::fabs(a.x - b.x) < a.reach() + b.reach() && std::fabs(a.y - b.y) < a.reach() + b.reach()) fail(line, "two blasts reach the same snow, at " + say(b.x) + " and " + say(a.x) + " m. Put them further apart");
         }
-        for (const Notch& n : l_.notches) if (std::none_of(l_.jumps.begin(), l_.jumps.end(), [&](const FlowJump& j) { return std::fabs(j.lip - n.x) < 0.6; })) fail(line, "the gap at " + say(n.x) + " m has no jump over it. Put one in \"jumps\" with the same \"x\"");
+        for (const Notch& n : l_.notches) if (std::none_of(l_.jumps.begin(), l_.jumps.end(), [&](const FlowJump& j) { return std::fabs(j.lip - n.x) < 0.6; }) && std::none_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return (f.kind == Feature::Box || f.kind == Feature::Rail) && f.x0 < n.x && f.x1 > n.x + n.gap; })) fail(line, "the gap at " + say(n.x) + " m has no jump over it. Put one in \"jumps\" with the same \"x\", or lead one of the \"rails\" or \"boxes\" over it from edge to edge");
         const auto apartFrom = [&](auto& list, const char* what, const auto& from, const auto& to) {
             for (size_t i = 0; i < list.size(); ++i) for (size_t k = 0; k < i; ++k) if (from(list[i]) < to(list[k]) && from(list[k]) < to(list[i])) fail(line, std::string("two ") + what + " are at work at the same time, between " + say(std::max(from(list[i]), from(list[k]))) + " and " + say(std::min(to(list[i]), to(list[k]))) + " m. Put one after the other");
         };

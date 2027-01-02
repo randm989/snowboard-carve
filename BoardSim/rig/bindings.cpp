@@ -653,7 +653,7 @@ EXPORT(lipPaint) const double* paintOnLip(int i) {  // three strips: x0, x1, y0,
 EXPORT(railShape) const double* shapeOfRail(int i) {  // how many numbers, then they, three to a corner
     static std::vector<double> all;
     all.assign(1, 0);
-    for (const Vec3& p : railShape(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    for (const Vec3& p : railShape(course->features[size_t(i)], [](double x, double y) { return course->metalBase(x, y); }, [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
     all[0] = double(all.size() - 1);
     return all.data();
 }
@@ -661,7 +661,7 @@ EXPORT(bends) int bends(int i) { return course->features[size_t(i)].bend != null
 EXPORT(bentDeck) const double* deckOfBent(int i) {  // the same, of the deck of a box that bends
     static std::vector<double> all;
     all.assign(1, 0);
-    for (const Vec3& p : bentDeck(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); }, 0.01)) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    for (const Vec3& p : bentDeck(course->features[size_t(i)], [](double x, double y) { return course->metalBase(x, y); }, 0.01)) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
     all[0] = double(all.size() - 1);
     return all.data();
 }
