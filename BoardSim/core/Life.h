@@ -496,7 +496,7 @@ private:
                 host_ = int(i);
                 guest_ = NoGuest;
                 const double luck = guestLuck(), which = guestLuck();
-                const bool den = p.denX != 0 && hasBears() && bears_.empty();
+                const bool den = p.denX != 0 && bears_.empty();
                 if (wished_ != NoGuest) guest_ = wished_;
                 else if (luck < p.lucky) guest_ = which < 0.3 ? Birds : which < 0.62 ? Ravens : which < 0.85 || !den ? Eagle : BearThere;
                 wished_ = NoGuest;
