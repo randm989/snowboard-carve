@@ -1236,6 +1236,13 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
 - Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
 
+## Story runs that can't be pointed straight down (2 January 2027)
+
+- The designer won one of the story's runs without a single turn. Our test riders had never shown it, because they follow the middle of a run and turn where it turns. So there is a new one that looks for the laziest way down. On that run it went 700 m and 30 seconds without touching the stick.
+- Bends on open snow don't help, since a player cuts straight across them. What helped was trees on the inside, and swings clearly wider than the run itself.
+- A wall to ride up stood beside easy, flat snow, so nobody rode it. Now the floor beside it breaks away. The first test riders all fell in: they braked on the wall and slid off it. They had to be told what a wall is before they could show whether it can be ridden.
+- Ten new trees made one run look far easier in our numbers, 75 to 100%. There were now enough of them for the test rider to take the whole run for a forest and ride it in its careful style. The run hadn't become easier at all.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

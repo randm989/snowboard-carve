@@ -634,7 +634,7 @@ private:
 
     // The run at x: its middle and half its width.
     double middle(const Person& p, double x) const {
-        if (!course.mountain) return course.trackCentre(x);
+        if (!course.mountain) return course.trackCentre(x) + course.dodge(x);
         const auto& t = course.mountain->trails[size_t(p.trail)].points;  // x always goes down the hill
         const auto after = std::lower_bound(t.begin(), t.end(), x, [](const Trail::Point& a, double at) { return a.x < at; });
         if (after == t.begin()) return t.front().y;
@@ -681,6 +681,7 @@ private:
         // They stop just past the finish, so on a wide run they come in to one side and leave the middle to the player.
         if (const double t = clamp((x - bottom() + 60) / 60, 0, 1); t > 0 && !course.mountain && !p.part && wide > 10)
             off = mix(off, std::copysign(std::max(8.0, std::fabs(off)), p.offset), t * t * (3 - 2 * t));
+        if (!course.mountain) off /= 1 + std::fabs(course.dodge(x));  // up on a wall they all take the same way
         return middle(p, x) + clamp(off, -wide, wide);
     }
 

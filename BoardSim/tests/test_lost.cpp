@@ -33,6 +33,7 @@ int main() {
         for (double x = 0; x < c.length; x += 2) for (double off = -1; off <= 1; off += 0.25) {
             const double y = c.trackCentre(x) + off * c.trackHalf(x);
             bool cut = false;
+            for (const Brink& b : c.brinks()) cut = cut || (b.lost && b.off < -1 && x > b.x0 && x < b.x1);  // the floor is meant to be gone there, beside a wall
             for (const Notch& n : c.notches()) cut = cut || c.cuts(n, x, y) > 0;
             wrong += !cut && c.under(x, y, c.hill(x, y)) > 0.5;
         }
@@ -60,7 +61,11 @@ int main() {
         const bool round = level.id == CourseId::ParkAvenue || level.id == CourseId::OnceMore || level.id == CourseId::Folding;  // on the second nobody gets round, but they can push on over the lip
         // The gaps, let run straight at them from every speed.
         for (const Notch& n : c.notches()) {
-            const double flies = level.rating == Rating::DoubleBlack ? 65 : 26;  // fast riders fly far there, and their landing counts too
+            double flies = level.rating == Rating::DoubleBlack ? 65 : 26, straight = 0;  // fast riders fly far there, and their landing counts too
+            // Nobody here steers, so it ends where the run begins to turn.
+            while (straight < 100 && std::fabs(c.trackCentre(n.x + straight) - c.trackCentre(n.x)) < 1.5) ++straight;
+            flies = std::min(flies, straight);
+            if (level.rating == Rating::DoubleBlack) CHECK(straight > n.gap + 14, "%s: past the gap at %.0f m there is room to land, %.0f m before the run has turned away", level.name, n.x, straight - n.gap);
             double least = 99, most = 0;
             for (double v = 1; v <= 28; v += 0.5) {  // the way up to a lip takes up to 2 m/s off
                 BoardSim s = put(c, onLine(c, n.x - 13, v));
@@ -76,7 +81,7 @@ int main() {
                 int up = 0, all = 0;
                 for (double v : {28.0, 33.0, 38.0}) for (double early = 0; early <= 10; ++early, ++all) {
                     BoardSim s = put(c, onLine(c, n.x - 25, v));
-                    for (double t = 0; t < 8 && s.s.fall == Fall::None && s.s.pos.x < n.x + 100; t += dt) {
+                    for (double t = 0; t < 8 && s.s.fall == Fall::None && s.s.pos.x < n.x + straight; t += dt) {
                         Input in;
                         in.jump = s.s.pos.x > n.x - 14 && s.s.pos.x < n.x - early;
                         s.step(in, c.sample(s.s.pos.x, s.s.pos.y), c, dt);

@@ -303,7 +303,7 @@ static int straights(const char* only) {
             }
             if (x - x0 > best) { best = x - x0; at = x0; }
         }
-        const bool ok = best < 0.85 * c.length || level.id == CourseId::OnceMore;  // plain and wide on purpose, for what comes up on it
+        const bool ok = best < 0.85 * c.length;
         std::printf("%s  %s: the longest straight line on it is %.0f of %.0f m, from %.0f m\n", ok ? "pass" : "FAIL", level.name, best, c.length, at);
         bad += !ok;
     }

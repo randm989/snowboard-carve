@@ -231,14 +231,14 @@ inline Mission easyMoney() {
     return m;
 }
 
-// A plain, wide run at dawn, with nothing built on it. The mountain puts up a kicker and what to land on wherever they are about to need
+// A plain run at dawn that winds through old woods, with nothing built on it. The mountain puts up a kicker and what to land on wherever they are about to need
 // one, and before long there are holes that nobody would get over without. Whoever doesn't make it starts over.
 inline Mission oneMore() {
     Mission m;
     m.key = "one-more"; m.title = "Perfect Transitions"; m.kind = "Ride with the group"; m.rating = Rating::Black;
     m.who = "Isa, at the top";
-    m.before = "Nobody's built a thing on this one. Wide, plain, straight down.";
-    m.goal = "Get down to the lift. Keep your speed, ride up whatever rises, and go around the trees.";
+    m.before = "Nobody's built a thing on this one. It's just trees, snow and turns.";
+    m.goal = "Get down to the lift. Carve the bends, straighten out for whatever rises, and keep enough speed to clear the holes.";
     m.after = "That's the bottom. That's the lift.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::OnceMore;
@@ -249,7 +249,7 @@ inline Mission oneMore() {
     m.ones = 1;
     m.omens.glows = true;
     m.odd = {"light", "rises", "hole", "joey", "tests", "last", "end"};
-    m.omens.marks = {372, 770, 945, 1150, 1445, 1815};
+    m.omens.marks = {342, 695, 885, 1065, 1540, 1900};
     m.acts = {"moved"}; m.cues = {"in"};
     m.top = "off-the-mountain";
     m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, 24},
