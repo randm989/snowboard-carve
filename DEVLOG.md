@@ -996,6 +996,14 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Then somebody measured the jumps. A lip that rises 11 degrees on a 13 degree hill still points down. Research for real snow parks asks for a take-off above the horizon and a landing three times as wide as the lip, so the lips are steeper now and the hill falls away under the landing.
 - Mistake: the last round was handed over without the test that looks for steps and flat spots in the snow. Two other sessions found six failures.
 
+## Halfpipes that take you back (2 January)
+
+The designer could not land a single jump in the halfpipes. Every one went over the edge and came down on the flat on top. The saved rides agreed: no flight longer than a second ended inside.
+
+The walls were to blame. They leaned outward by 15 to 24 degrees at the top, so riding off the edge always carried a rider outward as well as up. Only a jump timed just right made up for it, and our test riders had only ever tried jumps like that. The walls now stand 84 degrees at the top, as good as upright, and the rider's legs push off the last bit of wall. In 58 test rides straight up and off the edge, all 58 came down inside.
+
+The black ice on the walls is gone too. It is snow now, packed one step short of ice, and boards hardly mark it.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
@@ -1039,7 +1047,7 @@ The second round came from a video of somebody riding slowly with remarkable bal
 
 ## A tap that pumps (31 December)
 
-The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to three eighths of a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
@@ -1255,6 +1263,18 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - A well-timed tap at a landing already had its own pose: the rider sank in and stood low. But every big landing folds the legs, and deeper than that, so the two looked the same. An animation has to be compared with what the player sees without it, not with standing still.
 - Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
 - The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
+
+**A rail where leaning did nothing**
+
+- "We slide off way too easily." Measured, it was worse than that: full left, full right or hands off, the rider left the rail at exactly the same spot. No edge works on metal, and the lean had never been wired to anything else there.
+- Real riders lean the other way, which tips the board over the rail and brings it back. The ride now does that with a small push, and with nothing that holds anyone in the middle.
+- The first version also let the feet steady themselves too well: a rider with no hands on the pad stayed on bent rails they used to slide off. Most of that came out again, so that the lean is what saves you. The wavy boxes, loved for making you lean, were left exactly as they were.
+
+**Barrel rolls, and a pump as big as the racers do it**
+
+- Spins and flips were already wound up with the stick while jump is held. Now the triggers, which set the edges, wind up a roll. Riders nearly always leave a lip on an edge, so that edge doesn't count, only what is squeezed on top of it.
+- No new code was needed in the air. A roll is a flip about another axis, so leaning to hurry it or hold it back worked at once. Landing didn't: a few degrees too far over the nose can be ridden out, a few degrees over the edge can't, unless the rider catches it with a lean.
+- Pumping a roller now folds the rider right up and then stands them tall in the dip, where they would otherwise be at their lowest. On flat ground a tap looks like what it is: a low, wide stance that steadies them a little.
 
 ## Adding to these notes
 

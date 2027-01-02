@@ -220,15 +220,6 @@ def mountain():
     x = t(1.2)  # crumpled: the legs give, and the snow under them
     y = np.maximum(0, x - 0.13)
     save('crumpled', 1.2 * thump(x, 100, 40, 0.12) + 0.8 * (x > 0.13) * thump(y, 85, 40, 0.12) + 0.8 * grains(len(x), 140, 0.05, 160, 900) * np.exp(-x / 0.2), 0.15)
-    x = t(1.6)  # collided: a dull knock on wood, and what it shakes loose
-    y = np.maximum(0, x - 0.35)
-    save('knocked', 1.4 * thump(x, 180, 70, 0.07) + 0.9 * np.exp(-x / 0.045) * (np.sin(2 * np.pi * 340 * x) + 0.5 * np.sin(2 * np.pi * 760 * x)) + 0.35 * (x > 0.35) * (1 - np.exp(-y / 0.1)) * np.exp(-y / 0.35) * shaped(len(x), band(700, 4000, 1)), 0.13)
-
-
-def deep():
-    n = 4 * RATE
-    # Deep snow parting round the board: a soft low rush with no edge to it.
-    save('powder', shaped(n, band(180, 1300, 1)) * drift(n, 7, 0.18) + 0.3 * shaped(n, band(60, 200, 2)) * drift(n, 4, 0.2) + 0.3 * grains(n, 350, 0.01, 700, 3000), 0.13)
 
 
 def moves():
@@ -335,14 +326,68 @@ def hums():
     save('hum', x, 0.13)
 
 
+def solid():
+    """Hard things: a crash into one, ice and metal under a flat board, and the steel edge cut into either."""
+    def t(s): return np.arange(int(s * RATE)) / RATE
+    def after(x, at): return np.maximum(0, x - at), x >= at
+    def steel(x, notes, wide): return through(x, lambda f: sum(a / np.sqrt(1 + ((f - c) / (wide * c)) ** 2) for c, a in notes))
+    # A body, then the board, into a trunk or a rock: one blunt blow with no note in it. What rings in a thing this heavy is gone at once.
+    x = t(1.3)
+    drop = np.sin(2 * np.pi * np.cumsum(44 + 95 * np.exp(-x / 0.022)) / RATE) * np.exp(-x / 0.13)
+    blow = shaped(len(x), band(55, 330, 1.5)) * np.exp(-x / 0.075)
+    wood = shaped(len(x), band(240, 1100, 1.5)) * np.exp(-x / 0.028)
+    crack = shaped(len(x), band(1200, 6500, 1.5)) * np.exp(-x / 0.006)
+    mix = 2.0 * drop + 1.1 * blow + 0.9 * wood + 0.8 * crack
+    for at, loud, low, high, fade in [(0.021, 0.95, 500, 3200, 0.013), (0.064, 0.35, 300, 2200, 0.018), (0.150, 0.40, 90, 900, 0.050), (0.235, 0.16, 400, 2600, 0.014)]:  # the board, its binding, the rest of the rider
+        y, on = after(x, at)
+        mix += loud * on * shaped(len(x), band(low, high, 1.5)) * np.exp(-y / fade)
+    mix = 2.4 * np.tanh(mix / 2.4)  # a blow this hard is more than the air takes cleanly
+    y, on = after(x, 0.20)
+    mix += 0.06 * on * (1 - np.exp(-y / 0.08)) * np.exp(-y / 0.28) * shaped(len(x), band(900, 4500, 1))  # snow shaken loose
+    save('knocked', mix * np.minimum(1, (x[-1] - x) / 0.2), 0.27)
+
+    n = 4 * RATE
+    at = np.arange(n) / n
+    # Deep snow parting: all breath and no grain, like a hand over velvet.
+    save('swish', shaped(n, band(230, 1150, 1)) * sway(n, 7, 0.10) + 0.16 * shaped(n, band(1800, 5200, 1)) * sway(n, 9, 0.22), 0.13)
+    # A flat base on ice: thin and glassy, with next to nothing under it.
+    save('skim', shaped(n, band(1500, 6500, 1)) * drift(n, 6, 0.10) + 0.25 * steel(shaped(n, band(800, 9000, 1)), [(2900, 1), (4700, 0.7)], 0.05), 0.10)
+    # The same edge, cut in: a blade dragged over ice, that catches and lets go too fast to count, and chips it.
+    bite = drift(n, 110, 0.55)
+    save('slice', shaped(n, band(2200, 9000, 2)) * bite + 0.7 * steel(shaped(n, band(1500, 11000, 1)), [(3150, 1), (4870, 0.8), (7300, 0.6)], 0.025) * bite + 0.35 * shaped(n, band(350, 1100, 2)) * bite
+         + 0.5 * through(grains(n, 260, 0.004, 3000, 9000, 0.8, 0), band(2500, 10000)), 0.15)
+    # Waxed steel: silk, and the hollow of the tube under it.
+    save('waxed', shaped(n, band(260, 1500, 1)) * sway(n, 5, 0.08) + 0.45 * steel(shaped(n, band(100, 1500, 1)), [(187, 1), (415, 0.7), (760, 0.35)], 0.06) * sway(n, 6, 0.15) + 0.10 * shaped(n, band(2500, 6000, 1)), 0.12)
+    # A knife on a honing steel: stroke after stroke, each one brightening toward its end.
+    stroke = (6 * at) % 1
+    swell = np.minimum(1, stroke / 0.10) * np.minimum(1, (1 - stroke) / 0.16)
+    notes = [(2350, 0.7), (3890, 1), (5630, 0.9), (7810, 0.7), (10350, 0.4)]
+    dark, bright = steel(shaped(n, band(1200, 12000, 1)), notes[:3], 0.006), steel(shaped(n, band(1200, 14000, 1)), notes[1:], 0.006)
+    save('whet', (0.30 + 0.70 * swell) * (dark * (1 - stroke) + bright * stroke + 0.55 * shaped(n, band(3000, 10000, 1.5)) * drift(n, 60, 0.25)), 0.13)
+    # And pressed too hard: the same steel, grinding.
+    grit = drift(n, 75, 0.8)
+    harsh = shaped(n, band(1300, 8500, 1.5)) * grit + 0.8 * steel(shaped(n, band(900, 9000, 1)), [(1730, 0.8), (2580, 1), (3470, 0.9), (5210, 0.7)], 0.012) * grit
+    save('grind', np.tanh(1.3 * harsh / np.std(harsh)) + 0.35 * shaped(n, band(160, 600, 1.5)) * grit, 0.15)
+
+
+def timed():
+    """What tells a rider that it was timed well: soft, low, and gone again at once."""
+    n = 4 * RATE
+    # The bottom of a board on snow, for the moment that the weight comes back onto it. Some of it lies high enough for small speakers.
+    save('weight', shaped(n, band(55, 170, 2)) + 0.4 * shaped(n, band(170, 420, 1.5)), 0.17)
+    x = np.arange(int(0.5 * RATE)) / RATE  # an open hand on a down pillow
+    soft = np.sin(2 * np.pi * np.cumsum(58 + 46 * np.exp(-x / 0.025)) / RATE) * np.exp(-x / 0.075) * np.minimum(1, x / 0.003)
+    cloth = shaped(len(x), band(150, 850, 1.5)) * np.minimum(1, x / 0.003) * np.exp(-x / 0.035)
+    air = shaped(len(x), band(700, 3200, 1)) * np.minimum(1, x / 0.018) * np.exp(-x / 0.075)
+    save('plumped', (1.3 * soft + 0.9 * cloth + 0.22 * air) * np.minimum(1, (x[-1] - x) / 0.1), 0.12)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
 life()
 rng = np.random.default_rng(13)
 mountain()
-rng = np.random.default_rng(17)
-deep()
 rng = np.random.default_rng(19)
 moves()
 rng = np.random.default_rng(23)
@@ -361,3 +406,7 @@ rng = np.random.default_rng(43)
 snapped()
 rng = np.random.default_rng(47)
 hums()
+rng = np.random.default_rng(53)
+solid()
+rng = np.random.default_rng(59)
+timed()

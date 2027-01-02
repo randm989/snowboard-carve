@@ -100,8 +100,8 @@ inline Layout parkAvenue() {
     for (Curve::Key& k : pitch) k.value = std::max(k.value, 8.8);  // a jog across the hill takes some of it away, and nobody should come to a stop there
     l.pitch = pitch;
 
-    // Two pipes side by side, with one ridge between them to fly over. Halfway they stop, and the next two begin a street's width further right.
-    for (double y : {-10.5, 10.5}) for (auto [x0, x1] : {std::pair{3570.0, 3688.0}, {3706.0, 3815.0}}) l.pipes.push_back({x0, x1, y, 2.2, 5, 66 / 57.29577951308232, 20, 22, 1.4});
+    // Two pipes side by side, with one ridge between them. Halfway they stop, and the next two begin a street's width further right.
+    for (double y : {-10.5, 10.5}) for (auto [x0, x1] : {std::pair{3570.0, 3688.0}, {3706.0, 3815.0}}) l.pipes.push_back({x0, x1, y, 2.4, 5, 84 / 57.29577951308232, 20, 22, 1.4});
 
     // The last one.
     l.tabletop(3956.7, 3984, 32, 56, 0, 13, 5.8);
@@ -112,19 +112,19 @@ inline Layout parkAvenue() {
         for (double x : {t.lip, t.knuckle}) l.paintAcross(x, t.y, t.half - 0.4);
     }
     l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1888, 22}, {1948, 31}, {2104, 0}, {2196, -29}, {2342, 0}, {2448, 29}, {2540, 27}, {2610, 14}, {2670, 0}}, {{1835, 7}, {1910, 9}, {1965, 11}, {2010, 16}, {2110, 15}, {2170, 11}, {2230, 10}, {2275, 14}, {2365, 14}, {2420, 10}, {2600, 10}, {2670, 8}}});
-    l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3912, 32}, {3950, 27}, {3990, 29}, {4030, 38}, {4085, 27}, {4150, 36}, {4230, 0}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
+    l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way. Round the back of the houses.", 3860, 4390, {{3860, 0}, {3912, 32}, {3950, 27}, {3990, 29}, {4030, 38}, {4085, 27}, {4200, 48}, {4290, 32}, {4345, 12}, {4390, 0}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 14}, {4110, 12}, {4160, 9}, {4390, 9}}});  // room to slow down below the steep part
     l.sections = {{0, "The first two blocks", "Three jumps side by side, then three more. The low ones are for speed."},
                   {395, "Crossing left", "Street left, alley straight on. Handrails and ledges on the street's uphill side."},
                   {790, "The underpass", "Through the tunnel, or over a step down or a table top on the right."},
-                  {945, "Transfers", "Ride up one side, clear the top, land on the other. They get wider."},
+                  {945, "Transfers", "Straight on is a kicker to the roofs. On the left, ride up one side and land on the other."},
                   {1225, "Crossing right", "Block by block across the hill. Turn early into the alleys, or late with the street."},
                   {1815, "Three crossings", "Every light means a gap. A table top, a step up, a long step down. Or go round."},
                   {2585, "Crossing left again", "Quick feet. It goes left, down, and left again."},
                   {2935, "The ironworks", "Four rows of metal, and nothing in them twice. Go flat, and let the bends turn you."},
                   {3265, "One more crossing", "Off to the right. Line up a pipe on the way out."},
-                  {3560, "Twin pipes", "Two pipes, side by side. Go over the ridge to swap."},
+                  {3560, "Twin pipes", "Two pipes, side by side. Pick one and go up the wall. You'll drop back in."},
                   {3845, "The last crossing", "The big gap. Point it straight, or go round on the right."},
-                  {4200, "The last yard", "One more piece of metal, or two."}};
+                  {4200, "The last yard", "One more piece of metal, or two. On the right, one more row of roofs."}};
     // Painted lines along what white snow alone hides.
     for (const Quarter& q : l.quarters) l.paintAlong(q.x0 + 18, q.x1 - 10, [&](double) { return q.y; });
     // A line along the near edge of every ravine, to both sides of its jump. The hill falls away behind the last one and hides it, so
@@ -219,6 +219,11 @@ inline Layout parkAvenue() {
               {3580.0, -1}, {3610.0, 1}, {3680.0, 1}, {3740.0, -1}, {3790.0, 1}, {4080.0, -1}, {4160.0, 1}}) for (int k = 0; k < 3; ++k) kerb(Sight::House, x + 8 * k, side, 7.5);
     for (auto [x, side] : {std::pair{86.0, 1}, {93.0, 1}, {262.0, -1}, {348.0, 1}, {826.0, 1}, {990.0, 1}, {1176.0, -1}, {1876.0, -1}, {2302.0, -1}, {3056.0, -1}, {3222.0, 1}, {3690.0, -1}, {4228.0, 1}, {4330.0, -1}})
         kerb(Sight::Cab, x, side, 3.4, 0.12 * std::sin(x));
+    // Two blocks to ride over. The street jogs aside there and comes back, and a kicker points straight on, at the roofs.
+    l.roofs.push_back({973, 1045, -90, 5.3, 5.2, 24, 15, 4.5, 11});
+    l.roofs.push_back({4128, 4184, 57, 5.1, 6.2, 0, 15, 3.8, 10});
+    l.roofs.back().bridge = 21;
+    l.roofs.push_back({4194, 4234, 57, 3.0, 3.6, 26});
     BitMix small;
     small.beam = 0;  // the metal is for that
     l.breakUp(440, 740, 42, 5, small);

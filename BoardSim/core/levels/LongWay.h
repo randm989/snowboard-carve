@@ -82,7 +82,7 @@ inline Layout longWay() {
     l.box(1384, 24.5, 12, 2.4, 0.3);
     // The road crosses the whole hill. A long rise ends at its near edge, and what falls away on its far side is the landing.
     l.flowJump(1627, -21, 7, {22, 0.95, 2.5, 0.8, 0.8});
-    l.pipes.push_back({1870, 2275, 40, 3, 5.5, 0.92, 40, 45, 3});
+    l.pipes.push_back({1870, 2275, 40, 3, 4.5, 84 / 57.29577951308232, 40, 45, 3});
     // Old trees with room between them, and what is left of a stair.
     for (int i = 0; i < 72; ++i) {
         const double tx = 2466 + 4.9 * i, ty = -25 + 17 * std::sin(i * 2.4) + 2 * std::sin(i * 5.1);

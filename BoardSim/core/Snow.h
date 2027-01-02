@@ -416,7 +416,7 @@ public:
         const bool lies = s.fall == Fall::None && !s.airborne && ground.surface.loose > 0 && course.keepsTracks(s.pos);
         const double pays = lies ? std::max(0.0, s.timing() - 0.15) / 0.85 : 0, stomps = lies && s.stomp > stomp_ + 0.25 ? s.stomp : 0;
         stomp_ = s.stomp;
-        fans_ += 420 * pays * dt;
+        fans_ += 750 * pays * dt;
         const int fan = int(fans_), burst = int(360 * stomps);
         fans_ -= fan;
         // In deep powder a push sighs out low from under the board, in small flecks. What makes the cloud there is what the board takes along: see stream.

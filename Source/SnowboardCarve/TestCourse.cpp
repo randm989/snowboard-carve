@@ -564,7 +564,8 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 	const int32 NX = FMath::Max(2, FMath::CeilToInt32((X1 - X0) / Step)), NY = FMath::Max(2, FMath::CeilToInt32((Y1 - Y0) / Step));
 	const URideLook* Look = GetDefault<URideLook>();
 	// A box has its deck painted over the metal. That is where the board rides, and the board is only a centimetre thick, so the metal lies a little lower.
-	const bool bDeck = Feature.kind == board::Feature::Box && Look->Metal.IsNull();
+	const bool bMetal = Feature.kind == board::Feature::Box && !Feature.roof;
+	const bool bDeck = bMetal && Look->Metal.IsNull();
 	const double Rise = bDeck ? -0.014 : 0.005;
 	const auto Corner = [&](int32 I, int32 J)
 	{
@@ -588,7 +589,7 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 			Sheet.FlatTriangle(AlongY, Both, AlongX, ToneOf(AlongY), ToneOf(Both), ToneOf(AlongX));
 		}
 	}
-	if (Feature.kind == board::Feature::Ramp || Feature.kind == board::Feature::Lead)
+	if (Feature.kind == board::Feature::Ramp || Feature.kind == board::Feature::Lead || Feature.roof)
 	{
 		// The fine snow takes the place of a jump inside its rim, so that tracks on it are dents too. See Course::snowTop.
 		for (int32 Index = 0; Index < Sheet.Points.Num(); ++Index)
@@ -602,7 +603,7 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 	}
 	// A rock carries its own tones, unless the settings name a material for it.
 	UMaterialInterface* Toned = Look->Rock.IsNull() ? Look->Prop.LoadSynchronous() : nullptr;
-	UMaterialInterface* Material = bRock ? (Toned ? Toned : URideLook::Material(ELook::Rock, this)) : Feature.kind == board::Feature::Box ? URideLook::Material(ELook::Metal, this) : Snow->GetBroadMaterial();
+	UMaterialInterface* Material = bRock ? (Toned ? Toned : URideLook::Material(ELook::Rock, this)) : bMetal ? URideLook::Material(ELook::Metal, this) : Snow->GetBroadMaterial();
 	Sheet.Commit(AddSurface(true), Material);
 	// Paint lies just above the shape.
 	const auto Paint = [&](FSheet& On, const board::PaintStrip& Painted, uint8 Tone)
@@ -617,7 +618,7 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 			On.FlatTriangle(At(XA, Painted.y1), At(XB, Painted.y1), At(XB, Painted.y0), Tone);
 		}
 	};
-	if (Feature.kind == board::Feature::Box)
+	if (bMetal)
 	{
 		// A material named for metal in the settings covers the whole box instead.
 		if (UMaterialInterface* Grey = bDeck ? Look->Prop.LoadSynchronous() : nullptr)

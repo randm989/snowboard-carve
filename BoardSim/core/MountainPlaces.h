@@ -348,10 +348,11 @@ public:
     bool combed_ = false;  // from here on nothing is dug into a groomed run: snowcats would have filled it
     void set(int i, int j, double more, double ice) {
         if (combed_) { const double wild = 1 - grow::ease(1.5 * m_.groomed((i + 0.5) * Wear::cell, (j + 0.5) * Wear::cell)); more *= wild; ice *= wild; }
-        if (std::fabs(more) < 1e-4 && ice <= 0) return;
+        if (std::fabs(more) < 1e-4 && ice == 0) return;
         Wear::Tile& t = m_.cut_.tile(Wear::key(i >> 4, j >> 4));
         t.height[Wear::slot(i, j)] += float(more);
-        t.packed[Wear::slot(i, j)] = std::max(t.packed[Wear::slot(i, j)], float(ice));
+        float& is = t.packed[Wear::slot(i, j)];
+        is = ice < 0 && is <= 0 ? std::min(is, float(ice)) : std::max(is, float(ice));
     }
 
     // A channel along a path of points a metre apart. shape(off, i, floor, z) gives the new height `off`
@@ -554,7 +555,7 @@ public:
             const double up = wall < 8 ? rise * (wall / 8) * (wall / 8) : rise - 0.35 * grow::ease((wall - 8) / 4);
             const double in = grow::ease(i / 24.0) * grow::ease((n - 1 - i) / 24.0) * grow::ease((17 - off) / 6);
             return z + (floor - deep + up - z) * in;
-        }, [&](double off, double i) { return (0.3 + 0.2 * grow::ease((off - 2.5) / 3)) * grow::ease((13 - off) / 3) * grow::ease(i / 24.0) * grow::ease((n - 1 - i) / 24.0); });
+        }, [&](double off, double i) { return -grow::ease((13 - off) / 3) * grow::ease(i / 24.0) * grow::ease((n - 1 - i) / 24.0); });
         for (int i = 0; i < n; i += 6) m_.openings_.push_back({p[size_t(i)].x, p[size_t(i)].y, 12});
         found("The Trough", {p[size_t(n / 3)].x, p[size_t(n / 3)].y, 1, 0, true}, 13, Place::Gully, 0.9, 0.5, 14);
     }
