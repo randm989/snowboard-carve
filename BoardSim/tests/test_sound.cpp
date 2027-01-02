@@ -72,7 +72,7 @@ int main() {
     auto jump = ride(CourseId::Park, 4, 9, 8, none);
     CHECK(jump.hit[S::Landed] > 0 && jump.groundInAir < 0.02, "a jump is quiet but for the wind, then lands: %.2f", jump.hit[S::Landed]);
     auto box = ride(CourseId::Park, -6, 6, 9, none);
-    CHECK(box.most[S::Hard] > 0.3 && flat.most[S::Hard] == 0, "metal has its own sound: %.2f", box.most[S::Hard]);
+    CHECK(box.most[S::Waxed] > 0.4 && box.most[S::Whet] + box.most[S::Grind] < 0.05 && flat.most[S::Waxed] == 0, "a flat board glides over metal: %.2f", box.most[S::Waxed]);
     { // The same drop onto different ground.
       const Surface grounds[] = {surfaces::groomed, surfaces::powder, surfaces::metal};
       const int heard[] = {S::Landed, S::Puffed, S::Clapped};
@@ -121,8 +121,36 @@ int main() {
     { SoundFeel sound; State s; s.vel = {8, 0, 0}; double on[2];
       for (int k = 0; k < 2; ++k) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, k ? surfaces::powder : surfaces::groomed, 1.0 / 120); on[k] = sound.level[S::Powder]; }
       CHECK(on[0] == 0 && on[1] > 0.2 && sound.level[S::Glide] < on[1], "deep snow has its own sound: %.2f, %.2f on packed snow", on[1], on[0]);
-      const auto rings = [&](const Surface& g) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, g, 1.0 / 120); return sound.level[S::Hard]; };
-      CHECK(rings(surfaces::deep) == 0 && rings(surfaces::groomed) == 0 && rings(surfaces::ice()) > 0.2, "and never a ring of ice, which has %.2f", rings(surfaces::ice())); }
+      const auto rings = [&](const Surface& g) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, g, 1.0 / 120); return sound.level[S::Skim]; };
+      CHECK(rings(surfaces::deep) == 0 && rings(surfaces::groomed) == 0 && rings(surfaces::ice()) > 0.1, "and never a ring of ice, which has %.2f", rings(surfaces::ice())); }
+    { // The same ground under a flat board and under more and more of an edge, at 10 m/s.
+      const auto on = [](const Surface& g, double edge, double skid = 0) { SoundFeel sound; State s; s.vel = {10, 0, 0}; s.edge = edge; s.skid = skid; for (int i = 0; i < 120; ++i) sound.update(s, g, 1.0 / 120); return sound; };
+      const SoundFeel ice = on(surfaces::ice(), 0), iced = on(surfaces::ice(), 0.5);
+      CHECK(ice.level[S::Skim] < 0.3 && ice.level[S::Slice] == 0 && iced.level[S::Slice] > 3 * ice.level[S::Skim], "ice is quiet flat, %.2f, and an edge in it isn't, %.2f", ice.level[S::Skim], iced.level[S::Slice]);
+      double last = 0, sharp = 0; bool rises = true;
+      for (double e : {0.2, 0.4, 0.6, 0.8, 1.0}) { const SoundFeel m = on(surfaces::metal, e); const double harsh = 0.5 * m.level[S::Whet] + m.level[S::Grind]; rises = rises && harsh > last && m.edgePitch >= sharp; last = harsh; sharp = m.edgePitch; }
+      CHECK(rises && last > 0.9, "metal gets harsher with every bit of edge, up to %.2f", last);
+      const SoundFeel across = on(surfaces::metal, 0, 1);
+      CHECK(across.level[S::Waxed] > 0.4 && across.level[S::Whet] + across.level[S::Grind] == 0, "a board flat across a rail only glides");
+      CHECK(on(surfaces::wood, 0).level[S::Hard] > 0.2 && on(surfaces::rock, 0).level[S::Hard] > 0.2 && on(surfaces::wood, 0.5).level[S::Whet] == 0, "wood and rock are no steel");
+      for (const Surface& g : {surfaces::groomed, surfaces::firm, surfaces::powder, surfaces::chopped}) for (double e : {0.0, 0.6}) { const SoundFeel m = on(g, e); double hard = 0; for (int i = S::Skim; i <= S::Grind; ++i) hard += m.level[i]; if (hard + m.level[S::Hard] > 0) CHECK(false, "snow sounds of something hard: %.2f", hard); } }
+    { // A tap that pays, one that doesn't, and a wobble at the same time.
+      const auto tap = [](double worked, double strain) {
+          SoundFeel sound; State s; s.vel = {14, 0, 0}; s.strain = strain; s.lean = 0.4; s.balancedLean = 0.2; struct { double before, least = 9, warned = 9, bass = 0, bassFor = 0, slap = 0; } h;
+          for (int i = 0; i < 240; ++i) {
+              s.beat = i < 120 ? 0 : i < 132 ? 1 : i < 156 ? 2 : 0; s.worked = s.beat == 2 ? worked : 0;
+              sound.update(s, surfaces::groomed, 1.0 / 120);
+              if (i == 119) h.before = sound.level[S::Glide];
+              if (i > 119) h.least = std::min(h.least, sound.level[S::Glide]), h.warned = std::min(h.warned, sound.level[S::Slipping]), h.bass = std::max(h.bass, sound.level[S::Weight]), h.bassFor += sound.level[S::Weight] > 0.3 ? 1.0 / 120 : 0, h.slap = std::max(h.slap, sound.hit[S::Clapped]);
+          }
+          return h; };
+      const auto good = tap(0.2, 0), bad = tap(-0.2, 0), shaky = tap(0.2, 1);
+      CHECK(good.least < 0.6 * good.before && good.bass > 0.6 && good.bassFor > 0.08 && good.bassFor < 0.2, "a pump that pays dips to %.2f of the sound, then %.2f s of bass", good.least / good.before, good.bassFor);
+      CHECK(bad.bass == 0 && bad.slap > 0.1 && good.slap == 0, "one that doesn't has no bass, only a slap");
+      CHECK(shaky.warned > 0.8, "and a warning stays as loud through it: %.2f", shaky.warned); }
+    { SoundFeel sound; State s; s.vel = {8, 0, 0}; s.skid = 1; s.slip = 5; s.sideForce = 0.4; double rasp[2];
+      for (int k = 0; k < 2; ++k) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, k ? surfaces::deep : surfaces::groomed, 1.0 / 120); rasp[k] = sound.level[S::Scrub]; }
+      CHECK(rasp[1] < 0.3 * rasp[0] && sound.level[S::Powder] > 0.3, "a skid in deep snow is a swish, %.2f, not a rasp, %.2f", sound.level[S::Powder], rasp[1]); }
     { // Over somebody's carve, faster and slower, and over fresh snow.
       const auto crossing = [](double speed, bool track) {
           Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; auto snow = std::make_unique<Snow>(); Ground g = c.sample(60, 0); snow->reset(g.point);

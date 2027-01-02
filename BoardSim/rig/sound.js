@@ -2,12 +2,13 @@
 // file from your own computer, to try a recording or a generated sound in the ride.
 import glide from '../../Sound/glide.wav'; import hold from '../../Sound/hold.wav'; import scrub from '../../Sound/scrub.wav';
 import slipping from '../../Sound/slipping.wav'; import biting from '../../Sound/biting.wav'; import hard from '../../Sound/hard.wav';
-import powder from '../../Sound/powder.wav'; import wind from '../../Sound/wind.wav'; import caught from '../../Sound/caught.wav';
+import swish from '../../Sound/swish.wav'; import wind from '../../Sound/wind.wav'; import caught from '../../Sound/caught.wav';
 import landed from '../../Sound/landed.wav'; import puffed from '../../Sound/puffed.wav'; import clapped from '../../Sound/clapped.wav';
 import washed from '../../Sound/washed.wav'; import thrown from '../../Sound/thrown.wav'; import slammed from '../../Sound/slammed.wav';
 import crumpled from '../../Sound/crumpled.wav'; import knocked from '../../Sound/knocked.wav';
 import dragging from '../../Sound/dragging.wav'; import sinking from '../../Sound/sinking.wav'; import sweeping from '../../Sound/sweeping.wav';
 import rush from '../../Sound/rush.wav';
+import skim from '../../Sound/skim.wav'; import slice from '../../Sound/slice.wav'; import waxed from '../../Sound/waxed.wav'; import whet from '../../Sound/whet.wav'; import grind from '../../Sound/grind.wav'; import weight from '../../Sound/weight.wav'; import plumped from '../../Sound/plumped.wav';
 import crossed from '../../Sound/crossed.wav'; import patted from '../../Sound/patted.wav'; import knelt from '../../Sound/knelt.wav'; import setdown from '../../Sound/setdown.wav';
 import breeze from '../../Sound/breeze.wav'; import pines from '../../Sound/pines.wav'; import lift from '../../Sound/lift.wav';
 import rumble from '../../Sound/rumble.wav'; import blast from '../../Sound/blast.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
@@ -22,11 +23,13 @@ import snapped from '../../Sound/snapped.wav'; import flutter from '../../Sound/
 const LOOPS = [
   { name: 'Gliding', url: glide, gain: 0.9, board: true }, { name: 'Holding an edge', url: hold, gain: 1.2, board: true },
   { name: 'Scrubbing', url: scrub, gain: 1.2, board: true }, { name: 'Edge slipping', url: slipping, gain: 1, board: true, warns: true },
-  { name: 'Edge biting', url: biting, gain: 1, board: true, warns: true }, { name: 'Ice and metal', url: hard, gain: 1, board: true },
-  { name: 'Wind', url: wind, gain: 0.42, air: true }, { name: 'Deep snow', url: powder, gain: 1, board: true },
-  { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }, { name: 'Wind at speed', url: rush, gain: 0.3, air: true }];
+  { name: 'Edge biting', url: biting, gain: 1, board: true, warns: true }, { name: 'Wood and rock', url: hard, gain: 1, board: true },
+  { name: 'Wind', url: wind, gain: 0.42, air: true }, { name: 'Deep snow', url: swish, gain: 1, board: true },
+  { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }, { name: 'Wind at speed', url: rush, gain: 0.3, air: true },
+  { name: 'Flat on ice', url: skim, gain: 1, board: true }, { name: 'Edge on ice', url: slice, gain: 1, cuts: true }, { name: 'Flat on metal', url: waxed, gain: 1, board: true },
+  { name: 'Edge on metal', url: whet, gain: 1, cuts: true }, { name: 'Hard edge on metal', url: grind, gain: 1, cuts: true }, { name: 'Weight after a pump', url: weight, gain: 1 }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
-const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call, blast, snapped];
+const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown, plumped], LIFE = [flutter, flump, call, blast, snapped];
 const BEDS = [breeze, pines, lift, quake, hum], VOICES = [rumble, creak, peck, bell, clack, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
 const $ = id => document.getElementById(id);
 let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, spoken, loudness = 0.8;
@@ -138,7 +141,7 @@ const rows = LOOPS.map(l => {
   return row.querySelector('b');
 });
 
-// `v` is what the page read from SoundFeel: a level for each loop, then the pitch of the board and of the wind, then each hit.
+// `v` is what the page read from SoundFeel: a level for each loop, then the pitch of the board, of the wind and of an edge on something hard, then each hit.
 // `beside` is a loudness for each sound in LIFE.
 export function hear(v, beside = []) {
   $('quiet').hidden = (ready && ctx.state === 'running') || location.hash.includes('manual');
@@ -148,14 +151,14 @@ export function hear(v, beside = []) {
     rows[i].style.width = level * 100 + '%';
     if (!l.source) return;
     l.out.gain.setTargetAtTime(level * l.gain * l.trim, ctx.currentTime, 0.015);
-    l.source.playbackRate.setTargetAtTime(solo ? 1 : l.board ? v[LOOPS.length] : l.air ? v[LOOPS.length + 1] : 1, ctx.currentTime, 0.03);
+    l.source.playbackRate.setTargetAtTime(solo ? 1 : l.board ? v[LOOPS.length] : l.air ? v[LOOPS.length + 1] : l.cuts ? v[LOOPS.length + 2] : 1, ctx.currentTime, 0.03);
   });
   const strike = (buffer, size, speed = 1, share = OTHERS) => {
     if (!size) return;
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; s.playbackRate.value = speed; g.gain.value = size; s.connect(g).connect(master); g.connect(new GainNode(ctx, { gain: share })).connect(space); s.start();
   };
-  // Tracks, hands and knees come several in a row, and no two sound the same.
-  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 2 + i], i < 9 ? 1 : 0.92 + 0.16 * Math.random(), into[LOOPS.length + i] ?? 0)); small.forEach((buffer, i) => strike(buffer, beside[i])); }
+  // Tracks, hands and knees come several in a row, and no two sound the same. Nor do two crashes.
+  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 3 + i], i < 8 ? 1 : 0.92 + 0.16 * Math.random(), into[LOOPS.length + i] ?? 0)); small.forEach((buffer, i) => strike(buffer, beside[i])); }
 }
 
 // `v` is what the page read from Ambience: a loudness for each bed, the side the lift is on, where the
