@@ -94,6 +94,8 @@ int main() {
         if (bits >> Trials::Calm & 1 && bits != 1 << Trials::Calm) continue;  // the same ride with less to spare
         if (bits >> Trials::Hands & 1 && bits != 1 << Trials::Hands) continue;  // nobody here puts one down, tested in test_hands
         if (bits >> Trials::Push & 1 && bits != 1 << Trials::Push) continue;  // nobody here stops, tested in test_push
+        if (bits >> Trials::Rails & 1 && bits != 1 << Trials::Rails) continue;  // no metal here, tested in test_rails
+        if (bits >> Trials::Swing & 1 && bits != 1 << Trials::Swing) continue;  // and only one board, tested in test_boards
         if (bits >> Trials::Fast & 1 && bits != 1 << Trials::Fast) continue;  // nobody here gets that fast
         if (const int tries = 1 << Trials::Ends | 1 << Trials::Level | 1 << Trials::Saves | 1 << Trials::Pump; bits & tries && bits != (bits & tries)) continue;  // tested in test_tryouts and test_pump
         mixes.push_back(bits);

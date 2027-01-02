@@ -60,7 +60,7 @@ In all this the physics only sees `Input::twist`. Lean and edge do not change a 
 | Held | What it is | On the flat |
 |---|---|---|
 | under 0.1 s | a pump, no jump | 0 |
-| to `hopMost`, 0.5 s | a small hop, with `hopPush` of the push | 0.1 to 0.2 m |
+| to `hopMost`, 0.375 s | a small hop, with `hopPush` of the push | 0.1 to 0.2 m |
 | to `tailFrom`, 1 s | the full hop, the same as before | 0.4 m |
 | longer | an ollie: they sit back and bend the tail (`State::tail`) | 0.6 m |
 
@@ -74,7 +74,7 @@ The first 0.1 s of a longer press fold the legs like a tap. Whatever that did to
 
 | | Body (`tapped` in `RiderPose.h`) | Snow (`Snow::taps`) | Sound | Controller |
 |---|---|---|---|---|
-| It pays | knees up, then tall over the front foot, arms thrown down | a fan from both edges | a crunch | a knock |
+| It pays | knees up, then tall over the front foot, arms thrown down | a fan from both edges | the board's sound dips, then a tenth of a second of bass | a knock |
 | It costs speed | knees up, then thrown back, arms in the air | none | the board slaps | a faint flutter |
 | A stomp | sinks in, then straight up tall with the arms out level, for half a second | a wide, low sheet to both sides | landing and slap at once | a heavy knock |
 | A stomp too early | thrown back, arms in the air | as any landing | the board slaps | a faint flutter |
@@ -141,6 +141,8 @@ Running along the board's length clears the heap, because the raised tips ride o
 ## Surfaces
 
 Snow, ice, metal and rock share one set of equations. A `Surface` is four numbers: `glide` (friction along the board), `scrape` (friction sideways), `hold` (how well an edge can sink in and push) and `loose` (how much of it a sideways board can plough up). There is no metal case in the code. With `hold` at 0 a tilted board has only its scrape friction to push against and stands on one edge, so the rider loses their footing and the feet shoot out. Ice is a blend of groomed snow and metal, made with `mix`.
+
+**Steering on a rail** (`Trials::Rails`, a switch; `Tuning::railTips` is 0 without it). No edge turns a board on metal, so until 2027-01-02 a rider who started to slip off could do nothing about it. Now `Course::resting` says which way a board can tip over what it lies on (`Ground::over`), and a lean to one side of a box or a rail tips it there and pushes it that way, whichever way the board lies. The push is small, 0.24 g, and nothing brings anyone back to the middle: too much lean goes off the other side. The feet take some speed out of a slip by themselves (`railFeels`), and a bar holds a flat board hardly at all against a twist (`railFrees`), so it comes across in about 0.6 s. It needs a flat base: an edge on metal is still a fall. Left as they were: logs, and the hollow boxes that swing from side to side, where keeping one's balance is the whole point. `tests/test_rails.cpp`.
 
 ## Levels
 
@@ -541,6 +543,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 `core/Boards.h` holds the boards a player can pick, each as things one could measure on it: the curve of its edge, its width, how stiff it is from nose to tail and against being twisted, and the area of its base. The race board adds four that are neutral on the others: how fast its base slides, how far back the feet stand, how much wider the nose is than the tail, and how far the tail turns up. `Boards::fit` turns those into the numbers in `Tuning` with the same sums for every board. The all-mountain board is what the rest are measured against, so it comes out exactly as the ride was before there were any others. `tests/test_boards.cpp` checks that to the last bit, and how the others differ. A stiff board passes bumps on harder, but not landings: its legs hold as big a drop as on the first (`legLimit`). On any board a landing counts by the speed into the slope, so falling along a steep one costs nothing.
 
 - **Riding backwards** is no case of its own. `fit` is told which end leads (`State::travel`). A flat tail ploughs and digs in sooner, and with more board behind the feet than ahead it wants to swap ends. On a twin both ways come out the same, which is tested. The race board is about 7% faster nose first and no faster than the first one tail first.
+- **Turning on the spot** (`Trials::Swing`) goes by how heavy and long a board is: `twistRate`, and `airTwistSpeed` off the snow. Against the first, soft 17% faster, stiff 14% slower, wide 19%, race 26%.
 - **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it. What earns it is a line in `Progress::boards`.
 - **Lessons and the campaign's classes** always use the all-mountain, since what they ask for was tried out on it.
 - **How each looks:** `State::board` says which one it is, set by `Trials::apply`. It goes along in films, in the moments of `core/Replay.h` (three bits, so eight boards; the third is the highest bit of the time) and so to friends and ghosts. `Look/decks.hlsl` paints the top and the base for both hosts, by where a point is on the rest pose, and leaves the all-mountain as the model is painted. `Boards::size` makes the model as wide and long as its base says, by stretching its three bones (`Animator::stretch`). `core/BoardFlex.h` bends a soft one more. Riders seen from afar get a simpler version of the same paint in `core/RiderFigure.h`, and so does the picture in the menu.
@@ -601,7 +604,7 @@ The mountain opens step by step (`core/Progress.h`), so that a first visit isn't
 
 ## Sound
 
-`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
+`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. Ice and metal have a quiet sound for a flat board and another for an edge (*slice*, *whet*), and on metal *grind* takes over the harder the board is stood up on it. It goes by the edge alone, so a board flat across a rail only glides. A stomp adds *plumped* to the landing. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
 In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. A sliding or rolling body is *dragging*. It also gives the gap under each hand, each knee and the two ends of the board, and one that was coming down and stops at the snow is heard, louder the faster it came. So a tumble and getting up need no script: hands and knees sound when the pose puts them down.
 

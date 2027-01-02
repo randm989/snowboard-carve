@@ -7,8 +7,12 @@
 //   slipping  leaning further than the edge holds, or the edge starting to break loose
 //   biting    the edge or a heap of snow pushing harder than the lean can match, or a fast skid
 //             about to lose the edge that keeps it from tripping
-// Deep snow has a sound of its own, which takes over from gliding and holding. Snow packing down
+// Deep snow has a sound of its own, which takes over from gliding and holding, and from most of a skid. Snow packing down
 // under a board that goes deeper is Sinking, and a tail swung round the front foot is Sweeping.
+// Ice and metal each have one for a flat board, Skim and Waxed, quiet, and one for an edge cut into them: Slice, and on
+// metal Whet, which Grind takes over from the harder the board is stood up on it. Wood and rock are Hard.
+// A tap of the legs takes weight off the board, so it goes quieter, and a tap that pays puts it back with a
+// moment of extra bass, which is Weight. The warnings never step back for that.
 // Wind and Rush are the air going past, low and then higher up, and grow with speed all the way. They
 // step back for a warning, and a little for a held edge. A hand dragged through a carve is a quiet Dragging.
 // In the air only the wind is left, and it opens up. In a fall the board and the body are heard only while they are
@@ -33,11 +37,13 @@ struct Touching {
 
 class SoundFeel {
 public:
-    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, Powder, Dragging, Sinking, Sweeping, Rush, LoopCount };
+    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, Powder, Dragging, Sinking, Sweeping, Rush, Skim, Slice, Waxed, Whet, Grind, Weight, LoopCount };
     double level[LoopCount] = {};  // 0..1
     double pitch = 1;              // playback speed for the loops that come from the board
 
     double windPitch = 1;          // the same for Wind and Rush, which sharpen with speed
+    double edgePitch = 1;          // and for Slice, Whet and Grind, which sharpen with the edge
+    double pitchOf(int loop) const { return loop == Wind || loop == Rush ? windPitch : loop == Slice || loop == Whet || loop == Grind ? edgePitch : pitch; }
 
     // Hits, 0..1, set for the one update in which they happen. A landing is shared out by what is
     // under the board: Landed for packed snow, Puffed for deep snow, Clapped for ice and metal.
@@ -45,8 +51,8 @@ public:
     // that is thrown up and lands again is Puffed.
     // Going over the nose is Puffed and OverEdged together.
     // Crossed is a track in the snow going by underneath. Patted, Knelt and SetDown are a hand, a knee
-    // and the board of a fallen rider meeting the snow.
-    enum Hit { Caught, Landed, Puffed, Clapped, WashedOut, OverEdged, CaughtEdge, Crumpled, Collided, Crossed, Patted, Knelt, SetDown, HitCount };
+    // and the board of a fallen rider meeting the snow. Plumped is a landing stomped well, soft on any ground.
+    enum Hit { Caught, Landed, Puffed, Clapped, WashedOut, OverEdged, CaughtEdge, Crumpled, Collided, Crossed, Patted, Knelt, SetDown, Plumped, HitCount };
     double hit[HitCount] = {};
 
     double halfway = 0.3;      // side force at which holding is half as loud as it ever gets, g
@@ -60,6 +66,8 @@ public:
     double rest = 0.6;         // least time from one Caught to the next, s
     double windFull = 26;      // speed at which the wind is as loud as it gets, m/s
     double gentle = 0.5;       // how loud a hand is while getting up, against the same hand in a tumble
+    double ducks = 0.5;        // how much quieter the board gets while its rider pumps
+    double weighs = 0.1;       // how long the bass stays once the legs are down again, s
     double close = 0.06;       // how near the snow a part that stops coming down has met it, m
 
     void reset() { *this = SoundFeel{}; }
@@ -92,6 +100,8 @@ public:
         const double speed = length(s.vel), force = std::fabs(s.sideForce);
         const double snow = std::min(1.0, under.hold), moving = rise(speed, 0.2, 3);
         const double solid = 1 - std::min(1.0, std::max(under.hold, under.loose));  // ice and metal: deep snow holds an edge badly too, but is loose
+        const double metal = solid * rise(solid, 0.9, 1) * (1 - under.icy) * (1 - rise(under.scrape, 0.08, 0.11));  // smoother than wood or rock
+        const double rough = solid * rise(solid, 0.9, 1) * (1 - under.icy) - metal, ice = solid - metal - rough;
         double want[LoopCount] = {};
 
         // Close to how the push of air grows, but fuller at the speeds most runs are ridden at. Out of step swells keep a steady run from droning.
@@ -109,16 +119,25 @@ public:
             want[Glide] = snow * moving * (0.25 + 0.45 * rise(speed, 1, 12)) * (1 - 0.8 * std::min(1.0, 2 * held)) * (1 - s.skid);
             want[Hold] = snow * moving * std::min(1.0, 1.4 * held);
             want[Scrub] = snow * s.skid * across * std::min(1.0, 0.35 + 1.3 * force);
-            const double deep = snow * rise(under.loose, 1.0, 1.4);
-            want[Powder] = deep * std::min(1.0, want[Glide] + want[Hold]);
-            want[Glide] *= 1 - deep; want[Hold] *= 1 - deep;
+            const double deep = rise(under.loose, 1.0, 1.4);
+            want[Powder] = deep * std::min(1.0, 0.7 * want[Glide] + want[Hold] + 0.7 * want[Scrub]);
+            want[Glide] *= 1 - deep; want[Hold] *= 1 - deep; want[Scrub] *= 1 - 0.75 * deep;
             want[Sinking] = snow * rise(under.loose, 0.9, 1.4) * rise(s.plunge, 0.02, 0.45);
             // Turning faster than the ride is curving: that is the leg swinging the tail over the snow.
             const double swung = std::fabs(s.yawRate - s.sideForce * 9.81 / std::max(2.0, speed));
             want[Sweeping] = snow * rise(swung, 1.4, 4.5);
             // A glove trailing through the snow, or over something hard.
             want[Dragging] = 0.45 * s.handDown * rise(speed, 1, 12);
-            want[Hard] = solid * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
+            want[Hard] = rough * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
+            // How far the board is stood up on its edge, which is what cuts. Lying flat across a rail is only a slide.
+            const double stood = std::min(1.0, std::fabs(s.edge) / 0.9), cut = rise(std::fabs(s.edge), 0.04, 0.35), fast = rise(speed, 1, 12);
+            want[Skim] = ice * moving * (0.16 + 0.14 * fast) * (1 - 0.8 * cut);
+            want[Slice] = ice * moving * cut * (0.45 + 0.35 * stood + 0.2 * fast);
+            want[Waxed] = metal * moving * (0.45 + 0.3 * fast) * (1 - 0.75 * cut);
+            const double pressed = rise(stood, 0.35, 0.95);
+            want[Whet] = metal * moving * cut * (0.5 + 0.5 * stood) * (1 - 0.6 * pressed);
+            want[Grind] = metal * moving * pressed * (0.75 + 0.25 * fast);
+            edgePitch += (0.88 + 0.3 * stood - edgePitch) * (1 - std::exp(-dt / 0.06));
 
             // Which way the rider is out of balance: past the lean the ground supports, or short of it.
             const double way = s.balancedLean < 0 ? -1 : 1;
@@ -142,13 +161,22 @@ public:
         } else if (!s.airborne) {
             want[Dragging] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
         }
+        // The legs take the weight off, and a little more of it while the tap pays. Once they are down it all comes back at once.
+        const bool taps = up && !s.airborne && s.beat > 0;
+        if (taps) paid_ = std::max(s.beat == 1 ? 0.0 : paid_, s.timing());
+        else if (beat_ == 2 && up && !s.airborne && paid_ > 0.45) weight_ = weighs, heavy_ = paid_;
+        if (!taps) paid_ = 0;
+        beat_ = taps ? s.beat : 0;
+        if (taps) for (int i = 0; i < LoopCount; ++i) if (i != Slipping && i != Biting) want[i] *= 1 - ducks * (0.6 + 0.4 * rise(paid_, 0.15, 0.45)) * (i == Wind || i == Rush ? 0.5 : 1);
+        weight_ -= dt;
+        if (weight_ > 0 && up && !s.airborne) want[Weight] = heavy_ * moving * (0.6 + 0.4 * rise(speed, 3, 14));
         edge_ = s.edge;
         const auto toward = [&](double time) { return 1 - std::exp(-dt / time); };
         const double follow = toward(settle);
         for (int i = 0; i < LoopCount; ++i) {
             const bool warns = (i == Slipping || i == Biting) && up && !s.catching;  // a catch or a fall is no time to be gentle
             const bool blows = i == Wind || i == Rush;  // it swells into a jump, but is out of a warning's way at once
-            const double time = blows ? (want[i] > level[i] ? 0.35 : 0.1) : !warns ? settle : want[i] > level[i] ? warnUp : s.airborne ? warnUp : warnDown;
+            const double time = i == Weight ? (want[i] > level[i] ? 0.01 : 0.05) : blows ? (want[i] > level[i] ? 0.35 : 0.1) : !warns ? settle : want[i] > level[i] ? warnUp : s.airborne ? warnUp : warnDown;
             level[i] += (want[i] - level[i]) * toward(time);
         }
         pitch += (0.75 + 0.5 * rise(speed, 1, 16) - pitch) * follow;
@@ -166,11 +194,11 @@ public:
         if (up && s.airborne && !wasAirborne_ && s.hopped) hit[solid > 0.5 ? Clapped : Puffed] = 0.12 * rise(dot(s.vel, s.up), 0.5, 3.5);
         // An ollie knocks as the tail lets go.
         if (up && s.airborne && !wasAirborne_ && s.hopped && s.tail > 0.3) hit[Clapped] = std::max(hit[Clapped], 0.45 * s.tail);
-        // A tap that pays squeezes the snow in one good crunch. One that costs speed is only the board slapping. A stomped landing is both at once.
+        // A tap that pays is told by Weight. One that costs speed is only the board slapping. A stomped landing is a pillow under whatever else it is.
         const double pushes = up ? s.timing() : 0;
         if (s.beat != 2) pushTold_ = false;
-        if (!pushTold_ && std::fabs(pushes) > 0.45) { pushTold_ = true; hit[pushes > 0 ? Landed : Clapped] = std::max(hit[pushes > 0 ? Landed : Clapped], pushes > 0 ? 0.55 * (1 - 0.8 * solid) : 0.22); }
-        if (up && s.stomp > stomp_ + 0.25) hit[Landed] = std::max(hit[Landed], (0.5 + 0.5 * s.stomp) * (1 - 0.8 * solid)), hit[Clapped] = std::max(hit[Clapped], 0.5 * s.stomp);
+        if (!pushTold_ && pushes < -0.45) pushTold_ = true, hit[Clapped] = std::max(hit[Clapped], 0.22);
+        if (up && s.stomp > stomp_ + 0.25) hit[Plumped] = 0.4 + 0.6 * s.stomp, hit[Clapped] *= 0.5;
         stomp_ = s.stomp;
         if (up && std::fabs(s.missed) > missed_ + 0.5) hit[Clapped] = std::max(hit[Clapped], 0.45);  // mistimed, the board only slaps down
         missed_ = std::fabs(s.missed);
@@ -221,6 +249,8 @@ private:
     bool watched_ = false, rising_ = false;
     double blow_ = 0, rut_ = 0, sinceCrossed_ = 1e9, foot_ = 0, strides_ = 0;
     bool pushTold_ = false;  // this tap has been heard
+    int beat_ = 0;
+    double paid_ = 0, weight_ = 0, heavy_ = 0;  // the best of this tap, how much longer the bass lasts, s, and how strong it is
     double stomp_ = 0, missed_ = 0;
     double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
