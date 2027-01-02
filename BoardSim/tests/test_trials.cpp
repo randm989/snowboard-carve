@@ -89,6 +89,7 @@ int main() {
         if (bits >> Trials::Flips & 1 && bits != 1 << Trials::Flips) continue;  // nobody here flips
         if (bits >> Trials::Legs & 1 && bits != 1 << Trials::Legs) continue;  // only for hard landings and steep walls, and there are none here
         if (bits >> Trials::Air & 1 && bits != 1 << Trials::Air) continue;  // and nobody here jumps
+        if (bits >> Trials::Rolls & 1 && bits != 1 << Trials::Rolls) continue;  // so nobody rolls either, tested in test_jump
         if (bits >> Trials::Slopes & 1 && bits != 1 << Trials::Slopes) continue;  // for hills that bend, tested in test_helper
         if (bits >> Trials::Follow & 1 && bits != 1 << Trials::Follow) continue;  // only how the hands get there
         if (bits >> Trials::Calm & 1 && bits != 1 << Trials::Calm) continue;  // the same ride with less to spare
