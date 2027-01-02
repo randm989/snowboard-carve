@@ -996,6 +996,14 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Then somebody measured the jumps. A lip that rises 11 degrees on a 13 degree hill still points down. Research for real snow parks asks for a take-off above the horizon and a landing three times as wide as the lip, so the lips are steeper now and the hill falls away under the landing.
 - Mistake: the last round was handed over without the test that looks for steps and flat spots in the snow. Two other sessions found six failures.
 
+## Halfpipes that take you back (2 January)
+
+The designer could not land a single jump in the halfpipes. Every one went over the edge and came down on the flat on top. The saved rides agreed: no flight longer than a second ended inside.
+
+The walls were to blame. They leaned outward by 15 to 24 degrees at the top, so riding off the edge always carried a rider outward as well as up. Only a jump timed just right made up for it, and our test riders had only ever tried jumps like that. The walls now stand 84 degrees at the top, as good as upright, and the rider's legs push off the last bit of wall. In 58 test rides straight up and off the edge, all 58 came down inside.
+
+The black ice on the walls is gone too. It is snow now, packed one step short of ice, and boards hardly mark it.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

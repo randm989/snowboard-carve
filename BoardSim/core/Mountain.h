@@ -730,6 +730,7 @@ public:
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
         const double ice = iceAt(x, y), rough = cutUp(x, y), cut = std::min(1.0, rough);
         const Surface snow = rough > 1 ? mix(loose, mix(surfaces::chopped, surfaces::churned, rough - 1), packed(x, y)) : mix(loose, mix(surfaces::groomed, surfaces::chopped, std::max({cellOf(chopped_, x, y), cut, areas::Terraces::braked(x, y)})), packed(x, y));
+        if (const double hard = -cut_.at(x, y).packed; hard > 0) return mix(snow, surfaces::scraped(), std::min(1.0, hard));
         return mix(mix(snow, surfaces::firm, std::min(1.0, 2 * ice)), surfaces::ice(), ice);  // half iced over is hard snow, never powder
     }
     Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }  // see Course::beneath
@@ -979,7 +980,7 @@ private:
     int nx_ = 0, ny_ = 0;
     std::vector<float> base_, groomed_, deep_, cutUp_;
     std::vector<std::vector<Tree>> trees_;
-    Wear cut_;  // the same kind of map as the wear: height cut or filled for a place, and ice in place of packed snow
+    Wear cut_;  // the same kind of map as the wear: height cut or filled for a place, and ice in place of packed snow, or below 0 snow one step short of ice
     Wear carved_;  // and again: the runs carved between the trees, worked out from the trails on loading
     using Cells = std::unordered_map<int64_t, std::array<float, Wear::side * Wear::side>>;  // a number for each cell, by tile
     Cells held_;  // how far a run decides the ground in a cell
