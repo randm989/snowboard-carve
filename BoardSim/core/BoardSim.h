@@ -290,7 +290,7 @@ struct Tuning {
     double tapMost = 0.105;       // held for less than this it is a tap, s: one of a tenth of a second still is
     double tapAir = 0.20;         // the same for a press that began in the air, to stomp the landing, s
     // Held longer it is a jump, and how long says which: a small hop, a full one, and in the end one off the tail as well.
-    double hopMost = 0.50;        // held for less than this it is a small hop, s
+    double hopMost = 0.375;       // held for less than this it is a small hop, s
     double hopPush = 0.65;        // the share of the push that goes into that one
     double hopBends = 0.75;       // and how far they get down for it at most
     double tailFrom = 1.0;        // held for longer than this they sit back and bend the tail, s
@@ -1235,8 +1235,9 @@ private:
 
     // Down for a jump. Until it is a full one they stop part of the way, which is as far as a tap gets.
     void getDown(const Input& in, double real) {
-        const bool part = tune.pumps > 0 && in.jump && s.held < tune.hopMost - 1.5 * tune.jumpDown;
-        const double fades = std::exp(-real / tune.jumpDown), now = in.jump ? 1 - (1 - s.coil) * fades : s.coil * fades;
+        const double quick = 0.75 * tune.jumpDown;  // the rest of the way down, so that the legs are all the way bent when it starts to count as a full one
+        const bool part = tune.pumps > 0 && in.jump && s.held < tune.hopMost - 2 * quick, rest = tune.pumps > 0 && in.jump && !part;
+        const double fades = std::exp(-real / (rest ? quick : tune.jumpDown)), now = in.jump ? 1 - (1 - s.coil) * fades : s.coil * fades;
         s.coil = part ? std::min(now, std::max(s.coil, tune.hopBends)) : now;
     }
 

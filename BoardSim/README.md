@@ -60,7 +60,7 @@ In all this the physics only sees `Input::twist`. Lean and edge do not change a 
 | Held | What it is | On the flat |
 |---|---|---|
 | under 0.1 s | a pump, no jump | 0 |
-| to `hopMost`, 0.5 s | a small hop, with `hopPush` of the push | 0.1 to 0.2 m |
+| to `hopMost`, 0.375 s | a small hop, with `hopPush` of the push | 0.1 to 0.2 m |
 | to `tailFrom`, 1 s | the full hop, the same as before | 0.4 m |
 | longer | an ollie: they sit back and bend the tail (`State::tail`) | 0.6 m |
 
