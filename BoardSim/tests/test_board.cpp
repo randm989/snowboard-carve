@@ -2,6 +2,7 @@
 #include "../core/Courses.h"
 #include "../core/Pilot.h"
 #include "rides.h"
+#include "some_levels.h"
 #include <cstdio>
 #include <random>
 #include <array>
@@ -434,7 +435,7 @@ int main() {
     // The big park has sharp edges on purpose, along the top of its pipe, and run-ups that climb.
     // The wall to be blown open and the cliff behind it are walls on purpose too. The snow on the left of Sidewinder's face is
     // rough, and beside its top the ground drops off a cliff. The carved tracks have edges of a few millimetres.
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         Course c(level.id);
         for (size_t i = 0; i < c.charges().size(); ++i) if (c.charges()[i].lid > 0) c.blow(i);  // the way into a cavern is ridden once its lid has fallen in
         double kink = 0, step = 0; bool in = true;

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Which core tests to run, and what their failures mean.
   which.py touched [<commit>]   the few that a change touches, compared with where it left claude/next-clean
+  which.py levels [<commit>]    one level of each kind, and those that the change touches: see some_levels.h
   which.py must                 the ones a version may never go out without: saves, best times and settings
   which.py part <n> <of>        this machine's share of all of them, shared out evenly by time
   which.py verdict <folder>     tells new failures from known ones, from the files check.sh and core-tests.sh leave:
@@ -13,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SLOW = 170      # seconds. Slower ones wait for the combined version, unless the test itself was changed
 BUDGET = 480    # seconds of tests for one change, about two minutes on four cores
+SAMPLE = ['mine-road', 'gully', 'goat-path', 'keyhole', 'park', 'impossible', 'boarder-cross', 'home-run']  # the one of its kind to try; of a kind without one, the first
 MUST = ['found', 'marks', 'map', 'spots', 'names']  # what is kept in a player's saves and settings
 
 tests = sorted(re.search(r'test_(\w+)\.cpp', f)[1] for f in glob.glob(HERE + '/test_*.cpp'))
@@ -38,6 +40,23 @@ def changed(base):
     if not base or not git('rev-parse', '-q', '--verify', base + '^{commit}')[0]:
         sys.exit('No such commit to compare with. Try: git fetch origin claude/next-clean')
     return {f for f in git('diff', '--name-only', base) + git('ls-files', '--others', '--exclude-standard') if f}
+
+
+def few_levels(base):
+    kinds, keys = {}, {}
+    for key, made, kind, more in re.findall(r'\{CourseId::\w+, "([\w-]+)".*?levels_::(\w+), Rating::(\w+)(.*?)\},', read(ROOT + '/BoardSim/core/Courses.h').split('resting[]')[0]):
+        more = [m.strip() for m in more.split(',')[1:]] + [''] * 5  # story, remade, race, file, skills
+        kind = 'skills' if more[4] == 'true' else 'race' if more[2] == 'true' else 'story' if more[0] == 'true' else kind
+        kinds.setdefault(kind, []).append(key)
+        keys[made.lower()] = key
+    few = {next((k for k in of if k in SAMPLE), of[0]) for of in kinds.values()}
+    for f in changed(base):
+        name = os.path.basename(f).split('.')[0]
+        if f.startswith('BoardSim/core/levels/') and name.lower() in keys:
+            few.add(keys[name.lower()])
+        elif f.startswith('Levels/') and name in keys.values():
+            few.add(name)
+    return sorted(few)
 
 
 def touched(base):
@@ -139,7 +158,8 @@ def verdict(folder):
             seen.add((t, plain(l)))
             (stops if t in MUST else old if (t, plain(l)) in known else new).append(f'{t} | {l}')
     ran = {os.path.basename(f).rsplit('.', 1)[0] for f in glob.glob(folder + '/**/*.*', recursive=True) if f.endswith(('.ok', '.failed'))}
-    fixed = [line for k, line in known.items() if k not in seen and k[0] in ran]
+    # With only some of the levels ridden, a failure that didn't show may still be there on another.
+    fixed = [line for k, line in known.items() if k not in seen and k[0] in ran and not os.environ.get('LEVELS')]
     page = []
     for title, lines in (('Stops a version: a player\'s saves could be harmed', stops), ('New failures', new), ('Known failures, still there', old), ('Known failures that are gone: take them out of BoardSim/tests/known-failures.txt', fixed)):
         if lines:
@@ -161,6 +181,8 @@ if __name__ == '__main__':
     what, rest = (sys.argv[1] if len(sys.argv) > 1 else ''), sys.argv[2:]
     if what == 'touched':
         print('\n'.join(touched(rest[0] if rest else None)))
+    elif what == 'levels':
+        print(' '.join(few_levels(rest[0] if rest else None)))
     elif what == 'must':
         print('\n'.join(MUST))
     elif what == 'part':

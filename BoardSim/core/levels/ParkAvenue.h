@@ -116,7 +116,7 @@ inline Layout parkAvenue() {
     l.sections = {{0, "The first two blocks", "Three jumps side by side, then three more. The low ones are for speed."},
                   {395, "Crossing left", "Street left, alley straight on. Handrails and ledges on the street's uphill side."},
                   {790, "The underpass", "Through the tunnel, or over a step down or a table top on the right."},
-                  {945, "Transfers", "Straight on is a kicker to the roofs. On the left, ride up one side and land on the other."},
+                  {945, "Transfers", "On the right, a kicker to the roofs. On the left, ride up one side and land on the other."},
                   {1225, "Crossing right", "Block by block across the hill. Turn early into the alleys, or late with the street."},
                   {1815, "Three crossings", "Every light means a gap. A table top, a step up, a long step down. Or go round."},
                   {2585, "Crossing left again", "Quick feet. It goes left, down, and left again."},
@@ -220,10 +220,10 @@ inline Layout parkAvenue() {
     for (auto [x, side] : {std::pair{86.0, 1}, {93.0, 1}, {262.0, -1}, {348.0, 1}, {826.0, 1}, {990.0, 1}, {1176.0, -1}, {1876.0, -1}, {2302.0, -1}, {3056.0, -1}, {3222.0, 1}, {3690.0, -1}, {4228.0, 1}, {4330.0, -1}})
         kerb(Sight::Cab, x, side, 3.4, 0.12 * std::sin(x));
     // Two blocks to ride over. The street jogs aside there and comes back, and a kicker points straight on, at the roofs.
-    l.roofs.push_back({973, 1045, -90, 5.3, 5.2, 24, 15, 4.5, 11});
-    l.roofs.push_back({4128, 4184, 57, 5.1, 6.2, 0, 15, 3.8, 10});
+    l.roofs.push_back({967, 1039, -82, 5.3, 5.2, 24, 15, 4.5, 5});
+    l.roofs.push_back({4119.3, 4184, 57, 5.1, 6.2, 0, 15, 3.8, 5, -1, 5.8});
     l.roofs.back().bridge = 21;
-    l.roofs.push_back({4194, 4234, 57, 3.0, 3.6, 26});
+    l.roofs.push_back({4194, 4237.2, 57, 2.6, 3.4, 26, 0, 0, 12, -1, 5.8});
     BitMix small;
     small.beam = 0;  // the metal is for that
     l.breakUp(440, 740, 42, 5, small);

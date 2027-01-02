@@ -4,6 +4,7 @@
 #include "../core/RiderPose.h"
 #include "../core/TrailRider.h"
 #include "Pilot.h"
+#include "some_levels.h"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -35,8 +36,8 @@ static Take film(const Course& c, const Vec3& at, const Vec3& way, double speed,
 }
 
 // Where a spot is in a 16:9 picture: -1 to 1 across and up, or far outside when behind.
-struct Spot { double x, y; };
-static Spot inPicture(const RideCamera& c, const Vec3& p) {
+struct Shown { double x, y; };
+static Shown inPicture(const RideCamera& c, const Vec3& p) {
     const Vec3 f = (c.target - c.eye) * (1 / length(c.target - c.eye));
     Vec3 r = cross({0, 0, 1}, f);
     r = r * (1 / length(r));
@@ -142,13 +143,13 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
         }
         out.goneLongest = std::max(out.goneLongest, out.goneFor);
         out.inTree += cam.blocked(cam.eye, cam.eye + Vec3{0.01, 0, 0}, c) > 0.35;
-        const auto see = [&](const Vec3& p) { const Spot q = inPicture(cam, p); return std::fabs(q.x) < 0.95 && std::fabs(q.y) < 0.95 && clearOfSnow(c, cam.eye, p); };
+        const auto see = [&](const Vec3& p) { const Shown q = inPicture(cam, p); return std::fabs(q.x) < 0.95 && std::fabs(q.y) < 0.95 && clearOfSnow(c, cam.eye, p); };
         out.board += see(s.pos + Vec3{0, 0, 0.12});
         if (i + 120 < t.states.size()) out.one += see(t.states[i + 120].pos + Vec3{0, 0, 0.12}); else out.one += 1;
         if (i + 240 < t.states.size()) out.two += see(t.states[i + 240].pos + Vec3{0, 0, 0.12}); else out.two += 1;
-        const Spot board = inPicture(cam, s.pos), chestAt = inPicture(cam, chest);
+        const Shown board = inPicture(cam, s.pos), chestAt = inPicture(cam, chest);
         if (cam.closed > 0.7) for (size_t on = 80; on <= 300 && i + on < t.states.size(); on += 20) {  // among trees: how much of the way ahead the rider stands in front of
-            const Spot q = inPicture(cam, t.states[i + on].pos), low = inPicture(cam, s.pos), top = inPicture(cam, s.pos + Vec3{0, 0, 1.65});
+            const Shown q = inPicture(cam, t.states[i + on].pos), low = inPicture(cam, s.pos), top = inPicture(cam, s.pos + Vec3{0, 0, 1.65});
             const double wide = 0.28 / (std::tan(cam.fov / 2 / 57.29578) * 16 / 9 * std::max(1.0, length(s.pos - cam.eye)));
             out.way += 1;
             out.bodied += std::fabs(q.x - low.x - (top.x - low.x) * (q.y - low.y) / std::max(1e-3, top.y - low.y)) < wide && q.y > low.y && q.y < top.y;
@@ -177,7 +178,7 @@ int main(int argc, char** argv) {
     struct Reel { std::string name; const Course* course; std::vector<Take> takes; };
     std::vector<Reel> reels;
     std::vector<std::unique_ptr<Course>> courses;
-    for (const Level& l : levels) {
+    for (const Level& l : someLevels()) {
         if (only && std::strcmp(only, l.key)) continue;
         if (l.id == CourseId::Impossible || l.id == CourseId::Blasting) continue;  // see test_paths.cpp and test_blasts.cpp
         courses.push_back(std::make_unique<Course>(l.id));
@@ -302,7 +303,7 @@ int main(int argc, char** argv) {
 
     // A rider who hits a tree must still be in sight, and the edge that threw them.
     {
-        const Course& c = *courses[8];
+        const Course c(CourseId::HighWire);
         int hits = 0, hidden = 0;
         for (const Feature& f : c.features) {
             if (f.kind != Feature::Trunk || std::fabs(f.y0 - c.trackCentre(f.x0)) > 35) continue;
@@ -394,7 +395,7 @@ int main(int argc, char** argv) {
                     if (i < lip || i >= down) continue;
                     lowest[with] = std::min(lowest[with], cam.eye.z - s.pos.z);
                     const Vec3 lands = t.states[down].pos + Vec3{0, 0, 0.2};
-                    const Spot q = inPicture(cam, lands);
+                    const Shown q = inPicture(cam, lands);
                     if (with && double(i - lip) > 0.35 * double(down - lip)) hidden += std::fabs(q.x) > 0.95 || std::fabs(q.y) > 0.95 || !clearOfSnow(c, cam.eye, lands);
                 }
             }
