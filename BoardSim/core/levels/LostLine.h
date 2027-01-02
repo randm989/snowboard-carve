@@ -12,7 +12,8 @@ inline Layout lostLine() {
     l.wild = {8, 0, 0, 17.3};
     l.side = 40;
     l.remote = true;
-    l.pitch = {{0, 10}, {16, 10}, {40, 7}, {60, 5.7}, {640, 5.7}, {676, 5.7}, {700, 3.5}, {725, 1.2}, {736, 0}, {758, 0}, {768, 4}, {786, 6.5}, {815, 6.2}, {1050, 6.6}, {1072, 7}, {1110, 6}, {1130, 4}};
+    // Below the cabin it is steep enough that swinging from side to side keeps its speed in deep snow. At 6.5 degrees it stopped people there, and the group left them behind.
+    l.pitch = {{0, 10}, {16, 10}, {40, 7}, {60, 5.7}, {640, 5.7}, {676, 5.7}, {700, 3.5}, {725, 1.2}, {736, 0}, {758, 0}, {768, 4}, {786, 6.5}, {815, 7}, {845, 10}, {1035, 10}, {1072, 7}, {1110, 6}, {1130, 4}};
     l.snow = surfaces::untouched;
     l.chop = {{10, 0}, {26, 0.08}, {40, 0}, {796, 0}, {806, 0.05}, {816, 0}};
     // It swings wide from one side of the wood to the other, and winds from tree to tree on the way.
