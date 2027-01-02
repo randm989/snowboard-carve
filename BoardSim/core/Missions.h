@@ -45,7 +45,7 @@ struct MissionView {
     int stars = 0;         // 1..3 once passed
     double time = 0;       // s since the start
     double whole = 1;      // what is left of something fragile, 0..1
-    struct Person { std::string name; int scarf; Vec3 head; bool shown; Vec3 pos, vel; Vec3 faces{}; };  // faces: the way their chest looks, where shots of them go by that
+    struct Person { std::string name; int scarf; Vec3 head; bool shown; Vec3 pos, vel; Vec3 faces{}; double tall = 1; };  // faces: the way their chest looks, where shots of them go by that
     std::vector<Person> people;  // the cast, then whoever a scene brought
     // A class.
     std::string lesson;    // what the talk is about now: the key of a move in School.h, or "chair", "again", "learned"
@@ -173,7 +173,7 @@ public:
         const auto shows = [&](const std::string& name) { for (const MissionView::Person& p : view_.people) if (p.name == name) return true; return false; };
         const auto eyesOf = [&](const std::string& name) {
             if (name == "spot") return view_.spot;
-            for (const MissionView::Person& p : view_.people) if (p.name == name) return p.pos + Vec3{0, 0, 1.6};
+            for (const MissionView::Person& p : view_.people) if (p.name == name) return p.pos + Vec3{0, 0, 1.6 * p.tall};
             return s.pos + Vec3{0, 0, 1.6};
         };
         const auto pose = [&](const std::string& name, rider::Animator::Still& still, const State& at, bool flutters, const Vec3* eyes) {
@@ -419,7 +419,8 @@ public:
         move(riders);
         for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) {  // names stay up afterwards too
             if (view_.people.size() <= i) continue;
-            view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit || p->doing == Riders::Doing::Fallen ? 1.3 : 1.9);
+            view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit || p->doing == Riders::Doing::Fallen ? 1.3 : 1.9) * sizeOf(*p);
+            view_.people[i].tall = sizeOf(*p);
             view_.people[i].pos = p->sim.s.pos; view_.people[i].vel = p->sim.s.vel;
             if (searching()) view_.people[i].faces = squarely(p->sim.s, p->animator.goofy);
         }
@@ -1196,6 +1197,8 @@ private:
 
     int next() const { return moved_ && going_ == Foot ? int(Foot) : view_.passed || going_ < 0 ? (view_.passed ? first() : int(stage_)) : going_; }
     int first() const { return mission_.lift > 0 ? Chair : Hill; }
+    // For where the camera looks, their name hangs and eyes meet theirs. Grown-ups are all alike there, as the shots were set up with them.
+    static double sizeOf(const Riders::Person& p) { return p.outfit.child() ? p.outfit.tall : 1; }
     // Which way somebody's chest looks, a little toward the nose. They may have stopped with their back to the valley.
     static Vec3 chestWay(const State& s, bool goofy) { return cross(s.up, s.heading) * (goofy ? -0.97 : 0.97) + s.heading * 0.26; }
     // On foot there is no board to stand across, so it is straight ahead of them.
@@ -1519,8 +1522,9 @@ private:
         view_.people.clear();
         for (size_t i = 0; i < ids_.size(); ++i) {
             const Riders::Person* p = riders.person(ids_[i]);
-            view_.people.push_back({m.cast[i].name, m.cast[i].scarf, p ? p->sim.s.pos + p->sim.s.up * 1.9 : Vec3{}, p && stage_ != Chair && (!m.cast[i].secret || (view_.passed && !staged())), p ? p->sim.s.pos : (m.outing || chased()) && stage_ == Foot ? mate_at_ : Vec3{}, p ? p->sim.s.vel : Vec3{}});
+            view_.people.push_back({m.cast[i].name, m.cast[i].scarf, p ? p->sim.s.pos + p->sim.s.up * (1.9 * sizeOf(*p)) : Vec3{}, p && stage_ != Chair && (!m.cast[i].secret || (view_.passed && !staged())), p ? p->sim.s.pos : (m.outing || chased()) && stage_ == Foot ? mate_at_ : Vec3{}, p ? p->sim.s.vel : Vec3{}});
         }
+        for (size_t i = 0; i < ids_.size() && i < view_.people.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) view_.people[i].tall = sizeOf(*p);
         for (const Extra& e : extras_) if (const Riders::Person* p = riders.person(e.id)) view_.people.push_back({e.name, e.scarf, p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit ? 1.3 : 1.9), false, p->sim.s.pos, {}});
     }
 

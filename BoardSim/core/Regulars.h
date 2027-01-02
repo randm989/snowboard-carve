@@ -101,6 +101,12 @@ public:
         r.manner = manner;
         r.voice = voice;
         r.pitch = 0.97 + 0.06 * double(h >> 24) / 255;
+        // Joey is a child: the small model, and a higher voice.
+        if (std::strcmp(name, "Joey") == 0) {
+            r.outfit = {0.74, 1.0, 0.10, 0.46, 0.52, 0.08, rider::Outfit::Helmet, rider::Outfit::Puffy};
+            r.pitch = 1.1;
+            return r;
+        }
         // Those who talk in the scenes look like their painted faces.
         using rider::Outfit;
         struct Known { const char* name; int self; Outfit wears; };

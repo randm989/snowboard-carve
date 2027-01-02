@@ -61,6 +61,44 @@ int main() {
         Person::forget();
     }
     CHECK(Regulars::named("Rook", Manner::Mellow, 0).outfit.model() == rider::Person::Rook && Regulars::pupil(1).outfit.model() == rider::Person::Child && Regulars::named("Nobody", Manner::Mellow, 0).outfit.self < 0, "those with a name wear their own model, and children a child's");
+    CHECK(Regulars::named("Joey", Manner::Learner, 1).outfit.model() == rider::Person::Child, "Joey is a child");
+    {   // on skis: they face the way they go, the tips of a wedge come together and don't cross, and nothing is under the snow
+        for (const double tall : {1.0, 0.7}) for (const double pizza : {0.0, 1.0}) {
+            State s;
+            s.heading = {1, 0, 0}; s.up = {0, 0, 1}; s.vel = {5, 0, 0};
+            rider::Animator a;
+            a.lively = a.scarf = false; a.tall = tall; a.skis.on = true; a.skis.pizza = pizza;
+            const State turned = rider::Animator::across(s, a.skis);
+            for (int i = 0; i < 60; ++i) a.update(turned, {}, Tuning{}, 1 / 30.0);
+            const auto at = [&](const Vec3& p) { return (turned.heading * p.x + cross(turned.up, turned.heading) * p.y + turned.up * p.z) * tall; };
+            const auto tip = [&](int foot, double along) { const auto& b = a.pose[size_t(foot)]; return at(b.pos + b.turn * Vec3{0, along, 0}); };
+            const double longs = tall < 0.8 ? rider::Animator::Skis::childs : 1;
+            const Vec3 l = tip(rider::FootL, 0.9 * longs), r = tip(rider::FootR, 0.9 * longs), tl = tip(rider::FootL, -0.74 * longs), tr = tip(rider::FootR, -0.74 * longs);
+            CHECK(l.x > 0.5 * tall && r.x > 0.5 * tall && l.y < r.y && (pizza > 0 ? r.y - l.y < 0.2 && tr.y - tl.y > 0.7 * tall : std::fabs((r.y - l.y) - (tr.y - tl.y)) < 0.05),
+                "%s on skis: tips %.2f m apart, tails %.2f m", tall < 0.8 ? "a child" : "a grown-up", r.y - l.y, tr.y - tl.y);
+            rider::Outfit o;
+            o.tall = tall; o.skis = rider::Outfit::WithPoles;
+            Shape m;
+            rider::drawRider(m, a, turned, o, 2);
+            double low = 1;
+            for (const auto& v : m.vertices) low = std::min(low, double(v.z));
+            CHECK(low > -0.03, "and nothing of them is under the snow (%.3f m)", low);
+        }
+    }
+    {   // in a chair a child's hips are on the seat like anybody's
+        double hips[2];
+        for (const int k : {0, 1}) {
+            State s;
+            s.heading = {1, 0, 0}; s.up = {0, 0, 1}; s.seated = true; s.airborne = true;
+            rider::Animator a;
+            a.lively = a.scarf = false;
+            for (int i = 0; i < 90; ++i) a.update(s, {}, Tuning{}, 1 / 30.0);
+            rider::Outfit o;
+            o.tall = k ? 0.7 : 1;
+            hips[k] = a.pose[rider::Pelvis].pos.z * o.tall + rider::FigurePainter::seated(s, false, o.tall).z;
+        }
+        CHECK(std::fabs(hips[0] - hips[1]) < 0.06, "a child sits as high in a chair as a grown-up: %.2f and %.2f m above the board", hips[1], hips[0]);
+    }
     {
         Skin s;
         const std::vector<uint8_t> good = skinOf(Skin::BoneCount, 1), few = skinOf(3, 1), far = skinOf(Skin::BoneCount, 40);

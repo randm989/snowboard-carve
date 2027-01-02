@@ -94,6 +94,8 @@ struct Part {
     double rubbed = -1;    // s into the race when they last touched the player
     const Skill* hands = nullptr;  // rides just like this, in a race, and finds their own line
     bool bridges = false;  // and goes over a gap by the bridge, where there is one
+    double pizza = -1;     // for one on skis (self.outfit.skis): 0 side by side, 1 a full wedge, or below 0 as they would by themselves
+    double tuck = 0;       // and 1 is down in a racer's crouch
 };
 
 // The three who race the player down a boarder cross (Level::race), one of each kind. They start beside the player at the
@@ -365,7 +367,7 @@ public:
             if (off > tune.helps || p->doing == Doing::Fallen || p->doing == Doing::Rise || p->sim.s.airborne || p->gone || p->teacher || p->pupil) continue;
             if (p->part && (!p->part->helps || p->part->waits || p->part->lies)) continue;
             // Friends first, then whoever nobody will miss from where they are.
-            near.push_back({off + (p->seen ? 25 : 0) - (p->manner == Manner::Nice ? 20 : 0) - (p->part ? 100 : 0), p.get()});
+            near.push_back({off + (p->seen ? 25 : 0) - (p->manner == Manner::Nice ? 20 : 0) - (p->part ? 100 : 0) + (p->outfit.child() ? 30 : 0), p.get()});  // a child leaves it to somebody bigger
         }
         std::sort(near.begin(), near.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         if (near.empty()) return false;
@@ -446,6 +448,12 @@ public:
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
             p.animator.afoot = p.part && p.part->afoot;
+            p.animator.tall = p.outfit.tall;
+            if ((p.animator.skis.on = p.outfit.skis != rider::Outfit::NoSkis)) {
+                p.animator.skis.pizza = p.part && p.part->pizza >= 0 ? p.part->pizza : p.outfit.child() ? 1 : p.doing == Doing::Ride && p.wantsStop ? 0.8 : 0;
+                p.animator.skis.tuck = p.part ? p.part->tuck : 0;
+                s = rider::Animator::across(s, p.animator.skis);
+            }
             p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
             if (p.doing == Doing::Help) lendHands(p, dt);
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
@@ -454,7 +462,11 @@ public:
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt * (p.part ? p.part->pace : 1), p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
-            if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
+            if (p.doing == Doing::Fallen && p.animator.skis.on) {  // the body goes where it goes, and the ride with it
+                State lies = rider::Animator::across(p.sim.s, p.animator.skis);
+                p.animator.holdBack(lies, dt);
+                p.sim.s.pos = lies.pos; p.sim.s.vel = lies.vel;
+            } else if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
             if (p.doing == Doing::Help) joinHands(p, dt);
             rider::tumble(p.animator, s, course, snow, dt, p.sink, p.limbs);
             if (p.part && p.part->buried >= 3) { p.drawn.clear(); continue; }
@@ -1390,7 +1402,7 @@ private:
         using rider::Figure;
         rider::Animator& a = p.animator;
         const double there = lets_ >= 0 ? 0 : smooth((3.5 - every * double(route_.size() - 1) + ridden_) / 3), pull = up_ ? up_->pulled() : 1;
-        const double low = there * (1 - smooth(pull / 0.75)), back = there * smooth(pull / 0.25) * (1 - smooth((pull - 0.55) / 0.4));
+        const double low = there * (1 - smooth(pull / 0.75)) * clamp((a.tall - 0.5) / 0.4, 0, 1), back = there * smooth(pull / 0.25) * (1 - smooth((pull - 0.55) / 0.4));
         Figure f = rider::Animator::nothing();
         f.hips.z = -0.30 * low - 0.05 * back; f.hips.y = -0.12 * low - 0.16 * back;
         f.hipsForward = 0.55 * low - 0.10 * back; f.chestForward = 0.50 * low; f.chestTurn = square_ * low; f.headForward = -0.50 * low - 0.1 * back;
@@ -1406,8 +1418,8 @@ private:
     void joinHands(Person& p, double dt) {
         if (!up_ || lets_ >= 0) return;
         const auto at = [](const rider::Animator& a, const State& s, rider::Bone b) {
-            const Vec3& q = a.pose[size_t(b)].pos;
-            return s.pos + s.heading * q.x + cross(s.up, s.heading) * q.y + s.up * (q.z - a.sunk);
+            const Vec3 q = (a.pose[size_t(b)].pos - Vec3{0, 0, a.sunk}) * a.tall;
+            return s.pos + s.heading * q.x + cross(s.up, s.heading) * q.y + s.up * q.z;
         };
         std::array<double, 2> far{};
         for (size_t i = 0; i < 2; ++i) {
