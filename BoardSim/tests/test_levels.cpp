@@ -3,6 +3,7 @@
 //   test_levels <key>       one level, with speed and pitch every 25 m and each fall
 // Fails only if nobody can finish some level.
 #include "Pilot.h"
+#include "../playtest/Pro.h"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -246,6 +247,17 @@ static int ways(const char* only) {
             }
             const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
             const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
+            if (c.crackAhead(w.x0, w.x1, w.line((w.x0 + w.x1) / 2) - c.trackCentre((w.x0 + w.x1) / 2), w.half((w.x0 + w.x1) / 2))) {  // no fixed line gets through those, and none should: only who looks ahead does
+                pro::Options o; o.line = lane; o.half = [&](double x) { const Way* q = on(x); return q ? q->half(x) : c.trackHalf(x); };
+                o.from = w.x0; o.speed = 8; o.to = std::min(w.x1 + 30, c.length); o.keep = 24;
+                const pro::Ride best = pro::ride(c, o);
+                o.may = [](double, double off) { return std::fabs(off) < 0.2; };
+                const pro::Ride held = pro::ride(c, o);
+                const bool ok = best.down && !held.down;
+                std::printf("%s  %s: the best rider %s, and down its middle %s\n", ok ? "pass" : "FAIL", w.name, best.down ? "gets back from it" : "falls", held.down ? "it takes no turning" : "nobody gets through");
+                bad += !ok;
+                continue;
+            }
             constexpr int rides = 48, notes = 12;  // of 12 it was luck how many get back: one way got 7 and then 10
             const bool tight = level.rating == Rating::Black || level.id == CourseId::TreeRun;
             const double goal = std::min(w.x1 + 30, c.length);  // one may lead all the way down

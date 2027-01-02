@@ -49,11 +49,11 @@ inline Layout knuckles() {
                   {430, "Look down there", "Steeper, and the bumps are bigger. Speed's the enemy.", "Steeper, and the bumps are bigger. Turn a lot."},
                   {562, "Flat spot", "Dump your speed here. There's more bumps under it."},
                   {656, "Catch your breath", "One more. Look at it from up here."},
-                  {704, "Last field", "Bumps on the left. On the right a small drop, then it's bare and fast."},
+                  {704, "Last field", "Bumps on the left, a drop and bare snow on the right. Rocks in both, so pick your gap early."},
                   {845, "Runout", "Shake your legs out."}};
     l.wander({{0, 0}, {50, -10}, {95, -24}, {160, -28}, {220, -23}, {285, -7}, {355, 12}, {430, 32}, {490, 36}, {550, 32}, {625, 21}, {680, 10}, {740, 3}, {830, 0}, {920, 8}}, 0.9, 0);
     // The bare side starts on the left, crosses over the run on the flat, drops off on the right of the rocks and crosses back under them.
-    l.crossing("scrape", "The Scrape", "Bare snow and a small drop, then hold on. The bumps are on the left.", 652, 880, {{672, -6}, {692, 2}, {712, 11}, {730, 15}, {744, 15.3}, {790, 13.5}, {814, 10}, {838, 1}, {860, -7}}, 5.2);
+    l.crossing("scrape", "The Scrape", "A small drop, then bare snow with rocks in it. The bumps are on the left.", 652, 880, {{672, -6}, {692, 2}, {712, 11}, {730, 15}, {744, 15.3}, {790, 13.5}, {814, 10}, {838, 1}, {860, -7}}, 5.2);
     for (auto [x, y] : {std::pair{729.0, 6.9}, {732, 5.9}, {735.5, 6.8}}) { l.tree(x, y); l.features.back().grown = true; }
     // Painted: both sides of the way in, and the lip of the drop.
     for (double out : {-5.0, 5.0}) l.paintAlong(720, 742, [&](double x) { return l.ways.back().line(x) + out; });

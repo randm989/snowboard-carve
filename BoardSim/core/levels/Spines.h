@@ -89,14 +89,14 @@ inline Layout spines() {
     // The whole face creeps downhill, and where it does, it has cracked. The cracks lie across the gullies, which were the easy way down, and leave the spines between them open: nobody
     // gets to the bottom without going up onto one and over to the next. Each row leaves another part of the run. None right above the big crack, which takes a run up.
     l.cracks = {{575, 5, 9, 6, 2}, {652, -9.5, 9.5, 6, -2}, {738, 10.5, 9, 6, 1.5}, {744, -14.5, 5.5, 5, 1}, {806, -10, 8.5, 6, -2}, {812, 13.5, 7, 6, 1}, {872, 2, 8.5, 6, 2},
-                {735, 62, 24, 6, 2}, {830, 52, 27, 6, -2},
+                {688, 42, 10, 11, 1}, {690, 80, 16, 11, -2}, {794, 60, 31, 11, -3}, {850, 60, 35, 11, 3},  // and where The Slot opens out
                 {1130, -14, 6, 5, 1}, {1133, 14, 6, 5, -1}, {1168, 0, 6.5, 6, 1}, {1203, -14, 6, 5, -1}, {1200, 14.5, 6, 5, 1}};
-    // Whoever goes straight on from the ledge, past the rocks, comes to where the mountain ends. That was a smooth way round the whole wall.
-    l.brinks.push_back({425, 462, 915, 965, 1, 66, 30, 5, true});
+    // Whoever goes straight on from the ledge and misses The Slot too comes to where the mountain ends. That was a smooth way round the whole wall.
+    l.brinks.push_back({466, 500, 915, 965, 1, 76, 30, 5, true});
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
                   {62, "First spines", "Off the edge on the left, or roll in on the right. Then up one side and down the other."},
                   {350, "The ledge", "Breathe. Left to the big ones, or straight on through the gap in the rocks."},
-                  {465, "The wall", "Drop in off the edge on the left, or roll in. Then side to side: light over the top, sink in between."},
+                  {465, "The wall", "Drop in off the edge on the left, or roll in. Then side to side over the ridges. There are cracks in the dips between them."},
                   {915, "The big crack", "Straight at it, let it run. Or slow down for the snow bridge on the left, by the big rock."},
                   {1148, "Runout", "Big open turns. Stay back and let it float."}};
     l.wander({{0, 0}, {315, 0}, {490, -66}, {1278, -66}}, 0, 0);

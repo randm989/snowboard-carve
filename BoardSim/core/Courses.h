@@ -699,6 +699,14 @@ public:
     bool crackAhead(double x0, double x1, double off, double room) const {
         return std::any_of(l_.cracks.begin(), l_.cracks.end(), [&](const Crack& k) { return k.x + k.gap > x0 && k.x < x1 && std::fabs(off - k.off) < k.half + room; });
     }
+    // For somebody who wants to ride `off` m right of the line and has from..to to do it in: where to be at x instead, to get past the cracks. Each at the end that is nearer, if there is room.
+    double pastCracks(double x, double off, double from, double to) const {
+        for (const Crack& k : l_.cracks) if (x > k.x - 45 && x < k.x + 14 && std::fabs(off - k.off) < k.half + 2.5) {
+            const double left = k.off - k.half - 2.5, right = k.off + k.half + 2.5, aim = right > to || (left >= from && off < k.off) ? left : right;
+            off += (aim - off) * ease((x - k.x + 45) / 32) * ease((k.x + 14 - x) / 8);
+        }
+        return off;
+    }
     const std::vector<Crack>& cracks() const { return l_.cracks; }
     double notched(double x, double y) const {  // m that the gaps take away there
         double deep = 0;

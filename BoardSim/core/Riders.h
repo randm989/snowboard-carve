@@ -681,7 +681,9 @@ private:
         // They stop just past the finish, so on a wide run they come in to one side and leave the middle to the player.
         if (const double t = clamp((x - bottom() + 60) / 60, 0, 1); t > 0 && !course.mountain && !p.part && wide > 10)
             off = mix(off, std::copysign(std::max(8.0, std::fabs(off)), p.offset), t * t * (3 - 2 * t));
-        return middle(p, x) + clamp(off, -wide, wide);
+        off = clamp(off, -wide, wide);
+        off = course.pastCracks(x, off, -wide, wide);
+        return middle(p, x) + off;
     }
 
     // ---------- people ----------
