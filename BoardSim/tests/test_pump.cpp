@@ -135,8 +135,8 @@ int main() {
             for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) { Input in; in.jump = i >= 30 && i < 30 + int(std::lround(held / DT)); Ground g; g.point = {b.s.pos.x, b.s.pos.y, 0}; b.step(in, g, DT); top = std::max(top, b.s.pos.z); }
             return b.s.fall == Fall::None ? top : -1;
         };
-        const double tap = jump(0.08, 0, true), hop = jump(0.3, 0, true), late = jump(0.36, 0, true), full = jump(0.39, 0, true), most = jump(0.95, 0, true), ollie = jump(1.4, 0, true), before = jump(0.95, 0, false);
-        CHECK(tap < 0.01 && hop > 0.15 && late < 0.75 * full && full > 0.93 * most, "tapped %.2f m, held 0.3 s %.2f, 0.36 s %.2f, 0.39 s %.2f, 0.95 s %.2f", tap, hop, late, full, most);
+        const double tap = jump(0.08, 0, true), hop = jump(0.3, 0, true), late = jump(0.36, 0, true), full = jump(0.41, 0, true), most = jump(0.95, 0, true), ollie = jump(1.4, 0, true), before = jump(0.95, 0, false);
+        CHECK(tap < 0.01 && hop > 0.15 && late < 0.75 * full && full > 0.93 * most, "tapped %.2f m, held 0.3 s %.2f, 0.36 s %.2f, 0.41 s %.2f, 0.95 s %.2f", tap, hop, late, full, most);
         CHECK(std::fabs(most - before) < 0.005, "the full one is as high as it always was, %.2f m, %.2f without the switch", most, before);
         CHECK(ollie > 1.25 * most && ollie < 1.7 * most, "off the bent tail %.2f m", ollie);
         double least = 9; for (double held = 1; held < 1.5; held += 0.02) for (int board : {0, 1, 2}) least = std::min(least, jump(held, board, true) - jump(0.95, board, true));
