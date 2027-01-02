@@ -60,7 +60,7 @@ inline Layout bigParkTwo() {
     l.rail(1570, 10, 18, 0.4, 0.6, 1.5);
     l.jumpToBox(1452, 0, 7.2, 0.4, 1.5, 12, 3, 0.3);
     l.jumpToBox(1570, -10, 7.6, 0.5, 1.5, 14, 2.4, 0.4);
-    l.pipes.push_back({2640, 2790, 0, 3.2, 6, 72 / 57.29577951308232, 25, 30, 5});
+    l.pipes.push_back({2640, 2790, 0, 3.2, 4.7, 84 / 57.29577951308232, 25, 30, 5});
     // An arrow is painted where each ridge begins, and a line along the top of what white snow alone hides.
     const auto arrow = [&](double x, double y, double wide) {
         l.paint({{x + 10, y - 5 * wide, 0}, {x, y, 0}, {x + 10, y + 5 * wide, 0}});

@@ -100,8 +100,8 @@ inline Layout parkAvenue() {
     for (Curve::Key& k : pitch) k.value = std::max(k.value, 8.8);  // a jog across the hill takes some of it away, and nobody should come to a stop there
     l.pitch = pitch;
 
-    // Two pipes side by side, with one ridge between them to fly over. Halfway they stop, and the next two begin a street's width further right.
-    for (double y : {-10.5, 10.5}) for (auto [x0, x1] : {std::pair{3570.0, 3688.0}, {3706.0, 3815.0}}) l.pipes.push_back({x0, x1, y, 2.2, 5, 66 / 57.29577951308232, 20, 22, 1.4});
+    // Two pipes side by side, with one ridge between them. Halfway they stop, and the next two begin a street's width further right.
+    for (double y : {-10.5, 10.5}) for (auto [x0, x1] : {std::pair{3570.0, 3688.0}, {3706.0, 3815.0}}) l.pipes.push_back({x0, x1, y, 2.4, 5, 84 / 57.29577951308232, 20, 22, 1.4});
 
     // The last one.
     l.tabletop(3956.7, 3984, 32, 56, 0, 13, 5.8);
@@ -122,7 +122,7 @@ inline Layout parkAvenue() {
                   {2585, "Crossing left again", "Quick feet. It goes left, down, and left again."},
                   {2935, "The ironworks", "Four rows of metal, and nothing in them twice. Go flat, and let the bends turn you."},
                   {3265, "One more crossing", "Off to the right. Line up a pipe on the way out."},
-                  {3560, "Twin pipes", "Two pipes, side by side. Go over the ridge to swap."},
+                  {3560, "Twin pipes", "Two pipes, side by side. Pick one and go up the wall. You'll drop back in."},
                   {3845, "The last crossing", "The big gap. Point it straight, or go round on the right."},
                   {4200, "The last yard", "One more piece of metal, or two."}};
     // Painted lines along what white snow alone hides.

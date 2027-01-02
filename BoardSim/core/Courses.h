@@ -623,7 +623,9 @@ public:
         double over = 0;
         for (const FlowJump& j : l_.jumps) over += stands(j, x, y);
         z += top > 0 && over > 0 ? std::max(top, over) : top + over;
-        for (const Pipe& p : l_.pipes) z += stands(p, x, y);
+        double piped = 0;
+        for (const Pipe& p : l_.pipes) piped = std::max(piped, stands(p, x, y));  // two side by side share one level ridge
+        z += piped;
         for (const Quarter& q : l_.quarters) z += q.at(x, y - l_.route(x));
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
@@ -829,7 +831,7 @@ public:
         if (run) s = mix(s, run->snow, run->packed);
         if (!l_.ribs.empty()) s = mix(s, surfaces::deep, ease(Rib::all(l_.ribs, x, y - l_.route(x)) / 1.2));
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
-        for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
+        for (const Pipe& p : l_.pipes) if (const double k = lines(p, x, y); k > 0) s = mix(s, surfaces::scraped(), k);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
         const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) s = mix(s, p.surface, k);
@@ -912,7 +914,6 @@ public:
         if (mountain) return mountain->iceAt(x, y);
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
-        for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
         const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
@@ -955,7 +956,9 @@ public:
         if (mountain) return mountain->sample(x, y);
         const int f = featureAt(x, y);
         const double e = 0.02;  // slopes are taken along one shape, never across its edge
-        double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e), log = 0;
+        double left = y - e, right = y + e;
+        for (const Pipe& p : l_.pipes) if (x > p.x0 && x < p.x1) for (double side : {-1.0, 1.0}) if (const double lip = p.y + side * lipOf(p, x); lip > left && lip < right) (lip > y ? right : left) = y;
+        double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), dy = (heightOn(f, x, right) - heightOn(f, x, left)) / (right - left), log = 0;
         if (const Bit* b = bits_.empty() ? nullptr : bits_.beam(x, y)) {  // goes down as the hill does, but its top is level from side to side however the hill leans
             double a, out;
             b->place(x, y, a, out);
@@ -1321,6 +1324,8 @@ private:
         if (past < 0) return e.tall(y) * ease(1 + past / e.run) + e.wedge(past, y);
         return (e.tall(y) + e.wedge(0, y)) * (1 - ease(past / e.face()));
     }
+    // How far out from its middle a pipe's wall ends, where the walls stand as steep as they do at x.
+    static double lipOf(const Pipe& p, double x) { return p.floor + p.radius * std::sin(p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink)); }
     static double stands(const Pipe& p, double x, double y) {
         if (x <= p.x0 || x >= p.x1) return 0;
         const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
@@ -1330,13 +1335,11 @@ private:
         return p.radius * (1 - std::cos(steep)) * (1 - ease((out - wide - p.deck) / 9));
     }
 
-    // How much of the snow is a pipe's own, and how icy it is there: not on the flat bottom, and more as the wall curves up.
-    struct Lined { double part = 0, ice = 0; };
-    static Lined lines(const Pipe& p, double x, double y) {
-        if (x <= p.x0 || x >= p.x1) return {};
+    // How much of the snow is a pipe's own, 0..1: cut and ridden until it is one step short of ice, from deck to deck.
+    static double lines(const Pipe& p, double x, double y) {
+        if (x <= p.x0 || x >= p.x1) return 0;
         const double out = std::fabs(y - p.y) - p.floor, wide = p.radius * std::sin(p.steep), there = ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
-        const double part = std::min(1.0, 2 * there) * (1 - ease((out - wide - p.deck) / 3));
-        return {part, part * p.ice * ease(out / (0.4 * wide)) * (1 - ease((out - wide - 0.5) / 1.5))};
+        return std::min(1.0, 2 * there) * (1 - ease((out - wide - p.deck) / 3));
     }
 
     static double cover(const Patch& p, double x, double y) {
