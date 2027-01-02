@@ -91,8 +91,8 @@ struct BestLine {
             for (const auto& [cost, j] : order) {
                 const State& s = runs[j]->b.s;
                 // Where it looks less far ahead than a piece is long, two that go on to different places look the same so far.
-                const bool same = std::any_of(kept.begin(), kept.end(), [&](const auto& k) { return (k->line[size_t(i) + 2] == runs[j]->line[size_t(i) + 2] || tops.empty()) && std::fabs(k->b.s.pos.y - s.pos.y) < (built ? 0.9 : 0.35) && std::fabs(length(k->b.s.vel) - length(s.vel)) < 0.6; });
-                if (!same && int(kept.size()) < rules.keep * (tops.empty() ? 1 : 2)) kept.push_back(runs[j]);
+                const bool same = std::any_of(kept.begin(), kept.end(), [&](const auto& k) { return (k->line[size_t(i) + 2] == runs[j]->line[size_t(i) + 2] || tops.empty()) && k->rails[size_t(i) + 1] == runs[j]->rails[size_t(i) + 1] && std::fabs(k->b.s.pos.y - s.pos.y) < (built ? 0.9 : 0.35) && std::fabs(length(k->b.s.vel) - length(s.vel)) < 0.6; });
+                if (!same && int(kept.size()) < rules.keep * (tops.empty() && !metal ? 1 : 2)) kept.push_back(runs[j]);
             }
             if (!kept.empty()) best.reached = end, best.time = kept[0]->time;
         }

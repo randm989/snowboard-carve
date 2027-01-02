@@ -42,7 +42,7 @@ struct Trials {
             {"ends", "Balance on your tail or nose", "Pull both sticks back and the nose comes up off the snow, or push both up to ride your nose. Hold them as you land a jump and you ride it out on that end.", "Too far over your tail or nose and you just go down."},
             {"level", "Level the board before you land", "In the air, push your front foot down until the board matches the slope. A board that lands level hits a lot softer.", "Your feet can tip the board in the air, but it won't change how you land."},
             {"saves", "Catch yourself with a hand", "Tipping over? Hold L1 or R1 on that side, or either one if you're going over your tail or nose, to push off the snow. It costs speed and your arm tires.", "A hand on the snow only helps a little in a carve."},
-            {"pump", "Pump, hop, or ollie", "Tap jump at the top of a bump to pump it for speed, or right as you land to stomp it. Hold for a small hop, half a second for a full one, and a second to pop off your tail.", "No pump and no ollie. A tap is a small hop."},
+            {"pump", "Pump, hop, or ollie", "Tap jump at the top of a bump to pump it for speed, or right as you land to stomp it. Hold for a small hop, a little longer for a full one, and a second to pop off your tail.", "No pump and no ollie. A tap is a small hop."},
         };
         return list[i];
     }
