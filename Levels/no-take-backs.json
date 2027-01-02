@@ -8,7 +8,7 @@
   "whitebox": true,
   "author": "Heelside",
   "about": "Pits below, doors beside",
-  "note": "Narrow chutes with a pit under every wall, or a door beside them. Once you drop in, you are in.",
+  "note": "Narrow chutes with pits beside them, or a door. Once you drop in, you are in.",
   "rating": "black",
   "people": 0,
   "length": 1299,
@@ -34,7 +34,7 @@
   ],
   "hints": [
     {"x": 0, "name": "No take-backs", "hint": "A chute, and a door on the left. Look before you drop in."},
-    {"x": 130, "name": "Pits", "hint": "Stay high on the wall. Nothing is under you on the low side."},
+    {"x": 130, "name": "Pits", "hint": "Hold the wall, and keep inside the black line. There is nothing behind it."},
     {"x": 308, "name": "The first shelf", "hint": "It ends in a drop. The door is on the right this time."},
     {"x": 650, "name": "The second shelf", "hint": "Same again, with more rocks on the walls."},
     {"x": 1064, "name": "How big?", "hint": "Straight off it."},
