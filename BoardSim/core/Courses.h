@@ -208,6 +208,25 @@ inline double sameChance(int a, int b) {
     h = (h ^ (h >> 16)) * 2246822519u;
     return double((h ^ (h >> 15)) >> 8) / 16777216.0;
 }
+inline double sameNoise(double x, double y) {  // 0 to 1, smooth, about one hill per unit
+    const auto smooth = [](double t) { return t * t * (3 - 2 * t); };
+    const double i = std::floor(x), j = std::floor(y), u = smooth(x - i), v = smooth(y - j);
+    const auto at = [&](int a, int b) { return sameChance(int(i) + a + 5000, int(j) + b + 9000); };
+    return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+}
+// The roll of snow that the wind has built out over the edge of a tall cliff (Ledge::crag), from the snow it grew from round to under the edge:
+// how far past the edge and how far above it, for a size of 1. Nothing rides on it, but it hides who falls past it. `nth`: which ledge of the course, from 1.
+inline constexpr int rollRound = 11;
+inline constexpr double rollShape[rollRound][2] = {{-3.0, -0.06}, {-1.6, 0.05}, {-0.4, 0.09}, {0.4, 0.05}, {0.95, -0.14}, {1.35, -0.45}, {1.5, -0.85}, {1.35, -1.25}, {0.9, -1.55}, {0.35, -1.6}, {-0.2, -1.4}};
+// The rock under it: how far past the edge it may reach at a height of `t`, 0 at its foot and 1 at the top. The layers and blocks that the drawing adds
+// stand out by up to `cliffBlocks` more.
+inline constexpr double cliffBlocks = 1.25;
+inline double cliffLumps(int nth, double y, double k) { return sameNoise(y / 2.6, k * 0.9 + 200 + 11 * nth); }
+inline double cliffReach(const Ledge& e, int nth, double y, double t) { return (1 - t) * (0.3 + 0.38 * e.height * (0.35 + cliffLumps(nth, y * 0.6, 7 + 1.5 * t))); }
+inline double rollSize(const Ledge& e, int nth, double y) {
+    const double t = std::max(0.0, std::min(1.0, 1.4 * e.tall(y) / e.height));
+    return std::min(1.15, e.tall(y) / 4.5) * t * t * (3 - 2 * t) * (0.6 + 0.75 * cliffLumps(nth, y * 0.5, 60));
+}
 // The tree drawn for a course's trunk, counted from 1: its size against the model, and its kind as in Tree.
 struct TrunkLook { double size; int kind; };
 inline TrunkLook lookOfTrunk(int i) {
@@ -806,6 +825,7 @@ public:
 
     // The other ways down, where each parts from the line, and which of them a spot is on, or -1.
     const std::vector<Way>& ways() const { return l_.ways; }
+    const Layout& layout() const { return l_; }  // what it was built from
     double parts(const Way& w) const {
         double x = w.x0;
         while (x < w.x1 && std::fabs(w.line(x) - l_.line(x)) - (w.carved ? 1 : w.half(x)) < l_.half(x) + 1.5) x += 0.5;

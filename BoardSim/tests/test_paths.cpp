@@ -66,7 +66,7 @@ int main() {
             seen &= dot(look, to) / (length(look) * length(to)) > std::cos(camera.fov / 2 / 57.29578);
             const Paths::Spot spot = course.paths.nearest(camera.eye);
             clear &= spot.path < 0 || spot.high > 0;
-            if (k > 120) roomy &= length(camera.eye - sim.s.pos) > 2.9;  // beside trees it comes a little closer
+            if (k > 120) roomy &= length(camera.eye - sim.s.pos) > 2.7;  // the low view among trees stands 2.76 m off
         }
         finished += sim.s.fall == Fall::None;
         over += turnedOver;

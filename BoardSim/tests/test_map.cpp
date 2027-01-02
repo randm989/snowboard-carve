@@ -21,6 +21,7 @@ int main() {
     ui::RideView view;
     view.state = &state; view.tune = &tune; view.course = &hill;
     ui::GameUi menu;
+    menu.settings.everything = true;  // test_progress opens them one after the other
     const auto press = [&](uint32_t pad, const char* key = nullptr) {
         ui::MenuInput in;
         in.hasPad = !key; in.pressed = pad;

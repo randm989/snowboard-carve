@@ -388,9 +388,7 @@ private:
     static double chance(int a, int b) { return sameChance(a, b); }
     static double smooth(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
     static double noise(double x, double y) {  // 0 to 1, smooth, about one hill per unit
-        const double i = std::floor(x), j = std::floor(y), u = smooth(x - i), v = smooth(y - j);
-        const auto at = [&](int a, int b) { return chance(int(i) + a + 5000, int(j) + b + 9000); };
-        return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+        return sameNoise(x, y);
     }
 
 public:
@@ -1944,7 +1942,6 @@ public:
             if (!e.crag) continue;
             const int rows = std::max(6, int(e.height / 0.28)), columns = int((e.y1 - e.y0) / 0.28);
             const auto across = [&](int i) { return e.y0 + (e.y1 - e.y0) * i / columns; };
-            const auto lumpy = [&](double y, double k) { return noise(y / 2.6, k * 0.9 + 200 + 11 * salt); };
             // It has broken into blocks, no two as far out as each other. Their beds dip to one side.
             const auto block = [&](double y, double up) {
                 const double bed = (up - 0.22 * y + 1.6 * noise(y / 5, 170 + salt)) / 1.25;
@@ -1955,7 +1952,7 @@ public:
                 const double t = double(k) / rows, y = across(i) + 0.2 * (chance(i, k + 40 * salt + 2300) - 0.5), tall = e.tall(y), lip = e.lip(y);
                 const double top = std::max(course.hill(lip - 0.3, y) - 0.12, 0.1 + course.hill(lip + e.face() + 0.7, y) - 0.5), foot = course.hill(lip + e.face() + 0.7, y) - 0.5;
                 const double up = foot + (top - foot) * std::min(1.0, t + (k && k < rows ? 0.35 * (chance(i, k + 40 * salt + 2350) - 0.5) / rows : 0));
-                const double stands = (1 - t) * (0.3 + 0.38 * e.height * (0.35 + lumpy(y * 0.6, 7 + 1.5 * t))) + 1.25 * block(y, up - foot) * (1 - 0.6 * t) + 0.17 * chance(i, k + 40 * salt + 2400);
+                const double stands = cliffReach(e, salt, y, t) + cliffBlocks * block(y, up - foot) * (1 - 0.6 * t) + 0.17 * chance(i, k + 40 * salt + 2400);
                 const double out = lip + 0.1 + 0.4 * e.face() * (1 - t) + std::min(1.0, tall / 3) * stands;
                 return Vec3{out, y, std::max(up, course.hill(out, y) - 0.4)};
             };
@@ -2012,12 +2009,11 @@ public:
                 }
             }
             // The roll: back over the snow it grew from, far out over the edge, round, and in under itself. Thick, and never as thick for long.
-            static constexpr double shape[][2] = {{-3.0, -0.06}, {-1.6, 0.05}, {-0.4, 0.09}, {0.4, 0.05}, {0.95, -0.14}, {1.35, -0.45}, {1.5, -0.85}, {1.35, -1.25}, {0.9, -1.55}, {0.35, -1.6}, {-0.2, -1.4}};
-            constexpr int round = int(sizeof shape / sizeof shape[0]);
+            constexpr int round = rollRound;
             const auto roll = [&](int i, int k) {
-                const double y = across(i), size = std::min(1.15, e.tall(y) / 4.5) * smooth(1.4 * e.tall(y) / e.height) * (0.6 + 0.75 * lumpy(y * 0.5, 60));
-                const double x = e.lip(y) + shape[k][0] * (k < 2 ? 1 : size), from = std::min(x, e.lip(y) - 0.35);
-                return Vec3{x, y, course.hill(from, y) - e.wedge(from - e.lip(y), y) + shape[k][1] * size};  // a kicker stands on it
+                const double y = across(i), size = rollSize(e, salt, y);
+                const double x = e.lip(y) + rollShape[k][0] * (k < 2 ? 1 : size), from = std::min(x, e.lip(y) - 0.35);
+                return Vec3{x, y, course.hill(from, y) - e.wedge(from - e.lip(y), y) + rollShape[k][1] * size};  // a kicker stands on it
             };
             for (int i = 0; i < columns; ++i) for (int k = 0; k + 1 < round; ++k) {
                 if (std::min(e.tall(across(i)), e.tall(across(i + 1))) < 0.6) continue;
