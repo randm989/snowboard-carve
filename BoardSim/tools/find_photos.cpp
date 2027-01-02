@@ -4,6 +4,7 @@
 // tries places all around it, clear of where anybody rides, and keeps the one that sees them best, without a tree in between and with sky
 // behind them if there is any. Look at the pictures afterwards: it knows nothing of taste.
 #include "Photos.h"
+#include "PhotoSights.h"
 #include "Pilot.h"
 #include "Scenery.h"
 #include <atomic>
@@ -14,7 +15,7 @@ using namespace board;
 
 struct Point { Vec3 pos, vel, body; bool air; };
 struct Event { bool air; Vec3 at; double worth, last; Vec3 goes; double from, to; Vec3 off, down; };  // at its best moment, and the stretch it takes
-struct Spot { bool air; std::vector<Event> all; double worth = 0; Vec3 eye; double sees = -1e9, sky = 0; };
+struct Spot { bool air; std::vector<Event> all; double worth = 0; Vec3 eye; double sees = -1e9, sky = 0; Vec3 dusk; double glows = -1e9; };  // and where to stand for the sun behind them
 
 static void ride(const Course& c, double speed, double over, double lip, unsigned seed, std::vector<Point>& track, std::vector<Event>& events) {
     BoardSim b;
@@ -60,6 +61,15 @@ int main(int argc, char** argv) {
         const Level& level = levelOf(c.id);
         const Layout l = level.layout();
         const Scenery scenery(c);
+        const Vec3 sun = photoSun(daylights[lightFor(c.id)]);
+        std::vector<Photos::Sight> things;  // of the whole run
+        for (const TreePlace& t : scenery.trees) { static constexpr double tall[] = {7.1, 6.2, 5.2, 2.3, 5.1}; things.push_back({{t.x, t.y, t.z}, tall[t.kind] * t.scale, 2.6 * t.scale}); }
+        for (int k = 0; k < Scenery::KindCount; ++k) {
+            if (k == Scenery::Chair || k == Scenery::Marker || k == Scenery::ShrubBare || k == Scenery::ShrubTuft || k == Scenery::Rope || scenery.placements[k].empty()) continue;
+            double high = 0, wide = 0;
+            for (const Shape::Vertex& v : scenery.shapes[k].vertices) { high = std::max(high, double(v.z)); wide = std::max(wide, 2 * std::hypot(double(v.x), double(v.y))); }
+            for (const Placement& it : scenery.placements[k]) if (high * it.scale > 0.9) things.push_back({{it.x, it.y, it.z}, high * it.scale, wide * it.scale});
+        }
         struct Job { double speed, over, lip; };
         std::vector<Job> jobs;
         for (double v : {11.0, 14.0, 17.0}) for (double side : {0.0, -3.0, 3.0}) jobs.push_back({v, side, 0});
@@ -99,7 +109,7 @@ int main(int argc, char** argv) {
             for (const Event& e : s.all) { goes = goes + e.goes; mid = mid + e.at; if (at.size() < 5) at.push_back(e.at); }
             mid = mid * (1.0 / double(s.all.size()));
             const double way = std::atan2(goes.y, goes.x);
-            for (double far : s.air ? std::vector<double>{13, 17, 22, 28, 35, 43} : std::vector<double>{6, 8, 11, 14, 18, 23}) for (int k = -11; k <= 11; ++k) {
+            for (double far : s.air ? std::vector<double>{13, 17, 22, 28, 35, 43} : std::vector<double>{6, 8, 11, 14, 18, 23}) for (int k = -20; k <= 20; ++k) {  // from behind only for the sun
                 const double turn = way + k * 0.15, x = mid.x + far * std::cos(turn), y = mid.y + far * std::sin(turn);
                 if (x < 5 || x > c.length + 60 || std::fabs(y) > c.halfWidth + 6) continue;
                 const double steep = std::hypot(c.hill(x + 0.5, y) - c.hill(x - 0.5, y), c.hill(x, y + 0.5) - c.hill(x, y - 0.5));
@@ -141,8 +151,39 @@ int main(int argc, char** argv) {
                         whole += (1.5 * sees(e.off) + 2.5 * sees(e.down) + 30 * std::min(0.2, share) - 8 * (spread > 1.3)) / std::min<double>(5, double(s.all.size()));
                     }
                 }
+                // What the picture would hold, as the photographer makes it.
+                Photos lens;
+                lens.sun = sun;
+                for (const Photos::Sight& it : things) if (std::hypot(it.foot.x - x, it.foot.y - y) < 110) lens.sights.push_back(it);
+                Photographer who{x, y, {}, 0, 0, 0, 0, 0, 1};
+                who.wants = s.air ? Photographer::Air : Photographer::Carve;
+                who.high = s.air ? 9.5 : 5;
+                State there;
+                there.pos = s.all[0].at;
+                there.vel = s.all[0].goes;
+                there.up = {0, 0, 1};
+                const Photo made = lens.frame(c, who, there, Photo::Passing);
+                // Would it be worth looking at with nobody in it (Josh)? With a few things standing in it at different distances, mostly yes.
+                const double wide = std::cos(std::atan(std::tan(made.fov / 114.59) * 0.9));
+                const Vec3 ahead = made.target - eye;
+                double near = 0, back = 0;
+                for (const Photos::Sight& it : lens.sights) {
+                    const Vec3 to = it.foot + Vec3{0, 0, it.tall / 2} - eye;
+                    const double deep = length(to), part = it.tall / deep / (2 * std::tan(made.fov / 114.59));  // of the picture's height
+                    if (deep < 5 || part < 0.08 || part > 0.8 || dot(to, ahead) < wide * deep * length(ahead)) continue;
+                    (deep < 1.5 * length(s.all[0].at - eye) ? near : back) += std::min(1.0, 3 * part);
+                }
+                whole += 1.2 * std::min(2.0, near) + 1.2 * std::min(2.0, back);
+                if (!s.air) whole += 3 * ((made.with & (Photo::Thing | Photo::Sun)) > 0);
+                if ((made.with & Photo::Sun) && seen > 0.9) {
+                    const Vec3 d = there.pos - eye;
+                    bool covered = false;
+                    for (const TreePlace& t : scenery.trees) { const double along = ((t.x - x) * sun.x + (t.y - y) * sun.y) / std::hypot(sun.x, sun.y), off = std::fabs((t.x - x) * sun.y - (t.y - y) * sun.x) / std::hypot(sun.x, sun.y); covered = covered || (along > 0 && along < 90 && off < 1.5 * t.scale + 0.04 * along); }
+                    const double glows = 30 * std::min(0.2, 1.8 / length(d) / (2 * std::tan(made.fov / 114.59))) + 1.5 * clear + 1.5 * ((made.with & Photo::Thing) > 0);
+                    if (!covered && glows > s.glows) { s.glows = glows; s.dusk = eye; }
+                }
                 const double worth = whole + 9 * seen + 1.6 * clear - 1.1 * std::fabs(std::fabs(k * 0.15) - 0.65) - 0.04 * far;
-                if (seen > 0.9 && worth > s.sees) { s.sees = worth; s.eye = eye; s.sky = clear; }
+                if (std::abs(k) <= 11 && seen > 0.9 && worth > s.sees) { s.sees = worth; s.eye = eye; s.sky = clear; }
             }
         });
         // The best first, and then others far enough from those that are taken.
@@ -163,6 +204,13 @@ int main(int argc, char** argv) {
             for (const Event& e : s.all) { x0 = std::min(x0, e.from); x1 = std::max(x1, e.to); y0 = std::min(y0, e.at.y); y1 = std::max(y1, e.at.y); x += e.at.x / double(s.all.size()); y += e.at.y / double(s.all.size()); }
             std::printf("    {CourseId(%d), %s, %.1f, %.1f, %.0f, %.0f, %.0f, %.0f, %.0f},  // %zu rides, worth %.1f, at %.0f %.0f, sky %.1f m\n", int(c.id), s.air ? "Air" : "Carve", s.eye.x, s.eye.y, std::max(0.0, x0 - 12), x1 + 14, y0 - 9, y1 + 9, x + (s.air ? 10 : 9),
                         s.all.size(), s.worth, x, y, s.sky);
+        }
+        // Where the sun stands behind them, the three best.
+        std::sort(spots.begin(), spots.end(), [](const Spot& p, const Spot& q) { return p.glows + p.worth > q.glows + q.worth; });
+        for (size_t i = 0; i < std::min<size_t>(3, spots.size()); ++i) if (const Spot& s = spots[i]; s.glows > -1e8) {
+            double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, x = 0;
+            for (const Event& e : s.all) { x0 = std::min(x0, e.from); x1 = std::max(x1, e.to); y0 = std::min(y0, e.at.y); y1 = std::max(y1, e.at.y); x += e.at.x / double(s.all.size()); }
+            std::printf("    {%d, %s, %.1f, %.1f, %.0f, %.0f, %.0f, %.0f, %.0f},  // the sun behind them, %zu rides, worth %.1f, glows %.1f\n", int(c.id), s.air ? "Air" : "Carve", s.dusk.x, s.dusk.y, std::max(0.0, x0 - 12), x1 + 14, y0 - 9, y1 + 9, x + (s.air ? 10 : 9), s.all.size(), s.worth, s.glows);
         }
         std::fflush(stdout);
     }

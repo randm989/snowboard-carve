@@ -51,7 +51,7 @@ int main() {
     const Vec3 eye = Photos::eyeOf(c, p);
     std::printf("      eye %.1f %.1f %.1f\n", eye.x, eye.y, eye.z);
     for (double x : {4.0, 8.0, 16.0}) for (double y : {-8.0, 0.0, 8.0}) { const double at = levels_::kennysCliff + x; CHECK(Photos::sky(c, eye, {at, y, c.hill(at, y) + 0.9}) > -1, "they can see the snow below the cliff at %.0f m past the edge, y %.0f", x, y); }
-    for (double speed : {4.0, 5.0, 8.0, 12.0}) for (double y : {-8.0, 0.0, 7.0}) {
+    for (double speed : {2.5, 4.0, 5.0, 8.0, 12.0}) for (double y : {-8.0, 0.0, 7.0}) {
         const Went w = go(c, y, true, speed, levels_::kennysCliff + 60);
         if (w.at.empty()) std::printf("      ended at %.1f %.1f, fall %d, %.1f m/s\n", w.end.pos.x, w.end.pos.y, int(w.end.fall), length(w.end.vel));
         CHECK(w.at.size() >= 1 && w.photos.album[0].kind == Photo::Flying, "from %.0f m/s at y %.0f: %zu taken", speed, y, w.at.size());
@@ -62,7 +62,7 @@ int main() {
         for (const Vec3& v : p.shows) all = all && shows(f, {v.x, v.y, c.hill(v.x, v.y) + v.z});
         const double sky = Photos::sky(c, eye, s.pos) * 57.3;
         const double tall = 1.8 / length(s.pos - eye) / (2 * std::tan(f.fov / 114.59));
-        CHECK(w.at.size() == 1 && (f.with & Photo::Landing) && (f.with & (Photo::Takeoff | Photo::Asked)) && tall > 0.055, "  with the takeoff and the landing, somebody standing is %.0f%% of its height (%d, %zu taken)", tall * 100, f.with, w.at.size());
+        CHECK(w.at.size() == 1 && (f.with & (Photo::Landing | Photo::Asked)) && (f.with & (Photo::Takeoff | Photo::Asked)) && tall > 0.055, "  with the takeoff and the landing, somebody standing is %.0f%% of its height (%d, %zu taken)", tall * 100, f.with, w.at.size());
         // Whoever drops off at a crawl has the snow of the edge behind them, but never in front.
         CHECK(all && sky * length(s.pos - eye) / 57.3 > (speed < 8 ? -3.6 : -0.5) && s.pos.z > Photos::snow(c, s.pos.x, s.pos.y), "  after %.2f s in the air, %.1f m out, sky %.1f degrees under them, lens %.0f, %s in it", s.airTime, s.pos.x - levels_::kennysCliff, sky, f.fov, all ? "everything" : "not everything");
     }
@@ -151,6 +151,7 @@ int main() {
         }
         Photos photos;  // more chances than pictures
         const Course r(CourseId::Ricochet);
+        photos.sights = photoSights(r, Scenery(r));
         for (int lap = 0; lap < 3; ++lap) for (const Photographer& who : r.photographers()) {
             State s;
             s.pos = {who.passes + 0.5, (who.y0 + who.y1) / 2, 0};

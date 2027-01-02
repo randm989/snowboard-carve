@@ -175,14 +175,18 @@ public:
             if (gone > 4 && !line.at.empty()) { const Vec3 on = s.pos + goes * 2.5; line.at.push_back(ground(on.x, on.y)); parts.push_back(line); }
         }
         const Vec3 look = unit(body - out.eye);
-        if (length(sun) > 0.5 && dot(unit(sun), look) > 0.75) { const Vec3 at = out.eye + unit(sun) * 400; if (sky(c, out.eye, at) > 0) parts.push_back({{at + Vec3{0, 0, 14}, at - Vec3{0, 0, 14}}, Photo::Sun, 0.13}); }
+        if (length(sun) > 0.5 && dot(unit(sun), look) > 0.75) {  // before anything else, because few photographers ever have it ahead of them
+            const Vec3 at = out.eye + unit(sun) * 400;
+            const Vec3 by = unit(cross({0, 0, 1}, sun)) * 30;  // with the ring that is painted round it
+            if (sky(c, out.eye, at) > 0) parts.insert(parts.begin(), {{at + Vec3{0, 0, 30}, at + by, at - by}, Photo::Sun, 0.1});
+        }
         // The thing nearest to the rider in the picture, that looks neither tiny nor overwhelming, and doesn't stand in front of them.
         const Sight* thing = nullptr;
         double most_ = 0.3;
         for (const Sight& it : sights) {
             const Vec3 d = it.foot + Vec3{0, 0, it.tall / 2} - out.eye;
             const double far = length(d), cosine = dot(d, look) / std::max(1.0, far), looks = it.tall / far * away;  // m, as tall as it would be where the rider is
-            if (cosine < 0.8 || far < 6 || looks < 1.1 || looks > 9 || (far < away && cosine > std::cos(std::atan(2.2 / away) + it.wide / 2 / far))) continue;
+            if (cosine < 0.8 || far < 6 || looks < 2 || looks > 9 || (far < away && cosine > std::cos(std::atan(2.2 / away) + it.wide / 2 / far))) continue;
             const double good = (cosine - 0.8) * 5 + 0.1 * std::min(4.0, looks);
             if (good > most_ && sky(c, out.eye, it.foot + Vec3{0, 0, 0.6 * it.tall}) > -1) { most_ = good; thing = &it; }
         }
@@ -244,8 +248,8 @@ private:
 
     const Photo* take(const Course& c, const State& s, Photo::Kind kind, double good) {
         Photo one = frame(c, c.photographers()[size_t(near_)], s, kind);
-        if (!one.with) return nullptr;  // somebody alone in the snow
-        good += 0.4 * ((one.with & Photo::Sun) > 0) + 0.3 * ((one.with & Photo::Thing) > 0) + 0.5 * ((one.with & Photo::Landing) > 0 && (one.with & Photo::Takeoff) > 0);
+        if (!one.with || (one.with == Photo::Line && kind != Photo::Trailing)) return nullptr;  // somebody alone in the snow
+        good += 1.5 * ((one.with & Photo::Sun) > 0) + 0.3 * ((one.with & Photo::Thing) > 0) + 0.5 * ((one.with & Photo::Landing) > 0 && (one.with & Photo::Takeoff) > 0);
         int slot = int(album.size());
         if (album.size() >= most) {
             size_t least = 0;
@@ -278,6 +282,12 @@ private:
             }
             at = at + goes * 0.05;
             goes.z -= gravity * 0.05;
+        }
+        // Whoever brushes the face of a cliff on the way down goes on to its foot, and that is where the snow is that catches them.
+        for (int i = 0; i < 60; ++i) {
+            const double dx = c.hill(at.x + 0.5, at.y) - c.hill(at.x - 0.5, at.y), dy = c.hill(at.x, at.y + 0.5) - c.hill(at.x, at.y - 0.5), steep = std::hypot(dx, dy);
+            if (steep < 1.1) break;
+            at = at - Vec3{dx, dy, 0} * (0.5 / steep);
         }
         lands = {at.x, at.y, c.hill(at.x, at.y)};
         good = 2 + 2 * (s.airTime + t) + std::max(0.0, std::min(1.0, top));
