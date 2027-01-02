@@ -67,6 +67,9 @@ public:
     double wideAloft = 5;      // degrees more of a lens
     // At the edge of a tall cliff the eye comes up before the rider gets there, and off it, it looks down past them at how far that is.
     double cliffUp = 5.4, cliffBack = 4.6, cliffFoot = 0.02, cliffSoon = 2.4;  // s before the edge
+    // A slow rider falls right down the face, and an eye that far behind them would still be over the top of the cliff, with its edge between them.
+    // So the eye comes closer, out over the drop, as far as it takes to see them from the edge to the landing. Least: the share of its distance left.
+    double closest = 0.12;
     // The lens from top to bottom, in degrees, for a picture of this shape (width / height). Half a screen is too narrow to
     // see where a turn leads, or so wide that the sides are stretched. Ordinary screens keep what they have.
     static double lens(double degrees, double aspect) {
@@ -123,6 +126,8 @@ public:
         judge(s, course, 1e9);
         for (Need* n : {&woods_, &over_way_}) { n->held = n->wanted; n->at = {n->held, 0}; n->since = 0; }
         aloft_ = low_ = high_ = edge_ = {};
+        out_ = {1, 0};
+        outTo_ = 1;
         over_edge_ = false;
         flight_ = 0;
         chest_ = {faces(s), 0};
@@ -152,6 +157,7 @@ public:
         if (dt > 0) {
             judge(s, course, dt);
             flight_ = s.fall == Fall::None && s.airborne ? s.airTime + leftInAir(s, course) : 0;
+            outTo_ = (cliff_ > 0 || out_.at < 0.98) && s.fall == Fall::None && style != Steady ? outFor(s, pos, course) : 1;
             const int steps = std::max(1, int(std::ceil(dt * 120 - 1e-6)));  // small steps, so every frame rate sees the same
             const Vec3 start = from_;
             swingTo_ = swingFor(pos + aside_, course, s.fall == Fall::None ? 0.35 : 0);
@@ -332,6 +338,7 @@ private:
         high_.to(soar * over, over > high_.at ? 0.50 : 0.55, dt);
         const double edge = soar * cliff_ * (s.airborne ? down : 1);
         edge_.to(edge, edge > edge_.at ? 0.45 : 0.75, dt);
+        out_.to(outTo_, outTo_ < out_.at ? 0.22 : 0.8, dt);
 
         const Shot shot = now();
         if (up && flat > 0.5) {
@@ -467,6 +474,8 @@ private:
     bool under_ = false;
     Spring low_, high_;  // how much of the two views of a jump it has now
     Spring edge_;        // and of the one off a tall cliff
+    Spring out_{1, 0};   // the share of its distance that the eye keeps when it goes out over a drop
+    double outTo_ = 1;
     double cliff_ = 0;   // how much of that it should have
     bool over_edge_ = false;
     double flight_ = 0;  // s from the lip to the landing, 0 on the snow
@@ -499,6 +508,7 @@ private:
         is.up = mix(is.up, std::max(is.up, cliffUp), edge);
         is.foot = mix(is.foot, std::min(is.foot, cliffFoot), edge);
         is.fov += wideAloft * std::max({low, high, edge});
+        is.back *= out_.at;
         return is;
     }
 
@@ -612,6 +622,53 @@ private:
             if (cost < best) { best = cost; swing = a; }
         }
         return swing;
+    }
+    // Whether a spot is in the snow, or in the rock of a tall cliff or the roll that hangs over its edge.
+    static bool buried(const Course& course, const Vec3& p) {
+        if (ground(course, p.x, p.y) > p.z) return true;
+        int nth = 0;
+        for (const Ledge& e : course.ledges()) {
+            ++nth;
+            if (!e.crag || p.y < e.y0 || p.y > e.y1 || p.x < e.x - 8 || p.x > e.x + 12) continue;
+            const double lip = e.lip(p.y), top = course.hill(lip - 0.35, p.y), tall = e.tall(p.y);
+            if (p.x > lip && p.z < top && tall > 0.25) {
+                const double foot = course.hill(lip + e.face() + 0.7, p.y) - 0.5, t = std::max(0.0, (p.z - foot) / std::max(0.1, top - foot));
+                if (p.x < lip + 0.1 + 0.4 * e.face() * (1 - t) + std::min(1.0, tall / 3) * (cliffReach(e, nth, p.y, t) + cliffBlocks * (1 - 0.6 * t))) return true;
+            }
+            const double size = rollSize(e, nth, p.y), u = (p.x - lip) / std::max(0.05, size);
+            if (u < -0.2 || u > 1.5) continue;
+            const double v = (p.z - top + e.wedge(-0.35, p.y)) / std::max(0.05, size);
+            double over = 0, under = 0;
+            for (int k = 2; k + 1 < rollRound; ++k) {
+                const double a = rollShape[k][0], b = rollShape[k + 1][0];
+                if (u < std::min(a, b) || u > std::max(a, b)) continue;
+                (k < 6 ? over : under) = rollShape[k][1] + (rollShape[k + 1][1] - rollShape[k][1]) * (u - a) / (b - a);
+            }
+            if (v < over + 0.1 && v > under) return true;
+        }
+        return false;
+    }
+    // How far back the eye may stand, as a share of where it would like to be, for a clear line to a rider in the air, now and a moment on.
+    double outFor(const State& s, const Vec3& pos, const Course& course) const {
+        Shot shot = now();
+        const double falls = 9.81 * ridePace * ridePace, whole = shot.back / std::max(1e-3, out_.at);
+        double out = 1;
+        for (double t : {0.0, 0.15, 0.3, 0.45}) {
+            Vec3 at = pos + s.vel * t - Vec3{0, 0, falls * t * t / 2};
+            at.z = std::max(at.z, ground(course, at.x, at.y));
+            const auto clear = [&](double share) {
+                shot.back = whole * share;
+                const Vec3 from = eyeAt(at, shot, swing_.at) + Vec3{0, 0, lift_.at};
+                if (buried(course, from - Vec3{0, 0, 0.5})) return false;  // or it would be pushed up to the top of the cliff
+                for (double up : {0.3, 1.5}) for (int i = 1; i < 14; ++i) if (buried(course, at + Vec3{0, 0, up} + (from - at - Vec3{0, 0, up}) * (i / 14.0))) return false;
+                return true;
+            };
+            if (clear(out)) continue;
+            double low = closest, high = out;
+            for (int i = 0; i < 6; ++i) { const double mid = (low + high) / 2; (clear(mid) ? low : high) = mid; }
+            out = low;
+        }
+        return out;
     }
     // How much higher the eye must be to clear the snow and see the board over it, `on` from here.
     double liftFor(const Vec3& pos, const Course& course, const Vec3& on = {}) const {

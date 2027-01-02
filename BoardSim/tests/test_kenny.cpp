@@ -1,13 +1,17 @@
 // Kenny's Run: everything on it can be flown and ridden away from, the big one with a backflip too, and nobody has to.
 //   test_kenny          all of it
 //   test_kenny falls    and where those fall who ride the whole run
+//   test_kenny seen     only whether the camera sees the riders all the way down the cliffs
 // The riders of test_levels do nothing in the air, and come down here with the board as level as it left, on a hill that isn't. These lean forward until it
 // lies along the snow under them, as the game's hints say, and hold a flip back or hurry it along to be round in time.
 #include "Boards.h"
 #include "Courses.h"
 #include "Pilot.h"
+#include "RideCamera.h"
+#include "Scenery.h"
 #include "StickLean.h"
 #include "Trials.h"
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -35,8 +39,8 @@ static double inAir(const Course& c, const State& s, bool flips) {
     return -one(((2 * 3.14159265 - (std::hypot(s.vel.x, s.vel.y) < 9 ? 0.3 : 0.5) - s.flipped) / std::max(0.05, left) - 5) / 2.5);
 }
 
-struct Flight { double air = 0, flew = 0, load = 0, flipped = 0, x = 0, y = 0; bool away = false; Fall fall = Fall::None; };
-static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed, int deck = -1, double hold = 0.61, bool levels = true) {
+struct Flight { double air = 0, flew = 0, load = 0, flipped = 0, x = 0, y = 0; bool away = false; Fall fall = Fall::None; double left = -1, landed = -1; };  // the last two: when, s
+static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed, int deck = -1, double hold = 0.61, bool levels = true, std::vector<State>* film = nullptr) {
     const double from = e.x - 42;
     const Ground at = c.sample(from, y);
     BoardSim b;
@@ -68,15 +72,100 @@ static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off h
         const bool was = s.airborne;
         const double turned = s.flipped;
         b.step(in, c.sample(s.pos.x, s.pos.y), c, DT);
+        if (film) film->push_back(s);
         f.load = std::max(f.load, s.load / 9.81);
-        if (!up && s.airborne && s.pos.x > e.x - 1.5) up = true, lip = s.pos.x;
+        if (!up && s.airborne && s.pos.x > e.x - 1.5) up = true, lip = s.pos.x, f.left = t;
         if (up && !down && was) {
             f.air = std::max(f.air, s.airTime);
-            if (!s.airborne && s.pos.x > e.x + 2) down = true, landed = t, f.flew = s.pos.x - lip, f.flipped = turned * 57.2958;
+            if (!s.airborne && s.pos.x > e.x + 2) down = true, landed = f.landed = t, f.flew = s.pos.x - lip, f.flipped = turned * 57.2958;
         }
     }
     f.away = s.fall == Fall::None && s.pos.x >= e.x + 105; f.fall = s.fall; f.x = s.pos.x; f.y = s.pos.y;
     return f;
+}
+
+// Whether anything that is drawn stands between the eye and a rider on the way down a cliff: the ground, the rock in its layers, and the roll of snow on its edge.
+struct Rock {
+    std::vector<std::array<Vec3, 3>> faces;
+    Rock(const Scenery& all, const Ledge& e) {
+        const Shape& s = all.cable;
+        for (size_t i = 0; i + 2 < s.indices.size(); i += 3) {
+            std::array<Vec3, 3> t;
+            bool near_ = true;
+            for (size_t k = 0; k < 3; ++k) { const auto& v = s.vertices[s.indices[i + k]]; t[k] = {v.x, v.y, v.z}; near_ = near_ && std::fabs(v.x - e.x) < 16 && v.y > e.y0 - 3 && v.y < e.y1 + 3; }
+            if (near_) faces.push_back(t);
+        }
+    }
+    bool between(const Course& c, const Vec3& a, const Vec3& b) const {
+        const Vec3 d = b - a;
+        const double n = std::ceil(length(d) / 0.08);
+        for (int i = 1; i < n; ++i) { const Vec3 p = a + d * (i / n); if (c.hill(p.x, p.y) > p.z + 0.02) return true; }
+        for (const auto& t : faces) {
+            const Vec3 one = t[1] - t[0], two = t[2] - t[0], h = cross(d, two), w = a - t[0], x = cross(w, one);
+            const double q = dot(one, h);
+            if (std::fabs(q) < 1e-12) continue;
+            const double u = dot(w, h) / q, v = dot(d, x) / q, k = dot(two, x) / q;
+            if (u >= 0 && v >= 0 && u + v <= 1 && k > 0 && k < 1) return true;
+        }
+        return false;
+    }
+};
+static void seen(const Course& c) {
+    const Scenery all(c);
+    for (const Ledge& e : c.ledges()) {
+        if (!e.crag) continue;
+        const Rock rock(all, e);
+        struct Case { double off, speed; Off how; };
+        std::vector<Case> cases;
+        for (Off how : {Glide, Hop, Flip}) for (double off : {-0.2, 0.0, 0.2}) for (double speed : {3.0, 4.5, 6.3, 9.0, 13.0}) if (how != Flip || speed > 4) cases.push_back({off, speed, how});
+        struct Seen { double longest = 0, turned = 0, moved = 0; int flights = 0; };
+        std::vector<Seen> each(cases.size() * RideCamera::Steady);
+        std::atomic<size_t> next{0};
+        std::vector<std::thread> crew;
+        for (int w = 0; w < 4; ++w) crew.emplace_back([&] {
+            for (size_t n; (n = next++) < cases.size();) {
+                const Case& way = cases[n];
+                std::vector<State> film;
+                const Flight f = fly(c, e, e.middle() + 2 * way.off * e.half(), way.speed, way.how, 1, -1, 0.61, true, &film);
+                if (f.left < 0 || f.landed < 0) continue;  // the lower ones have firs on top
+                for (int style = 0; style < RideCamera::Steady; ++style) {
+                    Seen& out = each[n * RideCamera::Steady + size_t(style)];
+                    RideCamera cam;
+                    cam.style = style;
+                    cam.restart(film[0], film[0].heading, c);
+                    double run = 0;
+                    Vec3 look, from;
+                    out.flights = 1;
+                    for (size_t i = 2; i < film.size(); i += 2) {
+                        const State& s = film[i];
+                        const double t = double(i) * DT;
+                        cam.update(s, s.pos, {}, c, 2 * DT);
+                        const Vec3 way_ = (cam.target - cam.eye) * (1 / length(cam.target - cam.eye)), rider = s.pos - s.swung, off = cam.eye - rider;
+                        if (t > f.left - 1 && t < f.landed + 1.5) {
+                            out.turned = std::max(out.turned, std::acos(one(dot(way_, look))) * 60 * 57.2958);
+                            out.moved = std::max(out.moved, length(off - from) * 60);
+                        }
+                        look = way_;
+                        from = off;
+                        if (t < f.left || t > f.landed + 0.5) continue;
+                        bool hidden = false;
+                        for (double up : {0.9, 1.5}) hidden = hidden || (rock.between(c, cam.eye, rider + Vec3{0, 0, up}) && !rock.between(c, rider + Vec3{0.5, 0, 25}, rider + Vec3{0, 0, up}));  // someone inside the drawn snow can't be seen from anywhere
+                        run = hidden ? run + 2 * DT : 0;
+                        out.longest = std::max(out.longest, run);
+                    }
+                }
+            }
+        });
+        for (std::thread& t : crew) t.join();
+        for (int style = 0; style < RideCamera::Steady; ++style) {
+            Seen most;
+            for (size_t n = 0; n < cases.size(); ++n) {
+                const Seen& q = each[n * RideCamera::Steady + size_t(style)];
+                most.longest = std::max(most.longest, q.longest); most.turned = std::max(most.turned, q.turned); most.moved = std::max(most.moved, q.moved); most.flights += q.flights;
+            }
+            CHECK(most.flights > 0 && most.longest < 0.1, "%.1f m at %.0f m, %s: of %d flights the cliff hides the rider for %.2f s at most; the view turns by %.0f deg/s and the eye moves past the rider by %.1f m/s at most", e.height, e.x, RideCamera::nameOf(style), most.flights, most.longest, most.turned, most.moved);
+        }
+    }
 }
 
 // The whole run, over everything or round it, by the chute on the right as the run goes or by the one on the left.
@@ -137,6 +226,8 @@ static Slip slip(const Course& c, const Ledge& e, double speed, unsigned seed, i
 int main(int n, char** v) {
     const Course c(CourseId::KennysRun);
     const bool tell = n > 1 && !std::strcmp(v[1], "falls");
+    seen(c);
+    if (n > 1 && !std::strcmp(v[1], "seen")) return failed > 0;
     const Ledge* big = nullptr;
     for (const Ledge& e : c.ledges()) if (!big || e.height > big->height) big = &e;
     for (const Ledge& e : c.ledges()) {
