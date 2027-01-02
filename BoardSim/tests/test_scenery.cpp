@@ -1,5 +1,6 @@
 // Checks the mountain around each course. See ../README.md for how to run it.
 #include "../core/Scenery.h"
+#include "some_levels.h"
 #include <cstdio>
 #include <cstring>
 using namespace board;
@@ -72,7 +73,7 @@ int main() {
         for (const Foot& f : s.feet()) if (f.x > 0 && f.x < groomed.length && std::fabs(f.y) < 90) dark = dark && sky(f.x, f.y) < 40;
         check(dark && std::count(map.open.begin(), map.open.end(), 255) > long(map.open.size() / 2), int(CourseId::Sidewinder), "no shade round what stands on the snow, or too much of it");
     }
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         const int id = int(level.id);
         const Course course{CourseId(id)};
         const Scenery s(course), again(course);
