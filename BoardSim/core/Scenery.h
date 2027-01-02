@@ -152,6 +152,7 @@ public:
         buildBrinks();
         buildCliffs();
         buildNotches();
+        buildCracks();
         buildCavern();
         noting([this] { buildBits(); });
         buildFences();
@@ -2433,6 +2434,27 @@ public:
             for (int i = 0; (i + 1) * wide < 2 * half; ++i) for (int k = 0; k + 1 < rows; ++k) {
                 const Vec3 p = at(i, k), q = at(i + 1, k), r = at(i, k + 1), s = at(i + 1, k + 1), out{far ? -1.0 : 1.0, 0, 0.3};
                 if (p.z - at(i, rows - 1).z < 1) continue;
+                const double tone = 0.05 + 0.18 * noise(p.y / 3, k * 1.7 + 170) + 0.12 * chance(i, k + 1840);
+                face(cable, p, q, r, out, tone);
+                face(cable, q, s, r, out, tone * (0.5 + 0.8 * chance(i, k + 1860)));
+            }
+        }
+    }
+
+    // The same for the cracks in a face.
+    void buildCracks() {
+        for (const Crack& c : course.cracks()) for (int far : {0, 1}) {
+            constexpr double wide = 1.1;
+            constexpr int rows = 6;
+            const int many = std::max(2, int(2 * c.half / wide));
+            const auto at = [&](int i, int k) {
+                const double a = -c.half + 0.2 + (2 * c.half - 0.4) * i / many, t = k / (rows - 1.0), into = (far ? -1 : 1) * std::min(0.4 + 0.2 * t + (k ? 0.35 * (chance(i, k + 1820 + 40 * far) - 0.3) : 0), 0.45 * (c.to(a) - c.from(a)));
+                const double edge = far ? c.to(a) : c.from(a), x = edge + into, y = course.layout().line(edge) + c.off + a;
+                const double top = course.hill(edge - into * 0.05, y), low = course.hill((c.from(a) + c.to(a)) / 2, y);
+                return Vec3{x, y, top - 0.12 + (low - top) * t};
+            };
+            for (int i = 0; i < many; ++i) for (int k = 0; k + 1 < rows; ++k) {
+                const Vec3 p = at(i, k), q = at(i + 1, k), r = at(i, k + 1), s = at(i + 1, k + 1), out{far ? -1.0 : 1.0, 0, 0.3};
                 const double tone = 0.05 + 0.18 * noise(p.y / 3, k * 1.7 + 170) + 0.12 * chance(i, k + 1840);
                 face(cable, p, q, r, out, tone);
                 face(cable, q, s, r, out, tone * (0.5 + 0.8 * chance(i, k + 1860)));

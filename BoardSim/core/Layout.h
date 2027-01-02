@@ -535,6 +535,19 @@ struct Notch {
     double to(double y) const { return x + 0.35 + gap - (less > 0 ? less * std::max(0.0, std::min(1.0, 0.5 + side * (y - mid) / 12)) : 0) + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
 };
 
+// A crack in the snow of a steep face, as they open where all of it creeps down over smooth rock: a mouth across the hill, widest in its middle, between walls
+// of rock. It takes only a part of the run, so there is a way past it, and whoever ends up in it is lost, as in a Notch.
+struct Crack {
+    double x, off, half;              // its upper edge, how far right of the line its middle is, and how far it reaches to each side of that, m
+    double gap = 6, lean = 0;         // m down the hill where it is widest, and how much further down its right end lies than its middle
+    double deep = 14;
+    static constexpr double wall = 0.5;
+    // `across` is m right of its middle. Where the edges are there, or nothing at its ends.
+    double from(double across) const { return x + lean * across / half + 0.25 * gap * (1 - open(across)) + 0.25 * std::sin(0.9 * across + x); }
+    double to(double across) const { return from(across) + gap * open(across) + 0.3 * std::sin(0.7 * across + 2 * x) * open(across); }
+    double open(double across) const { const double u = across / half; return u * u >= 1 ? 0 : std::pow(1 - u * u, 0.4); }
+};
+
 // A track in the snow from before anybody came down today. It keeps `off` metres to the right of the middle of the run, whose bends it
 // follows. A mission lays them (Missions.h), and one can ask the player to stay with them (Following.h).
 struct Trace {
@@ -655,6 +668,7 @@ struct Layout {
     std::vector<Pole> poles;      // none, please: use `dyes`
     std::vector<Dye> dyes;        // lines painted on the snow, see `paint`, `paintAcross` and `paintAlong`. `wander` takes them along
     std::vector<Brink> brinks;
+    std::vector<Crack> cracks;    // like notches, each over a part of the run
     std::vector<Notch> notches;
     std::vector<Sight> sights;
     std::vector<Photographer> photographers;

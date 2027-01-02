@@ -35,11 +35,25 @@ int main() {
             bool cut = false;
             for (const Brink& b : c.brinks()) cut = cut || (b.lost && b.off < -1 && x > b.x0 && x < b.x1);  // the floor is meant to be gone there, beside a wall
             for (const Notch& n : c.notches()) cut = cut || c.cuts(n, x, y) > 0;
+            for (const Crack& k : c.cracks()) cut = cut || c.cracked(k, x, y) > 0;
             wrong += !cut && c.under(x, y, c.hill(x, y)) > 0.5;
         }
         CHECK(wrong == 0, "%s: %d spots on the run that count as over the edge", level.name, wrong);
         if (!edge) continue;
         ++levelsWith;
+
+        // Into every crack: noticed, and put back where the next one is still a good way off.
+        for (const Crack& k : c.cracks()) {
+            LessonStart from = onLine(c, k.x - 12, 6);
+            from.y += k.off;
+            BoardSim s = put(c, from);
+            Lost lost;
+            bool due = false;
+            for (double t = 0; t < 12 && !due; t += dt) { s.step({}, c.sample(s.s.pos.x, s.s.pos.y), c, dt); due = lost.step(s.s, c, dt); }
+            const LessonStart to = lost.back(c);
+            const double off = to.y - c.trackCentre(to.x);
+            CHECK(due && to.x < k.x && to.x > k.x - 130 && !c.crackAhead(to.x - 3, to.x + 20, off, 2), "%s: into the crack at %.0f m, back at %.0f m, %.0f m beside the middle", level.name, k.x, to.x, off);
+        }
 
         // Straight over the cliff, at a walk and flat out.
         for (const Brink& b : c.brinks()) if (b.lost) for (double part : {0.02, 0.5, 0.98}) for (double speed : {3.0, 9.0, 18.0}) {

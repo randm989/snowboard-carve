@@ -117,6 +117,15 @@ public:
         for (auto [u, v, size] : {std::array{34.0, 12.5, 1.0}, {52, -14, 1.3}, {88, -26, 1.6}, {93, -21, 1.0}, {190, -60, 1.7}, {212, -30, 1.2}, {238, -47, 1.9}, {262, -36, 1.3}, {292, -47, 1.4}, {300, 4.6, 1.1}, {452, 48, 1.6}, {463, 75, 1.3}, {338, -44, 1.6}, {346, 27.8, 1.5}, {348, 31, 2.1}, {345, 34.4, 1.7}, {350, 38, 1.5}, {366, 45, 1.8}, {352, -13, 1.7}, {356, -9.6, 1.3}, {353, -6.2, 2.0}, {357, -2.6, 1.5}, {354, 0.6, 1.9}, {358, 3.6, 1.3}, {355, 6.4, 1.6}, {540, -14, 1.6}, {552, 17, 1.4}, {452, -46, 1.5},
                                     {815, 33.5, 1.9}, {820, 36, 1.4}, {828, 34.5, 1.7}, {838, 35.5, 2.1}, {847, 34, 1.4}, {856, 35.5, 1.6}, {810, -57, 1.4}, {811, 61, 1.2}})
             boulder({peak::xAt(u, v), peak::yAt(u, v), peak::c, peak::c, true}, u, size);
+        for (const peak::Band& band : peak::bands) {
+            int n = 0;
+            for (double v = -84; v < 85; ++n) {
+                const double size = 1.9 + 0.9 * grow::chance(n, int(band.u), 205), u = band.u + 4 * std::sin(v / 9 + band.u) + 2.5 * (grow::chance(n, int(band.u), 206) - 0.5);
+                if (std::none_of(std::begin(band.gaps), std::end(band.gaps), [&](double gap) { return std::fabs(v - gap) < peak::gapHalf + 0.95 * size; }))
+                    boulder({peak::xAt(u, v), peak::yAt(u, v), peak::c, peak::c, true}, u + v, size);
+                v += 1.75 * size;
+            }
+        }
         // From above the lower half is white on white. Two stands of old firs, the only trees out here, part it into its three ways: the edge on the left, the open middle, and right behind the fin.
         for (auto [u, v, size] : {std::array{799.0, 32.5, 1.9}, {802, 35, 2.1}, {805.5, 32, 2.0}, {808, 35.5, 1.8}, {811, 32.5, 1.7}, {799, -30, 1.8}, {802.5, -32.5, 2.0}, {806, -30.5, 1.9}, {809, -32.5, 1.7}}) {
             Tree t; t.x = float(peak::xAt(u, v)); t.y = float(peak::yAt(u, v)); t.size = float(size); t.turn = float(0.13 * u - std::floor(0.13 * u)); t.kind = uint8_t(int(10 * v + 600) % 3);
