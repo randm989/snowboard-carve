@@ -417,7 +417,7 @@ public:
         const double pays = lies ? std::max(0.0, s.timing() - 0.15) / 0.85 : 0, stomps = lies && s.stomp > stomp_ + 0.25 ? s.stomp : 0;
         stomp_ = s.stomp;
         fans_ += 420 * pays * dt;
-        const int fan = int(fans_), burst = int(130 * stomps);
+        const int fan = int(fans_), burst = int(360 * stomps);
         fans_ -= fan;
         // In deep powder a push sighs out low from under the board, in small flecks. What makes the cloud there is what the board takes along: see stream.
         const double low = 1 - 0.7 * smooth((ground.surface.depth - 0.1) / 0.2);
@@ -429,7 +429,7 @@ public:
             const double side = i % 2 ? 1 : -1, u = random(all ? -0.6 : -0.55, all ? 0.6 : 0.15) * tune.boardLength, hard = all ? 1.0 : 0.55 + 0.45 * pays, much = clump * random(3, 14);
             const Vec3 from = s.pos + way * u + right * (side * ride.halfWidth);
             if (bare(from, ground.surface)) continue;
-            throwGrain(from + s.up * 0.03, right * (side * hard * random(0.8, 3.6)) + s.up * (hard * (all ? 1 : low) * random(0.5, all ? 3.8 : 3.0)) + s.vel * random(0.30, 0.70), much);
+            throwGrain(from + s.up * 0.03, right * (side * hard * random(all ? 2.5 : 0.8, all ? 8.0 : 3.6)) + s.up * (hard * (all ? 1 : low) * random(0.5, all ? 2.6 : 3.0)) + s.vel * random(0.30, 0.70), much);
             if (!all) fleck();
             drop(from.x - right.x * side * 0.05, from.y - right.y * side * 0.05, -much);
         }

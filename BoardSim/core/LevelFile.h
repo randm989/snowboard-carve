@@ -14,7 +14,7 @@
 #include <cstdio>
 #include <memory>
 #include <set>
-#if !defined(__EMSCRIPTEN__) && !defined(WITH_ENGINE)
+#if !defined(__wasm__) && !defined(WITH_ENGINE)
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -97,7 +97,7 @@ public:
     // A 3D model beside the levels, by the name of its file. The levels that use it have to be given again after that. No text, and it is gone.
     static void giveModel(const std::string& name, const std::string* text) { if (text) modelFiles()[lower(name)] = ModelFile::read(*text); else modelFiles().erase(lower(name)); }
     static void takeAway(const std::string& stem) { for (auto& own : ownLevels()) if (own->key == keyOf(stem)) own->gone = true; for (auto& [id, run] : runFiles()) if (run.newest->key == keyOf(stem)) run.newest->gone = true; }
-#if !defined(__EMSCRIPTEN__) && !defined(WITH_ENGINE)
+#if !defined(__wasm__) && !defined(WITH_ENGINE)
     // For tests and tools, which have no host to do it: the game's own runs as they are ridden, from the folder they are started in.
     static bool readRuns(const std::string& folder = "Levels") {
         std::error_code no;
@@ -881,7 +881,7 @@ private:
     static bool stirs(const Heave& h, double x) { return std::fabs(h.up(x)) > 1e-6 || std::fabs(h.lean(x)) > 1e-6 || std::fabs(h.wall(x)) > 1e-6; }
 };
 
-#if !defined(__EMSCRIPTEN__) && !defined(WITH_ENGINE)
+#if !defined(__wasm__) && !defined(WITH_ENGINE)
 inline const bool runsRead = LevelFile::readRuns();
 #endif
 

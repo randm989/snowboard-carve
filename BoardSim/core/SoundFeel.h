@@ -172,6 +172,8 @@ public:
         if (!pushTold_ && std::fabs(pushes) > 0.45) { pushTold_ = true; hit[pushes > 0 ? Landed : Clapped] = std::max(hit[pushes > 0 ? Landed : Clapped], pushes > 0 ? 0.55 * (1 - 0.8 * solid) : 0.22); }
         if (up && s.stomp > stomp_ + 0.25) hit[Landed] = std::max(hit[Landed], (0.5 + 0.5 * s.stomp) * (1 - 0.8 * solid)), hit[Clapped] = std::max(hit[Clapped], 0.5 * s.stomp);
         stomp_ = s.stomp;
+        if (up && std::fabs(s.missed) > missed_ + 0.5) hit[Clapped] = std::max(hit[Clapped], 0.45);  // mistimed, the board only slaps down
+        missed_ = std::fabs(s.missed);
         // Pushing along: a click as the binding opens, a boot in the snow at every push, and the stamp back in.
         if (up && s.foot > 0 && foot_ <= 0) hit[SetDown] = 0.18;
         if (up && s.foot >= 1 && (foot_ < 1 || std::floor(s.strides) > std::floor(strides_))) hit[Patted] = 0.35;
@@ -219,7 +221,7 @@ private:
     bool watched_ = false, rising_ = false;
     double blow_ = 0, rut_ = 0, sinceCrossed_ = 1e9, foot_ = 0, strides_ = 0;
     bool pushTold_ = false;  // this tap has been heard
-    double stomp_ = 0;
+    double stomp_ = 0, missed_ = 0;
     double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;

@@ -76,10 +76,12 @@ The first 0.1 s of a longer press fold the legs like a tap. Whatever that did to
 |---|---|---|---|---|
 | It pays | knees up, then tall over the front foot, arms thrown down | a fan from both edges | a crunch | a knock |
 | It costs speed | knees up, then thrown back, arms in the air | none | the board slaps | a faint flutter |
-| A stomp | sinks in, then stands wide and low for half a second | a burst all round | landing and slap at once | a heavy knock |
+| A stomp | sinks in, then straight up tall with the arms out level, for half a second | a wide, low sheet to both sides | landing and slap at once | a heavy knock |
+| A stomp too early | thrown back, arms in the air | as any landing | the board slaps | a faint flutter |
+| A stomp too late | folded over the knees, arms flapping | as any landing | the board slaps | a faint flutter |
 | An ollie | sits back, board curved up off its tail (`pops`, `curls`, `loads` in `BoardFlex.h`), springs straight (`snaps`), nose up for a moment (`hangs`) | as any jump | a knock from the tail | none |
 
-**The same tap at a touchdown is a stomp** (`stompOn`). Legs that have just begun to fold give with the landing and still have all their way to go, so they carry `stompHolds` more, 25 percent, which is a drop 1.6 times as high. Folded up too early they have nothing left to give, and the landing is the usual one. For a second after it the rider can be further off balance (`stompWide`). Up to 0.12 s late it still steadies, but no longer softens the hit. `tests/test_pump.cpp` checks both.
+**The same tap at a touchdown is a stomp** (`stompOn`). Legs that have just begun to fold give with the landing and still have all their way to go, so they carry `stompHolds` more, 25 percent, which is a drop 1.6 times as high. Folded up too early they have nothing left to give, and the landing is the usual one. Any big landing folds the legs deep, so what shows a stomp is how the rider comes up out of it. A tap that missed it is told in `State::missed`: -1 too early, 1 too late, after a jump longer than `stompFrom`. A press that began in the air has the landing in mind and may last `tapAir`, 0.2 s. For a second after it the rider can be further off balance (`stompWide`). Up to 0.12 s late it still steadies, but no longer softens the hit. `tests/test_pump.cpp` checks both.
 
 ## Pushing along
 
@@ -567,6 +569,7 @@ The mountain opens step by step (`core/Progress.h`), so that a first visit isn't
 - **Runs:** three are open at the start, all the others are painted without a name. The next three are on the map with the one thing that opens each, and Enter there goes and earns it. `Progress::runs` has a line for every run: the lane it belongs to (`Ride`, `Skill`, `Find`), its key, and its `Ask`. One condition each. A run without a line opens after a number of finished runs (`otherwise`).
 - **Two goals:** Fast is under the time in `Progress::paces`, Clean is without a crash. Both are off the screen while riding, and only count from the top. A careful rider misses the limit and a good one makes it, so measure it again when a run is laid anew.
 - **Three ways on** after a ride (`lookAhead`): one to ride, one skill, one to find or to do with somebody. Players should always have about three ways to get further in the whole game. That's why there are lanes, not three ways to open each run.
+- **Buttons at an end:** the bottom button (Enter, Space) takes what is marked, as in every menu, and the top one (Backspace) rides the same again. Where again is all there is, as after a failed mission, the bottom one does that (`GameUi::goesOn`, `ends`).
 - **The test run:** "I already ride" on the title goes to Knuckles. Down it with no more than three falls opens everything up to black.
 - **Boards:** the all-mountain first, the others for goals and side trails (`Progress::boards`). The race board comes last, for winning the hardest Boarder Cross (`hardestRace`), because it is quicker nearly everywhere and would settle the pick. Its best times are kept beside the others (`time.<run>~race`), and no Fast time needs it: they are all measured on the all-mountain. Before a run, B or square on the map shows what it asks of a board (`core/Demands.h`, read off the run itself) next to the boards.
 - **Menus:** Lessons, Missions, Board and Practice a spot come up when they would help (`Progress::menus`), each with a line that says why.
