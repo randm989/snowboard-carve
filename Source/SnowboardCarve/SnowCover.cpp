@@ -22,6 +22,7 @@ namespace Paint
 	static double saturate(double V) { return FMath::Clamp(V, 0.0, 1.0); }
 	static double pow(double A, double B) { return std::pow(A, B); }
 	static double fmod(double A, double B) { return std::fmod(A, B); }
+	static double max(double A, double B) { return FMath::Max(A, B); }
 	static double min(double A, double B) { return FMath::Min(A, B); }
 	static double floor(double V) { return std::floor(V); }
 	static double abs(double V) { return std::abs(V); }
@@ -488,6 +489,13 @@ void ASnowCover::FillSpray(int32 First, int32 End, const FVector& Eye, const std
 		FVector Centre = FVector(Grain.pos.x, Grain.pos.y, Grain.pos.z) * 100.0;
 		// No clump covers more than about a third of the picture's height, or one that drifts past the eye would fill it.
 		Clump.X = FMath::Min(Clump.X, FVector::Distance(Eye, Centre) * 0.0033);
+		if (Paint::Powder(Grain.volume * 1000.0, Id))
+		{
+			const FVector Body = FVector(Snow.still.mover.x, Snow.still.mover.y, Snow.still.mover.z) * 100.0 - Eye, Out = Centre - Eye;
+			const FVector Line = Body.GetSafeNormal();
+			const double Along = Out | Line;
+			Clump.Y *= Paint::PowderClears((Out - Line * Along).Size() / 100.0, (Along - Body.Size()) / 100.0);
+		}
 		const FVector Toward = (Eye - Centre).GetSafeNormal();
 		// Drawn out along its flight, as the eye sees it.
 		const FVector Going(Grain.stroke().x, Grain.stroke().y, Grain.stroke().z);
