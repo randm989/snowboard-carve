@@ -1,5 +1,6 @@
 // The game in a browser: input, drawing and feedback only. All physics is in core/BoardSim.h, and
 // the menus and HUD are in core/GameUi.h. Add #tune to the address for the tuning panels.
+import { rocks } from './rocks.js';
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
@@ -24,6 +25,8 @@ const bytes = unpack(wasmBase64, Uint8Array);
 const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: { fd_close: () => 0, fd_seek: () => 0, fd_write: () => 0 } });
 const sim = instance.exports;
 sim._initialize?.();
+const rockLook = +(/rock=(\d)/.exec(location.hash)?.[1] ?? 0); // other looks for cliffs, to choose from: rig/rocks.js
+sim.bareCliffs(rockLook);
 // Numbers the simulation left at an address. Its memory can be replaced while it works, so the
 // address is worked out before the memory is looked up.
 const doubles = (address, count) => new Float64Array(sim.memory.buffer, address, count);
@@ -436,6 +439,7 @@ function buildCourse() {
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
   forest(trees); beside();
   for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
+  if (rockLook) world.add(rocks(sim, rockLook, doubles));
   const dyed = [];
   for (let i = 0; i < sim.dyeCount(); i++) { const at = sim.dyeShape(i), all = doubles(at, 1 + doubles(at, 1)[0]); for (let k = 1; k < all.length; k += 3) dyed.push(...conv(all[k], all[k + 1], all[k + 2]).toArray()); }
   if (dyed.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(dyed, 3)); g.computeVertexNormals(); world.add(new THREE.Mesh(g, dyeMat)); }

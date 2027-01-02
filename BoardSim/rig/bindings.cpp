@@ -604,6 +604,12 @@ EXPORT(cabin) const double* cabinNow() {
 EXPORT(cabinTry) void cabinTry(int inside, double real, double glow, int shown) { course->cabin.inside = inside; course->cabin.real = real; Gem& g = course->gem; g.at = course->cabin.rests(); g.shown = shown; g.glow = glow; g.turned = 0.3; }  // for pictures
 EXPORT(pace_) double paceAt(double x, double y, double z) { return snow.still.flow({x, y, z}, false, true); }  // how fast the snow's time goes there, below 0 where it rises
 EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, y); }
+// For trying out other looks of a tall cliff's rock in the page.
+EXPORT(bareCliffs) void bareCliffs(int on) { Scenery::bareCliffs() = on != 0; }
+EXPORT(cragCount) int cragCount() { return int(course->ledges().size()); }
+EXPORT(crag) const double* crag(int i) { const Ledge& e = course->ledges()[size_t(i)]; static double out[5]; out[0] = e.y0; out[1] = e.y1; out[2] = e.height; out[3] = e.face(); out[4] = e.crag; return out; }
+EXPORT(cragLip) double cragLip(int i, double y) { return course->ledges()[size_t(i)].lip(y); }
+EXPORT(cragTall) double cragTall(int i, double y) { return course->ledges()[size_t(i)].tall(y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }

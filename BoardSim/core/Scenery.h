@@ -1936,6 +1936,7 @@ public:
     // A tall cliff across a run (Ledge::crag): rock in tilted layers, each standing out a little over the one below, snow on what lies flat enough to
     // hold it, and along the edge a round roll of snow that the wind has built out into the air. The roll hangs past where the hill drops, so that it
     // hides the ground's own edge. Riders fly over it, and nobody can stand on it.
+    static bool& bareCliffs() { static bool is = false; return is; }  // leaves the rock out, for a page that tries out other looks for it
     void buildCliffs() {
         int salt = 0;
         for (const Ledge& e : course.ledges()) {
@@ -1976,7 +1977,7 @@ public:
                 const double foot = course.hill(e.lip(mid.y) + e.face() + 0.7, mid.y) - 0.5, bare = 0.05 + 0.26 * block(mid.y, mid.z - foot) + 0.09 * chance(luck, 2500 + salt);
                 face(cable, at[a], at[b], at[c], {1, 0, 0.3}, bare + (0.95 - bare) * white[a], bare + (0.95 - bare) * white[b], bare + (0.95 - bare) * white[c]);
             };
-            for (int i = 0; i < columns; ++i) {
+            for (int i = 0; i < columns && !bareCliffs(); ++i) {
                 if (std::max(e.tall(across(i)), e.tall(across(i + 1))) < 0.25) continue;
                 for (int k = 0; k < rows; ++k) {
                     const size_t a = spot(i, k), b = spot(i + 1, k), c = spot(i, k + 1), d = spot(i + 1, k + 1);
