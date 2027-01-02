@@ -688,13 +688,27 @@ public:
         const double off = y - l_.line(x), open = n.broad > 0 ? ease((std::fabs(off - n.bridge) - n.broad) / Notch::wall) : 1;
         return in <= 0 ? 0 : in * open * (1 - ease((std::fabs(off) - l_.half(x) - 3) / n.past));
     }
+    // And down a crack, 0 to 1.
+    double cracked(const Crack& k, double x, double y) const {
+        if (x < k.x - std::fabs(k.lean) - 2 || x > k.x + k.gap + std::fabs(k.lean) + 3) return 0;
+        const double across = y - l_.line(x) - k.off;
+        if (std::fabs(across) >= k.half) return 0;
+        return ease((x - k.from(across)) / Crack::wall) * ease((k.to(across) - x) / Crack::wall);
+    }
+    // Whether somebody who rides down there from x0 to x1 comes within `room` m of one, to either side.
+    bool crackAhead(double x0, double x1, double off, double room) const {
+        return std::any_of(l_.cracks.begin(), l_.cracks.end(), [&](const Crack& k) { return k.x + k.gap > x0 && k.x < x1 && std::fabs(off - k.off) < k.half + room; });
+    }
+    const std::vector<Crack>& cracks() const { return l_.cracks; }
     double notched(double x, double y) const {  // m that the gaps take away there
         double deep = 0;
         for (const Notch& n : l_.notches) deep += n.deep * cuts(n, x, y);
+        for (const Crack& k : l_.cracks) deep = std::max(deep, k.deep * cracked(k, x, y));
         return deep;
     }
     bool inNotch(double x, double y) const {  // or hanging on its far edge
-        return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
+        return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; })
+            || std::any_of(l_.cracks.begin(), l_.cracks.end(), [&](const Crack& k) { const double a = y - l_.line(x) - k.off; return k.open(a) > 0.2 && x > k.from(a) && x < k.to(a) + 0.6; });
     }
     double bitAt(double x, double y) const { const Bits& b = mountain ? mountain->bits : bits_; return b.empty() ? 0 : b.height(x, y); }  // how much of the hill is one of them
     const std::vector<Bit>& bits() const { return mountain ? mountain->bits.all() : bits_.all(); }
@@ -923,6 +937,9 @@ public:
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
+        // The snow sags toward a crack before it breaks, so that one sees it from above, where its own edge hides it.
+        for (const Crack& k : l_.cracks) if (const double a = y - l_.line(x) - k.off; std::fabs(a) < k.half + 1 && x > k.x - 8 && x < k.x + k.gap + 8)
+            grey = std::max(grey, 0.75 * ease(1 - (k.from(a) - x) / 2.5) * ease(1 - (x - k.to(a)) / 1.5) * ease((k.half + 1 - std::fabs(a)) / 1.5));
         return l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
     }
     // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it

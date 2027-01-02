@@ -27,7 +27,7 @@ public:
 
     bool step(const State& s, const Course& course, double dt) {
         after_ = std::max(0.0, after_ - dt);
-        if (course.mountain || (course.notches().empty() && course.brinks().empty() && !course.models.digs())) return false;
+        if (course.mountain || (course.notches().empty() && course.brinks().empty() && course.cracks().empty() && !course.models.digs())) return false;
         const double x = s.pos.x;
         if (from_ < 0) from_ = x;
         still_ = !on_ && !course.restarts().empty() && s.fall == Fall::None && !s.airborne && !s.seated && length(s.vel) < 0.9 && dip(course, x, s.pos.y) ? still_ + dt : 0;
@@ -60,8 +60,14 @@ public:
         to.x = std::max(2.0, from_ - above);
         to.speed = 7 * ridePace;
         for (const Notch& n : course.notches()) if (to.x > n.x - runUp && to.x < n.x + n.gap + 4) { standAbove(to, course, n, runUp); break; }
-        to.y = course.trackCentre(to.x);
-        to.heading = {1, course.trackCentre(to.x + 1) - to.y, 0};
+        double off = 0;
+        for (int k = 0; !course.cracks().empty() && k < 200; ++k) {  // where there is time to see the next crack
+            off = (k % 2 ? 1 : -1) * 3.0 * ((k % 10 + 1) / 2);
+            if (!course.crackAhead(to.x - 3, to.x + 24, off, 2.5)) break;
+            if (k % 10 == 9) to.x = std::max(2.0, to.x - 5);
+        }
+        to.y = course.trackCentre(to.x) + off;
+        to.heading = {1, course.trackCentre(to.x + 1) + off - to.y, 0};
         return to;
     }
 

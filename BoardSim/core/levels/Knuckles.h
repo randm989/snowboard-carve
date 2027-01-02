@@ -20,7 +20,7 @@ inline Layout knuckles() {
     l.besides = 1;
     l.beside = surfaces::medium;
     l.moguls = {{54, 232, -25, 25, 20, 11, 1.5, 0.3, 3.0, 8.5, 118.7}, {282, 404, -24, 24, 19, 10.5, 1.25, 0.3, 3.0, 8, 122},
-                {484, 546, -24, 24, 20, 11, 1.85, 0.35, 3.0, 8.5, 124}, {602, 650, -24, 24, 20, 11, 1.5, 0.35, 3.0, -8.5, 136}, {728, 834, -23, 3.5, 20, 11, 1.8, 0.35, 2.8, 3.5, 106}};
+                {484, 546, -24, 24, 20, 11, 1.85, 0.35, 3.0, 8.5, 124}, {602, 650, -24, 24, 20, 11, 1.5, 0.35, 3.0, -8.5, 136}, {728, 834, -23, 3.5, 20, 11, 1.8, 0.35, 2.4, 6.5, 62}};
     // Trees beside the lane, on the outside of its bends, so that it turns round them and the way straight down passes 4 m or more from each.
     for (auto [x, y] : {std::pair{295.0, -3.0}, {306, -1.5}, {312, 13.5}, {318, 1.5}, {331, -9}, {340, 9}, {354, 14.5}, {362, -13.5}, {369, -2.8}, {380, 3.5}, {391, 6}, {398, -9}}) l.tree(x, y);
     // Everybody comes out of the second half of the steep field at 30 m/s and more, whatever they do. So the hill eases there, and the snow is cut up, to brake on.
@@ -33,6 +33,13 @@ inline Layout knuckles() {
     // The hill breaks away right above that split, so old firs at the head of the rocks say where it is from the flat above (below, once the side is cleared).
     for (int i = 0; i < 9; ++i) l.boulder(738 + 9.5 * i, 4.4 + 0.5 * std::sin(2.3 * i), 1.3 + 0.35 * std::sin(1.7 * i));
     l.ledges.push_back({744, 6.5, 18, 1.4, 10});
+    // Bands of rock stick out of the last field, each across the way straight on from the gap in the one above, on both sides of the split. So neither the scraped lane nor the bare snow
+    // lets anybody just hold on: it takes a hard turn on the steepest snow of the run, or going too slowly for the bumps.
+    const auto band = [&](double x, double from, double to, double lean) {
+        for (double y = from; y <= to + 0.1; y += 2.3) l.boulder(x + lean * (y - from) + 0.8 * std::sin(1.9 * y + x), y, 1.15 + 0.3 * std::sin(2.7 * y + x));
+    };
+    band(752, -17, -9.5, 0.2); band(780, -10.5, -1, -0.2); band(808, -19, -9.5, 0.25);
+    band(772, 9, 13.5, 0.2); band(797, 14.5, 19, -0.2); band(818, 3, 7.5, 0.2);
     l.hem(64, 850, 4.2);
     l.overhead = -46;
     l.sections = {{0, "Drop in", "It's steep from the first metre, and the lift runs right over it. Turn early."},

@@ -86,6 +86,13 @@ inline Layout spines() {
     for (int i = 0; i < 10; ++i) if (i != 3 && i != 4) l.boulder(463 + 0.8 * std::sin(i * 2.1), 43 + 5.6 * i, 4.0 + 0.6 * std::sin(i * 1.7));
     // What came down the wall has set below the crack in long heaps, and none lies below another: whoever lands has to choose at once, over it or round it, again and again to the end.
     for (auto [x, y] : {std::pair{1092.0, -13.0}, {1096, 12}, {1126, 0}, {1160, -12}, {1164, 13}, {1196, 1}, {1228, -12.5}, {1230, 12}}) l.mounds.push_back({x, y, 24, 9.5, 2.2});
+    // The whole face creeps downhill, and where it does, it has cracked. The cracks lie across the gullies, which were the easy way down, and leave the spines between them open: nobody
+    // gets to the bottom without going up onto one and over to the next. Each row leaves another part of the run. None right above the big crack, which takes a run up.
+    l.cracks = {{575, 5, 9, 6, 2}, {652, -9.5, 9.5, 6, -2}, {738, 10.5, 9, 6, 1.5}, {744, -14.5, 5.5, 5, 1}, {806, -10, 8.5, 6, -2}, {812, 13.5, 7, 6, 1}, {872, 2, 8.5, 6, 2},
+                {735, 62, 24, 6, 2}, {830, 52, 27, 6, -2},
+                {1130, -14, 6, 5, 1}, {1133, 14, 6, 5, -1}, {1168, 0, 6.5, 6, 1}, {1203, -14, 6, 5, -1}, {1200, 14.5, 6, 5, 1}};
+    // Whoever goes straight on from the ledge, past the rocks, comes to where the mountain ends. That was a smooth way round the whole wall.
+    l.brinks.push_back({425, 462, 915, 965, 1, 66, 30, 5, true});
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
                   {62, "First spines", "Off the edge on the left, or roll in on the right. Then up one side and down the other."},
                   {350, "The ledge", "Breathe. Left to the big ones, or straight on through the gap in the rocks."},
