@@ -1081,12 +1081,16 @@ private:
         if (std::fabs(g.point.z - s.pos.z) < 0.05) s.pos = g.point;
     }
 
-    // Out of the net and back toward the track, for somebody who went down beside it in a race. They would only ride into it again.
+    // Out of the net, or from behind a rock, and back toward the track, for somebody who went down there in a race. They would only ride into it again.
     void regain(Person& p, double dt) {
         State& s = p.sim.s;
         const double off = s.pos.y - course.trackCentre(s.pos.x), over = std::fabs(off) - std::max(2.0, course.trackHalf(s.pos.x) - 3);
-        if (over <= 0 || s.airborne || length(s.vel) > 1) return;
-        const Ground g = course.sample(s.pos.x - (over > 2 ? 0.5 * dt : 0), s.pos.y - (off < 0 ? -2.5 : 2.5) * dt);
+        bool rock = false;
+        for (const Feature& f : course.features) rock = rock || (f.kind == Feature::Boulder && f.x1 > s.pos.x - 1 && f.x0 < s.pos.x + 9 && f.y0 < std::max(s.pos.y + 1.5, course.trackCentre(s.pos.x)) && f.y1 > std::min(s.pos.y - 1.5, course.trackCentre(s.pos.x)));  // ahead, or between them and the track
+        if ((over <= 0 && !rock) || s.airborne || length(s.vel) > 1) return;
+        const double in = off < 0 ? 1 : -1;
+        const bool free = course.clear(s.pos.x, s.pos.y + 0.8 * in, 0.5);  // else up the hill first, past the rock
+        const Ground g = course.sample(s.pos.x - (!free ? 2 : over > 2 ? 0.5 : 0) * dt, s.pos.y + (free ? 2.5 * in * dt : 0));
         if (std::fabs(g.point.z - s.pos.z) < 0.08) s.pos = g.point;
     }
 
