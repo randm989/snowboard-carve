@@ -667,6 +667,7 @@ public:
     }
     double bitAt(double x, double y) const { const Bits& b = mountain ? mountain->bits : bits_; return b.empty() ? 0 : b.height(x, y); }  // how much of the hill is one of them
     const std::vector<Bit>& bits() const { return mountain ? mountain->bits.all() : bits_.all(); }
+    const std::vector<Mound>& mounds() const { return l_.mounds; }
     const std::vector<Brink>& brinks() const { return l_.brinks; }
     const std::vector<Notch>& notches() const { return l_.notches; }
     // How far a spot lies under the run that it fell from, m, or 0 where nobody is lost. See Lost.h.
