@@ -1,0 +1,96 @@
+// Fire in the Hole, one of the game's own runs: this file is the run. Change it while it's being ridden and the hill changes with it. Its name, its place
+// on the trail map, best times, goals and missions stay as they are, for they go by "replaces".
+// Ground that changes under a ride: dynamite goes off ahead of the rider and leaves craters. First each on its own, then a field of them with three ways
+// through it, then the road itself is blown out in front of the rider, twice, and there is a detour. The last charge blows a hole in a wall of snow. Behind
+// it a tunnel goes down under the hill and comes out of a cliff, up into the open air.
+{
+  "format": 1,
+  "replaces": "blasting",
+  "name": "Fire in the Hole",
+  "rating": "blue",
+  "length": 1145,
+  "side": 72,
+  "luck": 14,  // puts no tree where people go around a crater
+  "ground": {"woodsEdge": 0, "across": 0, "along": 0, "luck": 0},
+  // Steeper above each split than at it, so that all the ways are seen from there.
+  "pitch": [[0, 23], [30, 24], [58, 12], [80, 11], [170, 11], [230, 9], [280, 11], [320, 15], [365, 14], [410, 10.5], [600, 10.5], [635, 16], [670, 16], [704, 13], [715, 12], [726, 20], [743, 19], [762, 11], [790, 11], [805, 12], [816, 20], [833, 18], [849, 8], [860, 7], [955, 8], [969, 21], [990, 23], [1035, 23], [1075, 9], [1145, 8]],
+  "width": [[0, 32], [60, 26], [130, 24], [170, 18], [205, 22], [245, 22], [290, 18], [350, 24], [385, 14], [560, 14], [600, 20], [660, 20], [684, 14], [824, 14], [850, 18], [862, 30], [873, 38]],
+  // It swings with the ways that wind around it, and further than it is wide. Straight down is through the trees.
+  "line": [[0, 0], [285, 0], [345, -6], [420, 11], [482, 0], [546, -9], [600, 4], [652, -7], [712, 0], [722, 0], [764, 8], [806, 0], [842, -8], [882, 0], [1145, 0]],
+  "flat": [[0, 12], [350, 14], [385, 10], [560, 10], [610, 14], [690, 10], [815, 10], [850, 12]],
+  "bankLeft": [[0, 2.86], [60, 9.09], [290, 9.09], [340, 2.86], [390, 11.31], [560, 11.31], [610, 4.57], [690, 11.31], [815, 11.31], [845, 0]],
+  "bankRight": [[0, 2.86], [60, 9.09], [290, 9.09], [340, 2.86], [390, 11.31], [560, 11.31], [610, 4.57], [690, 11.31], [815, 11.31], [845, 0]],
+  "woods": [[0, 0.5], [310, 0.5], [360, 0.8], [830, 0.8], [860, 0.5]],
+  // The wall at 885 and the cliff at 961.5.
+  "heap": [[885, 0], [894, 9], [959.5, 9], [961.5, -4.35]],
+  "winding": {"path": [[0, -30], [30, -30], [118, 30], [208, -28], [300, 0], [1040, 0], [1145, -40]], "dig": 0.7},
+  // First one off to the side, to be looked at. Then they come nearer and get deeper. In the crater field two rows lie in the middle, close enough to pump
+  // from one to the next, and smaller ones beside The Fuse. The two with a "hole" take the road from edge to edge. The one that goes "through" opens the wall.
+  "dynamite": [
+    {"x": 66, "off": 9, "radius": 5.5, "depth": 0.5}, {"x": 104, "off": -8.5, "radius": 5.5, "depth": 0.55},
+    {"x": 144, "off": 5, "radius": 5.5, "depth": 0.6}, {"x": 184, "off": -4, "radius": 6, "depth": 0.65},
+    {"x": 226, "off": 10.5, "radius": 5.5, "depth": 0.65}, {"x": 226, "off": -10.5, "radius": 5.5, "depth": 0.65},
+    {"x": 264, "off": 0, "radius": 6.5, "depth": 0.75}, {"x": 398, "off": 0, "radius": 5.5, "depth": 0.55},
+    {"x": 421, "off": 0, "radius": 5.5, "depth": 0.6}, {"x": 444, "off": 0, "radius": 5.5, "depth": 0.6},
+    {"x": 515, "off": 0, "radius": 5.5, "depth": 0.65}, {"x": 538, "off": 0, "radius": 5.5, "depth": 0.7},
+    {"x": 561, "off": 0, "radius": 5.5, "depth": 0.7}, {"x": 392, "off": -38.66, "radius": 3.6, "depth": 0.6},
+    {"x": 417, "off": -24.41, "radius": 3.6, "depth": 0.6}, {"x": 442, "off": -38.33, "radius": 3.6, "depth": 0.6},
+    {"x": 520, "off": 32.75, "radius": 3.6, "depth": 0.6}, {"x": 545, "off": 20.47, "radius": 3.6, "depth": 0.6},
+    {"x": 570, "off": 32.58, "radius": 3.6, "depth": 0.6}, {"x": 716, "off": 0, "radius": 4.1, "depth": 2.4, "width": 21, "wave": 1.3, "hole": 6},
+    {"x": 806, "off": 0.01, "radius": 4.5, "depth": 2.4, "width": 21, "wave": 1.3, "hole": 6}, {"x": 886, "off": 0, "radius": 6.5, "depth": 0, "through": 890.9},
+    {"x": 1066, "off": 9.5, "radius": 4.5, "depth": 0.5}, {"x": 1084, "off": -9.5, "radius": 4.5, "depth": 0.5},
+    {"x": 1102, "off": 9.5, "radius": 4.5, "depth": 0.55}, {"x": 1120, "off": -9.5, "radius": 4.5, "depth": 0.55}
+  ],
+  // It dives, so that its end can climb as steeply as a kicker and still come out low enough over the slope to be landed. Straight for the last 21 m: a bend
+  // throws people up the wall, and from there nobody leaves the lip upright.
+  "tubes": [
+    {"x": 890, "up": 0.02, "length": 77.3, "pitch": [[0, 8], [6, 8], [24, 21.5], [50, 21.5], [72, -16], [77.3, -16]], "turn": [[0, 0], [10, 0], [24, 9], [42, -9], [56, 0]],
+     "floor": [[0, 8.4], [14, 4], [24, 3.2], [60, 3.2], [77.3, 4.8]], "radius": 3, "left": [[0, 180], [74.8, 180], [76.8, 60], [77.3, 40]], "right": [[0, 180], [74.8, 180], [76.8, 60], [77.3, 40]]}
+  ],
+  // Two ways wind around the row in the middle and around each other, and all three meet once halfway. Then the detour winds around the road.
+  "sideTrails": [
+    {"key": "fuse", "name": "The Fuse", "hint": "Tight, with blasts on both sides. Keep weaving.", "from": 335, "to": 625,
+     "path": [[335, 0.6], [375, -19], [417, -33.9], [445, -26.1], [480, 0], [518, 25.3], [545, 32], [580, 19], [625, 6.2]],
+     "width": [[335, 16], [385, 14], [445, 14], [468, 22], [496, 22], [520, 14], [580, 14], [625, 16]]},
+    {"key": "patrol-road", "name": "Patrol Road", "hint": "They don't blast their own road. It's the long way.", "from": 335, "to": 625,
+     "path": [[335, 10.6], [375, 23], [412, 19.5], [440, 15.7], [480, 0], [522, -19.8], [552, -25.4], [588, -23.4], [625, -3.8]],
+     "width": [[335, 16], [375, 20], [440, 18], [466, 24], [498, 24], [524, 20], [588, 22], [625, 16]]},
+    {"key": "detour", "name": "Detour", "hint": "Road's out. Go around, then under the lights to the other side.", "from": 615, "to": 850,
+     "path": [[615, 1.2], [650, 22], [685, 26], [714, 22], [757, -7.4], [803, -23.6], [826, -15.3], [850, -0.8]],
+     "width": [[615, 16], [685, 16], [728, 14], [748, 22], [776, 22], [796, 16], [835, 22], [850, 24]]}
+  ],
+  // Past each crossing a wall of old firs stands between the lanes, so that from the open snow in the middle you see where each goes on.
+  "oldTrees": [
+    [528, 9.2], [528.7, 13.3], [528.7, 17.3], [532.2, 9.3], [531.5, 13.8], [530.9, 18.2], [534.4, 9.1], [534.7, 12.5], [535.4, 16], [536, 19.5],
+    [539.3, 9.2], [539.6, 13], [539.2, 16.6], [538.4, 20.3], [542.6, 9.2], [541.8, 13.1], [541.6, 16.9], [542.1, 20.8], [545.3, 9.2], [545.9, 13.1],
+    [546.6, 17], [546.7, 21], [550.4, 9.1], [550.2, 13], [549.5, 16.9], [548.9, 20.7], [552.9, 9.3], [552.4, 12.9], [552.7, 16.4], [553.4, 19.8],
+    [556.5, 9.3], [557.2, 13.8], [557.6, 18.4], [561.2, 9], [560.6, 13.1], [559.9, 17.2], [563.3, 9.5], [563.3, 15.6], [567.7, 9.4], [568.3, 13.3],
+    [571.7, 10.6], [550.4, -10], [552.9, -10.1], [556.5, -10.1], [561.2, -10.3], [563.3, -9.6]
+  ],
+  // Lips down the left side of Patrol Road, each bigger than the last, and one where the detour comes back.
+  "features": [
+    {"kind": "lip", "x": 385, "off": 23.6, "height": 0.5, "width": 4.8, "turn": -6, "taller": "right"},
+    {"kind": "lip", "x": 411, "off": 23.4, "height": 0.67, "width": 4.8, "turn": -7, "taller": "right"},
+    {"kind": "lip", "x": 548, "off": -28.6, "height": 0.84, "width": 4.8, "turn": -13, "taller": "right"},
+    {"kind": "lip", "x": 680, "off": 28, "height": 0.6, "width": 4.4, "taller": "right"}
+  ],
+  // It's patrol's road: their hut and sleds at the top, lights over the road where it is about to go, and boards wherever it is closed.
+  "sights": [
+    {"kind": "cottage", "x": 50, "off": 24, "turn": 63, "up": 1.8}, {"kind": "bobsled", "x": 44, "off": 20.2, "turn": 29, "size": 1.7, "up": 0.2},
+    {"kind": "bobsled", "x": 48, "off": 22, "turn": 11, "size": 1.7, "up": 0.2}, {"kind": "bobsled", "x": 318, "off": 17.5, "turn": 74, "size": 1.7, "up": 0.2},
+    {"kind": "bobsled", "x": 614, "off": -27, "turn": -63, "size": 1.7, "up": 0.2}, {"kind": "bobsled", "x": 858, "off": 22, "turn": 46, "size": 1.7, "up": 0.2},
+    {"kind": "traffic lights", "x": 702, "off": 0}, {"kind": "traffic lights", "x": 792, "off": 0},
+    {"kind": "plank wall", "x": 703, "off": 9.6, "turn": 83}, {"kind": "plank wall", "x": 709, "off": 10.8, "turn": 83},
+    {"kind": "plank wall", "x": 873, "off": -21.5, "turn": 151, "size": 1.1}, {"kind": "plank wall", "x": 879, "off": -21.5, "turn": 151, "size": 1.1},
+    {"kind": "plank wall", "x": 873, "off": 21.5, "turn": 29, "size": 1.1}, {"kind": "plank wall", "x": 879, "off": 21.5, "turn": 29, "size": 1.1}
+  ],
+  "hints": [
+    {"x": 0, "name": "Fire in the hole", "hint": "Patrol's blasting today. Crossed poles mean it's about to blow."},
+    {"x": 150, "name": "Fresh craters", "hint": "Go around them, or stay low and soak them up."},
+    {"x": 290, "name": "The crater field", "hint": "Pump the row in the middle, or wind around it. Everything meets halfway."},
+    {"x": 612, "name": "Road work", "hint": "The road's about to go. Jump the holes, or take the detour. It starts on the right and crosses over."},
+    {"x": 838, "name": "Dead end", "hint": "Yep, that's a wall. Keep your speed, it won't be there long."},
+    {"x": 961.5, "name": "Daylight", "hint": "Flat base, eyes on the landing."},
+    {"x": 1045, "name": "Leftovers", "hint": "They had a few left. Stay in the middle."}
+  ]
+}

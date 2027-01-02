@@ -777,7 +777,9 @@ private:
     double designOf(const std::string& run) const {
         const board::OwnLevel* own = nullptr;
         for (const auto& o : board::ownLevels()) if (o->key == run) own = o.get();
-        double& known = designs_[own ? run + "#" + std::to_string(own->level.remade) : run];
+        int saves = 0;  // one of the game's own may be a file that somebody is changing
+        for (const auto& [id, file] : board::runFiles()) if (file.ridden && run == file.ridden->level.key) saves = file.saves;
+        double& known = designs_[own ? run + "#" + std::to_string(own->level.remade) : saves ? run + "#" + std::to_string(saves) : run];
         if (known > 0) return known;
         const board::Mountain& m = board::theMountain();
         if (own) return known = own->good() ? board::RunDesign::of(own->level.layout()) : 0;
@@ -786,7 +788,7 @@ private:
             for (const board::Trail& t : m.trails) if (run.compare(9, std::string::npos, t.name) == 0) return known = board::RunDesign::of(m, t);
             return 0;
         }
-        for (const board::Level& l : board::levels) if (run == l.key) return known = board::RunDesign::of(l.layout());
+        for (const board::Level& l : board::levels) if (run == l.key) return known = board::RunDesign::of(board::levelOf(l.id).layout());
         return 0;
     }
     // The number a run had when it was last finished, 0 for one from before anything we know of, or -1 if it never was.
@@ -990,7 +992,7 @@ private:
     std::string unexplored() const {
         for (const board::Level& l : board::levels) {
             if (hidden(l) || !isOpen(l.key)) continue;
-            for (const board::Way& w : l.layout().ways) if (record("way.", std::string(l.key) + "." + w.key) <= 0) return l.key;
+            for (const board::Way& w : board::levelOf(l.id).layout().ways) if (record("way.", std::string(l.key) + "." + w.key) <= 0) return l.key;
         }
         return "";
     }
@@ -2473,7 +2475,12 @@ private:
     void drawResult(const RideView& ride, const std::string& head, const std::string& words) {
         std::string said = words + testWords(ride);
         if (!opened_.empty()) { if (said.back() != '.') said += "."; said += " " + newsWords() + "."; }
-        if (browses(ride)) { drawAlbum(ride, head, said + goalWords()); return; }
+        if (browses(ride)) {
+            const std::string goal = goalWords();
+            if (!goal.empty() && !said.empty() && said.back() != '.') said += ".";
+            drawAlbum(ride, head, said + goal);
+            return;
+        }
         const bool goals = !practicing() && board::Progress::hasGoals(level().key);
         card(head, said, onward(), ended_, ink, (goals ? 34 : 0) + (ahead_.empty() ? 0 : 130));
         const double show = rise(ended_, 0.2, 0.55);

@@ -1,3 +1,4 @@
+// To change this run, change Levels/blasting.json. That is what is ridden. What is here is only left for when that file is missing or can't be read.
 // Ground that changes under a ride: dynamite goes off ahead of the rider and leaves craters. First each on its own, then a field of them with
 // three ways through it, then the road itself is blown out in front of the rider, twice, and there is a detour. The last charge blows a hole in a wall of snow. Behind it a tunnel goes down under the hill and comes out of a cliff, up into the open air.
 #pragma once

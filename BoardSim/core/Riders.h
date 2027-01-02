@@ -604,8 +604,9 @@ private:
     int wanted() const {
         if (!race_.empty()) return 0;  // the course is closed for the race
         double n = busyAt(levelOf(course.id).rating);
-        if (const OwnLevel* own = ownLevel(course.id)) { if (own->people >= 0) n = own->people; }
-        else switch (course.id) {
+        const OwnLevel* own = riddenLevel(course.id);
+        if (own && own->people >= 0) n = own->people;
+        else if (!isOwn(course.id)) switch (course.id) {
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: case CourseId::Groundswell: case CourseId::Lopsided: n = 4; break;
         case CourseId::LostLine: case CourseId::Runout: case CourseId::OldTracks: n = 0; break;  // far from the lifts
