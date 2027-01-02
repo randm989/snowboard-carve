@@ -146,10 +146,13 @@ public:
         for (Cat& c : near_) {
             Swerve s{c.run, c.part, c.lane, 0};
             for (const Swerve& was : swerves_) if (was.run == s.run && was.part == s.part && was.lane == s.lane) s.by = was.by;
-            const Vec3 to = player.pos - c.pos, right = cross(c.up, c.way);
-            const double ahead = dot(to, c.way), aside = dot(to, right), room = halfWide + 1.6, sees = 20 + 1.2 * std::max(0.0, -dot(player.vel, c.way));
+            const Vec3 to = player.pos - c.pos;
+            // How far to the cat's right they stand of where its lane goes past them. Straight ahead of the cat would be wrong: the run bends on the way there.
+            const Run& r = runs_[size_t(c.run)];
+            const double slant = r.at(r.slant, player.pos.x), aside = ((c.lane + 0.5) / team * 2 - 1) * r.at(r.half, player.pos.x) - (player.pos.y - r.at(r.middle, player.pos.x)) / std::sqrt(1 + slant * slant);
+            const double ahead = dot(to, c.way), room = halfWide + 1.6, sees = 20 + 1.2 * std::max(0.0, -dot(player.vel, c.way));
             double want = 0;
-            if (ahead > -halfLong - 3 && ahead < sees && std::fabs(aside) < room) want = aside > 0 ? aside - room : aside + room;
+            if (ahead > -halfLong - 3 && ahead < sees && std::fabs(aside) < room) want = (std::fabs(aside) < 1 && s.by != 0 ? s.by < 0 : aside > 0) ? aside - room : aside + room;  // and no changing sides for somebody in the middle
             s.by += std::max(-2.5 * dt, std::min(2.5 * dt, want - s.by));
             swerves.push_back(s);
             if (s.by != 0) place(c, c.pos.x, (c.lane + 0.5) / team * 2 - 1, s.by);
