@@ -45,6 +45,7 @@ public:
     double stood = 0;           // how far the end that the board is stood up on is bent on top of that, rad
     double spread = 0;          // and the other end, rad
     double rock = 0;            // how far the whole board tips onto its nose, rad
+    double loads = 0;           // how far the tail is loaded for an ollie, as it shows, 0 to 1
     double twist = 0;           // of the nose about the board's length, rad, positive pressing its right edge. The tail goes the other way
 
     // `weight` is where the feet press, -1 over the tail to 1 over the nose.
@@ -52,6 +53,13 @@ public:
         if (dt <= 0) return;
         bends_ = std::pow(board::Boards::at(s.board).bend, -0.7);
         twists_ = std::pow(board::Boards::at(s.board).torsion, -0.7);
+        // Winding up a spin, a flip or a roll, or leaning on the nose, nobody is sat back over the tail, so it doesn't show as an ollie.
+        // The wind-up unwinds as they push off, and until they have landed it counts as it was then.
+        if (!s.airborne && s.spring <= 0) {
+            const double winds = std::max({board::length(s.bow), std::fabs(s.wind) / std::max(0.01, windMost_), 1.5 * in.fore});
+            winds_ += (smooth(winds / 0.4) - winds_) * (1 - std::exp(-dt / 0.06));
+        }
+        loads = s.tail * (1 - winds_);
         double toNose = 0, toTail = 0, toTwist = 0, toRock = 0, rough = 0;
         if (s.airborne) {
             if (s.hopped && s.airTime < 0.03 && loaded_ > 0.2) popped_ = std::max(popped_, loaded_), kick(-tune.snaps * loaded_, -tune.snaps * loaded_), loaded_ = 0;
@@ -69,10 +77,10 @@ public:
             const double firm = std::max(0.0, 1 - s.sink / 0.04);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press) * firm;
             toRock = (tune.rocking * press + tune.lift * s.feet) * firm;
-            loaded_ = s.tail;
+            loaded_ = loads;
             popped_ = 0;
             // Sat back for an ollie: the tail bends up. RiderPose stands the board up on it.
-            (s.travel > 0 ? toTail : toNose) += tune.loads * s.tail;
+            (s.travel > 0 ? toTail : toNose) += tune.loads * loads;
             // Snow over the tip that leads pushes it back along the board, which bends it up.
             (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);
@@ -88,8 +96,8 @@ public:
         }
         // Stood up on one end, their weight bends it round until the foot over it is nearly down. A landing comes first.
         weighs_ = s.airborne ? tune.landed : weighs_ + (1 - weighs_) * (1 - std::exp(-dt / tune.settles));
-        const double up = s.airborne ? 0 : std::fabs(s.reared + s.travel * tune.pops * s.tail), stands = up * smooth(up / 0.15) * bends_;
-        const double asked = (1 + tune.curls * (s.airborne ? 0 : s.tail)) * weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0), bows = 1 - std::exp(-dt / 0.05);
+        const double up = s.airborne ? 0 : std::fabs(s.reared + s.travel * tune.pops * loads), stands = up * smooth(up / 0.15) * bends_;
+        const double asked = (1 + tune.curls * (s.airborne ? 0 : loads)) * weighs_ * (up > 0 ? stands + std::fabs(rock) * smooth(up / 0.15) : 0), bows = 1 - std::exp(-dt / 0.05);
         stood += (std::min(tune.standsMost, tune.stands * asked) - stood) * bows;
         spread += (std::min(tune.standsMost, tune.spreads * asked) - spread) * bows;
         // A sudden load throws both ends up, the first one to land most. Deep snow takes longer to
@@ -141,6 +149,8 @@ private:
     double load_ = 9.81;
     double bends_ = 1, twists_ = 1;  // how far this board gives, against the first
     bool loose_ = false;
+    double winds_ = 0;  // how much they are winding something up, 0 to 1
+    static inline const double windMost_ = board::Tuning{}.windMost;
     double loaded_ = 0, popped_ = 0;  // how far the tail was bent just now, and how much of an ollie that still shows in the air
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }

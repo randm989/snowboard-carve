@@ -350,5 +350,23 @@ int main() {
         const double fast = turns(1, 9), usual = turns(0, 9), slow = turns(-1, 9), after = turns(1, 0.4);
         CHECK(fast > 1.4 * usual && slow < 0.55 * usual && std::fabs(after - usual) < 5, "a spin of %.0f degrees a second: %.0f hurried, %.0f held back, %.0f after letting go", usual, fast, slow, after);
     }
+    {   // Held past a second with the stick still, the board bends for an ollie. Winding up or leaning on the nose, it stays flat, also in the push.
+        const auto bends = [](double lean, double before, double fore, double squeeze) {
+            BoardSim b; Trials().ride(b.tune); b.reset({}, {1, 0, 0}, 12);
+            StickLean stick; stick.reset({1, 0, 0}); rider::Animator body;
+            double most = 0;
+            for (int i = 0; i < 320 && b.s.fall == Fall::None && !b.s.airborne; ++i) {
+                Input hand; hand.jump = i >= 60 && i < 260; hand.fore = hand.jump ? fore : before;
+                if (hand.jump) hand.lean = lean, hand.right = squeeze;
+                const Input in = stick.aim(hand, b.s, 0.185, DT);
+                Ground g; g.point = {b.s.pos.x, b.s.pos.y, 0};
+                b.step(in, g, DT);
+                if (i % 2) body.update(b.s, in, b.tune, 2 * DT), most = std::max(most, body.boardFlex().stood + body.boardFlex().spread);
+            }
+            return most;
+        };
+        const double still = bends(0, 0, 0, 0), ahead = bends(0, 1, 1, 0), flip = bends(0, 0, 1, 0), spin = bends(1, 0, 0, 0), roll = bends(0, 0, 0, 1);
+        CHECK(still > 0.6 && std::max({ahead, flip, spin, roll}) < 0.05, "jump held for 1.7 s bends the board %.2f with the stick still, %.2f leaning ahead, %.2f winding up a flip, %.2f a spin, %.2f a roll", still, ahead, flip, spin, roll);
+    }
     return failed != 0;
 }
