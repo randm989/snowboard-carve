@@ -83,7 +83,7 @@ export class Look {
         void main() {
           thin = ClumpStretch(kind.x, length(going), kind.z); vec2 way = (modelViewMatrix * vec4(going, 0.0)).xy + vec2(1e-5, 0.0); turn = normalize(way); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.x, kind.z), look.y);
           vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
-          if (Powder(kind.x, kind.z)) { vec3 to = (modelViewMatrix * vec4(rider, 1.0)).xyz, line = normalize(to); float along = dot(p.xyz, line); paint.y *= PowderClears(length(p.xyz - line * along), along - length(to)); }
+          if (Powder(kind.x, kind.z)) { vec3 to = (modelViewMatrix * vec4(rider, 1.0)).xyz, line = normalize(to); float along = dot(p.xyz, line); paint.y *= PowderClears(length(p.xyz - line * along), along, length(to), look.x); }
           gl_PointSize = clamp(look.x * projectionMatrix[1][1] * tall * 0.5 / -p.z, 1.5, kind.x < 0.0 ? 420.0 : 200.0);
         }`,
       fragmentShader: `uniform sampler2D splats; varying vec2 sheet, turn, paint; varying float thin;
