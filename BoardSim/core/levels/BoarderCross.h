@@ -1,3 +1,4 @@
+// To change this run, change Levels/boarder-cross.json. That is what is ridden. What is here is only left for when that file is missing or can't be read.
 // Timing: a race course that starts like the real ones (900 to 1,300 m) and turns the whole way down. Every turn is a berm: the wall takes up four fifths
 // of the run, and the run is narrower there, so narrow that the shortest way down has to turn almost as much as the middle does.
 // What lies inside a wall changes from one to the next, clean snow or slow snow, so that no one line is right for all of them. The turns run into each other, so what holds the speed down is the riding, not a straight. Where one of them

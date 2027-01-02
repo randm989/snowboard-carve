@@ -1,3 +1,4 @@
+// To change this run, change Levels/ricochet.json. That is what is ridden. What is here is only left for when that file is missing or can't be read.
 // An old bobsled track that nobody has looked after. Every bend has a high wall outside, with what is left of its planks along the top,
 // and it throws you across to the next. The straights between are where the sleds ran: glazed, so stay flat on them and turn on the walls.
 // Tracks built from snow each winter, as in St. Moritz, name their bends, and so does this one. It winds after Switchback at Stowe, a

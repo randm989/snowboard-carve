@@ -1,0 +1,40 @@
+// Tree Run, one of the game's own runs: this file is the run. Change it while it's being ridden and the hill changes with it. Its name, its place on the
+// trail map, best times, goals and missions stay as they are, for they go by "replaces".
+// Looking ahead: off the open run and into the trees, seven big banked turns on a track one rider wide, and a kicker back out. Laid after a real one, turn
+// by turn and second by second: about 3 s from turn to turn, each held for 2 to 4 s, one straight in the middle with a kicker on it, and trunks at arm's
+// length all the way.
+{
+  "format": 1,
+  "replaces": "tree-run",
+  "name": "Tree Run",
+  "rating": "blue",
+  "length": 376,
+  "side": 45,
+  // The track runs across the hill for most of its way, so the hill is steeper than it rides.
+  "pitch": [[0, 20], [3, 20], [10, 6], [60, 7.5], [90, 8], [150, 8], [170, 6.5], [218, 6.5], [236, 8], [284, 8], [300, 8], [317, 11], [330, 11], [350, 7]],
+  "snow": "untouched",
+  "chop": [[10, 0], [26, 0.08], [40, 0]],
+  "woods": [[34, 0.2], [48, 0.9], [314, 0.9], [330, 0.1]],
+  "ground": {"woodsEdge": 7, "across": 0, "along": 0, "luck": 9.9},
+  // The track, turn by turn: [degrees off straight down that it heads after the turn, metres of track that takes], and in a third place a jump on it.
+  // The snow, the banks and the trees along it come by themselves. "exits" are short ways out to the side trail.
+  "treeRun": {
+    "from": 34, "room": 2.2, "floor": 2, "luck": 5, "exits": [78, 196, 262], "exitsTo": "The Easy Way",
+    "turns": [[38, 30], [-46, 32], [-46, 3], [42, 38], [50, 16], [-30, 34], [4, 24], [4, 26, {"kind": "kicker", "at": 5, "size": 0.7}], [50, 40], [-42, 34], [-42, 8], [4, 22], [4, 24]]
+  },
+  // The open run that it leaves. Its "path" is measured from the middle of the hill, as the track swings back and forth beside it.
+  "sideTrails": [
+    {"key": "road", "name": "The Easy Way", "hint": "Groomed all the way. The trees will still be there.", "from": 14, "to": 350, "sign": false, "fromHill": true,
+     "path": [[12, -2], [40, -14], [70, -24], [110, -26], [250, -24], [310, -16], [350, 4]], "width": [[14, 10], [60, 16], [300, 16], [350, 14]]}
+  ],
+  "snowPatches": [
+    {"from": -60, "to": 12, "left": -55, "right": 55, "snow": "groomed"},
+    {"from": 312, "to": 436, "left": -45, "right": 45, "snow": "groomed"}
+  ],
+  "hints": [
+    {"x": 0, "name": "Into the trees", "hint": "Find the packed track. It's one board wide."},
+    {"x": 60, "name": "Let the banks turn you", "hint": "Look where the track goes next. Your feet will follow."},
+    {"x": 166, "name": "Out of the long one", "hint": "Stay straight and loose. A kicker, then the next turn."},
+    {"x": 280, "name": "Back onto the run", "hint": "One more turn, then up and out."}
+  ]
+}

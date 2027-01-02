@@ -21,7 +21,7 @@ FString FLevelFolder::ReportOf(const FString& Name) { return Folder() / Name + T
 
 FString FLevelFolder::ReportFor(int32 Number) const
 {
-	const board::OwnLevel* Level = board::ownLevel(static_cast<board::CourseId>(Number - 1));
+	const board::OwnLevel* Level = board::fileLevel(static_cast<board::CourseId>(Number - 1));
 	const FFile* Found = Files.FindByPredicate([&](const FFile& One) { return Level && board::LevelFile::keyOf(TCHAR_TO_UTF8(*One.Name)) == Level->key; });
 	return Found ? TEXT("Levels/") + Found->Name + TEXT(".report.md") : FString(TEXT("the Levels folder"));
 }
@@ -32,7 +32,7 @@ void FLevelFolder::ReadModels()
 	IFileManager::Get().FindFiles(Found, *(Folder() / TEXT("*.obj")), true, false);
 	const auto Again = [this](const FString& Name)
 	{
-		for (const std::shared_ptr<board::OwnLevel>& Level : board::ownLevels())
+		for (const std::shared_ptr<board::OwnLevel>& Level : board::fileLevels())
 		{
 			if (std::find(Level->uses.begin(), Level->uses.end(), std::string(TCHAR_TO_UTF8(*Name.ToLower()))) == Level->uses.end())
 			{
@@ -130,7 +130,8 @@ TArray<int32> FLevelFolder::Read()
 		Known->Size = Now.FileSize;
 		const board::CourseId Id = board::LevelFile::give(TCHAR_TO_UTF8(*Name), TCHAR_TO_UTF8(*Text));
 		Changed.Add(static_cast<int32>(Id) + 1);
-		board::OwnLevel& Level = *board::ownLevels()[static_cast<int32>(Id) - board::firstOwn];
+		const auto All = board::fileLevels();
+		board::OwnLevel& Level = **std::find_if(All.begin(), All.end(), [Id](const std::shared_ptr<board::OwnLevel>& One) { return One.get() == board::fileLevel(Id); });
 		Known->bToTry = true;
 		for (const std::string& Wrong : Level.wrong)
 		{
@@ -170,7 +171,7 @@ TArray<int32> FLevelFolder::Watch(double DeltaSeconds)
 		const board::LevelCheck Check = Trying.Get();
 		Trying = TFuture<board::LevelCheck>();
 		Tried->verdict = Check.verdict;
-		const auto& All = board::ownLevels();
+		const auto All = board::fileLevels();
 		if (std::find(All.begin(), All.end(), Tried) != All.end()) // not saved again meanwhile
 		{
 			FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Check.report.c_str())), *ReportOf(TriedName), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
@@ -192,9 +193,9 @@ void FLevelFolder::TryNext()
 		{
 			File.bToTry = false;
 			const std::string Key = board::LevelFile::keyOf(TCHAR_TO_UTF8(*File.Name));
-			for (const std::shared_ptr<board::OwnLevel>& Level : board::ownLevels())
+			for (const std::shared_ptr<board::OwnLevel>& Level : board::fileLevels())
 			{
-				if (Level->key == Key)
+				if (Level->key == Key && !Level->gone)
 				{
 					Tried = Level;
 				}

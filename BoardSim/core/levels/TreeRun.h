@@ -1,3 +1,4 @@
+// To change this run, change Levels/tree-run.json. That is what is ridden. What is here is only left for when that file is missing or can't be read.
 // Looking ahead: off the open run and into the trees, seven big banked turns on a track one rider wide, and a kicker back out.
 // Laid after a real one, turn by turn and second by second (Josh, 2027-01-01): about 3 s from turn to turn, each held for 2 to 4 s, one straight
 // in the middle with a kicker on it, and trunks at arm's length all the way.

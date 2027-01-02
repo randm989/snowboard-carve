@@ -633,6 +633,7 @@ struct Layout {
     std::vector<Heave> heaves;
     double seaFrom = 0, seaTo = 0;  // between them the near side of every wave is drawn with a wash, as a sea is painted, m down the hill
     double seaWash = 1;           // how strong that is, 0 to 1
+    double shelf = 0;             // m beside the run over which ground that was levelled for it goes back to the hill as it was. 0 leaves it to the game: 14, or 30 with `trench`
     double trench = 0;            // 1 sinks the rivers into the run as it lies, level across, and not into the hill it is dug into. For a run laid out with `follow`
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Snap> snaps;      // trees that fold in front of the rider

@@ -8,7 +8,8 @@
 #include <memory>
 
 /**
- * The levels that players made: every .json file in the project's Levels folder (LevelFile.h reads them). A file that is saved
+ * The levels that are files: every .json file in the project's Levels folder (LevelFile.h reads them). Those that players made, and the game's own runs
+ * that are files too. A file that is saved
  * while the game runs is read again within a second. Scripted riders then try it on another thread, and what they found is
  * written beside it as <name>.report.md. A level is only numbers and words, so nobody's level can run anything.
  */
