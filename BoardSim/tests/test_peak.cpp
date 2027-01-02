@@ -97,7 +97,14 @@ int main(int argc, char** argv) {
     int down = 0;
     double time = 0;
     for (const Run& r : runs) { down += r.done; if (r.done) time += r.t; else std::printf("      %-18s u %4.0f, %5.1f off the middle, pitch %.0f\n", falls[int(r.fall)], r.u, r.v - c.trackCentre(r.u), c.pitchAt(r.u)); }
-    CHECK(down >= 0.7 * starts, "careful riders get down: %d of %d, in %.0f s", down, starts, time / std::max(1, down));
+    // A black has no easy way: who only side-slips gets down the upper half, and is stopped by the first band of rock.
+    int half = 0;
+    for (const Run& r : runs) half += r.u > peak::bands[0].u - 15;
+    CHECK(half >= 0.7 * starts && down <= 0.1 * starts, "side-slipping, %d of %d get to the first band of rock and %d to the bottom, in %.0f s", half, starts, down, time / std::max(1, down));
+    // The worn way leads through the gaps in all of them, with room to both sides.
+    int blocked = 0;
+    for (const Trail::Point& p : it->points) for (double aside : {-2.0, -1.0, 0.0, 1.0, 2.0}) blocked += m.solidAt(p.x - aside * peak::c, p.y + aside * peak::c) != nullptr;
+    CHECK(blocked == 0, "%d spots on the worn way where rock stands", blocked);
 
     int lazy = 0;
     for (double v : {-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0}) for (double speed : {2.0, 5.0}) lazy += straight(c, 10, v, speed, c.length() - 10).done;

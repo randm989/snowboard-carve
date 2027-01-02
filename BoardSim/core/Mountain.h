@@ -886,6 +886,7 @@ public:
     void planGlades();  // the tree runs beside the groomed ones, and the groomed runs that some of them need
     void relaySmuggler();
     void bendRuns();
+    static std::vector<Trail::Point> peakLine();  // from peak::line, which has to fit the rocks there
     void planPeak();    // the black run off the peak in place of a line of the bowl, and the end of East Ridge, so that it joins at a shallow angle
     void planSides();   // and the short runs beside the groomed ones, once everything else stands
     void planLower();   // only the runs below the shelf, for a mountain that has the upper trails
@@ -961,6 +962,7 @@ public:
                 Wear::get32(at, end, y);
                 t.points.push_back({int32_t(x) / 1000.0, int32_t(y) / 1000.0});
             }
+            if (t.name == peak::name) t.points = peakLine();  // not as the file has it: the rocks are laid anew each time, and the way has to lead past them
             (flag & 2 ? former : trails).push_back(std::move(t));
         }
         if (!wear.load(at, end)) return false;
@@ -2439,6 +2441,11 @@ inline void Mountain::bendRuns() {
     settle();
     deep_.clear();
 }
+inline std::vector<Trail::Point> Mountain::peakLine() {
+    std::vector<Trail::Point> rough;
+    for (const peak::Spot& p : peak::line) rough.push_back({peak::xAt(p.u, p.v), peak::yAt(p.u, p.v)});
+    return TrailFinder::even(rough);
+}
 inline void Mountain::planPeak() {
     const auto find = [&](const char* name) { return std::find_if(trails.begin(), trails.end(), [&](const Trail& t) { return t.name == name; }); };
     // It takes the place of the other line on that side of the bowl, and its number too, as much along the runs hangs on those.
@@ -2448,9 +2455,7 @@ inline void Mountain::planPeak() {
         if (spot == trails.end()) return;
         former.push_back(*spot);
     }
-    std::vector<Trail::Point> rough;
-    for (const peak::Spot& p : peak::line) rough.push_back({peak::xAt(p.u, p.v), peak::yAt(p.u, p.v)});
-    *spot = {peak::name, false, 0, TrailFinder::even(rough)};
+    *spot = {peak::name, false, 0, peakLine()};
     if (const auto ridge = find("East Ridge"), home = find("Long Way Home"); ridge != trails.end() && home != trails.end()) {
         std::vector<Trail::Point>& p = ridge->points;
         constexpr double from = 2500, to = 2836;
