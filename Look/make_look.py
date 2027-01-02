@@ -316,6 +316,9 @@ float3 up = normalize(Up);
 // the colour, which takes the sun away and lets a live shadow add nothing on top, and the sky light
 // that this loses is given back as a glow.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
+// A wall that faces the sun, like one side of a halfpipe, loses more with the sun than flat snow does, and its shadows would turn
+// black. So there the sky gets as large a share of the light as it has on the flat. glow: that share, sun: what is left of direct.
+float glow = lerp(Shade, max(Shade, lit * Shade / max(0.01, Sun.z + Shade)), smoothstep(0.15, 0.50, 1.0 - up.z)), sun = lit - glow, part = sun / max(0.05, direct);
 float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
 float2 standing = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
 float open = standing.x;
@@ -328,15 +331,15 @@ if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
 float clean = value;
 [branch] if (Feet > 0.5) { value = K.Footed(value, standing); }
 value = K.InShade(value, open, High);
-float tone = value * min(1.0, lit) * (direct * open * low + Shade) / max(0.01, lit); // as it will look
+float tone = value * min(1.0, lit) * (sun * open * low + glow) / max(0.01, lit); // as it will look
 float plain = value * min(1.0, lit) / max(0.01, lit), paint = plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone));
 // The live shadow of a tree may fall here too, which this can't know. Snow that is only lit by the sky takes less of that ink,
 // or it would turn black there. So the sun's share is made smaller by the difference, and the glow makes up for it.
-float dimmed = max(paint, plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, plain * Shade)));
-float sunny = max(0.0, paint * open * low - (dimmed - paint) * Shade / max(0.05, direct));
+float dimmed = max(paint, plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, plain * glow)));
+float sunny = max(0.0, paint * open * low * part - (dimmed - paint) * glow / max(0.05, direct));
 float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy / 100.0, Lamp1), K.Lamplight(Where.xy / 100.0, Lamp2)));
 // The engine does not light the snow with the cats' lamps, so what they add glows by itself.
-return float3(sunny, (dimmed - sunny) * Shade + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
+return float3(sunny, dimmed * glow - sunny * Shade + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
 """
 value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, Camera=node(snow, "CameraPositionWS"), StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Sea=waved(snow), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Shape=(colour, "G"), Worn=(colour, "B"), Firm=(colour, "A"), Grain=node(snow, "ScalarParameter", parameter_name="Grain", default_value=1.0), Feet=node(snow, "ScalarParameter", parameter_name="Feet", default_value=1.0), # only RideMeasure.cpp sets these two
