@@ -76,7 +76,7 @@ The first 0.1 s of a longer press fold the legs like a tap. Whatever that did to
 
 | | Body (`tapped` in `RiderPose.h`) | Snow (`Snow::taps`) | Sound | Controller |
 |---|---|---|---|---|
-| It pays | knees to the chest and arms out like wings, then as tall as they get for 0.3 s, arms thrown down | a big fan from both edges | a crunch | a knock |
+| It pays | knees to the chest and arms out like wings, then as tall as they get for 0.3 s, arms thrown down | a big fan from both edges | the board's sound dips, then a tenth of a second of bass | a knock |
 | It costs speed | knees up, then thrown back, arms in the air | none | the board slaps | a faint flutter |
 | It does neither, as on flat ground | a low, wide stance for a moment, which steadies them by `pumpWide`, 12 percent, fading over a second | none | none | none |
 | A stomp | sinks in, then straight up tall with the arms out level, for half a second | a wide, low sheet to both sides | landing and slap at once | a heavy knock |
@@ -606,7 +606,7 @@ The mountain opens step by step (`core/Progress.h`), so that a first visit isn't
 
 ## Sound
 
-`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
+`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. Ice and metal have a quiet sound for a flat board and another for an edge (*slice*, *whet*), and on metal *grind* takes over the harder the board is stood up on it. It goes by the edge alone, so a board flat across a rail only glides. A stomp adds *plumped* to the landing. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
 In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. A sliding or rolling body is *dragging*. It also gives the gap under each hand, each knee and the two ends of the board, and one that was coming down and stops at the snow is heard, louder the faster it came. So a tumble and getting up need no script: hands and knees sound when the pose puts them down.
 
