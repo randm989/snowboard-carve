@@ -2,6 +2,7 @@
 #include "Boards.h"
 #include "Courses.h"
 #include "Photos.h"
+#include "PhotoSights.h"
 #include "Pilot.h"
 #include "../core/Snow.h"
 #include <cstdio>
@@ -60,9 +61,8 @@ int main() {
         bool all = shows(f, s.pos) && shows(f, s.pos + Vec3{0, 0, 1.8});
         for (const Vec3& v : p.shows) all = all && shows(f, {v.x, v.y, c.hill(v.x, v.y) + v.z});
         const double sky = Photos::sky(c, eye, s.pos) * 57.3;
-        const bool again = w.at.size() == 2 && w.photos.album[1].kind == Photo::Closer;
-        const double tall = again ? 1.8 / (2 * length(w.at[1].pos - eye) * std::tan(w.photos.album[1].fov / 114.59)) : 0;
-        CHECK(again && shows(w.photos.album[1], w.at[1].pos) && shows(w.photos.album[1], w.at[1].pos + w.at[1].up * 1.8) && tall > 0.2, "  and once more from closer, somebody standing is %.0f%% of its height", tall * 100);
+        const double tall = 1.8 / length(s.pos - eye) / (2 * std::tan(f.fov / 114.59));
+        CHECK(w.at.size() == 1 && (f.with & Photo::Landing) && (f.with & (Photo::Takeoff | Photo::Asked)) && tall > 0.055, "  with the takeoff and the landing, somebody standing is %.0f%% of its height (%d, %zu taken)", tall * 100, f.with, w.at.size());
         // Whoever drops off at a crawl has the snow of the edge behind them, but never in front.
         CHECK(all && sky * length(s.pos - eye) / 57.3 > (speed < 8 ? -3.6 : -0.5) && s.pos.z > Photos::snow(c, s.pos.x, s.pos.y), "  after %.2f s in the air, %.1f m out, sky %.1f degrees under them, lens %.0f, %s in it", s.airTime, s.pos.x - levels_::kennysCliff, sky, f.fov, all ? "everything" : "not everything");
     }
@@ -71,7 +71,7 @@ int main() {
         BoardSim b; b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
         auto snow = std::make_unique<Snow>(); snow->reset(at.point);
         Photos photos; int hangs = 0;
-        for (double t = 0; t < 30 && photos.album.size() < 2 && b.s.fall == Fall::None && b.s.pos.x < levels_::kennysCliff + 40; t += DT) {
+        for (double t = 0; t < 30 && photos.album.empty() && b.s.fall == Fall::None && b.s.pos.x < levels_::kennysCliff + 40; t += DT) {
             Input in; in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
             const Ground g = snow->under(c.sample(b.s.pos.x, b.s.pos.y), b.s, b.tune, DT);
             b.step(in, g, c, DT); snow->step(b.s, b.tune, g, c, DT);
@@ -79,9 +79,9 @@ int main() {
             hangs = 0;
             for (const Grain& one : snow->grains) hangs += one.powder() && one.age < 0.9 && length(one.pos - b.s.pos) < 5;  // thinned out by then, see spray.hlsl
         }
-        CHECK(photos.album.size() == 2 && hangs > 60, "from %.0f m/s, %d puffs of fine snow hang beside them in the closer picture", speed, hangs);
+        CHECK(photos.album.size() == 1 && hangs > 60, "from %.0f m/s, %d puffs of fine snow hang beside them in the picture", speed, hangs);
     }
-    { const Went w = go(c, 19, false, 5, levels_::kennysCliff + 60); const auto& all = w.photos.album; CHECK(all.size() == (all.size() && all[0].kind == Photo::Flying ? 2u : 1u) && all.back().kind != Photo::Fallen, "down the chute: %zu, %s", all.size(), all.size() > 1 ? "of a hop" : "as they pass"); }
+    { const Went w = go(c, 19, false, 5, levels_::kennysCliff + 60); const auto& all = w.photos.album; CHECK(all.size() == 1 && all.back().kind != Photo::Fallen, "down the chute: %zu, %s", all.size(), all.size() && all[0].kind == Photo::Flying ? "of a hop" : "as they pass"); }
     { const Went w = go(c, 0, true, 5, levels_::kennysCliff + 60, true); CHECK(w.at.size() >= 2 && w.photos.album.back().kind == Photo::Fallen && w.photos.album[w.at.size() - 2].kind != Photo::Fallen, "a fall is taken too, once"); }
     {   // The end: nobody steers, and they stand still soon enough.
         int stood = 0;
@@ -111,6 +111,8 @@ int main() {
             const Course r(l.id);
             const auto& all = r.photographers();
             if (all.empty()) continue;
+            const auto sights = photoSights(r, Scenery(r));
+            const Vec3 sun = photoSun(daylights[lightFor(l.id)]);
             CHECK(l.rating != Rating::Green && !l.story && all.size() <= 8, "%s has %zu", l.name, all.size());
             for (size_t i = 0; i < all.size(); ++i) {
                 const Photographer& who = all[i];
@@ -126,12 +128,14 @@ int main() {
                     o.lane = [&](double x) { return r.trackCentre(x) + side; };
                     Pilot pilot(r, skills::expert, 9, o);
                     Photos photos;
+                    photos.sights = sights;
+                    photos.sun = sun;
                     bool there = false;
                     for (double t = 0; t < 40 && b.s.pos.x < who.x1 + 5 && b.s.fall == Fall::None; t += DT) {
                         b.step(pilot(b.s, DT), r.sample(b.s.pos.x, b.s.pos.y), r, DT);
                         there = there || b.s.pos.x > std::min(who.passes, who.x1 - 2);
                         near = std::min(near, std::hypot(b.s.pos.x - who.x, b.s.pos.y - who.y));
-                        if (const Photo* f = photos.step(r, b.s, b.tune, DT); f && f->by == int(i) && f->kind != Photo::Fallen) { ++got; CHECK(shows(*f, b.s.pos) && Photos::sky(r, f->eye, b.s.pos + Vec3{0, 0, 1.2}) > -1, "  %s at %.0f m: the rider is in it", l.name, who.x); }
+                        if (const Photo* f = photos.step(r, b.s, b.tune, DT); f && f->by == int(i) && f->kind != Photo::Fallen) { ++got; const double tall = 1.8 / length(b.s.pos - f->eye) / (2 * std::tan(f->fov / 114.59)); std::printf("      %s %.0f: %s%s%s%s%s, rider %.0f%%, lens %.0f\n", l.name, who.x, f->with & Photo::Takeoff ? "takeoff " : "", f->with & Photo::Landing ? "landing " : "", f->with & Photo::Line ? "line " : "", f->with & Photo::Sun ? "sun " : "", f->with & Photo::Thing ? "thing" : "", tall * 100, f->fov); CHECK(f->with && tall > 0.07 && shows(*f, b.s.pos) && Photos::sky(r, f->eye, b.s.pos + Vec3{0, 0, 1.2}) > -1, "  %s at %.0f m: the rider is in it", l.name, who.x); }
                     }
                     came += there;
                 }

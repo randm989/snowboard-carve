@@ -1183,6 +1183,7 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - About one in three of the first pictures had a black band across it. It was the photographer's own gloves, held up in front of the lens.
 - Three photographers stood exactly where riders come through. They were clear of the riders the tool had sent, but not of the next ones. A test now rides past every one of them.
 - In the real game another rider filled the front of two pictures. Photographers now wait until nobody is between them and you, and if that takes too long they don't press at all.
+- The designer's verdict on the first close pictures: a good jump, but it could be anywhere. It can't be just the rider, it has to be the rider in relation to something else. So the close ones are gone. Every picture of a jump now takes in where you left the snow and where you'll land, and every carve the line you cut and a tree, a rock or a lift beside it. With nothing of that in view they don't press. Most of them had to move further down the hill, to where both ends of a jump can be seen at once.
 - A ride shows five pictures at most, the best ones. And the game asks where to save them instead of choosing a folder itself.
 
 **Pulling in, stretching out**
