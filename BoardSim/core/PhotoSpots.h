@@ -12,10 +12,12 @@ struct PhotoSpot {
     int run;                          // a CourseId
     Photographer::Wants wants;
     double x, y, x0, x1, y0, y1, passes;  // as in Photographer
+    double lucky = 0, wildX = 0, wildY = 0, denX = 0, denY = 0;  // and these, for the special ones
     Photographer stands() const {
         const bool air = wants == Photographer::Air;
         Photographer p{x, y, {}, wants == Photographer::Carve ? std::max(x0, passes - 40) : x0, x1, y0, y1, air ? x1 + 1 : passes, 1};  // a turn higher up isn't the one
         p.wants = wants;
+        p.lucky = lucky; p.wildX = wildX; p.wildY = wildY; p.denX = denX; p.denY = denY;
         p.high = air ? 9.5 : wants == Photographer::Trail ? 8.5 : 5;
         return p;
     }
@@ -34,11 +36,11 @@ inline constexpr PhotoSpot all[] = {
     {32, Air, 303.3, -37.0, 282, 319, -26, -3, 307},
     {32, Carve, 590.0, -31.0, 569, 629, -31, -5, 608},
     {32, Carve, 928.7, -1.3, 881, 942, -9, 20, 915},
-    {32, Air, 1086.9, -129.7, 1049, 1090, -133, -112, 1076},
+    {32, Air, 1086.9, -129.7, 1049, 1090, -133, -112, 1076, 0.3, 1066, -117},
     {32, Carve, 1497.0, -36.5, 1477, 1522, -59, -34, 1509},
     // High Wire
     {28, Air, 88.9, -2.8, 51, 88, -11, 7, 77},
-    {28, Air, 456.0, 45.9, 450, 486, 17, 35, 476},  // the sun behind them
+    {28, Air, 456.0, 45.9, 450, 486, 17, 35, 476, 0.35, 465, 21},  // the sun behind them
     {28, Air, 636.9, -5.1, 596, 634, -26, -2, 620},
     {28, Air, 1053.3, -0.1, 1014, 1054, -5, 20, 1036},
     {28, Carve, 1342.7, 32.7, 1333, 1366, 7, 25, 1357},  // the sun behind them

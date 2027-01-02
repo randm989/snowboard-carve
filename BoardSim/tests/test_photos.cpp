@@ -1,6 +1,7 @@
 // The photographers: who is taken, when, and whether what has to be in the picture is.
 #include "Boards.h"
 #include "Courses.h"
+#include "Life.h"
 #include "Photos.h"
 #include "PhotoSights.h"
 #include "Pilot.h"
@@ -148,6 +149,33 @@ int main() {
             const Vec3 lens{0, 0, 1.6}, at{20, 0, 0};
             const auto hides = [&](const Vec3& who) { alone.others = {who}; return alone.behind(lens, at); };
             CHECK(hides({5, 0, 0}) && hides({4, 1.2, 0}) && hides({14, 2.5, 0}) && !hides({5, 6, 0}) && !hides({24, 0, 0}) && !hides({-3, 0, 0}) && !hides({19, 2, 0}), "nobody is taken from behind somebody's back, but company beside or behind them is fine");
+        }
+        for (CourseId id : {CourseId::KennysRun, CourseId::HighWire, CourseId::Ricochet}) {  // animals at the special jumps, often but not always, and nobody meets a bear on the way
+            const Course r(id);
+            const Scenery around(r);
+            for (const Photographer& who : r.photographers()) {
+                if (who.lucky <= 0) continue;
+                Life life(r, around);
+                auto snow = std::make_unique<Snow>();
+                int came[Life::GuestCount] = {};
+                State s;
+                for (int ride = 0; ride < 400; ++ride) {
+                    s.pos = {who.wildX - 50, (who.y0 + who.y1) / 2, 0};
+                    s.pos.z = r.hill(s.pos.x, s.pos.y);
+                    s.vel = {8, 0, 0};
+                    life.reset(s);
+                    life.update(s, *snow, DT);
+                    ++came[life.guest()];
+                }
+                const double share = 1 - came[Life::NoGuest] / 400.0;
+                CHECK(std::fabs(share - who.lucky) < 0.08 && who.lucky < 0.5 && came[Life::Ravens] && came[Life::Eagle] && (who.denX != 0) == (came[Life::BearThere] > 0), "%s: animals at the jump at %.0f m in %.0f%% of rides (%d birds, %d ravens, %d eagles, %d bears)", levelOf(id).name, who.wildX, share * 100, came[1], came[2], came[3], came[4]);
+                Photos near;
+                near.wild = {{who.wildX, who.wildY, r.hill(who.wildX, who.wildY) + 2.5}};
+                s.pos = {who.wildX, who.wildY + (who.wildY < who.y ? 5 : -5), 0};
+                s.pos.z = r.hill(s.pos.x, s.pos.y) + 1.5;
+                const Photo f = near.frame(r, who, s, Photo::Passing);
+                CHECK((f.with & Photo::Wild) && shows(f, near.wild[0]), "  and birds there are in the picture");
+            }
         }
         Photos photos;  // more chances than pictures
         const Course r(CourseId::Ricochet);

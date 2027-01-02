@@ -592,6 +592,10 @@ struct Photographer {
     double shape = 0.8;               // of the picture, its width over its height
     enum Wants { Air, Carve, Trail } wants = Air;  // a jump, a turn at its hardest, or somebody coming past `passes` with their snow in the air behind them
     double high = 0;                  // the picture takes in at least this much of the hill from top to bottom, m
+    // At a few jumps animals turn up more often than elsewhere, for a picture that feels lucky. Life.h sends them.
+    double lucky = 0;                 // how often, 0 to 1
+    double wildX = 0, wildY = 0;      // where birds sit then: beside the lip, on the side away from the camera
+    double denX = 0, denY = 0;        // and a bear, near the landing but out of everybody's way. 0 for none
 };
 
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real

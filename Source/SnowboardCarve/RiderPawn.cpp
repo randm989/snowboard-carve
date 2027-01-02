@@ -1666,6 +1666,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		if (bFree)
 		{
 			Photos->sun = board::photoSun(Course->GetScenery()->GetDaylight());
+			if (const board::Life* Animals = Course->GetLife()->GetLife())
+			{
+				Animals->wild(Photos->wild);
+			}
 			Photos->others.clear();
 			for (const board::Other& Each : board::nearby(Course->GetRiders()->GetPeople(), &Together->Session.company))
 			{
