@@ -1,5 +1,6 @@
 // Checks which trees get Christmas lights. See ../README.md for how to run it.
 #include "../core/TreeLights.h"
+#include "some_levels.h"
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -17,7 +18,7 @@ int main() {
     std::ifstream file("BoardSim/data/mountain.bin", std::ios::binary);
     const std::vector<char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     check(theMountain().load(reinterpret_cast<const uint8_t*>(data.data()), data.size()), "mountain", "it does not load");
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         const int id = int(level.id);
         const Course course{CourseId(id)};
         const Scenery around(course);

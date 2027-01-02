@@ -2,6 +2,7 @@
 // run, nobody on the snow is ever taken for lost, and every gap can be jumped at an ordinary speed, also after starting again.
 #include "../core/Lost.h"
 #include "../core/Pilot.h"
+#include "some_levels.h"
 #include <cstdio>
 using namespace board;
 
@@ -24,7 +25,7 @@ static LessonStart onLine(const Course& c, double x, double speed) {
 
 int main() {
     int levelsWith = 0;
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         if (level.id == CourseId::Mountain) continue;
         const Course c(level.id);
         bool edge = !c.notches().empty();

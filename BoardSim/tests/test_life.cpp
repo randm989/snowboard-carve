@@ -1,4 +1,5 @@
 #include "../core/Life.h"
+#include "some_levels.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -49,7 +50,7 @@ int main(int count, char** given) {
     }
     // Something happens on every level, and never much.
     if (FILE* f = std::fopen("BoardSim/data/mountain.bin", "rb")) { std::vector<uint8_t> all; uint8_t part[65536]; for (size_t n; (n = std::fread(part, 1, sizeof part, f)) > 0;) all.insert(all.end(), part, part + n); std::fclose(f); theMountain().load(all.data(), all.size()); }
-    for (const Level& l : levels) {
+    for (const Level& l : someLevels()) {
         if (only >= 0 && number++ % 3 != only) continue;
         Outing o(l.id); o.ride(std::min(60.0, o.course.length / 8), 8, l.id == CourseId::TreeRun ? 3 : 0, 2);
         std::printf("%-14s %3.0f s: %3d bird flights, %3d lumps, %d hares, %4.0f prints near, %.3f ms a frame, worst %.2f, %d corners at most\n", l.name, std::min(60.0, o.course.length / 8), o.flights, o.lumps, o.hares, o.prints, o.ms, o.worst, o.mostCorners);
