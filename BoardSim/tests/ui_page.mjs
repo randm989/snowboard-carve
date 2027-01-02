@@ -283,7 +283,7 @@ if (asked('newcomer')) for (const pad of [false, true]) {
   page = await open({ hash: '&lesson=1', saved: `met=1\neverything=0\ntold=1\nlevel=2\ngoofy=${pad ? 1 : 0}\n` }); if (pad) await tap(page, 15, 5);
   // Lean and edge together, as the words say, through what the first visit is made of.
   const both = side => `(s, t) => { const k = s.lesson.step ? 0 : Math.min(1, t) * 0.4 * ${side}; return { left: Math.max(0, -k), right: Math.max(0, k), lean: k ? ${lean} : 0 }; }`;
-  const pass = async (steer, what) => { s = await ride(page, steer, '(s, t) => s.lesson.passed || s.lesson.failed', 30); check(s.lesson.passed, what); if (!pad) await unplug(page); await step(page, 60); await shot(page, `${name}-${s.lesson.id}`); return on(5); };
+  const pass = async (steer, what) => { s = await ride(page, steer, '(s, t) => s.lesson.passed || s.lesson.failed', 30); check(s.lesson.passed, what); if (!pad) await unplug(page); await step(page, 60); await shot(page, `${name}-${s.lesson.id}`); return go(5); };
   const heel = pad ? 1 : -1;
   s = await pass('(s, t) => ({})', 'gliding passes'); check(s.lesson.id === 5, 'a heel turn is next');
   s = await pass(both(heel), 'a heel turn passes'); check(s.lesson.id === 6, 'then a toe turn');
@@ -427,7 +427,7 @@ if (asked('missions')) {
   s = await page.evaluate(() => { let s; for (let i = 0; i < 6000 && !(s = rig.step()).mission.passed && !s.mission.failed; i++); return s; });
   check(s.mission.passed && s.mission.stars > 0, 'a good rider wins the race'); await step(page, 60); check(await telling(), 'the end has its scene'); await shot(page, 'mission-end-scene'); await press(page, 'Escape', 60); check(!await telling(), 'which gives way to the result'); await shot(page, 'mission-done');
   check((await saved(page)).includes('mission.loser-buys=' + s.mission.stars), 'its stars are kept');
-  s = await press(page, 'Space', 2); check(!s.paused && s.mission.id === 4 && s.mission.time < 0.1, 'Space rides it again, without the words');
+  s = await press(page, 'Backspace', 2); check(!s.paused && s.mission.id === 4 && s.mission.time < 0.1, 'Backspace rides it again, without the words');
   s = await ride(page, ...LEAN_OVER); await unplug(page); await step(page, 60); check(s.fall > 0 && !s.mission.failed, 'a fall does not end this one'); await shot(page, 'mission-fall');
   s = await press(page, 'Backspace', 2); check(s.mission.time < 0.1 && !s.fall, 'Backspace starts it again');
   // Down the list, one after the other.
@@ -468,7 +468,7 @@ if (asked('moments')) {
   let s = await ride(page, RIDES.finish.steer, RIDES.finish.until); check(s.finished > 0, 'over the line');
   s = await ride(page, '(s, t) => ({ lean: 1 })', '(s, t) => s.fall', 20); check(s.fall > 0, 'then a fall');
   await unplug(page); await step(page, 90); await shot(page, 'fall-after-finish');
-  s = await press(page, 'Space', 2); check(s.time < 0.1, 'Space rides again, as the card says');
+  s = await press(page, 'Backspace', 2); check(s.time < 0.1, 'Backspace rides again, as the card says');
   await page.close();
   page = await open(); await page.evaluate(() => rig.pad({ id: 'Xbox 360 Controller (XInput)', press: [13] })); await step(page, 2); await page.evaluate(() => rig.pad({ id: 'Xbox 360 Controller (XInput)' })); await step(page, 40);
   await shot(page, 'title-xbox'); await page.close();
@@ -522,7 +522,8 @@ if (asked('lessons')) for (const [name, how, pad] of [['calm', '', false], ['lea
   check(s.lesson.passed && s.lesson.stars > 0, 'standing still passes the first lesson');
   await step(page, 90); await shot(page, `lesson-passed-${name}`);
   check((await saved(page)).includes("star.Let it run="), 'its stars are kept');
-  s = pad ? await tap(page, 3) : await press(page, 'Enter'); check(s.lesson.id === 1 && !s.lesson.passed, 'and the next lesson starts');
+  s = pad ? await tap(page, 0) : await press(page, 'Enter'); check(s.paused, 'and the bottom button leads to what is next'); await step(page, 30); await shot(page, `lesson-next-${name}`); await page.close();
+  page = await open({ hash: '&lesson=2', saved: how });
   s = await ride(page, '(s, t) => t < 1 ? {} : { stickY: -1 }', '(s, t) => s.lesson.failed', 20); check(s.lesson.failed, 'falling fails it');
   if (!pad) await unplug(page);
   await step(page, 120); await shot(page, `lesson-failed-${name}`);

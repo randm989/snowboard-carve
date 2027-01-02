@@ -1711,11 +1711,22 @@ private:
             if (const int step = browse(in, dt)) { pickAhead(chosen_[Ahead] + step); }
             if (in.click) for (size_t i = 0; i < cards_.size(); ++i) if (within(cards_[i], mouse_)) { if (int(i) == chosen_[Ahead]) { const Way to = ahead_[i].to; take(to, out); return; } pickAhead(int(i)); }
         }
-        // A jump over the line is not a wish to start again.
-        const bool confirm = ended_ > 1 && !due_ && ((in.pressed & Cross) || has(in, "SpaceBar"));
+        // At an end the bottom button picks what is marked, as in every menu, and the top one rides the same again. Where there is nothing
+        // to go on to, or that is only for giving up, again is what is marked. A jump over the line is not a press yet.
+        bool confirm = ended_ > 1 && !due_ && ((in.pressed & Cross) || has(in, "SpaceBar"));
         bool onward = (in.pressed & Triangle) || has(in, "Enter");
         if (planned()) {  // then that is what the button is for
             if (onward && (friends_.guest() ? !friends_.plan.said : friends_.plan.age > hurry)) out.friends = Commands::Agree;
+            onward = false;
+        }
+        const bool pressed = confirm, goes = over && goesOn(l, m);
+        bool repeat = false;
+        if (goes) {
+            repeat = !due_ && ended_ > 0.4 && (in.pressed & Triangle) != 0;
+            onward = confirm || has(in, "Enter");
+            confirm = false;
+        } else if (over && !planned() && !(l && stuck()) && !practicing()) {
+            confirm = confirm || (!due_ && ended_ > 1 && (in.pressed & Triangle) != 0);
             onward = false;
         }
         // Pressed, the rider gets up where they lie. Held, it is back to the spot or the start.
@@ -1725,10 +1736,10 @@ private:
         if (press && !practice) { holding_ = 1e-3; if (down && !s.rising && !gone) out.getUp = true; }
         else if (holding_ > 0) holding_ = gone && !over ? 0 : (in.held & Circle) || in.holding ? holding_ + dt : 0;
         const bool held = holding_ >= holdFor;
-        if ((in.pressed & Cross) || has(in, settings.keys[int(Action::Jump)].c_str())) { jump_ = !down && reins() > 0.3 && !(over && confirm) && !ride.lifted; out.skip = ride.lifted; }
+        if ((in.pressed & Cross) || has(in, settings.keys[int(Action::Jump)].c_str())) { jump_ = !down && reins() > 0.3 && !(over && pressed) && !ride.lifted; out.skip = ride.lifted; }
         else if (!(in.held & Cross) && !in.jumping) jump_ = false;
         if (held) holding_ = 0;
-        bool again = (in.pressed & Up) || has(in, "BackSpace");
+        bool again = repeat || (in.pressed & Up) || has(in, "BackSpace");
         if (m && m->passed && m->mission->flows && alone() && onto() >= 0 && ended_ > 0.1 && !due_) { rideMission(onto(), out); return; }
         if (onMountain() && onward && !down && !ahead_.empty()) { open(Ahead); return; }
         if (over && ended_ > 0.4 && onward && !due_ && !ahead_.empty()) {
@@ -2412,7 +2423,7 @@ private:
             break;
         case board::Fall::OverEdged: head = "Thrown over"; words = "The edge gripped harder than you were ready for."; break;
         case board::Fall::CaughtEdge: head = "Caught an edge"; words = "The downhill edge caught. Keep it lifted with the other edge."; break;
-        case board::Fall::Crumpled: head = "Heavy landing"; words = "Your legs couldn't soak up the drop."; break;
+        case board::Fall::Crumpled: head = "Heavy landing"; words = ride.state->missed < 0 ? "You tapped jump too early. Tap it right as you touch down." : "Your legs couldn't soak up the drop."; break;
         case board::Fall::OverNose: head = "Went over the nose"; words = "The nose sank in the pow. Sit back to keep it up, and carry some speed."; break;
         case board::Fall::Collided: head = "Hit something"; words = "Trees, rocks, and box edges don't move."; break;
         default: break;
@@ -2489,8 +2500,21 @@ private:
     }
     // What the buttons do at the end of a run.
     std::string onward() const {
-        if (!ahead_.empty()) return key("triangle", "Enter") + (photosUp_ ? " what's next    " : " go    " + sideKeys() + " choose    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
-        return ((together_ && friends_.guest()) || planned() ? "" : key("triangle", "Enter") + (afterLevel().lesson >= 0 ? " learn: " : " next: ") + nameOf(afterLevel()) + "    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
+        if (!ahead_.empty()) return ends(photosUp_ ? "what's next" : "go    " + sideKeys() + " choose");
+        const std::string next = (afterLevel().lesson >= 0 ? "learn: " : "next: ") + nameOf(afterLevel());
+        if (practicing() && !planned()) return ends("", key("triangle", "Enter") + " " + next + "    ");
+        return ends(goesOn(nullptr, nullptr) ? next : "");
+    }
+    // What the bottom button does, and then the top one. `other` is for where again comes first.
+    std::string ends(const std::string& go, const std::string& other = "") const {
+        return (go.empty() ? key("cross", "SpaceBar") + " again    " + other : key("cross", "Enter") + " " + go + "    " + key("triangle", "BackSpace") + " again    ") + key("options", "Escape") + " menu";
+    }
+    // Whether there is something to go on to from this end.
+    bool goesOn(const board::LessonView* l, const board::MissionView* m) const {
+        if (planned() || practicing()) return false;
+        if (l) return l->passed;
+        if (!ahead_.empty()) return true;
+        return m ? m->passed && alone() && onto() >= 0 : !(together_ && friends_.guest());
     }
     // Words about being gone, for a moment. True while there are any.
     bool drawFate(const board::MissionView& m) {
@@ -2536,7 +2560,7 @@ private:
         const board::Mission& it = *m.mission;
         const std::string said = spoken_ ? "" : it.after;
         const double top = card(it.outing || it.avalanche.head > 0 ? "That's the run" : "Nailed it", (said.empty() ? "" : "\"" + said + "\"  ") + m.result + (opened_.empty() ? "" : " " + newsWords() + "."),
-            !ahead_.empty() ? onward() : (alone() && onto() >= 0 ? key("triangle", "Enter") + leadsOn() + "    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_, rust, ahead_.empty() ? 0 : 130);
+            !ahead_.empty() ? onward() : ends(alone() && onto() >= 0 ? leadsOn().substr(1) : ""), ended_, rust, ahead_.empty() ? 0 : 130);
         drawAhead((c_.width - std::min(c_.width - 80, 900.0)) / 2 + 24, roomAt_ + 4, std::min(c_.width - 80, 900.0) - 48, 112, rise(ended_, 0.2, 0.55));
         for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
@@ -2547,8 +2571,8 @@ private:
         std::string words = l.result + (opened_.empty() ? "" : " " + newsWords() + ".");
         const std::string plain = l.failed && ride.state->fall != board::Fall::None ? basics(ride.state->fall) : "";
         if (l.failed) { if (l.fault == board::Fault::HalfSpin) words += std::string(" ") + l.tip; else if (!plain.empty()) words = plain; else if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
-        const std::string again = (!l.passed && ride.state->fall != board::Fall::None ? getUpKey() + " get up    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
-        const double top = card(l.passed ? "You got it" : "Not yet", words, l.passed || stuck() ? key("triangle", "Enter") + (l.passed ? (ahead_.empty() ? " next: " : " what's next") : " skip for now: ") + (ahead_.empty() ? nameOf(afterLesson()) : "") + "    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
+        const std::string up = !l.passed && ride.state->fall != board::Fall::None ? getUpKey() + " get up    " : "";
+        const double top = card(l.passed ? "You got it" : "Not yet", words, l.passed ? ends(ahead_.empty() ? "next: " + nameOf(afterLesson()) : "what's next") : up + ends("", stuck() ? key("triangle", "Enter") + " skip for now: " + nameOf(afterLesson()) + "    " : ""), l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
         if (l.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
             c_.turned(i < l.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < l.stars ? rust : wash, show));

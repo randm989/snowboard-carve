@@ -1243,6 +1243,19 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - A wall to ride up stood beside easy, flat snow, so nobody rode it. Now the floor beside it breaks away. The first test riders all fell in: they braked on the wall and slid off it. They had to be told what a wall is before they could show whether it can be ridden.
 - Ten new trees made one run look far easier in our numbers, 75 to 100%. There were now enough of them for the test rider to take the whole run for a forest and ride it in its careful style. The run hadn't become easier at all.
 
+## The copies were straight (2 January 2027)
+
+- Single File got "a fantastic fantastic run". The two courses copied from videos didn't: they went straight down all the way, because the real ones do. What makes a real course hard to ride isn't always what makes it good to play.
+- So both kept their features and got a new lane. Each bend has its outside raised into a bank, and the lane heads the other way after it. On the pump track the rolls now lie in the bends.
+- Our test rider said the new lane couldn't be ridden. It was wrong again: when two ways down looked alike it kept the one that missed the rail, and threw the other away.
+- On the first new version the rider who did nothing but follow the middle got nearly to the end, because every rail lay exactly in the middle. Moving them 80 cm aside ended that.
+
+**A stomp that nobody could see**
+
+- A well-timed tap at a landing already had its own pose: the rider sank in and stood low. But every big landing folds the legs, and deeper than that, so the two looked the same. An animation has to be compared with what the player sees without it, not with standing still.
+- Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
+- The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

@@ -842,7 +842,7 @@ public:
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
         const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) s = mix(s, p.surface, k);
-        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
+        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, surfaces::scraped(), k);
         for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
             const double up = stands(m, x, v) / (m.height * in);
             s = mix(s, surfaces::firm, in * (1 - ease((up - 0.18) / 0.3)));
