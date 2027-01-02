@@ -833,7 +833,7 @@ private:
         const bool fresh = s.load < 0;  // only just put here
         if (!s.airborne) {
             const double push = legs(in, ground.surface, dt, real);
-            const bool cliff = n.z < tune.sheer && !ground.bends && !ground.apart;  // a loop or a tunnel stands that steep too, and is meant to be ridden
+            const bool cliff = n.z < tune.sheer && !ground.bends && !ground.apart && s.vel.z < -0.5 * length(s.vel);  // loops and the walls of a pipe stand that steep too, but are meant to be ridden
             const double raw = support(ground.surface, push - dot(gravity, n), -dot(s.vel, n), dt) + follows(in, push - dot(gravity, n) - dot(s.vel, n) / dt, dt, cliff);
             if (s.load < 0) s.load = -dot(gravity, n);
             const double bump = 1 - smooth(-dot(s.vel, n) / 1.5);  // the raised nose can bend over a bump, but does nothing for a landing
