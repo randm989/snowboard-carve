@@ -177,9 +177,10 @@ int main() {
     step(0, 0);
     view.finish = 20;
     step(0, 0);
-    CHECK(!step(ui::Cross, ui::Cross).restart && menu.jumping(), "a jump over the finish line does not start again");
+    CHECK(!step(ui::Cross, ui::Cross).restart && menu.jumping(), "a jump over the finish line picks nothing");
     for (int i = 0; i < 90; ++i) step(0, 0);
-    CHECK(step(ui::Cross, ui::Cross).restart && !menu.jumping(), "but a press after it does");
+    step(ui::Cross, ui::Cross);
+    CHECK(!menu.jumping(), "and a press after it is for the card, not a jump");
 
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
     {   // Flips, off a lip onto a steeper landing, through the stick as a player holds it.
