@@ -15,7 +15,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Fast, Ends, Level, Saves, Pump, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Fast, Ends, Level, Saves, Pump, Rails, Swing, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -42,13 +42,15 @@ struct Trials {
             {"ends", "Balance on your tail or nose", "Pull both sticks back and the nose comes up off the snow, or push both up to ride your nose. Hold them as you land a jump and you ride it out on that end.", "Too far over your tail or nose and you just go down."},
             {"level", "Level the board before you land", "In the air, push your front foot down until the board matches the slope. A board that lands level hits a lot softer.", "Your feet can tip the board in the air, but it won't change how you land."},
             {"saves", "Catch yourself with a hand", "Tipping over? Hold L1 or R1 on that side, or either one if you're going over your tail or nose, to push off the snow. It costs speed and your arm tires.", "A hand on the snow only helps a little in a carve."},
-            {"pump", "Pump, hop, or ollie", "Tap jump at the top of a bump to pump it for speed, or right as you land to stomp it. Hold for a small hop, half a second for a full one, and a second to pop off your tail.", "No pump and no ollie. A tap is a small hop."},
+            {"pump", "Pump, hop, or ollie", "Tap jump at the top of a bump to pump it for speed, or right as you land to stomp it. Hold for a small hop, a little longer for a full one, and a second to pop off your tail.", "No pump and no ollie. A tap is a small hop."},
+            {"rails", "Steer on rails", "Sliding off a box or rail? Lean the other way and the board comes back with you. Edges still wash out.", "Once you're on the metal, leaning doesn't change where you slide."},
+            {"swing", "Every board spins its own way", "Short, soft boards whip around fast. Long, wide, or stiff ones take longer.", "The right stick turns every board about as fast."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
@@ -107,6 +109,8 @@ struct Trials {
         t.levels = on[Level] ? 0.5 : 0;
         t.handSaves = on[Saves] ? 0.8 : 0;
         t.pumps = on[Pump] ? 1 : 0;
+        t.railTips = on[Rails] ? now.railTips : 0;
+        t.swings = on[Swing] ? 1 : 0;
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
         t.flipBack = on[Flips] ? now.flipBack : -now.flipBack;
     }

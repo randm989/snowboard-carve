@@ -1004,6 +1004,9 @@ public:
         held.point = {x, y, z};
         held.surface = surfaces::lying(on->surface, k);
         held.rut = 0;
+        if (on->hollow()) return held;  // the board lies in it and can't tip over it, and the bends carry the rider
+        held.over = cross(held.normal, Vec3{1, (on->middle(x + e) - on->middle(x - e)) / (2 * e), 0});
+        held.over = held.over * (std::max(0.5, 1 - off / 0.2) / board::length(held.over));
         return held;
     }
 

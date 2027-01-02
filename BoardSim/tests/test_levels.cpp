@@ -144,6 +144,7 @@ static Across across(const Course& c, const Feature& f, double turn) {
         const double middle = (f.y0 + f.y1) / 2;
         const Ground at = c.sample(f.x0 + 0.5, middle + way * (f.metalHalf() - 0.1));
         BoardSim b;
+        b.tune.railTips = 0;  // how long it lies there, not how well they keep it there: see test_rails
         b.reset(at.point, onPlane({1, 0.1 * way, 0}, at.normal), 6 * ridePace);
         for (double t = 0; t < 3 && b.s.fall == Fall::None && b.s.pos.x < f.x1 - 1; t += DT) {
             Input in;
