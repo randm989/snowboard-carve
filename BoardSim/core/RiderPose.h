@@ -848,8 +848,8 @@ private:
     // stands tall over that end with the other knee drawn up and the arms wide. At the limit the hips hang out
     // past the end, the chest is folded over and one hand is down by the snow.
     void onOneEnd(Figure& f, const board::State& s, double face, double dt) {
-        const double goes = s.fall != board::Fall::None || s.airborne ? 0 : s.reared + s.travel * flex_.tune.pops * s.tail;
-        loads_ += ((s.fall != board::Fall::None || s.airborne ? 0 : s.tail) - loads_) * (1 - std::exp(-dt / (s.airborne ? 0.10 : 0.045)));
+        const double goes = s.fall != board::Fall::None || s.airborne ? 0 : s.reared + s.travel * flex_.tune.pops * flex_.loads;
+        loads_ += ((s.fall != board::Fall::None || s.airborne ? 0 : flex_.loads) - loads_) * (1 - std::exp(-dt / (s.airborne ? 0.10 : 0.045)));
         reared_ += (goes - reared_) * (1 - std::exp(-dt / (s.fall != board::Fall::None ? 0.12 : 0.045)));
         const double up = std::fabs(reared_);
         rolled_ = 0;
