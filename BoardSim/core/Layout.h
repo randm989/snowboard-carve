@@ -540,7 +540,7 @@ struct Notch {
 struct Crack {
     double x, off, half;              // its upper edge, how far right of the line its middle is, and how far it reaches to each side of that, m
     double gap = 6, lean = 0;         // m down the hill where it is widest, and how much further down its right end lies than its middle
-    double deep = 14;
+    double deep = 14, lip = 0.9;      // how far down it goes, and how high its lower edge stands up
     static constexpr double wall = 0.5;
     // `across` is m right of its middle. Where the edges are there, or nothing at its ends.
     double from(double across) const { return x + lean * across / half + 0.25 * gap * (1 - open(across)) + 0.25 * std::sin(0.9 * across + x); }

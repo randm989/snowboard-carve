@@ -633,6 +633,7 @@ public:
         if (!l_.heaves.empty()) z += heaved(x, y);
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
         z -= notched(x, y);
+        if (!l_.cracks.empty()) z += heavedUp(x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].lid <= 0 && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (l_.cavern.any()) z -= sunk(x, y);
         for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (l_.trench > 0 ? -s.deep : -dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
@@ -697,6 +698,19 @@ public:
         const double across = y - l_.line(x) - k.off;
         if (std::fabs(across) >= k.half) return 0;
         return ease((x - k.from(across)) / Crack::wall) * ease((k.to(across) - x) / Crack::wall);
+    }
+    // What the snow does beside one: above it, it has sunk toward the edge, and below it stands up in a lip. On a steep face that is all that lets anybody see the black of it from far enough off.
+    double heavedUp(double x, double y) const {
+        double up = 0;
+        for (const Crack& k : l_.cracks) {
+            if (x < k.x - std::fabs(k.lean) - 6 || x > k.x + k.gap + std::fabs(k.lean) + 12) continue;
+            const double a = y - l_.line(x) - k.off, much = std::min(1.0, 1.5 * k.open(a));
+            if (much <= 0) continue;
+            const double above = k.from(a) - x, past = x - k.to(a);
+            if (past > -Crack::wall) up = std::max(up, k.lip * much * (past < 0 ? ease(1 + past / Crack::wall) : 1 - ease(past / 10)));
+            else if (above < 5) up = std::min(up, -0.45 * much * (1 - ease(above / 5)));
+        }
+        return up;
     }
     // Whether somebody who rides down there from x0 to x1 comes within `room` m of one, to either side.
     bool crackAhead(double x0, double x1, double off, double room) const {
@@ -959,7 +973,10 @@ public:
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
         // The snow sags toward a crack before it breaks, so that one sees it from above, where its own edge hides it.
         for (const Crack& k : l_.cracks) if (const double a = y - l_.line(x) - k.off; std::fabs(a) < k.half + 1 && x > k.x - 8 && x < k.x + k.gap + 8)
-            grey = std::max(grey, 0.75 * ease(1 - (k.from(a) - x) / 2.5) * ease(1 - (x - k.to(a)) / 1.5) * ease((k.half + 1 - std::fabs(a)) / 1.5));
+            grey = std::max(grey, 0.75 * ease(1 - (k.from(a) - x) / 5) * ease(1 - (x - k.to(a)) / 1.5) * ease((k.half + 1 - std::fabs(a)) / 1.5));
+        // The big one that has to be jumped lies behind its own lip and can't be seen at all from above. There the shade runs up to the edge, and the snow bridge stays white.
+        if (!l_.cracks.empty()) for (const Notch& n : l_.notches) if (x > n.x - 7 && x < n.from(y))
+            grey = std::max(grey, 0.8 * ease(1 - (n.from(y) - x) / 6) * ease(cuts(n, (n.from(y) + n.to(y)) / 2, y)));
         return l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
     }
     // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it

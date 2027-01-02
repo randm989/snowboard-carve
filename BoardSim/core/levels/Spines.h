@@ -89,7 +89,7 @@ inline Layout spines() {
     // The whole face creeps downhill, and where it does, it has cracked. Each row of cracks leaves another part of the run open, so no one line gets to the bottom. Turns from ridge to ridge lead
     // past them, for who sees the next row in time: after any change here run test_spines, which rides that way. None right above the big crack, which takes a run up.
     l.cracks = {{575, 1.5, 9, 6, 2}, {652, -9.5, 9.5, 6, -2}, {738, 18, 6.5, 6, 1.5}, {744, -11, 9.5, 6, 1}, {806, -10, 8.5, 6, -2}, {814, 3, 6.5, 6, 1}, {872, -2.5, 8, 6, 2},
-                {688, 42, 10, 11, 1}, {690, 80, 16, 11, -2}, {745, 40, 7, 11, 1}, {794, 60, 31, 11, -3}, {850, 60, 35, 11, 3},  // and where The Slot opens out
+                {688, 42, 10, 11, 1, 14, 0.25}, {690, 80, 16, 11, -2, 14, 0.25}, {794, 60, 31, 11, -3, 14, 0.25}, {850, 60, 35, 11, 3, 14, 0.25},  // and where The Slot opens out
                 {1130, -14, 6, 5, 1}, {1133, 14, 6, 5, -1}, {1168, 0, 6.5, 6, 1}, {1203, -14, 6, 5, -1}, {1200, 14.5, 6, 5, 1}};
     // Whoever goes straight on from the ledge and misses The Slot too comes to where the mountain ends. That was a smooth way round the whole wall.
     l.brinks.push_back({466, 500, 915, 965, 1, 76, 30, 5, true});
