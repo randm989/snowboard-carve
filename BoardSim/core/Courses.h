@@ -114,7 +114,7 @@ inline constexpr Level levels[] = {
     {CourseId::Groundswell, "groundswell", "Groundswell", "Reading what's coming", "A quiet run through the woods, until the snow starts rolling like the sea.", levels_::groundswell, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
-    {CourseId::OnceMore, "once-more", "One More", "Letting it run", "A wide, plain run that nobody has built anything on.", levels_::onceMore, Rating::Black, true},
+    {CourseId::OnceMore, "once-more", "One More", "Letting it run", "A plain run through old woods that nobody has built anything on.", levels_::onceMore, Rating::Black, true},
     {CourseId::ValleyRoad, "valley-road", "The Valley Road", "Committing", "The long way off the mountain.", levels_::valleyRoad, Rating::Black, true},
     {CourseId::NightTrail, "night-trail", "The Track", "Not letting go", "One track, down through the trees in the dark.", levels_::nightTrail, Rating::DoubleBlack, true},
     {CourseId::HomeRun, "home-run", "The Way Down", "Nothing in particular", "A wide, easy run to the lift.", levels_::homeRun, Rating::Green, true},
@@ -742,6 +742,15 @@ public:
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
+    // Where the floor of the run has broken away beside a wall (a lost Brink that begins inside the run), how far to the right of the middle the way goes: up on the wall.
+    double dodge(double x) const {
+        double most = 0;
+        for (const Brink& b : l_.brinks) if (b.lost && b.off < -1 && x > b.x0 - 32 && x < b.x1 + 36) {
+            const double to = -b.side * (l_.heaveHalf - 3) * ease((x - b.x0 + 32) / 26) * ease((b.x1 + 36 - x) / 26);
+            if (std::fabs(to) > std::fabs(most)) most = to;
+        }
+        return most;
+    }
     const std::vector<FlowJump>& jumps() const { return l_.jumps; }  // those that land downhill
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
     const std::vector<Piece>& pieces() const { return l_.pieces; }  // what goes up and down along it

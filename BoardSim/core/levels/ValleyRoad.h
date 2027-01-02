@@ -7,8 +7,8 @@ namespace board::levels_ {
 
 inline Layout valleyRoad() {
     const double top = 28;  // degrees, of the first steep pitch
-    const Road road({{0, 0}, {130, 24, 60}, {250, -26, 60}, {330, -10, 40}, {420, 28, 56}, {505, 10, 50}, {590, -24, 54}, {660, 0, 50}, {905, 26, 56}, {980, 8, 50}, {1070, -28, 60}, {1160, -8, 50}, {1250, 10, 60},
-                     {1400, -12, 60}, {1500, 12, 60}, {1590, -12, 60}, {1690, 0, 60}, {2010, 14, 60}, {2110, -14, 60}, {2210, 14, 60}, {2310, -12, 60}, {2410, 0, 60}}, 2560);
+    const Road road({{0, 0}, {130, 24, 60}, {250, -26, 60}, {330, -10, 40}, {420, 28, 56}, {505, 10, 50}, {590, -24, 54}, {660, 0, 50}, {730, 17, 26}, {766, 0, 26}, {811, -17, 24}, {842, 0, 24}, {905, 26, 56}, {980, 8, 50}, {1070, -28, 60}, {1160, -8, 50}, {1250, 10, 60},
+                     {1400, -12, 60}, {1500, 12, 60}, {1590, -12, 60}, {1690, 0, 60}, {1770, 17, 60}, {1855, -17, 60}, {1940, 0, 56}, {2010, 14, 60}, {2110, -14, 60}, {2210, 14, 60}, {2310, -12, 60}, {2410, 0, 60}}, 2560);
     Layout l;
     l.length = std::floor(road.drop());
     l.remote = true;
@@ -46,7 +46,10 @@ inline Layout valleyRoad() {
     l.heaveHalf = 10;
     // One new thing at a time: the first pitch is only steep, beside the second a wall also comes up, and no tree folds while one does or shortly before the first hole.
     l.walls(x(340), x(436), 1, 45, 24);
-    l.walls(x(480), x(576), -1, 42, 22);
+    l.walls(x(472), x(580), -1, 42, 22);
+    // Where a wall stands the floor beside it breaks away, so the wall is the way (Josh, 2027-01-02). Beside the first a strip of it is left, beside the second none.
+    l.brinks.push_back({x(368), x(386), x(410), x(426), -1, -3.5, 30, 3, true});
+    l.brinks.push_back({x(524), x(540), x(556), x(568), 1, -6, 30, 3, true});
     // Trees at the edge of the woods fold in and leave a little more than half of the run.
     const auto tree = [&](double s, double hand, double shake, double folds) { l.snaps.push_back({x(s), hand * (wide(x(s)) + 6.5), -hand, shake, folds}); };
     tree(318, 1, 0.9, 0.3);
@@ -83,7 +86,7 @@ inline Layout valleyRoad() {
     l.sights = {{Sight::Lot, a + 118, 38, 0, 1, 0, -0.40}, {Sight::Lot, b + 400, -38, 3.14159265358979, 1, 0, 0.24}};
     l.sections = {{0, "The Valley Road", "The long way off the mountain. It gets steep in a hurry."},
                   {x(180), "Steep", "Set your edge early. It eases off at the bottom."},
-                  {x(330), "Walls", "One side is coming up. Ride the floor, or carve up the wall and back."},
+                  {x(330), "Walls", "One side is coming up, and the floor is going. Get up on the wall and hold it."},
                   {x(660), "Holes", "Straight at the wave, and off the top of it. There's no way around."},
                   {x(900), "Steeper", "Set your edge early and look for the open side. There's an edge to drop off, or go around it."},
                   {a - 320, "The road", "Almost there."},

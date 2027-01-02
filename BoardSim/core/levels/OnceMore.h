@@ -1,8 +1,10 @@
-// The campaign's fifth mission rides this one: a wide, plain, groomed run that nobody has built anything on. On the way down kickers and
+// The campaign's fifth mission rides this one: a plain groomed run that nobody has built anything on. On the way down kickers and
 // what to land on come up out of the snow in front of the rider (Layout::carries), and later there are holes right across the run that
 // nobody gets round, which they carry whoever keeps riding over. The holes are there from the start, in plain view; the rest isn't.
-// One new thing at a time: a rise with nothing to miss, two in a row, a small hole on its own, then wider ones, then two at once with an island
-// between them, and the widest last. Each stands at the foot of a steeper pitch, for speed, and after each is room to get hold of it again.
+// The jumps are the easy half. They all point straight down the hill, and between every two of them the run swings further across it than it is wide, with
+// old woods on both sides. So whoever lets the board run ends in the trees: each landing is the start of the next bend, and its end is where to have
+// speed again and stand straight. (Josh, 2027-01-02: it could be ridden without one turn.) One new thing at a time: a rise with nothing to miss, a bend and another,
+// a small hole on its own, then wider ones, then two at once with an island between them, and the widest last.
 #pragma once
 #include "../Layout.h"
 #include <array>
@@ -11,64 +13,63 @@ namespace board::levels_ {
 
 inline Layout onceMore() {
     Layout l;
-    l.length = 1960;
+    l.length = 2080;
     l.side = 56;
     l.wild = {5, 0, 0, 2.7, false};
     // Kickers: where the lip is, how high, how long the way up, how far to the landing, whether there is a hole, how high the landing begins and how long it is.
-    struct Jump { double lip, high, run, gap; bool hole; double lands, back, wide = 9; };
+    struct Jump { double lip, high, run, gap; bool hole; double lands, back; };
     const Jump jumps[] = {
-        {330, 2.4, 13, 9.0, false, 0.9, 34},
-        {470, 2.6, 13, 9.5, false, 0.9, 34}, {550, 2.6, 13, 9.5, false, 0.9, 34},
-        {715, 3.0, 14, 6.0, true, 1.4, 40},
-        {885, 3.4, 15, 7.6, true, 1.4, 42},
-        {1060, 3.5, 16, 8.0, true, 1.4, 44},
-        {1240, 3.3, 15, 7.0, true, 1.4, 38}, {1330, 3.3, 15, 7.0, true, 1.4, 38, 10.5},
-        {1510, 3.5, 15, 7.8, true, 1.5, 38}, {1602, 3.7, 16, 8.7, true, 1.5, 38, 10.5}, {1702, 4.2, 17, 10.4, true, 1.6, 48, 10.5},
+        {300, 2.4, 13, 9.0, false, 0.9, 34}, {470, 2.6, 13, 9.5, false, 0.9, 34},
+        {640, 3.0, 14, 6.0, true, 1.4, 38}, {830, 3.4, 15, 7.6, true, 1.4, 38}, {1010, 3.5, 16, 8.0, true, 1.4, 38},
+        {1190, 3.3, 15, 7.0, true, 1.4, 34}, {1300, 3.3, 15, 7.0, true, 1.4, 38},
+        {1480, 3.5, 15, 7.8, true, 1.5, 38}, {1650, 3.7, 16, 8.7, true, 1.5, 38}, {1830, 4.2, 17, 10.4, true, 1.6, 44},
     };
-    // Plain at first. Then a pitch to pick up speed on before each, which goes on under the landing.
-    std::vector<Curve::Key> pitch{{0, 9.5}, {8, 12}, {60, 11.7}, {250, 12}};
-    const auto down = [&](double from, double to, double steep, double rest) { pitch.push_back({from, rest}); pitch.push_back({from + 18, steep}); pitch.push_back({to, steep}); pitch.push_back({to + 22, rest}); };
-    down(262, 372, 15, 12); down(404, 592, 15, 12); down(640, 766, 16, 12); down(808, 938, 17, 12); down(982, 1116, 17, 12);
-    down(1164, 1384, 17, 12); down(1436, 1766, 17, 12);
-    pitch.insert(pitch.end(), {{1840, 8}, {1890, 5}, {1960, 5}});
+    // Where the middle of the run is at each jump, and how far it swings out on the way to the next before it comes there (0: it just goes over).
+    const double at[] = {0, 42, 2, 2, -50, -50, -42, 12, -40, 12}, out[] = {0, 0, 27, 0, -27, 0, 0, 0, 0, 0};
+    std::vector<Curve::Key> way{{0, 0}, {50, 0}, {115, 15}, {192, -13}, {262, 0}}, pitch{{0, 9.5}, {8, 12}, {60, 11.7}, {230, 12}}, half{{0, 15}, {60, 11}, {250, 9.5}};
+    for (size_t i = 0; i < std::size(jumps); ++i) {
+        const Jump& j = jumps[i];
+        const double in = j.lip - 26, past = j.lip + (i == 5 ? 46 : 50), next = i + 1 < std::size(jumps) ? jumps[i + 1].lip - 26 : 0;
+        way.push_back({in, at[i]}); way.push_back({past, at[i]});
+        if (next && out[i] != 0) way.push_back({(past + next) / 2, at[i] + out[i]});
+        // A pitch to pick up speed on above each, which goes on under the landing, and a gentler bend after it.
+        const double steep = j.hole ? 17 : 15;
+        if (i != 6) pitch.push_back({j.lip - 58, 12.5}), pitch.push_back({j.lip - 40, steep});
+        pitch.push_back({j.lip + 44, steep});
+        if (i != 5) pitch.push_back({j.lip + 64, 12.5});
+        half.push_back({in, 9.5}); half.push_back({past, 9.5});
+        if (next && i != 5) { half.push_back({past + 24, 7.8}); half.push_back({next - 20, 7.8}); l.hem(past + 4, next - 4, 4.2); }
+    }
+    way.insert(way.end(), {{1990, -8}, {2080, -8}});
+    pitch.insert(pitch.end(), {{1950, 8}, {2010, 5}, {2080, 5}});
+    half.insert(half.end(), {{1960, 12.5}, {2080, 15}});
     l.pitch = pitch;
-    // In two of the gaps between the jumps a stand of trees splits the run. The wide way bends round it. The narrow one is nearly straight and keeps
-    // more speed for the next jump, over a roll that throws whoever doesn't soak it up. It is on the left first and then on the right.
-    std::vector<Curve::Key> way{{0, 0}, {60, 0}, {120, 4}, {190, -4}, {255, 0}, {380, 0}, {600, 0}, {770, 0}}, half{{0, 15}, {60, 12}, {560, 12}, {770, 13}};
-    const auto split = [&](double from, double to, double out, const char* key, const char* name) {
-        const double at = (from + to) / 2, side = out > 0 ? 1 : -1;
-        way.insert(way.end(), {{from - 14, 0}, {at - 8, out}, {at + 8, out}, {to, 0}});
-        half.insert(half.end(), {{from - 8, 13}, {at - 10, 6.3}, {at + 10, 6.3}, {to, 13}});
-        // Old firs close together, the tallest things on the run, in a stretch with hardly any other trees (see woods). So they stand out from far off.
-        for (int i = 0; i < 6; ++i) { l.tree(at - 5 + 3.4 * i, side * (i % 2 ? 0.2 : -0.8)); l.features.back().grown = true; }
-        l.ways.push_back({key, name, "Narrow and quick. There's a roll in it.", from, to, Curve{{from, 0}, {at - 4, -7.5 * side}, {at + 4, -7.5 * side}, {to, 0}}, Curve{6.5}, surfaces::groomed});
-        l.mounds.push_back({at + 2, -7.5 * side, 14, 8, 0.5});
-    };
-    split(936, 1038, 9.5, "quick-side", "The Quick Side");
-    split(1113, 1217, -9.5, "other-side", "The Other Side");
-    // Before those two, trees on their own, with nothing else to think about: two stands and three lanes, the middle one the widest, and the outer ones lead
-    // to the edges of the next kicker.
-    for (int side : {-1, 1}) for (int i = 0; i < 4; ++i) { l.tree(803 + 3.4 * i + 6 * (side > 0), side * (i % 2 ? 7.6 : 8.4)); l.features.back().grown = true; }
-    way.insert(way.end(), {{1790, 0}, {1960, 0}}); half.insert(half.end(), {{1420, 12}, {1760, 12}, {1840, 12.5}, {1960, 15}});
-    l.line = way;
     l.half = half;
-    l.flat = {{0, 14}, {60, 10}, {1770, 7}, {1960, 14}};
-    l.bankLeft = l.bankRight = {{0, 0}, {60, 0.06}, {1770, 0.06}, {1860, 0}};
+    l.flat = {{0, 14}, {60, 9}, {260, 6}, {1890, 6}, {2080, 14}};
+    l.bankLeft = l.bankRight = {{0, 0}, {60, 0.06}, {340, 0.2}, {1870, 0.2}, {1980, 0}};
     l.shoulder = 5;
-    l.woods = {{0, 0.2}, {120, 0.6}, {600, 0.8}, {765, 0.8}, {785, 0.08}, {1245, 0.08}, {1290, 0.8}, {1770, 0.9}, {1860, 0.4}, {1960, 0.3}};
+    l.woods = {{0, 0.2}, {120, 0.6}, {330, 0.9}, {1890, 0.9}, {1980, 0.4}, {2080, 0.3}};
     l.besides = 1;
-    l.seaFrom = 215; l.seaTo = 1800; l.seaWash = 0.4;  // what comes up gets a wash on its near side, or it would be white on white
-    for (const Jump& j : jumps) l.carries(j.lip, j.high, j.run, j.gap, j.hole, j.lands, j.back, j.wide);
+    l.seaFrom = 185; l.seaTo = 1920; l.seaWash = 0.4;  // what comes up gets a wash on its near side, or it would be white on white
+    for (const Jump& j : jumps) l.carries(j.lip, j.high, j.run, j.gap, j.hole, j.lands, j.back, 9);
     l.sections = {{0, "The top", "Nobody's built a thing up here."},
-                  {270, "Something's coming up", "Ride straight at it."},
-                  {620, "The first hole", "Keep your speed, and go straight."},
-                  {775, "Three lanes", "Two stands of firs. Left, right or between them."},
-                  {940, "Trees in the middle", "Wide on one side, quick on the other. Pick early."},
-                  {1140, "Two at once", "Land, look up, and go again."},
-                  {1410, "Three", "Don't brake now."},
-                  {1800, "The bottom", "Let it run out."}};
-    // The way it heads changes only where nothing comes up, too: at the top, between the parts, and at the bottom.
-    l.wander({{0, 0}, {40, 0}, {215, 36}, {600, 36}, {665, 32}, {775, 32}, {820, 26}, {955, 26}, {990, 32}, {1125, 32}, {1175, 24}, {1390, 24}, {1440, 32}, {1770, 32}, {1930, -4}, {1960, -4}});
+                  {240, "Something's coming up", "Ride straight at it, then turn with the run."},
+                  {555, "The first hole", "Come out of the bend with speed, and hit it straight."},
+                  {690, "Which way around", "The bend is slower. The gap in the trees is tight, with a roll in it."},
+                  {1060, "Again, the other way", "Around, or through. Get straight before the lip."},
+                  {1160, "Two at once", "Land, step right, and go again."},
+                  {1350, "Long bends", "Turn hard enough to make it, not so hard you lose your speed."},
+                  {1700, "The widest one", "Last bend. Save your speed for it."},
+                  {1900, "The bottom", "Let it run out."}};
+    l.wander(Curve(way), 0.7, 1, 2);
+    // Twice the run swings out and comes back, and a narrow way goes straight on instead. It keeps more speed for the hole below, over a roll that throws whoever doesn't
+    // soak it up.
+    l.crossing("quick-side", "The Quick Side", "Narrow and quick. There's a roll in it.", 694, 800, {{722, 3}, {748, 2}, {772, 3}}, 3.4);
+    l.mouth();
+    l.mounds.push_back({752, 2, 13, 6, 0.5});
+    l.crossing("other-side", "The Other Side", "Narrow and quick. There's a roll in it.", 1064, 1160, {{1090, -51}, {1113, -50}, {1136, -51}}, 3.4);
+    l.mouth();
+    l.mounds.push_back({1116, -50, 13, 6, 0.5});
     return l;
 }
 

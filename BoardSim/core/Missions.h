@@ -1608,6 +1608,7 @@ private:
             const auto hole = [&](double from, double to) { if (const double near_ = nears(s, from, to); near_ > 0) { want = std::max(want, near_); how = Gone::Pit; } };
             if (mission_.deadly) for (const Charge& c : course.charges()) if (c.across > 1) hole(c.x - c.radius, c.x + c.radius);
             for (const Notch& n : course.notches()) hole(n.x, n.x + n.gap + 1.5);
+            if (mission_.deadly) for (const Brink& b : course.brinks()) if (b.lost && b.off < -1) hole(b.x0, b.last);  // the floor of the run is gone there
             if (mission_.deadly && !course.fold.empty()) for (double t : {0.0, 0.33, 0.66, 1.0}) if (turnedAt(course, x + t * soon) > standsAt) { want = 1; how = Gone::Sky; }
         }
         // Any other way to fail comes on more slowly, and the ink with it.
