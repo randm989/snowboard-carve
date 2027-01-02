@@ -210,6 +210,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	Pieces.Reset();
 	GiveModels();
 	Around = MakeUnique<board::Scenery>(Course);
+	Snow->GetSnow().stones = Around->stones();
 	for (FVector2D& At : ThinnedAt)
 	{
 		At = FVector2D(UE_BIG_NUMBER, 0.0);

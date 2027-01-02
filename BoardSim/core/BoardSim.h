@@ -65,10 +65,11 @@ struct Surface {
     double depth = 0;      // soft snow the board can sink through before something firm carries it, m
     double flies = 1;      // how much of it a fast board throws up into its own way, which slows it down: see fastWind. 0 is packed too hard for that
     double heavy = 1;      // how much a nose that has gone under is held back by it. Cold, dry powder weighs next to nothing
+    double icy = 0;        // how much of it is ice, which gives a board no snow to throw: see Snow::shave. The ride doesn't ask
 };
 inline Surface mix(const Surface& a, const Surface& b, double t) {
     return {a.glide + (b.glide - a.glide) * t, a.scrape + (b.scrape - a.scrape) * t, a.hold + (b.hold - a.hold) * t,
-            a.loose + (b.loose - a.loose) * t, a.depth + (b.depth - a.depth) * t, a.flies + (b.flies - a.flies) * t, a.heavy + (b.heavy - a.heavy) * t};
+            a.loose + (b.loose - a.loose) * t, a.depth + (b.depth - a.depth) * t, a.flies + (b.flies - a.flies) * t, a.heavy + (b.heavy - a.heavy) * t, a.icy + (b.icy - a.icy) * t};
 }
 namespace surfaces {
 inline constexpr Surface groomed{};
@@ -90,7 +91,9 @@ inline double firmness(const Surface& s) {
     const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
     return (1 - ease(s.depth / 0.12)) * (1 - ease((s.loose - chopped.loose) / 0.15));
 }
-inline Surface ice() { return mix(groomed, metal, 0.8); }
+inline Surface ice() { Surface s = mix(groomed, metal, 0.8); s.icy = 1; return s; }
+// Scraped by everybody who turns there: as slippery as if three tenths of it were ice, but it is snow, and is drawn as snow.
+inline Surface scraped() { Surface s = mix(firm, ice(), 0.3); s.icy = 0; return s; }
 // Loose snow slides off steep ground, from about 40 degrees on and all of it at 50. What stays is packed hard, or as
 // icy as it was: an edge holds in it, but nothing lies on it to plough or leave a track in. `flat` is the upward part
 // of the ground's normal.
