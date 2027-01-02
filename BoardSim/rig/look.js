@@ -10,6 +10,7 @@ import wornSource from '../../Look/worn.hlsl';
 import groomSource from '../../Look/groom.hlsl';
 import foldSource from '../../Look/fold.hlsl';
 import spraySource from '../../Look/spray.hlsl';
+import powderSource from '../../Look/powder.hlsl';
 import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
 import bristleUrl from '../../Look/bristles.png';
@@ -76,20 +77,21 @@ export class Look {
     flying.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3)); // volume, age, id
     flying.setAttribute('going', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3)); // velocity
     this.spray = new THREE.Points(flying, new THREE.ShaderMaterial({ depthWrite: false, transparent: true, // paint has no outline
-      uniforms: { splats: { value: splats }, tall: { value: 1 } },
-      vertexShader: `attribute vec3 kind, going; uniform float tall; varying vec2 sheet, turn; varying vec2 paint; varying float thin;
+      uniforms: { splats: { value: splats }, tall: { value: 1 }, rider: { value: new THREE.Vector3() } },
+      vertexShader: `attribute vec3 kind, going; uniform vec3 rider; uniform float tall; varying vec2 sheet, turn; varying vec2 paint; varying float thin;
         ${HLSL} ${spraySource}
         void main() {
           thin = ClumpStretch(kind.x, length(going), kind.z); vec2 way = (modelViewMatrix * vec4(going, 0.0)).xy + vec2(1e-5, 0.0); turn = normalize(way); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.x, kind.z), look.y);
           vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
+          if (Powder(kind.x, kind.z)) { vec3 to = (modelViewMatrix * vec4(rider, 1.0)).xyz, line = normalize(to); float along = dot(p.xyz, line); paint.y *= PowderClears(length(p.xyz - line * along), along - length(to)); }
           gl_PointSize = clamp(look.x * projectionMatrix[1][1] * tall * 0.5 / -p.z, 1.5, kind.x < 0.0 ? 420.0 : 200.0);
         }`,
       fragmentShader: `uniform sampler2D splats; varying vec2 sheet, turn, paint; varying float thin;
-        ${HLSL} ${spraySource}
+        ${HLSL} ${spraySource} ${powderSource}
         void main() {
           vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(q.x * turn.x + q.y * turn.y, (q.y * turn.x - q.x * turn.y) * thin) + 0.5;
           if (min(q.x, q.y) < 0.02 || max(q.x, q.y) > 0.98) discard;
-          gl_FragColor = vec4(vec3(paint.x), ClumpPaint(texture2D(splats, sheet + q * 0.25).r, paint.y, paint.x));
+          gl_FragColor = vec4(vec3(paint.x), IsPowder(paint.x) ? PowderPaint(sheet + q * 0.25, paint.y) : ClumpPaint(texture2D(splats, sheet + q * 0.25).r, paint.y, paint.x));
         }` }));
     this.spray.frustumCulled = false; this.spray.renderOrder = 1;
 
@@ -256,6 +258,7 @@ export class Look {
     this.heaved = this.heaving;
     if (this.patch.visible) { hole.set(mx, my); this.course = 'laid'; }
 
+    this.spray.material.uniforms.rider.value.copy(s.pos).addScaledVector(s.up, 0.8);
     const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 9), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind, v = geo.attributes.going;
     for (let i = 0; i < n; i++) { const a = i * 9; p.setXYZ(i, g[a + 1], g[a + 2], -g[a]); k.setXYZ(i, g[a + 3], g[a + 4], g[a + 5]); v.setXYZ(i, g[a + 7], g[a + 8], -g[a + 6]); }
     p.needsUpdate = k.needsUpdate = v.needsUpdate = true; geo.setDrawRange(0, n);
