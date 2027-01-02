@@ -67,7 +67,7 @@ int main() {
             State s;
             s.heading = {1, 0, 0}; s.up = {0, 0, 1}; s.vel = {5, 0, 0};
             rider::Animator a;
-            a.lively = a.scarf = false; a.tall = tall; a.skis.on = true; a.skis.pizza = pizza;
+            a.lively = a.scarf = false; a.bodyScale = tall; a.skis.on = true; a.skis.pizza = pizza;
             const State turned = rider::Animator::across(s, a.skis);
             for (int i = 0; i < 60; ++i) a.update(turned, {}, Tuning{}, 1 / 30.0);
             const auto at = [&](const Vec3& p) { return (turned.heading * p.x + cross(turned.up, turned.heading) * p.y + turned.up * p.z) * tall; };

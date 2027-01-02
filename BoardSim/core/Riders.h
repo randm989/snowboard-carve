@@ -448,7 +448,7 @@ public:
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
             p.animator.afoot = p.part && p.part->afoot;
-            p.animator.tall = p.outfit.tall;
+            p.animator.bodyScale = p.outfit.tall;
             if ((p.animator.skis.on = p.outfit.skis != rider::Outfit::NoSkis)) {
                 p.animator.skis.pizza = p.part && p.part->pizza >= 0 ? p.part->pizza : p.outfit.child() ? 1 : p.doing == Doing::Ride && p.wantsStop ? 0.8 : 0;
                 p.animator.skis.tuck = p.part ? p.part->tuck : 0;
@@ -1402,7 +1402,7 @@ private:
         using rider::Figure;
         rider::Animator& a = p.animator;
         const double there = lets_ >= 0 ? 0 : smooth((3.5 - every * double(route_.size() - 1) + ridden_) / 3), pull = up_ ? up_->pulled() : 1;
-        const double low = there * (1 - smooth(pull / 0.75)) * clamp((a.tall - 0.5) / 0.4, 0, 1), back = there * smooth(pull / 0.25) * (1 - smooth((pull - 0.55) / 0.4));
+        const double low = there * (1 - smooth(pull / 0.75)) * clamp((a.bodyScale - 0.5) / 0.4, 0, 1), back = there * smooth(pull / 0.25) * (1 - smooth((pull - 0.55) / 0.4));
         Figure f = rider::Animator::nothing();
         f.hips.z = -0.30 * low - 0.05 * back; f.hips.y = -0.12 * low - 0.16 * back;
         f.hipsForward = 0.55 * low - 0.10 * back; f.chestForward = 0.50 * low; f.chestTurn = square_ * low; f.headForward = -0.50 * low - 0.1 * back;
@@ -1418,7 +1418,7 @@ private:
     void joinHands(Person& p, double dt) {
         if (!up_ || lets_ >= 0) return;
         const auto at = [](const rider::Animator& a, const State& s, rider::Bone b) {
-            const Vec3 q = (a.pose[size_t(b)].pos - Vec3{0, 0, a.sunk}) * a.tall;
+            const Vec3 q = (a.pose[size_t(b)].pos - Vec3{0, 0, a.sunk}) * a.bodyScale;
             return s.pos + s.heading * q.x + cross(s.up, s.heading) * q.y + s.up * q.z;
         };
         std::array<double, 2> far{};

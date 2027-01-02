@@ -88,7 +88,7 @@ public:
     // arm. How much of the arm does that, how far it has come from the pocket, how far the palm is turned up, all 0 to 1.
     // Or it takes something from a place in the world first, palm down on it, and carries it from there: how much of the arm has gone to it.
     struct Offer { double share = 0, out = 0, up = 0, takes = 0; Vec3 from; } offer;
-    double tall = 1;       // as in Outfit: how large the body is drawn, for what it takes hold of and looks at
+    double bodyScale = 1;  // Outfit::tall: how large the body is drawn, for what it takes hold of and looks at
     // Somebody on skis. They face the way they go, so the ride has to be handed over turned, by across() below.
     struct Skis {
         static constexpr double childs = 0.82;  // how long a child's are for their size
@@ -249,8 +249,8 @@ public:
         wait_ = every > 0 ? std::max(0.0, wait_ + held * (drawings_ == 0 ? 1 - offBeat : 1)) : 0;
         fresh_ = true;
         ++drawings_;
-        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) * (1 / tall) + Vec3{0, 0, sunk};
-        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) * (1 / tall) + Vec3{0, 0, sunk};
+        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
+        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
         handsShare_ = 1 - std::exp(-held / 0.05);
         if (up_ == Up::Crawling && s.helped && upTime_ < onFeet) sitUp(s, face, held); else if (up_ == Up::Crawling) crawl(s, face, held); else if (up_ == Up::Rolling || up_ == Up::Swinging) laidOut(s, course, face, held); else if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) gatherUp(s, face, riseTime_, dt);
@@ -383,7 +383,7 @@ private:
         f.left = struck_.figure.left; f.right = struck_.figure.right;
         f.headForward = struck_.figure.headForward + clamp(-0.85 * (f.hipsForward + f.chestForward), -0.95, 0.5);
         if (struck_.looks) {
-            const Vec3 to = struck_.look - s.pos - s.up * (1.6 * tall), right = cross(s.up, s.heading);
+            const Vec3 to = struck_.look - s.pos - s.up * (1.6 * bodyScale), right = cross(s.up, s.heading);
             const double round = std::remainder(std::atan2(dot(to, s.heading) * face, dot(to, right) * face) - f.yaw, 2 * pi), left = clamp(round, -2.0, 2.0) - f.hipsTurn - f.chestTurn;
             f.hipsTurn += 0.10 * left; f.chestTurn += 0.25 * left;
             f.headTurn = clamp(0.65 * left, -1.15, 1.15) + struck_.figure.headTurn;
@@ -399,8 +399,8 @@ private:
         wait_ = 0;
         fresh_ = true;
         ++drawings_;
-        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) * (1 / tall) + Vec3{0, 0, sunk};
-        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) * (1 / tall) + Vec3{0, 0, sunk};
+        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
+        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
         solve(f, face);
         if (scarf) {  // it hangs as it would after a while, and only then holds still
             board::State at = s;
@@ -500,7 +500,7 @@ private:
     }
     // Where the left boot goes from a board's stance, and how far its toes turn in. The tips of the skis never cross.
     void wedge(double& out, double& in) const {
-        const double p = smooth(pizza_), x = 0.12 + 0.20 * p, tip = 0.90 * (tall < 0.8 ? Skis::childs : 1);
+        const double p = smooth(pizza_), x = 0.12 + 0.20 * p, tip = 0.90 * (bodyScale < 0.8 ? Skis::childs : 1);
         out = (x - bones[FootL].rest.x) * onSkis_;
         in = p * std::asin((x - 0.05) / tip) * onSkis_;
     }

@@ -321,10 +321,10 @@ private:
         Quat gives;
         if (falls) {
             const Vec3 along = pose[size_t(foot)].turn * Vec3{0, 1, 0};
-            const double high = std::max(0.0, under.z - 0.03), up = std::min(high / (0.74 * shorter), std::max(-high / (0.90 * shorter), along.z));
-            const double flat = std::hypot(along.x, along.y), keeps = std::sqrt(std::max(0.0, 1 - up * up)) / std::max(1e-6, flat);
-            if (std::fabs(up - along.z) > 1e-6 && flat > 1e-3) {
-                const Vec3 to{along.x * keeps, along.y * keeps, up}, axis = cross(along, to);
+            const double high = std::max(0.0, under.z - 0.03), rise = std::min(high / (0.74 * shorter), std::max(-high / (0.90 * shorter), along.z));
+            const double level = std::hypot(along.x, along.y), keeps = std::sqrt(std::max(0.0, 1 - rise * rise)) / std::max(1e-6, level);
+            if (std::fabs(rise - along.z) > 1e-6 && level > 1e-3) {
+                const Vec3 to{along.x * keeps, along.y * keeps, rise}, axis = cross(along, to);
                 if (const double s = length(axis); s > 1e-6) gives = about(axis * (1 / s), std::atan2(s, dot(along, to)));
             }
         }
@@ -336,7 +336,7 @@ private:
             if (s.least > detail) continue;
             if (last) {
                 const double wide = detail ? 1 : 1.5;
-                const auto edge = [&](const Station& e, double way, double up) { return at(way * e.wide * wide, e.y * shorter, e.z + up); };
+                const auto edge = [&](const Station& e, double way, double high) { return at(way * e.wide * wide, e.y * shorter, e.z + high); };
                 const Vec3 a = edge(*last, -1, thick), b = edge(*last, 1, thick), d = edge(s, -1, thick), e = edge(s, 1, thick);
                 flat(a, b, d, above, top); flat(b, e, d, above, top);
                 const Vec3 f = edge(*last, -1, 0), g = edge(*last, 1, 0), h = edge(s, -1, 0), i = edge(s, 1, 0);
@@ -350,12 +350,12 @@ private:
         for (const double y : {0.155, -0.165}) {
             const double deep = 0.030, high = 0.060;
             const auto spot = [&](double x, double v, double z) { return at(0.030 * x, y + deep * v, thick + high * z); };
-            const Vec3 ahead = at(0, 1, 0) - at(0, 0, 0);
+            const Vec3 front = at(0, 1, 0) - at(0, 0, 0);
             const double tone = against(top, 0.05, 0.6);
             const auto four = [&](const Vec3& a, const Vec3& b, const Vec3& d, const Vec3& e, const Vec3& out) { flat(a, b, d, out, tone); flat(b, e, d, out, tone); };
             four(spot(-1, -1, 1), spot(1, -1, 1), spot(-1, 1, 1), spot(1, 1, 1), above);
             for (double w : {-1.0, 1.0}) {
-                four(spot(-1, w, 0), spot(1, w, 0), spot(-1, w, 1), spot(1, w, 1), ahead * w);
+                four(spot(-1, w, 0), spot(1, w, 0), spot(-1, w, 1), spot(1, w, 1), front * w);
                 four(spot(w, -1, 0), spot(w, 1, 0), spot(w, -1, 1), spot(w, 1, 1), aside * w);
             }
         }
@@ -366,7 +366,7 @@ private:
         const Quat& chest = pose[Spine3].turn;
         const Vec3 fist = carried(hand, {side * 0.60, -0.008, 1.02}), fore = normal(fist - pose[size_t(hand - 1)].pos), down = chest * Vec3{side * 0.10, -0.55, -0.85};
         const Vec3 way = normal(down - fore * (0.6 * dot(down, fore)));
-        const double most = 1.02, far = way.z < -0.1 && fist.z > 0.3 ? std::min(most, (fist.z - 0.02) / -way.z) : most;
+        const double whole = 1.02, far = way.z < -0.1 && fist.z > 0.3 ? std::min(whole, (fist.z - 0.02) / -way.z) : whole;
         const Vec3 u = normal(cross(way, Vec3{0.3, 0.9, 0.2})), v = cross(way, u);
         const double thin = detail == 2 ? 0.009 : 0.013, tone = 0.06;
         const auto rod = [&](double from, double to, double wide, double end) {
