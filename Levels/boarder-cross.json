@@ -1,8 +1,8 @@
 // Boarder Cross, one of the game's own runs: this file is the run. Change it while it's being ridden and the hill changes with it. Its name, its place on
 // the trail map, best times, goals and missions stay as they are, for they go by "replaces".
 // Timing: a race course that starts like the real ones (900 to 1,300 m) and turns the whole way down. Every turn is a berm: the wall takes up four fifths
-// of the run, and the run is narrower there, so narrow that the shortest way down has to turn almost as much as the middle does. What lies inside a wall
-// changes from one to the next, clean snow or slow snow, so that no one line is right for all of them. The turns run into each other, so what holds the
+// of the run, and the run is narrower there, so narrow that the shortest way down has to turn almost as much as the middle does. Rocks lie
+// inside most walls, a little further in or out each time, so that no one line is right for all of them. The turns run into each other, so what holds the
 // speed down is the riding, not a straight. Each landing is shaped for a rider who lets go of jump early as well as for one who times it.
 {
   "format": 1,
@@ -41,20 +41,17 @@
   "woods": [[0, 0], [60, 0], [110, 0.7]],
   "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 8.1, "clumps": false},
   "rollers": [{"x": 917, "count": 4, "spacing": 13, "height": 0.5}],
-  // Slow snow inside some of the walls: shorter, but it costs speed.
-  "snowPatches": [
-    {"from": 103.9, "to": 167.1, "left": 1, "right": 10, "snow": "chopped", "blend": 2},
-    {"from": 317.9, "to": 378.1, "left": -1, "right": 10, "snow": "chopped", "blend": 2},
-    {"from": 564.2, "to": 629.8, "left": 0, "right": 10, "snow": "medium", "blend": 2},
-    {"from": 642.3, "to": 676.7, "left": -10, "right": -1, "snow": "chopped", "blend": 2},
-    {"from": 730.5, "to": 760.5, "left": -10, "right": 1, "snow": "chopped", "blend": 2},
-    {"from": 814.3, "to": 848.7, "left": -10, "right": 0, "snow": "medium", "blend": 2},
-    {"from": 859, "to": 907, "left": 1, "right": 10, "snow": "chopped", "blend": 2},
-    {"from": 1078.3, "to": 1135.7, "left": -10, "right": 1, "snow": "chopped", "blend": 2},
-    {"from": 1295.7, "to": 1349.3, "left": -10, "right": 0, "snow": "medium", "blend": 2},
-    {"from": 1426.4, "to": 1485.6, "left": 1, "right": 10, "snow": "chopped", "blend": 2},
-    {"from": 1641.2, "to": 1679.8, "left": -1, "right": 10, "snow": "chopped", "blend": 2}
-  ],
+  // Rocks inside most of the walls, just inside of where riders go: the closer one dares to pass, the shorter the way.
+  "boulders": [{"x": 134, "off": 5.12, "size": 1.25}, {"x": 135.85, "off": 5.31, "size": 0.9}, {"x": 133.25, "off": 6.95, "size": 1.5},
+    {"x": 358, "off": 6.2, "size": 1.25}, {"x": 356.3, "off": 6.38, "size": 0.9}, {"x": 358.9, "off": 8.02, "size": 1.5},
+    {"x": 613, "off": 7.46, "size": 1.25}, {"x": 614.97, "off": 7.64, "size": 0.9}, {"x": 612.37, "off": 9.28, "size": 1.5},
+    {"x": 654, "off": -4.34, "size": 1.25}, {"x": 652.15, "off": -4.53, "size": 0.9}, {"x": 654.75, "off": -6.17, "size": 1.5},
+    {"x": 740, "off": -4, "size": 1.25}, {"x": 741.7, "off": -4.19, "size": 0.9}, {"x": 739.1, "off": -5.83, "size": 1.5},
+    {"x": 830, "off": -4.19, "size": 1.25}, {"x": 828.03, "off": -4.37, "size": 0.9}, {"x": 830.63, "off": -6.01, "size": 1.5},
+    {"x": 884, "off": 3.52, "size": 1.25}, {"x": 885.85, "off": 3.71, "size": 0.9}, {"x": 883.25, "off": 5.35, "size": 1.5},
+    {"x": 1105, "off": -5.37, "size": 1.25}, {"x": 1103.3, "off": -5.55, "size": 0.9}, {"x": 1105.9, "off": -7.19, "size": 1.5},
+    {"x": 1342, "off": -5.85, "size": 1.25}, {"x": 1343.97, "off": -6.04, "size": 0.9}, {"x": 1341.37, "off": -7.68, "size": 1.5},
+    {"x": 1662, "off": 3.88, "size": 1.25}, {"x": 1663.7, "off": 4.07, "size": 0.9}, {"x": 1661.1, "off": 5.71, "size": 1.5}],
   "jumps": [
     // Table tops and steps up. Behind the second top the hill itself falls away.
     {"x": 51, "width": 20, "sides": 8, "runUp": 11, "height": 1.75, "crest": 0.4, "landing": 11, "foot": 5, "gap": 6, "second": 1.8, "poles": false},
@@ -69,7 +66,7 @@
     {"x": 0, "name": "Out of the gate", "hint": "Jump at the lip. The slope behind it is steep."},
     {"x": 92, "name": "The edge", "hint": "Two walls, then the ground is gone. Just ride off."},
     {"x": 482, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
-    {"x": 552, "name": "Six in a row", "hint": "Ride them on edge. Rough snow inside a wall is slow, but it is short.", "steer": "Rough snow inside a wall is slow, but it is short. Your call, every time."},
+    {"x": 552, "name": "Six in a row", "hint": "Ride them on edge. Rocks lie inside the walls.", "steer": "Rocks lie inside the walls. The closer you pass, the shorter. Your call, every time."},
     {"x": 907, "name": "Pump it", "hint": "Tap jump at each line."},
     {"x": 1034, "name": "The way down", "hint": "High in. The wall lets you out into a steep drop."},
     {"x": 1217, "name": "Over the table", "hint": "Jump at the lip, and you land where it's steep."},

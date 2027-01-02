@@ -1,7 +1,7 @@
 // To change this run, change Levels/boarder-cross.json. That is what is ridden. What is here is only left for when that file is missing or can't be read.
 // Timing: a race course that starts like the real ones (900 to 1,300 m) and turns the whole way down. Every turn is a berm: the wall takes up four fifths
 // of the run, and the run is narrower there, so narrow that the shortest way down has to turn almost as much as the middle does.
-// What lies inside a wall changes from one to the next, clean snow or slow snow, so that no one line is right for all of them. The turns run into each other, so what holds the speed down is the riding, not a straight. Where one of them
+// The rocks inside the walls are only in the file. The turns run into each other, so what holds the speed down is the riding, not a straight. Where one of them
 // goes over into the next there is sometimes a shelf: level snow, and then the hill drops away for 27 m, steep enough to land on at any speed a rider comes with.
 // One straight has rollers to pump. Each landing is shaped for a rider who lets go of jump early as well as for one who times it (ride logs, 2026-12-31).
 // The numbers come from a script that rides it and moves them. DEVLOG.md says how.
@@ -41,10 +41,6 @@ inline Layout boarderCross() {
     l.shoulder = 3;
     l.woods = {{0, 0}, {60, 0}, {110, 0.7}};
     l.rollers.push_back({917, 4, 13, 0.5});
-    for (const Patch& p : {Patch{103.9, 167.1, 1, 10, surfaces::chopped, 1, 2}, Patch{317.9, 378.1, -1, 10, surfaces::chopped, 1, 2}, Patch{564.2, 629.8, 0, 10, surfaces::medium, 1, 2},
-                          Patch{642.3, 676.7, -10, -1, surfaces::chopped, 1, 2}, Patch{730.5, 760.5, -10, 1, surfaces::chopped, 1, 2}, Patch{814.3, 848.7, -10, 0, surfaces::medium, 1, 2},
-                          Patch{859, 907, 1, 10, surfaces::chopped, 1, 2}, Patch{1078.3, 1135.7, -10, 1, surfaces::chopped, 1, 2}, Patch{1295.7, 1349.3, -10, 0, surfaces::medium, 1, 2},
-                          Patch{1426.4, 1485.6, 1, 10, surfaces::chopped, 1, 2}, Patch{1641.2, 1679.8, -1, 10, surfaces::chopped, 1, 2}}) l.patches.push_back(p);
     const double lips[] = {51, 507, 1242, 1585};
     // Table tops and steps up. Behind the second top the hill itself falls away.
     const auto rise = [](double run, double high, double slope, double gap, double second) { Rise r{run, high, 0.40, std::tan(slope / 57.29578), 5, gap}; r.second = second; return r; };
@@ -87,7 +83,7 @@ inline Layout boarderCross() {
     l.sections = {{0, "Out of the gate", "Jump at the lip. The slope behind it is steep."},
                   {x(92), "The edge", "Two walls, then the ground is gone. Just ride off."},
                   {x(482), "Up and over", "Straight off the wall, straight off the lip."},
-                  {x(552), "Six in a row", "Ride them on edge. Rough snow inside a wall is slow, but it is short.", "Rough snow inside a wall is slow, but it is short. Your call, every time."},
+                  {x(552), "Six in a row", "Ride them on edge.", ""},
                   {x(907), "Pump it", "Tap jump at each line."},
                   {x(1034), "The way down", "High in. The wall lets you out into a steep drop."},
                   {x(1217), "Over the table", "Jump at the lip, and you land where it's steep."},
