@@ -1592,7 +1592,7 @@ private:
         std::shared_ptr<const Curve> last;
         for (size_t i = 0; i < l_.roofs.size(); ++i) {
             const Roof& r = l_.roofs[i];
-            const double end = r.x1 + r.drift;
+            const double end = r.x1 + r.drift, k = r.half / 4.3, house = k * Roof::house;  // a wider roof lies on bigger houses
             const double from = bare(r.x0, r.y) + r.high, to = bare(r.x1, r.y) + r.low, slope = (to - from) / (r.x1 - r.x0);
             std::vector<Curve::Key> keys{{r.x0 - 12, from - 12 * slope}, {r.x0, from}, {(r.x0 + r.x1) / 2, (from + to) / 2}, {r.x1, to}};
             if (r.drift > 0) for (double by : {0.0, 12.0}) keys.push_back({end + by, bare(end + by, r.y)});
@@ -1606,20 +1606,20 @@ private:
                 const double lip = r.x0 - r.gap, foot = lip - r.run, a = bare(foot, r.y), b = bare(lip, r.y);
                 std::vector<Curve::Key> way;
                 for (double u = -0.2; u < 1.25; u += 0.1) way.push_back({foot + u * r.run, a + (b - a) * u + (u > 0 ? r.rise * u * u : 0)});
-                features.push_back({Feature::Ramp, foot, lip, r.y - 4, r.y + 4, r.rise, surfaces::groomed});
+                features.push_back({Feature::Ramp, foot, lip, r.y - r.half + 0.3, r.y + r.half - 0.3, r.rise, surfaces::groomed});
                 features.back().roof = std::make_shared<const Curve>(Curve::through(way));
             }
             double tall = 0;
             for (double x = r.x0; x < end; x += 1) tall = std::max(tall, (*lies)(x) - bare(x, r.y));
             features.push_back({Feature::Box, r.x0, r.drift > 0 ? end : end - 0.4, r.y - r.half, r.y + r.half, tall, surfaces::groomed});
             features.back().roof = lies;
-            l_.sights.erase(std::remove_if(l_.sights.begin(), l_.sights.end(), [&](const Sight& s) { return s.x > r.x0 - r.gap - r.run - 4 && s.x < end + 16 && std::fabs(acrossAt(s) - r.y) < r.half + 5; }), l_.sights.end());
-            for (double x = r.x0 + Roof::house / 2 - 0.15; x < r.x1; x += Roof::house) {
-                const double y = r.y + r.faces * 4.5;  // its front. The roof shows nowhere through the snow
-                l_.sights.push_back({Sight::House, x, y - l_.line(x), r.faces < 0 ? 0 : pi, 1, (*lies)(x + Roof::house / 2) - 0.05 - Roof::tall - bare(x, y)});
+            l_.sights.erase(std::remove_if(l_.sights.begin(), l_.sights.end(), [&](const Sight& s) { return s.x > r.x0 - r.gap - r.run - 4 && s.x < end + 16 && std::fabs(acrossAt(s) - r.y) < r.half + (s.kind == Sight::House ? 12 : 5); }), l_.sights.end());
+            for (double x = r.x0 + house / 2 - 0.15; x < r.x1; x += house) {
+                const double y = r.y + r.faces * 4.5 * k;  // its front. The roof shows nowhere through the snow
+                l_.sights.push_back({Sight::House, x, y - l_.line(x), r.faces < 0 ? 0 : pi, k, (*lies)(x + house / 2) - 0.05 - Roof::tall * k - bare(x, y)});
                 // Its chimney stands out of the snow, at the back.
-                const double cx = x + r.faces * 2.45, cy = y - r.faces * 8.2, top = bare(x, y) + l_.sights.back().up + 12.2;
-                features.push_back({Feature::Boulder, cx - 0.6, cx + 0.6, cy - 0.6, cy + 0.6, top - bare(cx, cy), surfaces::rock});
+                const double cx = x + r.faces * 2.45 * k, cy = y - r.faces * 8.2 * k, top = bare(x, y) + l_.sights.back().up + 12.2 * k;
+                features.push_back({Feature::Boulder, cx - 0.55, cx + 0.55, cy - 0.5, cy + 0.5, top - bare(cx, cy), surfaces::rock});
                 features.back().drawn = false;
             }
             if (i && l_.roofs[i - 1].bridge > 0) {
