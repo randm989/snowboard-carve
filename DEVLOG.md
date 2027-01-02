@@ -1213,6 +1213,18 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Before the game was ever packed this way, a pretend game went through it all on a Windows machine at GitHub: install, play, update while it is running, go back to an older one, uninstall, install again.
 - Riding together needed both to be Steam friends. Now the host gets five digits, and whoever types them is on the same hill.
 
+## Opening the mountain bit by bit (2 January 2027)
+
+**What.** A new player used to get forty runs, every lesson, every mission and five boards in the first minute. Now there are three easy runs, and the map says what opens the next three. Each run has two goals, Fast and Clean, and after every ride there are three ways on. Whoever can ride already takes one hard run, and if they get down it most of the mountain opens.
+
+**Why.** Too many options end in picking none. And a list of things to tick off is a chore, while a heap of things to do is only a sandbox. The fun is in between.
+
+- The first plan had three goals for each run, the third for style. Nobody could say how to measure it or explain it in a line, so it went. Fast and Clean already pull against each other.
+- "Three ways to progress" was first read as three ways to open each run. It was meant for the whole game: one clear condition per run, and always about three things worth doing.
+- The goal times are measured, not guessed: a careful test rider has to miss them, and a good one has to make them.
+- Before boards became a reward we sent 16 test riders down the runs on each of the five. No board wins everywhere. The race board is 5 to 15% faster, and on one narrow ridge run only 4 of 16 stayed up on it, against all 16 on the first one. But a board that is quicker nearly everywhere still makes the pick dull, so it comes last: it goes to whoever wins the hardest Boarder Cross, and its best times are a list of their own.
+- A pretend player who takes a different kind of thing each time got stuck after about 20 rides. After a lesson the game only ever offered the next lesson, and a run on the big mountain ridden a second time had no end. Both only showed because the test played 90 rides in a row.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

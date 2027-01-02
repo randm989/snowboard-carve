@@ -116,8 +116,16 @@ struct FInk
 {
 	float gain;
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
-	// Where there is nothing, there is bare paper.
-	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
+	// Where there is nothing, there is bare paper. Flying snow leaves no depth, so against the sky it is told by its colour over the black
+	// that the engine has there: bright is white paint and about 0.6 is a wash. The rim of a white mark is mixed with that black, so it is laid
+	// on paper again, or it would come out as a grey line.
+	float3 Scene(float2 u)
+	{
+		u = clamp(u, 0.0005, 0.9995);
+		float3 c = SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain;
+		float mark = c.r > 0.64 ? 0.8 + 0.2 * min(c.r, 1.0) : c.r > 0.54 ? c.r : 0.8;
+		return Depth(u) > 5900.0 ? float3(mark, mark, mark) : c;
+	}
 	bool Marked(float2 u, float Mark) { u = clamp(u, 0.0005, 0.9995); return abs(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomStencil), PPI_CustomStencil, false).r - Mark) < 0.5 && SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomDepth), PPI_CustomDepth, false).r / 100.0 < Depth(u) + 0.004; }
 """ + text("sky.hlsl") + text("ink.hlsl") + text("real.hlsl") + """
 };
