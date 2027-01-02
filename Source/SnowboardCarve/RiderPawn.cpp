@@ -281,11 +281,12 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 		{
 			continue;
 		}
-		const bool bGood = board::standing(static_cast<board::CourseId>(Number - 1));
+		const board::OwnLevel& File = *board::fileLevel(static_cast<board::CourseId>(Number - 1));
+		const bool bGood = File.good();
 		if (Live)
 		{
 			std::string Words = bGood ? "ok" : "";
-			for (const std::string& Wrong : board::ownLevels()[static_cast<size_t>(Number - 1 - board::firstOwn)]->wrong)
+			for (const std::string& Wrong : File.wrong)
 			{
 				Words += Wrong + "\n";
 			}
@@ -374,7 +375,7 @@ void ARiderPawn::TendTalk(double DeltaSeconds)
 	{
 		return;
 	}
-	const board::OwnLevel* Own = board::ownLevel(static_cast<board::CourseId>(CourseNumber - 1));
+	const board::OwnLevel* Own = board::riddenLevel(static_cast<board::CourseId>(CourseNumber - 1));
 	const bool bCan = Ui.pausing() && Own && !IsTogether();
 	if (bCan && !bToldWhere)
 	{
@@ -626,7 +627,7 @@ void ARiderPawn::MeetFriends()
 	{
 		Together->Split.SetReady();
 	}
-	if (GetHalf() == 2 && Session.stage() == board::Together::Joined && !Session.ownRun().empty() && Session.turn() != HillTurn)
+	if (GetHalf() == 2 && Session.stage() == board::Together::Joined && Session.turn() != HillTurn)
 	{
 		if (OwnLevels->Read().Contains(CourseNumber))
 		{
@@ -946,7 +947,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.skip = Lift->hint();
 	if (Live)
 	{
-		View.live = !board::isOwn(static_cast<board::CourseId>(CourseNumber - 1)) ? ui::RideView::BuiltIn : Live->IsHeard() ? ui::RideView::Listens : ui::RideView::Nobody;
+		View.live = !board::riddenLevel(static_cast<board::CourseId>(CourseNumber - 1)) ? ui::RideView::BuiltIn : Live->IsHeard() ? ui::RideView::Listens : ui::RideView::Nobody;
 		View.talk = Live->GetLine();
 	}
 	View.cover = FMath::Max(Lift->fade(), Missions->gone.on() ? 0.0 : Lost.fade());
@@ -1425,6 +1426,13 @@ void ARiderPawn::Tick(float DeltaSeconds)
 					First = static_cast<int32>(Own->level.id) + 1;
 				}
 			}
+			for (const auto& [Id, File] : board::runFiles()) // one of the game's own
+			{
+				if (File.newest->key == Key)
+				{
+					First = Id + 1;
+				}
+			}
 		}
 		const bool bShared = Together->HostsAtOnce() || Together->JoinsAtOnce(); // the others don't have the files
 		ChooseCourse(board::standing(static_cast<board::CourseId>(First - 1)) && !(bShared && board::isOwn(static_cast<board::CourseId>(First - 1))) ? First : 1);
@@ -1518,7 +1526,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	DualSense.Read(DeltaSeconds);
 	MeetFriends();
 	TendLevels(DeltaSeconds);
-	RunMenus(DeltaSeconds);
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideMenus);
+		RunMenus(DeltaSeconds);
+	}
 	TendTalk(DeltaSeconds);
 	TendClips(DeltaSeconds);
 	Sound->Share(Together->Split.GetEars(), GetHalf());
@@ -1598,6 +1609,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	AgreeOnLift(Now - Accumulator);
 	while (Accumulator >= StepSeconds)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideStep);
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
@@ -1649,6 +1661,14 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Out->slow(Sim.s, StepSeconds);
 		}
+		if (bFree)
+		{
+			Photos->others.clear();
+			for (const board::Other& Each : board::nearby(Course->GetRiders()->GetPeople(), &Together->Session.company))
+			{
+				Photos->others.push_back(Each.pos);
+			}
+		}
 		if (const board::Photo* Shot = bFree ? Photos->step(Hill, Sim.s, Sim.tune, StepSeconds) : nullptr)
 		{
 			PhotoDue = *Shot;
@@ -1697,7 +1717,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			PutBack();
 		}
 	}
-	if (board::isOwn(static_cast<board::CourseId>(CourseNumber - 1)))
+	if (board::riddenLevel(static_cast<board::CourseId>(CourseNumber - 1)))
 	{
 		LastStretch.note(Sim.s, *Course->GetCourse(), DeltaSeconds);
 	}
@@ -1816,6 +1836,7 @@ void ARiderPawn::ShowLift(double Blend)
 
 void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsidePose);
 	const board::State& State = Sim.s;
 	const FVector Position = FMath::Lerp(PreviousPosition, ToUnreal(State.pos), Blend) * ToCentimetres;
 	Up = FMath::Lerp(Up, ToUnreal(State.up), 1.0 - FMath::Exp(-DeltaSeconds / 0.05)).GetSafeNormal();
@@ -1916,10 +1937,18 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		const board::Photo Photo = *PhotoDue;
 		const FVector Eye = ToUnreal(Photo.eye) * ToCentimetres, Way = (ToUnreal(Photo.target) * ToCentimetres - Eye).GetSafeNormal();
 		const double Late = IsReplay() ? OthersLate / StepSeconds : Blend;
+		if (board::Riders* People = Course->GetRiders()->GetPeople())
+		{
+			People->lens = Photo.closeness();
+		}
 		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Eye, Way, 0.0, Late);
 		Course->GetSnow()->Draw(State, *Course->GetCourse(), Eye, Haze);
 		PhotoCamera->Take(Photo, Photo.slot, Camera->PostProcessSettings);
 		PhotoDue.reset();
+		if (board::Riders* People = Course->GetRiders()->GetPeople())
+		{
+			People->lens = 1.0;
+		}
 		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Camera->GetComponentLocation(), Camera->GetForwardVector(), 0.0, Late);
 	}
 	else if (!bPhotoTried && Timer.finish <= 0.0 && !Course->GetCourse()->photographers().empty())

@@ -7,9 +7,12 @@
 // thrown as grains that fall back and lie where they land. No snow is made or lost on the way.
 #pragma once
 #include "Courses.h"
+#include "Sheets.h"
 #include "Stillness.h"
+#include "Stones.h"
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace board {
@@ -38,6 +41,8 @@ struct SnowTuning {
     double skims = 0.6;           // and with all the weight on the back foot, share
     double ankles = 1000;         // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
+    double shaved = 2200;         // specks that an edge scratches off ice at its hardest, 1/s
+    double carried = 560, shedTime = 0.7;  // flecks of snow that a board brings up out of knee-deep powder, and how long most of it takes to come off, s
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
     // For films, which show what a few hundredths of a second hide: a landing goes in over a moment instead of in one step,
     // and the dent makes room for the whole of the drawn board, with its upturned ends. The ride feels the snow otherwise.
@@ -57,6 +62,7 @@ struct Grain {
     // Along which it is painted. Fine snow stops at once, and keeps the way it was thrown.
     const Vec3& stroke() const { return mist() ? thrown : vel; }
     bool mist() const { return id % 5 == 0; }  // too fine to fall like the rest; spray.hlsl draws the same ones soft
+    bool powder() const { return mist() && volume < 2e-6; }  // a puff of atomized snow off a board in the air, which widens as it hangs
 };
 
 // A round part of whatever is tumbling in the snow.
@@ -81,6 +87,7 @@ public:
     std::vector<Grain> grains;
     double sink = 0;  // how deep the board is, m
     Stillness still;  // where it hangs in the air
+    std::shared_ptr<const Stones> stones;  // or none, and then only the ride's own rock is bare
 
     // Where the snow went, in m^3. The heights add up to thrown and lost minus packed.
     double packedVolume = 0, lostVolume = 0;
@@ -99,6 +106,7 @@ public:
         limbs_.clear();
         hands_.clear();
         airborne_ = false;
+        cargo_ = {};
         onFeet_ = 1;
         met_.assign(met_.size(), Met{});
         pours_ = 0;
@@ -175,6 +183,7 @@ public:
         // board that was in deep snow down to where it lay. A fallen rider stays in deep snow, and settles.
         if (s.airborne && !airborne_ && !s.hopped) sink = std::max(0.0, sink - deep_);
         airborne_ = s.airborne;
+        under_ = ground.surface.depth;
         deep_ = s.sink;
         const double rests = s.fall != Fall::None && !s.airborne ? lying(ground.surface) : 0;
         sink = ground.surface.loose > 0 ? rests + (sink - rests) * std::exp(-dt / (rests > 0 ? 0.25 : 0.08)) : 0;
@@ -192,12 +201,14 @@ public:
         else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
         if (s.fall == Fall::None && sink_ >= 0) breakRoll(s, course);
         taps(s, ride, ground, course, dt);
+        shave(s, ride, ground, drive_, dt);
         pour(dt);
         sink_ = sink;
         from_ = s.pos;
         still.mover = s.pos + s.up * 0.8;
         still.stirs = 1.6;
         shoves_ = s.vel * 0.35;
+        stream(cargo_, s, ground, dt);
         fly(course, dt);
     }
 
@@ -301,14 +312,41 @@ public:
             for (int ix = left; ix <= right; ++ix) if (const Cell& c = at(ix, iy); (c.height != 0 || c.worn != 0) && over((ix + 0.5) * cell, (iy + 0.5) * cell)) wipe(ix, iy);
     }
 
+    // The snow that lies on a board and comes off it in the air, as a trail that hangs where the board went by. A board that
+    // leaves deep powder brings a heap of it along, one that leaves a groomed run next to nothing.
+    struct Cargo { double deep = 0, left = 0, owed = 0; };
+    void stream(Cargo& c, const State& s, const Ground& ground, double dt, double share = 1) {
+        if (s.fall != Fall::None) { c = {}; return; }
+        if (!s.airborne) {
+            c.deep += (std::min(1.0, ground.surface.loose) * (ground.surface.depth + 0.03) - c.deep) * (1 - std::exp(-dt / 0.12));
+            const double part = clamp(c.deep / 0.45, 0, 1);
+            c.left = share * tune.carried * part * smooth(3 * part);  // a dusting off anything firm
+            c.owed = 0;
+            return;
+        }
+        // The air takes it, so a slow board keeps some of it for later, and a board that turns over throws it off sooner.
+        const double off = c.left * (1 - std::exp(-dt * (clamp(length(s.vel) / 11, 0.4, 1.2) + 0.05 * length(s.flip)) / tune.shedTime));
+        c.left -= off;
+        const auto any = [&](double lo, double hi) { dust_ = dust_ * 1664525u + 1013904223u; return lo + (hi - lo) * double(dust_ >> 8) / 16777216.0; };
+        const Vec3 right = cross(s.up, s.heading);
+        for (c.owed += off; c.owed >= 1; c.owed -= 1) {
+            // Off the middle and the back of the board, so it starts narrow and lies back along the way it flew.
+            const Vec3 arm = s.heading * (any(-0.5, 0.12) * s.travel * tune.boardLength) + right * any(-0.12, 0.12);
+            const Vec3 vel = s.vel + cross(s.flip, arm), at = s.pos + arm - s.vel * any(0, dt), loose{any(-1, 1), any(-1, 1), any(-1, 1)};
+            if (any(0, 1) < 0.9) sift(at, vel * any(0.15, 0.85) + loose * 0.8, 1.5e-6);  // atomized, see Grain::powder
+            else crumb(at, vel * any(0.75, 1.04) + loose * 0.7, 1.2e-6 * (1 + 5 * any(0, 1)));  // and a few crumbs that fly along for a while
+        }
+    }
+
     // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
     // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
-    struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; };
+    struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; Cargo cargo; };
     // The hill's other riders are not knocked about by ruts, which keeps them cheap. A friend is, on their
     // own machine, and `ground.rut` says how far.
     double other(Wake& w, const State& s, const Tuning& ride, const Ground& ground, double dt) {
         w.drive = s.airborne ? 0 : std::max(-dot(w.before, s.up), w.drive * std::exp(-dt / ride.absorbTime));
         w.before = s.vel;
+        if (reaches(s.pos.x, s.pos.y, 1)) stream(w.cargo, s, ground, dt, 0.35);  // the air has less room for theirs
         const Vec3 gone = w.down ? s.pos - w.from : Vec3{};  // since it last pressed, if it still does
         w.down = false;
         if (s.fall != Fall::None || s.airborne || s.load <= 0 || ground.surface.loose <= 0) return 0;
@@ -317,6 +355,7 @@ public:
         std::swap(drive_, w.drive);
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
         const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone, ground.rut * ground.normal.z);
+        shave(s, ride, ground, drive_, dt, 0.4);
         w.from = s.pos;
         w.down = true;
         if (loft_ > 40 * clump) loft_ = 40 * clump;  // what the air has no room for
@@ -378,15 +417,20 @@ public:
         const double pays = lies ? std::max(0.0, s.timing() - 0.15) / 0.85 : 0, stomps = lies && s.stomp > stomp_ + 0.25 ? s.stomp : 0;
         stomp_ = s.stomp;
         fans_ += 420 * pays * dt;
-        const int fan = int(fans_), burst = int(130 * stomps);
+        const int fan = int(fans_), burst = int(360 * stomps);
         fans_ -= fan;
+        // In deep powder a push sighs out low from under the board, in small flecks. What makes the cloud there is what the board takes along: see stream.
+        const double low = 1 - 0.7 * smooth((ground.surface.depth - 0.1) / 0.2);
+        const auto fleck = [&] { if (low < 0.8 && grains.back().mist()) grains.back().id = ++nextId_; };
         const Vec3 right = cross(s.up, s.heading), way = s.heading * double(s.travel);
         for (int i = 0; i < fan + burst; ++i) {
             if (int(grains.size()) >= maxGrains - 200) break;
             const bool all = i >= fan;
             const double side = i % 2 ? 1 : -1, u = random(all ? -0.6 : -0.55, all ? 0.6 : 0.15) * tune.boardLength, hard = all ? 1.0 : 0.55 + 0.45 * pays, much = clump * random(3, 14);
             const Vec3 from = s.pos + way * u + right * (side * ride.halfWidth);
-            throwGrain(from + s.up * 0.03, right * (side * hard * random(0.8, 3.6)) + s.up * (hard * random(0.5, all ? 3.8 : 3.0)) + s.vel * random(0.30, 0.70), much);
+            if (bare(from, ground.surface)) continue;
+            throwGrain(from + s.up * 0.03, right * (side * hard * random(all ? 2.5 : 0.8, all ? 8.0 : 3.6)) + s.up * (hard * (all ? 1 : low) * random(0.5, all ? 2.6 : 3.0)) + s.vel * random(0.30, 0.70), much);
+            if (!all) fleck();
             drop(from.x - right.x * side * 0.05, from.y - right.y * side * 0.05, -much);
         }
         // The tail bent for an ollie presses snow out to both sides and behind it, and kicks a lot more up as it springs.
@@ -400,8 +444,33 @@ public:
             const bool all = i >= press;
             const double side = i % 2 ? 1 : -1, much = clump * random(3, 12);
             const Vec3 from = ground.point - way * (random(0.36, 0.52) * tune.boardLength) + right * (side * ride.halfWidth * random(0.3, 1));
-            throwGrain(from + s.up * 0.03, right * (side * random(0.4, all ? 3.2 : 2.0)) + s.up * random(0.5, all ? 4.2 : 1.8) + s.vel * random(0.35, 0.75), much);
+            if (bare(from, ground.surface)) continue;
+            throwGrain(from + s.up * 0.03, right * (side * random(0.4, all ? 3.2 : 2.0)) + s.up * (low * random(0.5, all ? 4.2 : 1.8)) + s.vel * random(0.35, 0.75), much);
+            fleck();
             drop(from.x, from.y, -much);
+        }
+    }
+    // What an edge scratches off ice: specks as fine as dust, low over it, and none under a flat board. It is so little that it is gone where it lands.
+    void shave(const State& s, const Tuning& ride, const Ground& ground, double drive, double dt, double share = 1) {
+        const double icy = ground.surface.icy;
+        if (icy <= 0.06 || s.airborne || s.fall != Fall::None || s.load <= 0) return;
+        const auto any = [&](double lo, double hi) { chips_ = chips_ * 1664525u + 1013904223u; return lo + (hi - lo) * double(chips_ >> 8) / 16777216.0; };
+        const double slip = dot(s.vel, cross(s.up, s.heading)), speed = length(s.vel), tilt = std::fabs(s.edge), side = s.edge < 0 ? -1 : 1;
+        const double push = std::min(tune.fastest, std::fabs(slip) * 1.15 + speed * 0.22 * smooth(speed / 10) * smooth(tilt / 0.4)), lands = smooth((drive - 1.5) / 3.5);
+        const double away = std::fabs(slip) > 0.3 ? (slip < 0 ? -1 : 1) : -side;
+        const Vec3 right = cross(s.up, s.heading);
+        for (int i = int(share * (tune.shaved * smooth(push / 5) * clamp(tilt / 0.1, 0, 1) + 0.6 * tune.shaved * lands) * dt + any(0, 1)); i > 0; --i) {
+            if (grains.size() >= size_t(maxGrains) - spare) return;
+            const double hard = std::max(push, 2.5 * lands), much = any(0, 1);
+            const Vec3 from = s.pos + s.heading * (any(-0.5, 0.35) * s.travel * tune.boardLength) + right * (side * ride.halfWidth) + s.up * 0.015;
+            if (stony(from) || !Sheets::at(from.x, from.y, icy)) continue;
+            Grain g;
+            g.pos = from;
+            g.vel = g.thrown = right * (away * hard * any(0.25, 1.0)) + s.up * (0.5 + hard * any(0.10, 0.60)) + s.vel * any(0.40, 0.80);
+            g.volume = iceDust * (0.1 + 0.9 * much * much);
+            do g.id = ++nextId_; while (g.mist() || inky(g));  // white, and never one of the broad splashes
+            addedVolume += g.volume;
+            grains.push_back(g);
         }
     }
     // A puff thrown by somebody too far off to mark the fine snow.
@@ -448,6 +517,7 @@ private:
     double sink_ = 0;
     double lay_ = 0, onFeet_ = 1;  // how deep somebody lay, and 0 to 1 how far they have got from there
     double deep_ = 0;   // how deep the ride itself had the board in soft snow a step ago
+    double under_ = 0;  // how deep the soft snow is there, m
     bool airborne_ = false;
     std::vector<Limb> limbs_, hands_;
     uint32_t seed_ = 7;
@@ -703,7 +773,7 @@ private:
         settle(s.pos, reach + 0.3);
         const double push = std::fabs(slip) * 1.15 + speed * 0.22 * std::max(carving, bow(s));
         // The air and the clumps' own weight hold a fast spray to a fan beside the board.
-        launch(s, right, away, push / std::hypot(1.0, push / tune.fastest), half, away == side ? half : lip);
+        launch(s, ground.surface, right, away, push / std::hypot(1.0, push / tune.fastest), half, away == side ? half : lip);
         return depth;
     }
 
@@ -721,7 +791,7 @@ private:
             edge_ = {lip, s.pos.y, course.hill(lip - 0.3, s.pos.y)};
             went_ = s.vel;
             pours_ = 0.7 * big;
-            burst(int(220 * big));
+            burst(int(50 * big));
             // Lumps of it break off and fall beside the rider.
             for (int i = int(26 * big); i > 0; --i) {
                 const double much = random() * random();
@@ -730,11 +800,11 @@ private:
             }
         }
     }
-    // The powder of it goes on coming for a moment, so the cloud stands there after the rider has gone.
+    // The powder of it goes on coming for a moment: a thin veil down the face. The cloud comes off the board, see stream.
     void pour(double dt) {
         if (pours_ <= 0) return;
         pours_ -= dt;
-        due_ += 260 * dt;
+        due_ += 60 * dt;
         const int now = int(due_);
         due_ -= now;
         went_ = went_ * std::exp(-2.5 * dt);
@@ -748,13 +818,17 @@ private:
                 while (grains.back().mist() || inky(grains.back())) grains.back().id = ++nextId_;
                 continue;
             }
-            // Fine snow stops within a metre or so, so what gets high starts fast.
-            sift(edge_ + Vec3{1.0 - 3.0 * back, random(-1.3, 1.3), 0.1 + 1.2 * high}, went_ * random(0.0, 1.0) + Vec3{0, random(-7.0, 7.0), 24 * high * random(0.4, 1.0)}, random(10, 70) * clump);
-            while (inky(grains.back())) grains.back().id = nextId_ += 5;  // or it would look like broken rock
+            sift(edge_ + Vec3{0.9 - 1.6 * back, random(-1.2, 1.2), 0.1}, went_ * random(0.0, 0.5) + Vec3{0, random(-1.0, 1.0), 2 * high - 1.2}, 1.5e-6);
         }
     }
     Vec3 edge_, went_;      // where that was, and how fast it went
     double pours_ = 0, due_ = 0;  // s that it still comes, and grains not yet thrown
+
+    bool stony(const Vec3& at) const { return stones && stones->at(at.x, at.y); }
+    // Whether there is no snow to throw at a spot: it is drawn as rock, wood or ice.
+    bool bare(const Vec3& at, const Surface& on) const { return stony(at) || Sheets::at(at.x, at.y, on.icy); }
+    uint32_t chips_ = 5;
+    static constexpr double iceDust = 9e-7;  // m^3, the biggest speck of ice. Nearly all else that flies is bigger
 
     double fans_ = 0, pressed_ = 0, stomp_ = 0, tail_ = 0;  // parts of a grain still due, and State::stomp and State::tail a step ago
 
@@ -793,22 +867,27 @@ private:
 
     // out: how fast the board pushes snow sideways, m/s. lip: where that snow comes up, from the
     // middle of the board toward the edge that is in it.
-    void launch(const State& s, const Vec3& right, double away, double out, double half, double lip) {
+    void launch(const State& s, const Surface& on, const Vec3& right, double away, double out, double half, double lip) {
         // Fewer and bigger as the air fills up, so that it never fills and then bursts.
         const int count = std::min({int(loft_ / clump), 20, (maxGrains - int(grains.size())) / 30});
         if (count <= 0) return;
         const double each = loft_ / count, both = drive_ / (drive_ + out + 1e-9);
         loft_ = 0;
         const double lipAt = s.edge < 0 ? -lip : lip;
+        // Legs that push off in deep powder press it down, and it sighs out from under the board. It doesn't burst.
+        const double sighs = s.spring > 0 ? smooth((under_ - 0.1) / 0.2) : 0;
         for (int i = 0; i < count; ++i) {
             // Most of it leaves from under the back foot, where the board bears hardest. A
             // landing throws from the whole length.
             const bool squeezed = random() < both;
             const bool ahead = random() < bow(s);  // over the front of the board, into the rider's face
             const double u = (ahead ? random(0.35, 0.55) : !squeezed && random() < 0.7 ? random(-0.5, 0.0) : random(-0.5, 0.5)) * tune.boardLength * s.travel;
-            const double way = (squeezed || ahead) && random() < 0.5 ? -away : away, push = squeezed ? drive_ * 0.8 : out;
-            throwGrain(s.pos + s.heading * u + right * (squeezed || ahead ? way * half : lipAt) + s.up * 0.03,
-                       right * (way * push * random(0.4, 1.1)) + s.up * (push * random(0.25, 0.95) + random(0.2, 0.7)) + s.vel * random(0.25, 0.65), each);
+            const double way = (squeezed || ahead) && random() < 0.5 ? -away : away, push = (squeezed ? drive_ * 0.8 : out) * (1 - 0.8 * sighs);
+            const Vec3 from = s.pos + s.heading * u + right * (squeezed || ahead ? way * half : lipAt) + s.up * 0.03;
+            if (bare(from, on)) { lostVolume += each; continue; }  // what an edge takes off ice is no snow: see shave
+            throwGrain(from,
+                       right * (way * push * random(0.4, 1.1)) + s.up * (push * random(0.25, 0.95) + random(0.2, 0.7) * (1 - 0.6 * sighs)) + s.vel * random(0.25, 0.65), each);
+            if (sighs > 0.3 && grains.back().mist()) { loft_ += each - 1.5e-6; grains.back().volume = 1.5e-6; }  // atomized, and no splash
         }
     }
 
@@ -843,7 +922,9 @@ private:
         for (int i = 0; i < count; ++i) {
             const double turn = random(0, 6.2832);
             const Vec3 out{std::cos(turn), std::sin(turn), 0};
-            throwGrain({p.x + out.x * r, p.y + out.y * r, hill + sx * out.x * r + sy * out.y * r + 0.03},
+            const Vec3 from{p.x + out.x * r, p.y + out.y * r, hill + sx * out.x * r + sy * out.y * r + 0.03};
+            if (bare(from, on)) { lostVolume += thrown / count; continue; }
+            throwGrain(from,
                        out * (push * random(0.2, 0.9)) + Vec3{vel.x, vel.y, 0} * random(0.3, 0.8) + Vec3{0, 0, push * random(0.3, 1.0) + 0.3}, thrown / count);
         }
         const double left = (moved - (count > 0 ? thrown : 0)) / 16;
@@ -852,6 +933,7 @@ private:
     }
 
     static constexpr double clump = 1e-5;  // smallest worth drawing, m^3
+    static constexpr double powderLife = 1.8;  // the same for powder()
     static constexpr double mistLife = 1.1;  // s; spray.hlsl has it faded away by then
     void throwGrain(const Vec3& pos, const Vec3& vel, double volume) {
         Grain g;
@@ -874,7 +956,8 @@ private:
     void add(const Vec3& pos, const Vec3& vel, double volume) {
         if (grains.size() < size_t(maxGrains)) throwGrain(pos, vel, volume); else drop(pos.x, pos.y, volume);
     }
-    uint32_t nextId_ = 0, dice_ = 7;
+    uint32_t nextId_ = 0, dice_ = 7, dust_ = 11;
+    Cargo cargo_;
     double lifts_ = 0;
 
     // Where time runs backwards a clump loses its way within a moment and climbs, getting smaller until nothing is left of it.
@@ -939,9 +1022,9 @@ private:
             g.pos = g.pos + g.vel * dt;
             const double top = course.height(g.pos.x, g.pos.y) + heightAt(g.pos.x, g.pos.y);
             // Fine snow hangs just over the ground until it has faded, or it would blink out.
-            if (g.mist() && g.age < mistLife) { g.pos.z = std::max(g.pos.z, top + 0.02); ++i; continue; }
+            if (g.mist() && g.age < (g.powder() ? powderLife : mistLife)) { g.pos.z = std::max(g.pos.z, top + 0.02); ++i; continue; }
             if (!g.mist() && g.pos.z > top) { ++i; continue; }
-            if (course.surfaceAt(g.pos.x, g.pos.y).loose > 0) scatter(g); else lostVolume += g.volume;
+            if (g.volume > iceDust && course.surfaceAt(g.pos.x, g.pos.y).loose > 0) scatter(g); else lostVolume += g.volume;
             g = grains.back();
             grains.pop_back();
         }

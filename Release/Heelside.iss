@@ -28,6 +28,8 @@ AppVerName=Heelside
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\Heelside
 DisableDirPage=auto
+; After an uninstall the levels are still there, which is meant to be.
+DirExistsWarning=no
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 ArchitecturesAllowed=x64compatible

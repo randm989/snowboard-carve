@@ -7,12 +7,15 @@
 bool Blown(float volume) { return volume < 0.0; }
 bool Glint(float id) { return fmod(id, 2.0) > 0.5; }
 bool Fine(float id) { return fmod(id, 5.0) < 1.0; }
-bool Breath(float volume, float id) { return Fine(id) && volume < 0.008; }
+// Atomized snow off a board in the air, a puff of it: see powder.hlsl. It lasts as long as Snow::powderLife.
+bool Powder(float volume, float id) { return Fine(id) && volume >= 0.0 && volume < 0.002; }
+bool Breath(float volume, float id) { return Fine(id) && volume >= 0.002 && volume < 0.008; }
 
 // The value that Ink sees: 1 is white paint, 0.8 bare paper, less is ink.
 float ClumpInk(float volume, float id)
 {
 	if (Blown(volume)) { return Glint(id) ? 1.0 : fmod(id, 8.0) < 1.0 ? 0.50 : 0.97; }
+	if (Powder(volume, id)) { return 0.985; }
 	if (Breath(volume, id)) { return 0.62; }
 	if (Fine(id)) { float kind = fmod(floor(id / 5.0), 6.0); return kind < 1.0 ? 0.10 : kind < 2.0 ? 0.58 : 1.0; }
 	return fmod(id, 7.0) < 1.0 ? 0.08 : 1.0;
@@ -29,6 +32,12 @@ float4 Clump(float volume, float age, float id)
 		return float4(-0.001 * volume * (0.55 + 1.3 * age), (0.6 + 0.35 * frac(id * 0.309)) * smoothstep(0.0, 0.15, age) * (1.0 - smoothstep(0.3, 1.0, age)), 1.0 + fmod(kind, 3.0) - (kind < 1.0 ? 1.0 : 0.0), kind < 3.0 ? 2.0 : 3.0);
 	}
 	float pick = Fine(id) ? floor(id / 5.0) : id;
+	if (Powder(volume, id))
+	{
+		// Narrow where it leaves the board. Then it widens, and thins as it does.
+		float gone = saturate(age / 1.8);
+		return float4((0.34 + 2.3 * pow(gone, 0.75)) * (0.7 + 0.6 * frac(pick * 0.618)), 0.46 * smoothstep(0.0, 0.04, age) * pow(1.0 - gone, 1.6), fmod(pick, 4.0), floor(fmod(pick, 16.0) / 4.0));
+	}
 	// Loose snow takes up far more room than packed, and spreads as it flies.
 	float wide = 0.02 + 0.28 * pow(volume, 0.333), left = 1.0;
 	if (Breath(volume, id)) { wide *= (0.7 + held) * (4.0 + 5.0 * held); left = 0.7 * saturate(1.0 - held * 0.9); }
@@ -37,10 +46,20 @@ float4 Clump(float volume, float age, float id)
 	return float4(wide, left, fmod(pick, 4.0), floor(fmod(pick, 8.0) / 4.0) + (Fine(id) ? 2.0 : 0.0));
 }
 
+// How much of a puff is left where it covers the player's rider, who has to stay in sight. aside: how far its middle is from the line between the
+// eye and them, along: how far out on that line, far: how far out they are, wide: the puff itself, all in metres. One that only hangs beside them stays.
+float PowderClears(float aside, float along, float far_, float wide)
+{
+	float near_ = far_ / max(along, 0.5); // a puff close to the eye covers more of them
+	float over = (aside - 0.28 * wide) * near_;
+	return max(smoothstep(0.1, 0.65, over), smoothstep(0.1, 0.9, along - far_)) * 0.97 + 0.03;
+}
+
 // How many times longer than wide it is: drawn out along its flight. Below 0 it is turned over.
 float ClumpStretch(float volume, float speed, float id)
 {
 	if (Blown(volume)) { return Glint(id) ? 1.0 : (fmod(id, 4.0) < 1.0 ? 1.0 : -1.0) * (1.7 + 0.16 * min(speed, 10.0)); }
+	if (Powder(volume, id)) { return fmod(id, 2.0) < 1.0 ? 1.25 : -1.25; }
 	float long_ = Breath(volume, id) ? 1.0 : Fine(id) ? 1.5 + 0.16 * min(speed, 8.0) : 1.2 + 0.35 * min(speed, 6.0);
 	return fmod(id, 2.0) < 1.0 ? long_ : -long_;
 }

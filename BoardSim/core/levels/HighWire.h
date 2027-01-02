@@ -1,3 +1,4 @@
+// To change this run, change Levels/high-wire.json. That is what is ridden. What is here is only left for when that file is missing or can't be read.
 // A blue run along the top of a ridge. The riding is easy; what is on either side of it is not. On the left the ridge breaks
 // off in a cliff that nobody comes back from, on the right it falls away as an open face, which can be ridden and leads back to
 // the end of the ridge. Two gaps cut right through it and have to be jumped.

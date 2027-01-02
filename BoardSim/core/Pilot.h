@@ -42,6 +42,8 @@ struct PilotOptions {
     double sidecut = Tuning{}.sidecut;   // of the board it is on
     double steady = Tuning{}.steady;     // of the ride it is given
     double speed = 0;                    // instead of the skill's own, m/s
+    int turn = 0;                        // it looks ahead once in 8 steps, and this is in which. A crowd takes turns, or all of it looks ahead in one picture
+    bool precise = false;                // steers until it is on the metal or off the lip, where others are calm well before it, and comes to a jump at the speed it was told
     std::function<double(double)> middle, wide;  // the run at x and half its width, instead of the course's line
 };
 
@@ -86,7 +88,7 @@ public:
         seen_[tick_ % seen_.size()] = unhurried(now, o_.pace);
         const State& s = seen_[(tick_ + 1) % seen_.size()];
         look(s, dt);
-        if (tick_ % 8 == 0) plan();
+        if (tick_ == 0 || (tick_ + size_t(o_.turn)) % 8 == 0) plan();
         steer(s);
         ++tick_;
         for (double& w : wander_) w += -w * dt / 0.4 + (random() - 0.5) * std::sqrt(24 * dt / 0.4);  // unit size, 0.4 s long
@@ -170,20 +172,21 @@ private:
         // Metal, a take-off or the air: whatever it was doing, it stops and stands still.
         quiet_ = metal_ = s.airborne;
         if (!s.airborne && !c_.mountain && c_.resting(Ground{}, s).surface.hold <= 0) quiet_ = metal_ = true;  // also with only an end of the board on it
-        quiet_ |= leaping(x_, 6, 12);  // over a gap, and until the board has settled
+        quiet_ |= !o_.precise && leaping(x_, 6, 12);  // over a gap, and until the board has settled
         bent_ = false;  // on metal that bends the body has to lean along
         for (double t : {0.0, 0.15, 0.3}) {
+            if (o_.precise && t > 0) break;
             const int f = c_.featureAt(x_ + s.vel.x * t, y_ + s.vel.y * t);
-            if (f >= 0 && c_.features[size_t(f)].ridden()) quiet_ = true;
-            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) { metal_ = true; bent_ |= !s.airborne && c_.features[size_t(f)].bend; }
+            if (f >= 0 && c_.features[size_t(f)].ridden() && !o_.precise) quiet_ = true;
+            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) { quiet_ = metal_ = true; bent_ |= !s.airborne && c_.features[size_t(f)].bend; }
         }
     }
 
     // Rides ahead in its head: follow the lane shifted sideways by `shift`, aiming `ease` times as far
     // ahead as usual. Returns metres until that
-    // meets something, how close it passes to anything, and where it ends up.
+    // meets something, how close it passes to anything, and where it ends up. It gives up once the way costs more than `spare`, see plan.
     struct Path { double hit, near, x, y, bend; };
-    Path ride(double shift, double reach, double ease = 1) const {
+    Path ride(double shift, double reach, double ease = 1, double spare = 1e18) const {
         const double step = 0.8, ahead = aim_ * ease, start = clamp(yaw_ / std::max(2.0, v_), -0.15, 0.15);
         Path p{1e9, 9, x_, y_, 0};
         double a = course_, bend = start;
@@ -197,6 +200,7 @@ private:
             const double down = downBy(px, ahead), to = std::atan2(laneNear(px + down) + shift - py, down) - a - turned;
             const double want = clamp(2 * std::sin(clamp(to, -1.5, 1.5)) / ahead, -most_, most_);
             if (d == 0) p.bend = want;
+            if (costs(p) > spare) return p;
             bend += clamp(want - bend, -slew, slew);
             a += bend * step;
             p.x += std::cos(a) * step;
@@ -224,6 +228,8 @@ private:
         }
         return p;
     }
+    // What a hard turn and a near miss cost, which only grows along the way.
+    double costs(const Path& p) const { return 3.76 * std::fabs(p.bend) / most_ + 3.2 * std::max(0.0, 1.2 - p.near); }
     // Whether an arc of that bend is free of trees.
     bool openFor(double bend, double reach) const {
         double x = x_, y = y_, a = course_;
@@ -268,7 +274,11 @@ private:
             double best = 1e18;
             for (double ease : {2.5, 1.0}) for (int i = -14; i <= 14; ++i) {
                 const double shift = i == -14 ? 0 : i == -13 ? was : off + i;
-                const Path p = ride(shift, reach, ease);
+                // Most of them are worse than the best so far before they have gone anywhere, and needn't be ridden to the end.
+                const double spare = best - 0.235 * std::fabs(shift) - 3.3 * std::fabs(shift - was) + 1e-6;
+                if (spare < 0) continue;
+                const Path p = ride(shift, reach, ease, spare);
+                if (costs(p) > spare) continue;
                 double cost = 3.76 * std::fabs(p.bend) / most_ + (p.hit < 1e8 ? 20 + 80 * (1 - p.hit / reach) : 0) + 3.2 * std::max(0.0, 1.2 - p.near);
                 cost += 0.235 * std::fabs(shift) + 3.3 * std::fabs(shift - was) + 5 * std::max(0.0, std::fabs(p.y - middle(p.x)) - wide(p.x) + 1);
                 if (cost < best) { best = cost; path = p; shift_ = shift; }
@@ -292,18 +302,18 @@ private:
         taking_ = false;
         // Lined up with a big jump it lets the board run: slower, it only comes down on the deck.
         for (const Table& t : c_.tables())
-            if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+            if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         // And at a hole right across the way: a board turned to brake on the wave before it goes into it.
-        for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         // Nor does anybody brake in front of a gap.
-        if (leaping(x_, 32, 12)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
-        if (flying(x_, 32, 0)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        if (leaping(x_, 32, 12)) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
+        if (flying(x_, 32, 0)) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
         const Feature* kicker = nullptr;
         if (k_.speed > 7) for (auto f = std::lower_bound(things_.begin(), things_.end(), x_, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 75; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Ramp && t.height > 0.4 && lane(t.x1) > t.y0 && lane(t.x1) < t.y1) kicker = &t;
-            else if (t.kind == Feature::Box && kicker && t.x0 < kicker->x1 + 6 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+            else if (t.kind == Feature::Box && kicker && t.x0 < kicker->x1 + 6 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1) { if (!o_.precise) wantSpeed = 99; taking_ = true; }
         }
         // Among trees it slows down with how many stand in the way ahead.
         int trees = 0;
@@ -366,7 +376,7 @@ private:
         brake = 0;
         const double over = v_ - wantSpeed;
         double tilt = 0;
-        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 4) && !swerving_) {
+        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 4 && !o_.precise) && !swerving_) {
             const double need = clamp(downHill_ - 0.05 - 0.0045 * v_ * v_ / g + 0.102 * over, 0, 0.8);
             if (over > (braking_ ? -1 : trees_ <= 10 ? 0 : hit_ < 1e8 ? 4 : 99) && need > (braking_ ? 0.03 : 0.07)) {
                 tilt = clamp(0.30 + 0.45 * need, 0.3, k_.maxEdge);

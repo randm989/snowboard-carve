@@ -1,6 +1,7 @@
 // What a level is made of. Every level is only numbers in a Layout, read by one set of
 // equations in Courses.h; no level has code of its own there.
 #pragma once
+#include <random>
 #include "BoardSim.h"
 #include "Bits.h"
 #include "Meshes.h"
@@ -176,7 +177,8 @@ struct Rollers {
 };
 // A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
 // With `stays` it lies on steep ground too, where loose snow would have slid off: what the wind keeps bringing over a cliff.
-struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; bool stays = false; };
+// With `bends` y is measured from the middle of the run, and the patch swings with it.
+struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; bool stays = false, bends = false; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound {
     double x, y, length, width, height;
@@ -631,6 +633,7 @@ struct Layout {
     std::vector<Heave> heaves;
     double seaFrom = 0, seaTo = 0;  // between them the near side of every wave is drawn with a wash, as a sea is painted, m down the hill
     double seaWash = 1;           // how strong that is, 0 to 1
+    double shelf = 0;             // m beside the run over which ground that was levelled for it goes back to the hill as it was. 0 leaves it to the game: 14, or 30 with `trench`
     double trench = 0;            // 1 sinks the rivers into the run as it lies, level across, and not into the hill it is dug into. For a run laid out with `follow`
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Snap> snaps;      // trees that fold in front of the rider
@@ -860,6 +863,50 @@ struct Layout {
         for (const Feature& f : features) if (f.kind != Feature::Trunk && f.x1 > b.x - b.before() - 12 && f.x0 < b.x + b.after() + 8 && f.y1 > b.y - b.side() - 1 && f.y0 < b.y + b.side() + 1) return false;
         for (const Sight& s : sights) if (std::fabs(s.x - b.x) < 10 && std::fabs(line(s.x) + s.off - b.y) < s.room() + b.side()) return false;
         return true;
+    }
+    // Drifts, long soft heaps of snow, every `every` m or so from x0 to x1: now left of the middle and now right, over the top or round one side. A board nobody steers is turned aside by
+    // them, and nobody runs into anything solid, so they suit an easy run with a group on it. After `wander`, before `breakUp`.
+    void drifts(double x0, double x1, double every, unsigned luck, double high = 1.0) {
+        std::mt19937 dice(luck);
+        const auto chance = [&] { return double(dice() % 1000) / 1000; };
+        const std::vector<std::pair<double, double>> built = works(-8);
+        double hand = luck % 2 ? 1 : -1;
+        for (double x = x0; x < x1; x += 3) {
+            const double wide = half(x), off = hand * (0.25 + 0.3 * chance()) * wide, y = line(x) + off;
+            bool free = true;
+            for (const auto& b : built) free = free && (x < b.first || x > b.second);
+            for (const Way& w : ways) free = free && !(x > w.x0 - 25 && x < w.x1 + 12 && std::fabs(w.line(x) - y) < w.half(x) + 4);
+            for (const Sight& s : sights) free = free && !(std::fabs(s.x - x) < 9 && std::fabs(s.off - off) < s.room() + 3);
+            for (const Bit& b : bits) free = free && !(x > b.x - b.before() - (b.kind == Bit::Tunnel ? 45 : 12) && x < b.x + b.after() + 10 && std::fabs(b.y - y) < b.side() + (b.kind == Bit::Tunnel ? 20 : 4));
+            if (!free) continue;
+            const double longs = 10 + 4 * chance(), most = longs * (std::tan(pitch(x) / 57.29578) - 0.085) / 1.45;  // its upper side still runs downhill
+            mounds.push_back({x, y, longs, std::min(5.5, 0.65 * wide), std::max(0.1, std::min(most, high * (0.8 + 0.4 * chance())))});
+            hand = chance() < 0.8 ? -hand : hand;
+            x += every * (0.75 + 0.5 * chance()) - 3;
+        }
+    }
+    // Slow snow on the inside of some of the run's bends from x0 to x1, so that the shortest way through them isn't always the quickest. What lies there changes from
+    // bend to bend: nothing, rough snow past the middle of the run, soft snow up to it, rough snow along the edge alone. Only for bends tighter than `least` (1/m). After `wander`.
+    void insides(double x0, double x1, unsigned luck = 0, double least = 0.008, const Surface& rough = surfaces::chopped) {
+        const auto bends = [&](double x) { return (line(x + 9) + line(x - 9) - 2 * line(x)) / 81; };
+        const size_t before = patches.size();
+        unsigned i = luck;
+        for (double x = x0 + 10; x < x1 - 10; x += 2) {
+            const double k = bends(x);
+            if (std::fabs(k) < least || std::fabs(k) < std::fabs(bends(x - 2)) || std::fabs(k) <= std::fabs(bends(x + 2)) || (patches.size() > before && x - (patches.back().x0 + patches.back().x1) / 2 < 30)) continue;
+            double a = x, b = x;
+            while (a > x - 24 && bends(a) * k > 0.3 * k * k) a -= 2;
+            while (b < x + 24 && bends(b) * k > 0.3 * k * k) b += 2;
+            const double in = k > 0 ? 1 : -1, wide = half(x);
+            const unsigned what = i++ % 5;
+            if (what == 2) continue;
+            double ease = pitch(x);
+            for (double at = a; at <= b + 6; at += 3) ease = std::min(ease, pitch(at));
+            const double most = (0.6 * (std::tan(ease / 57.29578) - 0.022) - surfaces::groomed.glide) / (rough.glide - surfaces::groomed.glide);  // never so slow that anybody is left standing in it
+            if (most < 0.2 || std::any_of(bits.begin(), bits.end(), [&](const Bit& t) { return (t.kind == Bit::Tunnel && std::fabs(t.x - x) < 45) || (t.kind == Bit::Knuckle && std::fabs(t.x - x) < 34); })) continue;
+            const double from = (what == 1 ? 0.3 : what == 3 ? 0 : 0.15) * wide, y0 = in * from, y1 = in * (wide + 2);
+            patches.push_back({a, b, std::min(y0, y1), std::max(y0, y1), what == 3 && rough.glide < 0.1 ? surfaces::medium : rough, std::min(1.0, most), 2, false, true});
+        }
     }
     // A short way under a knoll, `off` m to the right of the line, and an arch over the run: of rock, or of two bowed birches. After `wander`, before `breakUp`.
     void tunnel(double x, double off) {
@@ -1376,14 +1423,15 @@ struct Layout {
     }
     // A box or a rail (`bar` over 0) that bends and goes up and down. `swings` are how far aside it is, m, and `heights` how high over the snow, both at
     // even distances from its near end to its far one, and round from one to the next. `speed` is what its bends lean for, m/s. With no `gap` there is a ramp of snow up to it, else a kicker
-    // that far in front, and below 0 nothing: then it has to begin level with the snow, to be ridden onto. Call this after `wander`, or it doesn't bend with the run.
-    void bent(double x, double y, double len, double width, double bar, const std::vector<double>& swings, std::vector<double> heights, double gap = 0, double speed = 17) {
+    // that far in front, and below 0 nothing: then it has to begin level with the snow, to be ridden onto. `aims` is how much further to the right its far end is, in one
+    // straight line from the near one. Call this after `wander`, or it doesn't bend with the run.
+    void bent(double x, double y, double len, double width, double bar, const std::vector<double>& swings, std::vector<double> heights, double gap = 0, double speed = 17, double aims = 0) {
         // Every swing is half a wave, and where the run goes across the hill they swing about the way it goes.
         std::vector<Curve::Key> keys, way;
         for (size_t i = 0; i < swings.size(); ++i) keys.push_back({len * double(i) / double(std::max<size_t>(1, swings.size() - 1)), swings[i]});
         const Curve aside = keys.empty() ? Curve(0) : Curve(keys);
         const double from = x + std::max(gap, 0.0);
-        for (double u = -4; u <= len + 4; u += 1) way.push_back({u, aside(u) + line(from + u) - line(from)});
+        for (double u = -4; u <= len + 4; u += 1) way.push_back({u, aside(u) + aims * u / len + line(from + u) - line(from)});
         if (heights.size() < 2) heights = {heights.empty() ? 0.35 : heights[0], heights.empty() ? 0.35 : heights[0]};
         MetalLine b;
         b.half = bar > 0 ? bar / 2 : width / 2;
@@ -1408,9 +1456,10 @@ struct Layout {
         b.lean = Curve::through(lean);
         b.up = Curve::through(high);
         if (most > 0.005) b.dish = Curve({{0, 0}, {3, 0.12 / b.half}, {len - 3, 0.12 / b.half}, {len, 0}});
-        const double first = b.up(0), wide = 2 * b.half;
-        if (gap > 0) jump(x, y, std::max(5.0, 9 * first), first + 0.1, wide + 1.6);
-        else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 18 * first), x, y - b.half - 0.5, y + b.half + 0.5, first + 0.02, surfaces::groomed});
+        const double first = b.up(0), wide = 2 * b.half, on = y + aside(0);  // the way up to it leads to where it begins
+        const double room = 0.5 + 6 * std::fabs(aims) / len;  // wider for a piece that is come up to from the side
+        if (gap > 0) jump(x, on, std::max(5.0, 9 * first), first + 0.1, wide + 1.6);
+        else if (gap == 0) features.push_back({Feature::Lead, x - std::max(6.0, 18 * first), x, on - b.half - room, on + b.half + room, first + 0.02, surfaces::groomed});
         const double begins = x + std::max(gap, 0.15), reach = out + (bar > 0 ? Feature::baseHalf : 0);
         features.push_back({bar > 0 ? Feature::Rail : Feature::Box, begins, begins + len, y - reach, y + reach, tall, surfaces::metal, bar});
         features.back().bend = std::make_shared<const MetalLine>(std::move(b));

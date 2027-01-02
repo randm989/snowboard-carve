@@ -74,6 +74,7 @@ struct Machine {
     OldTracks old;                   // the game has one set of these, and here are many games
     rider::Animator body;            // it gets the rider up after a fall
     double down = 0;                 // s since the fall
+    double stuck = 0;                // s that they have stood still, say against a rock, which a player would walk round
     bool climbs = false;             // gets up in place, instead of starting again
     int fell = 0, stood = 0;         // how often each happened
     double felt = 0;                 // m of ride in which a track in the snow moved the board
@@ -120,7 +121,7 @@ struct Machine {
         body.reset();
         riders->reset(sim.s, true);
         with.placed();
-        ridden = down = 0;
+        ridden = down = stuck = 0;
     }
     // Next to a friend, as the reset list offers.
     bool visit(int who) {
@@ -166,7 +167,8 @@ struct Machine {
             }
             const bool still = fallen && (climbs ? down > 40 : length(sim.s.vel) < 0.3);
             ridden += dt;
-            if (still || ridden > longest || (number == mountain ? guide.finished() : sim.s.pos.x > course->length)) { ++rides; start(); }
+            stuck = !fallen && length(sim.s.vel) < 0.1 ? stuck + dt : 0;
+            if (still || stuck > 10 || ridden > longest || (number == mountain ? guide.finished() : sim.s.pos.x > course->length)) { ++rides; start(); }
         }
         if (course && with.together()) {
             with.company.step(now, dt, *course, *riders, *snow);

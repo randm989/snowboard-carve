@@ -1128,6 +1128,10 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 
 **Kenny's Cliff.** A 9.5 m cliff with a cornice, built so that a backflip has time to come round. The first version was a lone boulder. Now it is one of five cliffs along a ridge, with a chute on either side and waist-deep powder below. That much snow threw every test rider over the nose, until the game learned that light powder doesn't hold a buried nose back. The chutes, meant as the easy way, first threw every rider who was still turning at the top. The test riders had missed it, because they always leveled out in the air.
 
+**Snow off the board.** Jump out of deep powder and a cloud of snow now streams off the board through the whole flip. The deeper the snow at the takeoff, the bigger the cloud, so a groomed jump throws almost nothing. Kenny's Cliff got knee-deep powder right up to its edge for it. Waist deep looked like the obvious choice, but then a backflip let go a meter early sank back into the snow before it ever left the cliff.
+
+The first cloud looked like an explosion. The board wasn't to blame: the lip of the cliff broke off under the rider and threw a plume up at 24 m/s. Now that is only a thin veil. What the board sheds is painted as mist instead of brush marks. It starts narrow at the back of the board, then widens and thins out along the path. The first version hid the rider completely from the player's own camera, so the mist between the two now thins out.
+
 - The size of the cliff mattered less than the snow around it. The first run-up rose toward the edge and ate the speed. The first landing was too shallow and too hard. Now it is about 45 degrees, for longer than the fastest rider flies.
 - At first the cliff came last, after half a minute of steep riding, and people sailed off it at 80 km/h, far past the soft snow. But the jump it is meant to be is a slow one: roll up at about 10 mph, clear the rocks, drop. So now it comes first, right after the start. At that speed a backflip left a tenth of a second to let go of the jump. Half of that was our mistake: past the edge the game drew the cliff's face on upward, and heads hit it in empty air. Now a flip let go anywhere in the last meter and a half comes round.
 - Then it got a kicker on its edge, 30 cm high, as if a few amateurs had dug it with a shovel. That little heap took a good metre per second from riders who had only five, so the hill above had to give them more.
@@ -1170,6 +1174,7 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Then eleven more runs got them, one to six each: at jumps, at the hardest point of a banked turn, and below a chute as the rider shoots out with the snow they threw up behind them. Green runs have none, because nothing there is worth a picture. A tool looks for the spots with test riders, and somebody still has to look at every picture.
 - About one in three of the first pictures had a black band across it. It was the photographer's own gloves, held up in front of the lens.
 - Three photographers stood exactly where riders come through. They were clear of the riders the tool had sent, but not of the next ones. A test now rides past every one of them.
+- In the real game another rider filled the front of two pictures. Photographers now wait until nobody is between them and you, and if that takes too long they don't press at all.
 - A ride shows five pictures at most, the best ones. And the game asks where to save them instead of choosing a folder itself.
 
 **Pulling in, stretching out**
@@ -1200,6 +1205,8 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Ricochet got swings a third bigger. A rider who never brakes used to get down it 24 times of 24 and now never does, while the average one still manages 16.
 - For weeks we had eased runs until an average scripted rider got down. That was the wrong goal. A run should be possible and hard, and something to get better for.
 - The slow snow inside some turns was a choice nobody could see: white on white. Grey patches looked like tree shadows, and plain black dashes like confetti. Short brush strokes, thin at both ends like the cuts boards leave, show from about 40 m.
+- The black runs, Easy Street, Sidewinder and the big mountain's groomed runs went through the same. Their lesson: a slow patch has to swing with the run. As a straight box on the map it slowed the riders who followed the bend more than those who cut it. And slow snow on a flat stretch is a trap, where whoever stops can't start again, so how slow it may be now goes by the flattest spot under it.
+- The big mountain's runs follow the fall line, and narrower bends would have moved every tree and sign. Instead they lie a little aslant, now to the left and now to the right, as real ones do across a hillside. It helped the clock more than the hands: the shortest way gains 1 to 5% now on most of them, not 5 to 10%, but on the greens a board still glides for 7 to 19 seconds before anybody has to steer.
 
 ## An installer that is also the updater (1 January 2027)
 
@@ -1207,6 +1214,33 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - The hard part is what not to touch. The game keeps saves and players' own levels in its own folder, so "delete the old version" would take them too. Each version therefore leaves a list of its files behind, and the next one deletes only what is on that list. A level of ours that the player has changed is kept beside the new one.
 - Before the game was ever packed this way, a pretend game went through it all on a Windows machine at GitHub: install, play, update while it is running, go back to an older one, uninstall, install again.
 - Riding together needed both to be Steam friends. Now the host gets five digits, and whoever types them is on the same hill.
+
+## Opening the mountain bit by bit (2 January 2027)
+
+**What.** A new player used to get forty runs, every lesson, every mission and five boards in the first minute. Now there are three easy runs, and the map says what opens the next three. Each run has two goals, Fast and Clean, and after every ride there are three ways on. Whoever can ride already takes one hard run, and if they get down it most of the mountain opens.
+
+**Why.** Too many options end in picking none. And a list of things to tick off is a chore, while a heap of things to do is only a sandbox. The fun is in between.
+
+- The first plan had three goals for each run, the third for style. Nobody could say how to measure it or explain it in a line, so it went. Fast and Clean already pull against each other.
+- "Three ways to progress" was first read as three ways to open each run. It was meant for the whole game: one clear condition per run, and always about three things worth doing.
+- The goal times are measured, not guessed: a careful test rider has to miss them, and a good one has to make them.
+- Before boards became a reward we sent 16 test riders down the runs on each of the five. No board wins everywhere. The race board is 5 to 15% faster, and on one narrow ridge run only 4 of 16 stayed up on it, against all 16 on the first one. But a board that is quicker nearly everywhere still makes the pick dull, so it comes last: it goes to whoever wins the hardest Boarder Cross, and its best times are a list of their own.
+- A pretend player who takes a different kind of thing each time got stuck after about 20 rides. After a lesson the game only ever offered the next lesson, and a run on the big mountain ridden a second time had no end. Both only showed because the test played 90 rides in a row.
+
+## Two courses from two videos (1 January 2027)
+
+- The designer sent films of a very narrow slopestyle course and of a pump track cut from blocks of snow. We went through both a picture at a time and kept their order and their spacing.
+- Rails had to cross holes, and ours couldn't: metal stood on the snow under it, so it sank into every gap. Now it stands on the snow as it was before the gap was cut. A rail can also lie at an angle, and then it has to be met at that angle.
+- Our best test rider failed at those two rails for an hour, and we nearly made them easier. The rider was at fault: it stopped steering six meters before every gap, to come in calm. Steering right up to the metal, it got over both eight times of eight.
+- Two walls in a row turned out to have three answers: crawl over, lean forward over the top, or fly the lot. Too slow rolls back, too fast hits the second wall. Nobody planned the lean. It comes from the physics.
+- On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
+- Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
+
+**A stomp that nobody could see**
+
+- A well-timed tap at a landing already had its own pose: the rider sank in and stood low. But every big landing folds the legs, and deeper than that, so the two looked the same. An animation has to be compared with what the player sees without it, not with standing still.
+- Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
+- The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
 
 ## Adding to these notes
 

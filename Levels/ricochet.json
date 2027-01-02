@@ -1,0 +1,135 @@
+// Ricochet, one of the game's own runs: this file is the run. Change it while it's being ridden and the hill changes with it. Its name, its place on the
+// trail map, best times, goals and missions stay as they are, for they go by "replaces".
+// An old bobsled track that nobody has looked after. Every bend has a high wall outside, with what is left of its planks along the top, and it throws you
+// across to the next. The straights between are glazed, so stay flat on them and turn on the walls. Tracks built from snow each winter, as in St. Moritz,
+// name their bends, and so does this one. It winds after Switchback at Stowe, a blue.
+{
+  "format": 1,
+  "replaces": "ricochet",
+  "name": "Ricochet",
+  "rating": "blue",
+  "length": 1975,  // metres along the route, as is every x below
+  "side": 40,
+  // "walls", "wider" and "easier" are what each bend gets by itself: a wall outside, more room, and an easier pitch on the way in. They move with the bends.
+  // The right walls come down where a side trail goes over them: "wallsRight" is how much of them is left.
+  "route": {
+    "banks": 0, "dig": 0.8, "shelf": 14, "walls": 35.75, "wider": 4.8, "easier": 4,
+    "wallsRight": [[293, 1], [301, 0.66], [307, 0.31], [312, 0.25], [358, 0.25], [363, 0.38], [370, 0.68], [380, 1], [450, 1], [458, 0.73], [468, 0.31], [473, 0.25], [516, 0.25], [532, 1], [671, 1], [686, 0.25], [733, 0.25], [738, 0.31], [744, 0.52], [750, 0.76], [758, 0.98], [762, 1], [816, 1], [836, 0.25], [897, 0.25], [902, 0.3], [910, 0.57], [917, 0.89], [922, 1]],
+    "legs": [[45, 47.5, 64], [130, -43.2, 64], [235, 32.4, 62], [300, -49.7, 64], [430, 47.5, 64], [520, 0, 70], [690, -54, 70], [805, 58, 84], [945, -58, 104], [1015, 43.2, 64],
+             [1105, -58, 70], [1265, 0, 76], [1385, 51.8, 70], [1485, -43.2, 64], [1565, 54, 68], [1685, -48.6, 70], [1805, 36.7, 70], [1885, 0, 74]]
+  },
+  // The sleds were pushed off down a ramp. Below The Leap, at 1330, the snow falls away for as long as a fast rider flies.
+  "pitch": [[0, 25], [14, 27.3], [25, 28.2], [34, 26.1], [43, 21.3], [53, 14.6], [61, 12.5], [71, 13], [1312, 13], [1318, 12], [1334, 12.4], [1347, 30], [1367, 31.6], [1378, 13], [1884, 13], [1927, 10.7], [1975, 8.1]],
+  "width": [[0, 26.4], [15, 23.4], [30, 20.4], [45, 17.4], [60, 14.4], [541, 14.4], [600, 32.4], [660, 14.4], [1270, 14.4], [1330, 24.4], [1389, 14.4], [1885, 14.4], [1915, 18.4], [1945, 22.4], [1975, 26.4]],
+  "flat": 6,
+  "bankLeft": 6.84,
+  "bankRight": 6.84,
+  "shoulder": 4,
+  "woods": [[0, 0.5], [100, 0.9], [728, 0.9], [754, 0.35], [817, 0.35], [836, 0.9], [1880, 0.9], [1975, 0.35]],
+  "snowBeside": "medium",
+  "ground": {"woodsEdge": 7, "across": 0.2, "along": 0.3, "luck": 4.7, "clumps": false},
+  "planks": true,
+  "hints": [
+    {"x": 0, "name": "The start", "hint": "An old bobsled track. Let each wall throw you to the next one."},
+    {"x": 150, "name": "The first straight", "hint": "It's glazed where the sleds ran. Flat board, then turn on the wall."},
+    {"x": 270, "name": "The Snake", "hint": "Ride up the outside, turn high, and come off it early."},
+    {"x": 530, "name": "Over or under", "hint": "Through the hill, or around it."},
+    {"x": 880, "name": "The Horseshoe", "hint": "One long wall, all the way around. Stay on it."},
+    {"x": 1185, "name": "Under the bridge", "hint": "The railway goes over. Set up early for what's behind it."},
+    {"x": 1285, "name": "The Leap", "hint": "Straight off the lip. The far side drops away."},
+    {"x": 1420, "name": "Last bends", "hint": "Quick feet. Don't let it straighten you out."},
+    {"x": 1880, "name": "The run-out", "hint": "Let it run."}
+  ],
+  "snowPatches": [
+    // Glazed where the sleds ran straight.
+    {"from": 169, "to": 189, "left": -50, "right": 50, "snow": "ice", "amount": 0.38, "blend": 5},
+    {"from": 355, "to": 375, "left": -50, "right": 50, "snow": "ice", "amount": 0.38, "blend": 5},
+    {"from": 739, "to": 759, "left": -50, "right": 50, "snow": "ice", "amount": 0.38, "blend": 5},
+    {"from": 1615, "to": 1635, "left": -50, "right": 50, "snow": "ice", "amount": 0.38, "blend": 5},
+    // Snow that has blown in on the short way round and that nobody has ridden down: slow there.
+    {"from": 270, "to": 300, "left": 0, "right": 15, "snow": "chopped", "blend": 1.5, "follows": true},
+    {"from": 300, "to": 330, "left": -3, "right": 11, "snow": "chopped", "blend": 1.5, "follows": true},
+    {"from": 659.5, "to": 684, "left": -23, "right": -7.3, "snow": "chopped", "blend": 1.5, "follows": true},
+    {"from": 984.5, "to": 990.5, "left": -10.4, "right": -1.5, "snow": "medium", "blend": 1.5, "follows": true},
+    {"from": 990.5, "to": 996.5, "left": -14.7, "right": -4.8, "snow": "medium", "blend": 1.5, "follows": true},
+    {"from": 996.5, "to": 1002.5, "left": -20.7, "right": -9, "snow": "medium", "blend": 1.5, "follows": true},
+    {"from": 1032.5, "to": 1044.5, "left": -20, "right": -7, "snow": "medium", "blend": 1.5, "follows": true},
+    {"from": 1075, "to": 1107, "left": -9, "right": 6, "snow": "chopped", "blend": 1.5, "follows": true},
+    {"from": 1107, "to": 1135, "left": -10.5, "right": 2, "snow": "chopped", "blend": 1.5, "follows": true}
+  ],
+  "jumps": [
+    {"x": 1329.5, "off": -3, "width": 7, "sides": 9, "runUp": 16, "height": 2.2, "crest": 0.6, "landing": 11.3, "foot": 10}
+  ],
+  // Where a sled that didn't make the bend went on: over the wall, down through the trees, across the track where it comes back, and out on its other side.
+  "crossings": [
+    {"key": "crew-path", "name": "The Crew's Path", "hint": "How the track crew got down. Over the wall, across the track, and in again on the left.", "from": 308, "to": 623, "width": 15, "bigTrees": true,
+     "path": [[328, 11.85], [354, 30.8], [386, 48.35], [490, 14.15], [509, -9.35], [555, -23.5], [589, -17.05]]},
+    {"key": "breakout", "name": "The Breakout", "hint": "Where a sled missed the bend and kept going. It crosses the track, then meets it again.", "from": 661, "to": 998, "width": 18, "bigTrees": true,
+     "path": [[698, 8.35], [722, 30.65], [757, 55], [876, 4.65], [902, -18.7], [972, -18.1]]}
+  ],
+  "tunnels": [{"x": 574.5, "off": 11}],
+  "sights": [
+    {"kind": "trestle", "x": 1239.5, "off": 0},
+    {"kind": "bobsled", "x": 1175.5, "off": 8.8, "turn": 80, "size": 1.9, "up": 0.25, "tilt": 6.9},
+    {"kind": "black ice", "x": 173.5, "off": -1.17, "size": 1.2},
+    {"kind": "black ice", "x": 177.5, "off": 0.87, "size": 1.4},
+    {"kind": "black ice", "x": 185.5, "off": -0.58, "size": 1.6},
+    {"kind": "black ice", "x": 359.5, "off": -1.03, "size": 1.2},
+    {"kind": "black ice", "x": 363.5, "off": 0.78, "size": 1.4},
+    {"kind": "black ice", "x": 371.5, "off": -0.52, "size": 1.6},
+    {"kind": "black ice", "x": 743.5, "off": -0.94, "size": 1.2},
+    {"kind": "black ice", "x": 747.5, "off": 0.71, "size": 1.4},
+    {"kind": "black ice", "x": 755.5, "off": -0.47, "size": 1.6},
+    {"kind": "black ice", "x": 1617.5, "off": -0.94, "size": 1.2},
+    {"kind": "black ice", "x": 1625.5, "off": 0.71, "size": 1.4},
+    {"kind": "black ice", "x": 1629.5, "off": -0.47, "size": 1.6}
+  ],
+  "features": [
+    {"kind": "spine", "x": 85.5, "off": 5.4, "height": 0.63, "width": 4.3, "turn": 8, "taller": "left"},
+    {"kind": "lip", "x": 142.5, "off": -5, "height": 0.93, "width": 4.2, "taller": "right"},
+    {"kind": "log", "sort": "sawn", "x": 184.5, "off": -3.1, "height": 0.46, "width": 2.6, "turn": -8, "taller": "right"},
+    {"kind": "bank", "x": 186.5, "off": 9.1, "height": 0.89, "width": 4.9, "turn": -27},
+    {"kind": "spine", "sort": "winding", "x": 238.5, "off": 4, "height": 0.77, "width": 4.3, "turn": 7, "taller": "left"},
+    {"kind": "lip", "sort": "step down", "x": 348.5, "off": 1.9, "height": 0.9, "width": 3.1, "taller": "left"},
+    {"kind": "rock", "sort": "slab", "x": 349.5, "off": 29.7, "height": 0.66, "width": 3.4, "turn": 34, "taller": "left"},
+    {"kind": "hump", "x": 387.5, "off": 4, "height": 0.65, "width": 5.4},
+    {"kind": "pillows", "x": 420.5, "off": -2.2, "height": 0.65, "width": 3.9, "taller": "right"},
+    {"kind": "hump", "sort": "pair", "x": 480.5, "off": 43.1, "height": 0.54, "width": 3.5, "turn": -68},
+    {"kind": "bank", "x": 446.5, "off": -10.1, "height": 0.93, "width": 4.7, "turn": 24},
+    {"kind": "hump", "sort": "pair", "x": 472.5, "off": 5.4, "height": 0.69, "width": 4.6},
+    {"kind": "lip", "sort": "gap", "x": 527.5, "off": -22, "height": 0.89, "width": 4.5, "turn": -25, "taller": "right"},
+    {"kind": "rock", "sort": "twin", "x": 537.5, "off": -3.9, "height": 0.53, "width": 2.9, "taller": "right"},
+    {"kind": "bank", "x": 564.5, "off": -29.4, "height": 0.81, "width": 4.8, "turn": 26},
+    {"kind": "ledge", "sort": "horseshoe", "x": 710.5, "off": -3.4, "height": 0.52, "width": 6.7},
+    {"kind": "bank", "x": 729.5, "off": 11.5, "height": 0.92, "width": 5.6, "turn": -18},
+    {"kind": "lip", "sort": "skewed", "x": 754.5, "off": -5.7, "height": 0.85, "width": 3.5, "taller": "right"},
+    {"kind": "log", "sort": "pair", "x": 796.5, "off": -2.1, "height": 0.34, "width": 4.9, "turn": -9},
+    {"kind": "rolls", "sort": "growing", "x": 814.5, "off": 4.6, "height": 0.23, "width": 9.1, "taller": "left"},
+    {"kind": "log", "sort": "stack", "x": 852.5, "off": -6.2, "height": 0.65, "width": 6.3, "turn": 6, "taller": "right"},
+    {"kind": "bank", "x": 1029.5, "off": 9.5, "height": 0.84, "width": 5.1, "turn": -21},
+    {"kind": "rock", "sort": "slab", "x": 1060.5, "off": 4.2, "height": 0.54, "width": 3.6},
+    {"kind": "spine", "x": 1080.5, "off": -5.5, "height": 0.88, "width": 4, "turn": 2},
+    {"kind": "ledge", "sort": "horseshoe", "x": 1128.5, "off": -7, "height": 0.75, "width": 7.9},
+    {"kind": "bank", "x": 1142.5, "off": 13.2, "height": 0.68, "width": 4.4, "turn": -20},
+    {"kind": "rock", "x": 1198.5, "off": -2.9, "height": 0.78, "width": 4.5},
+    {"kind": "log", "x": 1216.5, "off": -3.6, "height": 0.33, "width": 5.8, "turn": -17, "taller": "right"},
+    {"kind": "stump", "x": 1263.5, "off": 4.9, "height": 0.48, "width": 1, "taller": "left"},
+    {"kind": "hump", "x": 1285.5, "off": -1.7, "height": 0.63, "width": 4.5},
+    {"kind": "bowl", "x": 1366.5, "off": -3.6, "height": 0.33, "width": 7.9},
+    {"kind": "rolls", "sort": "growing", "x": 1402.5, "off": 3.4, "height": 0.24, "width": 9.1},
+    {"kind": "spine", "sort": "winding", "x": 1428.5, "off": -5.8, "height": 0.87, "width": 4, "turn": 2},
+    {"kind": "lip", "sort": "skewed", "x": 1483.5, "off": 4.8, "height": 0.85, "width": 4, "turn": 1, "taller": "left"},
+    {"kind": "spine", "x": 1509.5, "off": 2.7, "height": 0.66, "width": 3.3, "turn": -7},
+    {"kind": "bank", "x": 1531.5, "off": 9.6, "height": 1.01, "width": 5.8, "turn": -21},
+    {"kind": "bowl", "x": 1586.5, "off": -3.7, "height": 0.42, "width": 9.9},
+    {"kind": "ledge", "x": 1614.5, "off": 3.2, "height": 0.51, "width": 6.2, "taller": "left"},
+    {"kind": "log", "x": 1661.5, "off": -6.5, "height": 0.38, "width": 7.4, "turn": 29},
+    {"kind": "lip", "x": 1713.5, "off": 5.2, "height": 0.94, "width": 3.6},
+    {"kind": "rock", "sort": "slab", "x": 1771.5, "off": -2.4, "height": 0.55, "width": 4.2},
+    {"kind": "hump", "sort": "long", "x": 1826.5, "off": 5.1, "height": 0.52, "width": 4.8},
+    {"kind": "bank", "x": 1861.5, "off": 8.4, "height": 0.96, "width": 5, "turn": -18},
+    {"kind": "stump", "sort": "row", "x": 1878.5, "off": -3.8, "height": 0.45, "width": 1, "taller": "right"},
+    {"kind": "bowl", "x": 1903.5, "off": 2.8, "height": 0.31, "width": 7.3, "taller": "left"},
+    {"kind": "bank", "x": 1926.5, "off": 9.2, "height": 0.99, "width": 5.1, "turn": -20}
+  ]
+}

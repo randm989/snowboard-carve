@@ -11,8 +11,14 @@
 #pragma once
 #include "Courses.h"
 #include "Json.h"
+#include <cstdio>
 #include <memory>
 #include <set>
+#if !defined(__wasm__) && !defined(WITH_ENGINE)
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#endif
 
 namespace board {
 
@@ -44,6 +50,32 @@ public:
     // Reads one into the list of levels and gives its number back. One of the same name takes the place of the old one.
     static CourseId give(const std::string& stem, const std::string& text) {
         std::shared_ptr<OwnLevel> own = read(stem, text);
+        static std::vector<std::shared_ptr<OwnLevel>> before;  // a course that still stands has its words from there
+        for (auto at = runFiles().begin(); at != runFiles().end();) {  // it was the file of one of the game's own runs
+            const std::shared_ptr<OwnLevel> was = at->second.newest;
+            if (was->key != own->key) { ++at; continue; }
+            if (own->replaces < 0 && !own->wrong.empty()) own->replaces = at->first;  // and still is, though it can't be read right now
+            if (own->replaces == at->first) break;
+            before.push_back(was); before.push_back(at->second.ridden);
+            at = runFiles().erase(at);
+        }
+        if (own->replaces < 0 && !own->wrong.empty()) {  // one that can't be read at all may still say whose file it is
+            size_t at = text.find("\"replaces\"");
+            if (at != std::string::npos) at = text.find('"', at + 10);
+            if (at != std::string::npos) own->replaces = ownRun(text.substr(at + 1, text.find('"', at + 1) - at - 1));
+        }
+        if (own->replaces >= 0) {
+            for (auto& o : ownLevels()) if (o->key == own->key) o->gone = true;
+            const CourseId run = CourseId(own->replaces);
+            for (const Level& l : levels) if (l.id == run) own->level = l;  // all that lists and saves know of it stays as it is
+            own->level.file = &own->layout;
+            RunFile& at = runFiles()[own->replaces];
+            before.push_back(at.newest); before.push_back(at.ridden);
+            at.newest = own;
+            ++at.saves;
+            if (own->good()) at.ridden = own;
+            return run;
+        }
         unsigned print = 2166136261u;  // best times start over when the file has changed
         for (char c : text) print = (print ^ (unsigned char)(c)) * 16777619u;
         auto& all = ownLevels();
@@ -59,14 +91,32 @@ public:
         l.remade = int(print & 0x3fffffff) + 1;
         l.file = &own->layout;
         if (at == all.size()) all.push_back(own);
-        else { static std::vector<std::shared_ptr<OwnLevel>> before; before.push_back(all[at]); all[at] = own; }
+        else { before.push_back(all[at]); all[at] = own; }
         return id;
     }
     // A 3D model beside the levels, by the name of its file. The levels that use it have to be given again after that. No text, and it is gone.
     static void giveModel(const std::string& name, const std::string* text) { if (text) modelFiles()[lower(name)] = ModelFile::read(*text); else modelFiles().erase(lower(name)); }
-    static void takeAway(const std::string& stem) { for (auto& own : ownLevels()) if (own->key == keyOf(stem)) own->gone = true; }
+    static void takeAway(const std::string& stem) { for (auto& own : ownLevels()) if (own->key == keyOf(stem)) own->gone = true; for (auto& [id, run] : runFiles()) if (run.newest->key == keyOf(stem)) run.newest->gone = true; }
+#if !defined(__wasm__) && !defined(WITH_ENGINE)
+    // For tests and tools, which have no host to do it: the game's own runs as they are ridden, from the folder they are started in.
+    static bool readRuns(const std::string& folder = "Levels") {
+        std::error_code no;
+        for (const auto& f : std::filesystem::directory_iterator(folder, no)) {
+            if (f.path().extension() != ".json") continue;
+            std::ifstream in(f.path(), std::ios::binary);
+            const std::string text{std::istreambuf_iterator<char>(in), {}};
+            if (text.find("\"replaces\"") == std::string::npos) continue;
+            const CourseId id = give(f.path().stem().string(), text);
+            if (const OwnLevel* own = fileLevel(id)) for (const std::string& w : own->wrong) std::fprintf(stderr, "%s: %s\n", f.path().string().c_str(), w.c_str());
+        }
+        if (no) std::fprintf(stderr, "No %s folder here, so some of the game's runs are older than the ones that are ridden. Start this at the top of the repository.\n", folder.c_str());
+        return !no;
+    }
+#endif
 
 private:
+    // The number of the game's run that a file can be for, by its key, or -1.
+    static int ownRun(const std::string& key) { for (const Level& l : levels) if (key == l.key && l.id != CourseId::Mountain) return int(l.id); return -1; }
     static constexpr double none = -1e300;  // stands for a number that has to be given
     static double tangent(double degrees) { return std::tan(degrees / 57.29577951308232); }
     static std::string lower(std::string s) { for (char& c : s) if (c >= 'A' && c <= 'Z') c = char(c + 32); return s; }
@@ -84,6 +134,10 @@ private:
     std::unique_ptr<Road> road_;
     bool laid_ = false;  // on that route
     double banks_ = 0, dig_ = 0, share_ = 0, pinch_ = 1;
+    double walls_ = 0, wider_ = 0, easier_ = 0;
+    Curve wallsLeft_ = 1.0, wallsRight_ = 1.0;
+    bool raceDay_ = false;
+    std::vector<Road::Leg> legs_;  // of the route
     std::vector<Way> cuts_;  // trails that go their own way from one place of the route to another, across the bends between
     explicit LevelFile(OwnLevel& own) : own_(own), l_(own.layout) {}
 
@@ -181,8 +235,8 @@ private:
         }
         Surface snow(const char* key, const Surface& without) {
             if (!has(key)) return without;
-            static const Surface all[] = {surfaces::groomed, surfaces::powder, surfaces::medium, surfaces::deep, surfaces::chopped, surfaces::ice()};
-            return all[pick(key, {"groomed", "powder", "medium", "deep", "chopped", "ice"}, 0)];
+            static const Surface all[] = {surfaces::groomed, surfaces::powder, surfaces::medium, surfaces::deep, surfaces::chopped, surfaces::ice(), surfaces::untouched, surfaces::churned};
+            return all[pick(key, {"groomed", "powder", "medium", "deep", "chopped", "ice", "untouched", "churned"}, 0)];
         }
         void done() {
             for (const Json& one : j.table) {
@@ -197,7 +251,7 @@ private:
     };
     void bent(Part& p, double x, double y, double len, double wide, double bar, double high) {
         std::vector<double> heights = p.numbers("heights", 0.1, 3);
-        l_.bent(x, y, len, wide, bar, p.numbers("swings", -12, 12), heights.empty() ? std::vector<double>{high} : heights, p.number("jumpGap", 0, 0, 8), p.number("speed", 17, 4, 40));
+        l_.bent(x, y, len, wide, bar, p.numbers("swings", -12, 12), heights.empty() ? std::vector<double>{high} : heights, p.number("jumpGap", 0, 0, 8), p.number("speed", 17, 4, 40), p.number("aims", 0, -4, 4));
     }
 
     static std::string plain(const std::string& s) {  // what a language model likes to write, in letters that the game has
@@ -285,6 +339,40 @@ private:
         return w;
     }
 
+    // A tree run told turn by turn: [which way it heads after it, the metres it takes], and in a third place what goes up and down there.
+    void treeTurns(Part& p) {
+        const double from = p.x("from"), room = p.number("room", 2.2, 1.8, 6);
+        const int luck = p.whole("luck", 1, 0, 100000);
+        l_.tread = p.number("floor", 2, 0.8, 4) / 2;
+        if (const Json* v = p.get("exits", Json::List)) for (const Json& e : v->list) { if (e.kind != Json::Number || v->list.size() > 8) { fail(e.line, p.at("exits") + " is a list of up to 8 places, metres down the hill"); break; } exits_.push_back(within(e, p.at("exits"), e.number, from, end_ - 30)); }
+        exitsTo_ = p.words("exitsTo", 28);
+        std::vector<Layout::Bend> bends;
+        const Json* v = p.get("turns", Json::List);
+        if (!v || v->list.empty() || v->list.size() > 80) { fail(p.j.line, "treeRun: \"turns\" is a list of 1 to 80 turns: [[degrees off straight down, metres of track], ...]"); return; }
+        for (const Json& t : v->list) {
+            if (t.kind != Json::List || t.list.size() < 2 || t.list.size() > 3 || t.list[0].kind != Json::Number || t.list[1].kind != Json::Number || (t.list.size() == 3 && t.list[2].kind != Json::Table)) { fail(t.line, "treeRun: each turn is [degrees off straight down, metres of track], and {\"kind\", \"at\", \"size\"} in a third place for a jump on it"); return; }
+            Layout::Bend b{within(t.list[0], "treeRun: where it heads after a turn", t.list[0].number, -65, 65), within(t.list[1], "treeRun: the length of a turn", t.list[1].number, 2, 200)};
+            if (const double was = bends.empty() ? 0 : bends.back().to; std::fabs(b.to - was) / 57.3 / b.length > 0.14) fail(t.line, "treeRun: the turn from " + say(was) + " to " + say(b.to) + " degrees is too sharp. Let it take at least " + say(std::ceil(std::fabs(b.to - was) / 57.3 / 0.14)) + " m");
+            if (t.list.size() == 3) {
+                Part q{*this, t.list[2], "treeRun turns", {}};
+                b.bump.kind = Piece::Kind(q.pick("kind", {"hop", "kicker", "drop", "gap", "table", "step up", "dip", "humps"}, 0));
+                b.bump.at = q.number("at", 0, 0, b.length); b.bump.size = q.number("size", 1, 0.2, 1.5);
+                q.done();
+            }
+            bends.push_back(b);
+        }
+        if (!fine()) return;
+        std::vector<Piece> unused;
+        if (const double end = Layout::trackOf(from, l_.line(from), bends, 1, unused).back().x; end > end_ - 12) { fail(p.j.line, "treeRun ends at " + say(std::round(end)) + " m, and it has to end 12 m before the finish"); return; }
+        const Layout::Laid track = l_.treeTurns(from, l_.line(from), bends, room, unsigned(luck), l_.pieces);
+        l_.line = track.line;
+        l_.half = track.wide;
+        l_.carved = {{std::max(0.0, from - 12), 0}, {from + 2, 1}};
+        l_.kicker = p.flag("kicker", true) ? track.end - 2 : 0;
+    }
+    std::vector<double> exits_;
+    std::string exitsTo_;
+
     void level(const Json& file) {
         if (file.kind != Json::Table) { fail(file.line, "a level is one table: it begins with { and ends with }"); return; }
         Part all{*this, file, "", {}};
@@ -300,6 +388,11 @@ private:
         static const Rating ratings[] = {Rating::Green, Rating::Blue, Rating::Black, Rating::DoubleBlack, Rating::Park, Rating::Open};
         own_.level.rating = ratings[all.pick("rating", {"green", "blue", "black", "double black", "park", "freeride"}, 1)];
         own_.whitebox = all.flag("whitebox", false);
+        if (all.has("replaces")) {
+            const std::string run = all.words("replaces", 40);
+            own_.replaces = ownRun(run);
+            if (own_.replaces < 0) fail(file.line, "\"replaces\" has to be the key of one of the game's own runs, and \"" + run + "\" is none");
+        }
         own_.light = all.has("light") ? all.pick("light", {"morning", "midday", "evening", "snowfall", "low sun"}, 0) : -1;
         own_.people = all.has("people") ? all.whole("people", 5, 0, 40) : -1;
 
@@ -318,7 +411,11 @@ private:
         one(all, "route", [&](Part& p) {
             const Json* v = p.get("legs", Json::List);
             const double first = p.number("start", 0, -65, 65);
-            banks_ = tangent(p.number("banks", 28, 0, 50)); dig_ = p.number("dig", 0.9, 0, 1); share_ = p.number("bankShare", 0, 0, 0.9); pinch_ = p.number("pinch", 1, 0.5, 1); const double steady = p.flag("steady", false) ? 0.24 : 0;
+            banks_ = tangent(p.number("banks", 28, 0, 50)); dig_ = p.number("dig", 0.9, 0, 1); share_ = p.number("bankShare", 0, 0, 0.9); pinch_ = p.number("pinch", 1, 0.5, 1);
+            walls_ = tangent(p.number("walls", 0, 0, 50)); l_.shelf = p.number("shelf", 0, 0, 60); wider_ = p.number("wider", 0, 0, 20) / 2; easier_ = p.number("easier", 0, 0, 12);
+            wallsLeft_ = p.curve("wallsLeft", 1.0, 0, 1); wallsRight_ = p.curve("wallsRight", 1.0, 0, 1);
+            if (walls_ > 0 && banks_ > 0) fail(p.j.line, "route has \"banks\" or \"walls\" outside its bends, not both. With \"walls\" set \"banks\" to 0");
+            const double steady = p.flag("steady", false) ? 0.24 : 0;
             if (!v || v->list.empty() || v->list.size() > 80) { fail(p.j.line, "route needs \"legs\", a list of 1 to 80 bends: [[metres along the run, degrees off straight down, metres the bend takes], ...]"); return; }
             std::vector<Road::Leg> legs{{0, first}};
             double last = 0;
@@ -326,14 +423,14 @@ private:
                 if (b.kind != Json::List || b.list.size() < 3 || b.list.size() > 4 || (b.list.size() == 4 && b.list[3].kind != Json::Number) || b.list[0].kind != Json::Number || b.list[1].kind != Json::Number || b.list[2].kind != Json::Number) { fail(b.line, "route: each bend is [metres along the run, degrees off straight down, metres the bend takes]"); return; }
                 const double at = within(b.list[0], "route: the middle of a bend", b.list[0].number, 0, end_), to = within(b.list[1], "route: where it heads after a bend", b.list[1].number, -65, 65), over = within(b.list[2], "route: the length of a bend", b.list[2].number, 10, 600);
                 const double ramp = b.list.size() > 3 ? within(b.list[3], "route: the share of a bend in which it gets tight", b.list[3].number, 0.06, 0.5) : steady;
-                if (at - over / 2 < last - 0.5) { fail(b.line, "route: the bend at " + say(at) + " m begins before the one above it has ended"); return; }
+                if (at - over / 2 < last - 16) { fail(b.line, "route: the bend at " + say(at) + " m begins before the one above it has ended"); return; }
                 const double tight = over / ((ramp > 0 ? 1 / (1 - ramp) : 1.5) * std::max(1e-6, std::fabs(to - legs.back().heading) / 57.29578));
                 if (tight < 14) fail(b.line, "route: the bend at " + say(at) + " m is a sharp corner, " + say(std::round(tight)) + " m round. Let it take at least " + say(std::ceil(over * 14 / tight)) + " m");
                 last = at + over / 2;
                 legs.push_back({at, to, over, ramp});
             }
-            for (const char* no : {"winding", "treeRun", "treeTrails", "crossings", "islands", "pillows", "spines", "drops", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
-            if (fine()) road_ = std::make_unique<Road>(legs, end_);
+            for (const char* no : {"winding", "treeRun", "treeTrails", "islands", "pillows", "spines", "drops", "pipes", "quarterPipes", "spineJumps", "rockBeds", "dynamite", "fallingTrees", "leans", "walls", "waves", "corkscrews", "folds", "models"}) if (all.has(no)) fail(p.j.line, std::string("a level with a \"route\" can't have \"") + no + "\" yet");
+            if (fine()) { road_ = std::make_unique<Road>(legs, end_); legs_ = legs; }
         });
         // The hill.
         l_.pitch = all.curve("pitch", 10.0, -15, 50);
@@ -344,6 +441,7 @@ private:
         if (banked && !all.has("flat")) l_.flat = scaled(l_.half, 0.5);
         l_.bankLeft = all.curve("bankLeft", 0.0, -20, 65, 1, true);
         l_.bankRight = all.curve("bankRight", 0.0, -20, 65, 1, true);
+        if (road_) shapeBends();
         l_.shoulder = all.number("shoulder", 12, 1, 60);
         l_.tilt = all.curve("tilt", 0.0, -15, 15, 1, true);
         l_.heaped = all.curve("heap", 0.0, -20, 20);
@@ -352,12 +450,12 @@ private:
         l_.glades = all.curve("glades", 0.0, 0, 0.6);
         l_.rocks = all.curve("rocks", 0.0, 0, 0.3);
         l_.snow = all.snow("snow", surfaces::groomed);
-        if (all.has("snowBeside")) { l_.beside = all.snow("snowBeside", surfaces::powder); l_.besides = 1; }
+        if (all.has("snowBeside")) { l_.beside = all.snow("snowBeside", surfaces::powder); l_.besides = all.number("snowBesideShare", 1, 0, 1); }
         l_.seed = unsigned(all.whole("luck", 11, 0, 1000000));
         l_.treeless = all.flag("treeless", false);
         l_.remote = all.flag("remote", false);
         l_.marked = all.flag("poles", false);
-        one(all, "race", [&](Part& p) { const double at = p.number("start", 5, 1, 60); l_.startLine = road_ ? road_->x(at) : at; own_.level.race = true; });
+        one(all, "race", [&](Part& p) { const double at = p.number("start", 5, 1, 60), t = at - std::floor(at); l_.startLine = road_ ? road_->x(std::floor(at)) * (1 - t) + road_->x(std::floor(at) + 1) * t : at; own_.level.race = true; raceDay_ = p.flag("raceDay", false); if (raceDay_ && !road_) fail(p.j.line, "\"raceDay\" needs a \"route\", whose bends the flags and people stand at"); });
         own_.level.skills = all.flag("skills", false);
         if (own_.level.skills && own_.level.race && fine()) fail(all.j.line, "a run is a \"race\" or a \"skills\" run, not both");
         every(all, "restarts", 60, [&](Part& p) { const double x = p.x(); if (!l_.restarts.empty() && x <= l_.restarts.back().x) { fail(p.j.line, p.name + " has to come after the one before it"); return; } l_.restarts.push_back({road_ ? road_->x(x) : x, p.number("speed", 9, 1, 25)}); });
@@ -369,6 +467,7 @@ private:
         most_ = l_.side + most;
 
         one(all, "treeRun", [&](Part& p) {  // the run itself is one
+            if (p.has("turns")) { treeTurns(p); return; }
             const double from = p.x("from"), to = p.x("to"), lip = p.number("kicker", 0, 0, l_.length);
             const Layout::Weave w = weave(p);
             if (to < from + 60) { fail(p.j.line, "treeRun has to be at least 60 m long"); return; }
@@ -387,7 +486,7 @@ private:
         // What is part of the snow.
         every(all, "islands", 30, [&](Part& p) { const double x = p.x(); const int side = p.pick("side", {"left", "right"}, -1) ? 1 : -1; l_.islands.push_back({x, side, p.number("length", 60, 15, 200), p.number("width", 14, 4, 40), p.number("gap", 9, 4, 30)}); });
         every(all, "rollers", 30, [&](Part& p) { const double x = p.x(); const int count = p.whole("count", 3, 1, 40); const double each = p.number("spacing", 14, 5, 80); l_.rollers.push_back({x, count, each, p.number("height", 0.6, 0.05, each / 8)}); });
-        every(all, "snowPatches", 60, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); const Surface s = p.snow("snow", surfaces::powder); if (!p.has("snow")) fail(p.j.line, p.name + " needs \"snow\""); l_.patches.push_back({a, b, y0, y1, s, p.number("amount", 1, 0, 1), p.number("blend", 8, 0.5, 60)}); });
+        every(all, "snowPatches", 60, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); const Surface s = p.snow("snow", surfaces::powder); if (!p.has("snow")) fail(p.j.line, p.name + " needs \"snow\""); l_.patches.push_back({a, b, y0, y1, s, p.number("amount", 1, 0, 1), p.number("blend", 8, 0.5, 60)}); if (p.flag("follows", false)) { Patch& q = l_.patches.back(); const double m = mid((a + b) / 2); q.y0 -= m; q.y1 -= m; q.bends = true; } });
         every(all, "mounds", 200, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), length = p.number("length", 14, 3, 200), width = p.number("width", 9, 2, 100); l_.mounds.push_back({x, y, length, width, p.number("height", 0.8, -12, 12)}); });
         every(all, "moguls", 10, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); const double along = p.number("along", 8, 4, 30), across = p.number("across", 4.4, 2.5, 18), height = p.number("height", 0.45, 0.1, 2.5); l_.moguls.push_back({a, b, y0, y1, along, across, height, p.number("powder", 0, 0, 0.5)}); });
         every(all, "pillows", 60, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(); l_.pillows.push_back({x, y, p.number("height", 1.9, 0.5, 3.5), p.number("length", 5.5, 2.5, 14), p.number("width", 5.6, 1.6, 14) / 2, p.number("snow", 1.3, 0.2, 2), p.number("luck", 1.7 * double(l_.pillows.size()), 0, 1000)}); });
@@ -420,6 +519,7 @@ private:
             if (r.second > 0 && r.gap < 4) fail(p.j.line, p.name + ": \"second\" is how high the far side stands, so \"gap\" has to say how far away that is, 4 m or more");
             l_.flowJump(x, y, wide, r, p.flag("poles", true));
             l_.jumps.back().side = p.number("sides", 3, 1, 15);
+            l_.jumps.back().yaw = p.number("turn", 0, -60, 60) / 57.29577951308232;
             one(p, "drop", [&](Part& q) {
                 const Layout::Drop d{q.number("from", 11, 0, 40), q.number("full", 22, 2, 60), q.number("steep", 32, 10, 42), q.number("to", 40, 5, 90), q.number("base", 8, 0, 20), run + 5, q.number("after", 0, 0, 80)};
                 if (d.full < d.from + 2 || d.to < d.full + 2) fail(q.j.line, p.name + ": in \"drop\", \"from\", \"full\" and \"to\" are m past the lip, each at least 2 more than the one before");
@@ -440,10 +540,10 @@ private:
         every(all, "boxes", 40, [&](Part& p) {
             straight(p, p.x(), 6);
             const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 9, 2, 60), wide = p.number("width", 3, 0.4, 10), high = p.number("height", 0.2, 0.1, 1.5);
-            if (p.has("swings") || p.has("heights")) { bent(p, x, y, len, wide, 0, high); return; }
+            if (p.has("swings") || p.has("heights") || p.has("aims")) { bent(p, x, y, len, wide, 0, high); return; }
             if (p.has("jumpGap")) l_.jumpToBox(x, y, 6 + 4 * high, high + 0.1, p.number("jumpGap", 2, 0.5, 8), len, wide, high); else l_.box(x, y, len, wide, high);
         });
-        every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 60), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); if (p.has("swings") || p.has("heights")) { bent(p, x, y, len, 0, bar, high); return; } l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
+        every(all, "rails", 40, [&](Part& p) { straight(p, p.x(), 6); const double x = p.x(), y = mid(x) + p.off(), len = p.number("length", 10, 2, 60), high = p.number("height", 0.35, 0.1, 1.2), bar = p.number("bar", 0.4, 0.1, 1); if (p.has("swings") || p.has("heights") || p.has("aims")) { bent(p, x, y, len, 0, bar, high); return; } l_.rail(x, y, len, high, bar, p.number("jumpGap", 0, 0, 4)); });
         every(all, "rockBeds", 20, [&](Part& p) { double a, b, y0, y1; box(p, a, b, y0, y1); if (b - a > 40) fail(p.j.line, p.name + " is longer than 40 m"); else l_.rockBed(a, b, y0, y1); });
         every(all, "pipes", 5, [&](Part& p) {
             Pipe q{p.x("from"), p.number("to", none, 0, l_.length + 120), 0, p.number("floor", 3.2, 1, 12), p.number("radius", 6, 2, 15), p.number("steep", 70, 20, 85) / 57.29577951308232, p.number("grow", 25, 5, 100), p.number("sink", 30, 5, 100), p.number("deck", 5, 1, 20)};
@@ -464,6 +564,7 @@ private:
 
         // Trees, rocks and painted lines.
         places(all, "trees", 1500, [&](double x, double off) { l_.tree(x, mid(x) + off); });
+        places(all, "oldTrees", 300, [&](double x, double off) { l_.tree(x, mid(x) + off); l_.features.back().grown = true; });
         every(all, "boulders", 200, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off("off", none); l_.boulder(x, y, p.number("size", 1.2, 0.4, 5)); });
         every(all, "lines", 200, [&](Part& p) {
             std::vector<Vec3> through;
@@ -486,7 +587,10 @@ private:
         }
 
         // Ground that moves.
-        every(all, "dynamite", 12, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), r = p.number("radius", 5.5, 2, 12); l_.charges.push_back({x, y, r, p.number("depth", 0.6, 0.1, 1.5)}); });
+        every(all, "dynamite", 40, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), r = p.number("radius", 5.5, 2, 12); Charge c{x, y, r, p.number("depth", 0.6, 0, 2.5)};
+            c.ramp = p.number("wave", 0, 0, 2); c.across = std::max(1.0, p.number("width", 2 * r, 4, 40) / (2 * r)); c.pit = p.number("hole", 0, 0, 10);
+            if (p.has("through")) { c.through = p.x("through"); if (c.through < x + 2 || c.through > x + 30) fail(p.j.line, p.name + ": \"through\" is where the hole that it blows comes out of the wall, 2 to 30 m further down"); }
+            l_.charges.push_back(c); });
         every(all, "bursts", 12, [&](Part& p) { const double at = p.x(), off = p.off(); if (road_) straight(p, at); const Layout::Spot on = road_ ? Layout::spotOn(*road_, at, off) : Layout::Spot{at, mid(at) + off}; Charge c{on.x, on.y, p.number("radius", 5.5, 2, 12), p.number("depth", 0.6, 0.1, 3)}; c.hangs = true; c.ramp = p.number("wave", 0, 0, 2); c.across = std::max(1.0, p.number("width", 2 * c.radius, 4, 40) / (2 * c.radius)); c.pit = p.number("hole", 0, 0, 10); l_.charges.push_back(c); });
         every(all, "fallingTrees", 12, [&](Part& p) { const double x = p.x(), off = p.off("off", none); l_.snaps.push_back({x, mid(x) + off, off > 0 ? -1.0 : 1.0, p.number("shake", 0.9, 0.3, 3), p.number("falls", 0.35, 0.15, 2)}); });
         every(all, "leans", 10, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); if (a < 140) fail(p.j.line, p.name + ": \"from\" has to be at least 140, so that it is seen coming"); else if (b < a + 60) fail(p.j.line, p.name + " has to be at least 60 m long"); else l_.leans(a, b, p.number("degrees", none, -14, 14)); });
@@ -507,14 +611,29 @@ private:
         });
 
         // Other ways down.
+        every(all, "tubes", 3, [&](Part& p) {  // a path of snow through the hill or the air, round as a pipe
+            Path t;
+            const double x = p.x();
+            t.from = {x, mid(x) + p.off(), p.number("up", 0, -20, 20)};
+            t.length = p.number("length", none, 20, 400);
+            t.pitch = p.curve("pitch", 8.0, -40, 60); t.turn = p.curve("turn", 0.0, -90, 90);
+            t.flat = p.curve("floor", 8.0, 1, 30, 0.5); t.radius = p.curve("radius", 4.0, 2, 15);
+            t.left = p.curve("left", 180.0, 0, 180); t.right = p.curve("right", 180.0, 0, 180);
+            l_.paths.push_back(t);
+        });
         every(all, "sideTrails", 12, [&](Part& p) {
             const std::string name = p.words("name", 28, nullptr), hint = p.words("hint", 90);
             const double from = p.x("from"), to = p.x("to");
             if (to < from + 60) { fail(p.j.line, p.name + " has to be at least 60 m long"); return; }
             const bool cut = road_ && p.has("through");
-            const Curve path = cut ? Curve(0.0) : beside(p, from, to), half = p.curve("width", 7.0, 3, 80, 0.5);
+            const std::string key = p.words("key", 28);
+            const bool straight_ = p.flag("fromHill", false);
+            Curve path = 0.0;
+            if (straight_) { p.known.insert("path"); if (const Json* v = p.j.find("path")) path = pairs(*v, p.at("path"), -most_, most_); else fail(p.j.line, p.name + " needs \"path\""); }
+            else if (!cut) path = beside(p, from, to);
+            const Curve half = p.curve("width", 7.0, 3, 80, 0.5);
             const Surface snow = p.snow("snow", surfaces::groomed);
-            Way w{keep(slug(name)), keep(name), keep(hint), from, to, path, half, snow, false, 0, p.flag("sign", true)};
+            Way w{keep(key.empty() ? slug(name) : key), keep(name), keep(hint), from, to, path, half, snow, false, 0, p.flag("sign", true)};
             if (!cut) { l_.ways.push_back(w); return; }
             // It leaves the run the way that goes, straightens out down the hill, and crosses the run at every place in between that is named.
             std::vector<Curve::Key> mid, wide;
@@ -532,6 +651,11 @@ private:
             w.x0 = mid.front().x; w.x1 = mid.back().x;
             cuts_.push_back(w);
         });
+        if (!exits_.empty()) {
+            const auto way = std::find_if(l_.ways.begin(), l_.ways.end(), [&](const Way& w) { return exitsTo_ == w.name; });
+            if (way == l_.ways.end()) fail(all.j.line, "treeRun: \"exitsTo\" has to be the name of one of the \"sideTrails\"");
+            else { const Curve to = way->line, wide = way->half; for (double x : exits_) if (fine()) l_.cutBack(l_.line, to, Curve(std::min(8.0, wide((way->x0 + way->x1) / 2))), x); }
+        }
         every(all, "treeTrails", 6, [&](Part& p) {
             const std::string name = p.words("name", 28, nullptr), hint = p.words("hint", 90);
             const double from = p.x("from"), to = p.x("to"), in = p.x("woodsFrom"), out = p.x("woodsTo"), lip = p.x("kicker");
@@ -546,7 +670,7 @@ private:
             for (double e : exits) l_.cutBack(line, l_.line, l_.half, e);
         });
 
-        every(all, "hints", 40, [&](Part& p) { const double x = p.x(); const std::string name = p.words("name", 28), hint = p.words("hint", 110, nullptr); l_.sections.push_back({x, keep(name), keep(hint)}); });
+        every(all, "hints", 40, [&](Part& p) { const double x = p.x(); const std::string name = p.words("name", 28), hint = p.words("hint", 110, nullptr), steer = p.words("steer", 110); l_.sections.push_back({x, keep(name), keep(hint), steer.empty() ? nullptr : keep(steer)}); });
         std::stable_sort(l_.sections.begin(), l_.sections.end(), [](const Section& a, const Section& b) { return a.x < b.x; });
 
         // The whole of it goes on its winding way. Everything after this is placed on the run as it then lies.
@@ -577,22 +701,36 @@ private:
             l_.rivers.push_back(nodes);
         });
         every(all, "crossings", 6, [&](Part& p) {
-            const std::string name = p.words("name", 28, nullptr), hint = p.words("hint", 90);
+            const std::string name = p.words("name", 28, nullptr), hint = p.words("hint", 90), key = p.words("key", 28);
             const double from = p.x("from"), to = p.x("to"), across = p.number("width", 14, 6, 60);
             const Json* v = p.j.find("path");
             p.known.insert("path");
             if (to < from + 60 || !v) { fail(p.j.line, p.name + " needs a \"path\", and has to be at least 60 m long"); return; }
             std::vector<Curve::Key> through = pairs(*v, p.at("path"), -most_, most_);
-            for (Curve::Key& k : through) { if (k.x <= from || k.x >= to) { fail(v->line, p.at("path") + " has to lie between \"from\" and \"to\""); return; } k.value += mid(k.x); }
+            const double x0 = spot(from, 0).x, x1 = spot(to, 0).x;
+            double last = x0;
+            for (Curve::Key& k : through) {
+                if (k.x <= from || k.x >= to) { fail(v->line, p.at("path") + " has to lie between \"from\" and \"to\""); return; }
+                const Layout::Spot on = spot(k.x, k.value);
+                if (on.x < last + 2 || on.x > x1 - 2) { fail(v->line, p.at("path") + " goes back up the hill at " + say(k.x) + " m. Leave that place out, or take it closer to the run"); return; }
+                last = on.x;
+                k = {on.x, on.y};
+            }
             const Surface snow = p.snow("snow", surfaces::groomed);
-            l_.crossing(keep(slug(name)), keep(name), keep(hint), from, to, through, across / 2).snow = snow;
+            l_.crossing(keep(key.empty() ? slug(name) : key), keep(name), keep(hint), x0, x1, through, across / 2).snow = snow;
+            if (p.flag("bigTrees", false)) l_.mouth();
         });
-        every(all, "sights", 40, [&](Part& p) {
-            const int kind = p.pick("kind", {"balloon", "paraglider", "icefall", "gondola", "mine", "trestle", "rock arch", "elk", "water wheel", "bent birches", "parking lot", "snow gun", "buoy", "lighthouse", "plank wall", "bobsled", "street lamp", "traffic lights", "snowed-in car", "row house", "goat"}, -1);
+        if (raceDay_ && fine()) raceDay();
+        if (all.flag("planks", false) && fine()) { if (road_) planks(); else fail(all.j.line, "\"planks\" needs a \"route\", whose bends they stand at"); }
+        every(all, "sights", 200, [&](Part& p) {
+            const int kind = p.pick("kind", {"balloon", "paraglider", "icefall", "gondola", "mine", "trestle", "rock arch", "elk", "water wheel", "bent birches", "parking lot", "snow gun", "buoy", "lighthouse", "plank wall", "bobsled", "street lamp", "traffic lights", "snowed-in car", "row house", "goat", "black ice", "cottage", "snowman", "flag", "judges", "crowd", "start arch"}, -1);
             const double x = p.x(), off = p.off("off", none), turn = p.number("turn", 0, -360, 360) / 57.29577951308232;
             const bool arch = kind == Sight::Arch || kind == Sight::Bent;
             const Layout::Spot on = spot(x, off);
             l_.sights.push_back({Sight::Kind(kind < Sight::OldTree ? kind : kind + 1), on.x, on.y - mid(on.x), arch || laid_ ? heads(on.x) + turn : turn, p.number("size", 1, 0.4, 3), p.number("up", 0, 0, 120)});
+            Sight& s = l_.sights.back();
+            s.tilt = p.number("tilt", 0, -45, 45) / 57.29577951308232;
+            if (kind == 21) { s.up = 0.04; if (!p.has("tilt")) s.tilt = -std::atan(l_.pitch(on.x) / 57.3 * std::cos(heads(on.x))); }  // it lies flat on the snow
         });
         // Pieces shaped in a modelling program. Not in the guide until all that a rider can meet works on them; see README, "Pieces from 3D models".
         size_t faces = 0;
@@ -632,7 +770,7 @@ private:
             const int kind = kinds[std::max(0, p.pick("kind", {"rock", "log", "lip", "knuckle", "bank", "hump", "rolls", "beam", "ledge", "spine", "bowl", "pillows", "stump"}, -1))];
             const int form = p.pick("sort", Bit::forms(kind), 0);
             const double at = p.x(), off = p.off(); const Layout::Spot on = laid_ ? spot(at, off) : Layout::Spot{at, mid(at) + off / std::cos(heads(at))}; const double x = on.x, way = laid_ ? road_->heads(at) : heads(at), high = p.number("height", kind == Bit::Rolls ? 0.25 : 0.5, 0.1, 1.5), half = p.number("width", kind == Bit::Beam || kind == Bit::Stump ? 0.8 : 4, 0.4, 40) / 2;
-            l_.bits.push_back({Bit::Kind(kind), x, on.y, high, half, way + p.number("turn", 0, -60, 60) / 57.29577951308232, p.has("taller") ? (p.pick("taller", {"left", "right"}, 1) ? 1 : -1) : off < 0 ? -1 : 1, form});
+            l_.bits.push_back({Bit::Kind(kind), x, on.y, high, half, way + p.number("turn", 0, -90, 90) / 57.29577951308232, p.has("taller") ? (p.pick("taller", {"left", "right"}, 1) ? 1 : -1) : off < 0 ? -1 : 1, form});
         });
         one(all, "scatter", [&](Part& p) {  // last, for it keeps clear of all the rest
             const double a = spot(p.x("from", 45), 0).x, b = spot(p.x("to", std::max(45.0, end_ - 40)), 0).x, each = p.number("every", 60, 25, 400);
@@ -641,10 +779,80 @@ private:
         });
     }
 
+    // A real bend, and not one that only straightens the run out again.
+    bool swings(size_t i) const { return i > 0 && std::fabs(legs_[i].heading) >= 5; }
+    // What the route does to the hill in its bends, on top of what the curves say: a wall outside, more room, and an easier pitch on the way in. It goes
+    // with the bends, so moving one moves all of it.
+    void shapeBends() {
+        if (walls_ <= 0 && wider_ <= 0 && easier_ <= 0) return;
+        std::vector<Curve::Key> pitch, half, left, right;
+        for (double s = 0; s <= end_; s += 2) {
+            const double turns = (road_->heads(s + 10) - road_->heads(s - 10)) / 20, bend = std::min(1.0, std::fabs(turns) / 0.035);
+            const double over = road_->over(s), widened = banks_ > 0 || share_ > 0 ? 0 : std::min(1.0, std::fabs(road_->heads(s + over) - road_->heads(s - over)) / (2 * over) / 0.030);  // Layout::follow does this much by itself
+            double calm = 0;
+            for (size_t i = 1; i < legs_.size(); ++i) if (swings(i)) { const double t = std::max(0.0, 1 - std::fabs(s - legs_[i].from + 15) / 45); calm = std::max(calm, t * t * (3 - 2 * t)); }
+            pitch.push_back({s, l_.pitch(s) - easier_ * calm});
+            half.push_back({s, (l_.half(s) + wider_ * bend) / (1 + 0.15 * widened)});
+            left.push_back({s, l_.bankLeft(s) + (turns > 0 ? walls_ * bend * wallsLeft_(s) : 0)});
+            right.push_back({s, l_.bankRight(s) + (turns < 0 ? walls_ * bend * wallsRight_(s) : 0)});
+        }
+        l_.pitch = Curve::through(pitch); l_.half = Curve::through(half); l_.bankLeft = Curve::through(left); l_.bankRight = Curve::through(right);
+    }
+    // What a race has on the day: black edges, an arch over the start, flags on the inside of every bend and beside every lip, people along the walls.
+    // All of it goes by the route and the jumps, so it moves when those are changed.
+    void raceDay() {
+        const Road& road = *road_;
+        for (int side : {-1, 1}) {
+            std::vector<Vec3> edge;
+            for (double s = 14; s <= road.length() - 1; s += 2) { const Layout::Spot at = spot(s, side * (l_.half(road.x(s)) - 0.4)); edge.push_back({at.x, at.y, 0}); }
+            l_.paint(edge, 0.3, 13);
+        }
+        const auto half = [&](double s) { return l_.half(road.x(s)); };
+        const auto put = [&](Sight::Kind kind, double s, double off, double yaw = 0, double scale = 1) { const Layout::Spot at = spot(s, off); l_.sights.push_back({kind, at.x, at.y - mid(at.x), road.heads(s) + yaw, scale}); };
+        const auto flag = [&](double s, double off, double scale = 1.25) { put(Sight::Feather, s, off, off < 0 ? 3.14159265358979 : 0, scale); };
+        double start = 0;
+        while (road.x(start) < l_.startLine - 0.01) start += 0.5;
+        put(Sight::StartArch, start, 0, 0, 1.6);
+        for (int side : {-1, 1}) l_.sights.push_back({Sight::Feather, l_.length, side * (l_.half(l_.length) + 0.5), 0.5 * road.heads(road.length()) + (side < 0 ? 3.14159265358979 : 0), 1.6});
+        for (size_t i = 1; i < legs_.size(); ++i) {
+            const double at = legs_[i].from, by = road.heads(at + 9) - road.heads(at - 9);
+            if (std::fabs(by) < 0.1) continue;
+            const int in = by > 0 ? 1 : -1;
+            for (double s : {at - 16, at + 16}) flag(s, in * (half(s) + 1.5));
+            for (double s = at - 17; s < at + 18; s += 8.8) put(Sight::Crowd, s, -in * (half(s) + 6.5), in > 0 ? 1.5708 : -1.5708);
+        }
+        const auto along = [&](double x) { double s = 0; while (s < road.length() && road.x(s) < x - 0.01) s += 0.5; return s; };
+        const auto across = [&](double s, double out, double wide) { const Layout::Spot at = spot(s, 0); l_.paintAcross(at.x, at.y, out, road.heads(s), wide); };
+        double last = -1;
+        for (const FlowJump& j : l_.jumps) {
+            const double s = along(j.lip), out = 0.7 * j.half;
+            for (double at : {s, s + j.shape.gap}) { for (int side : {-1, 1}) flag(at, side * (j.half + 0.5)); if (j.shape.gap <= 0) break; }
+            if (j.shape.gap <= 0) { across(s - 0.7, out, 0.6); continue; }
+            across(s - 0.3, out, 0.3); across(s + j.shape.gap + 0.2, out, 0.45);  // the lip, and where the landing begins
+            last = s;
+        }
+        for (const Rollers& r : l_.rollers) for (int i = 0; i < r.count; ++i) across(along(r.x0) + r.spacing * (i + 0.5) - 1.5, 2.5, 0.3);  // where to tap jump: short, so that they stay apart when seen from behind
+        if (last < 0 || last + 40 > road.length()) return;
+        put(Sight::Judges, last + 30, 21, -1.5708);
+        for (double s = last + 18; s < last + 38; s += 8.8) put(Sight::Crowd, s, -20, 1.5708);
+    }
+    // Old planks along the top of the wall outside each bend, and a gap here and there where they have gone.
+    void planks() {
+        int piece = 0;
+        for (size_t i = 1; i < legs_.size(); ++i) if (swings(i)) for (double s = legs_[i].from - 24; s < legs_[i].from + 26; s += 5) {
+            const double turns = (road_->heads(s + 10) - road_->heads(s - 10)) / 20, x = road_->x(s);
+            if (std::fabs(turns) < 0.012 || ++piece % 6 == 0) continue;
+            const int side = turns > 0 ? -1 : 1;
+            const double off = side * (l_.half(x) + 2.6);
+            if (std::any_of(l_.ways.begin(), l_.ways.end(), [&](const Way& w) { return x > w.x0 && x < w.x1 && std::fabs(w.line(x) - mid(x) - off) < w.half(x) + 3; })) continue;  // broken through
+            l_.sights.push_back({Sight::Boards, x, off, road_->heads(s) + (side < 0 ? 3.14159265358979 : 0), 1, 0, side * -0.2});
+        }
+    }
+
     static Curve scaled(const Curve& of, double by) { std::vector<Curve::Key> keys; for (double x = 0; x <= 5400; x += 8) keys.push_back({x, by * of(x)}); return Curve::through(keys); }
     // A piece of the hill: from .. to down it, left .. right across.
     void box(Part& p, double& a, double& b, double& y0, double& y1) {
-        a = p.x("from");
+        a = p.number("from", none, -60, end_ + 60);  // from above the start, where riders stand
         b = p.number("to", none, 0, end_ + 400);
         const double m = mid((a + b) / 2);
         y0 = m + p.off("left", none);
@@ -663,7 +871,7 @@ private:
             const Charge &a = l_.charges[i], &b = l_.charges[k];
             if (std::fabs(a.x - b.x) < a.reach() + b.reach() && std::fabs(a.y - b.y) < a.reach() + b.reach()) fail(line, "two blasts reach the same snow, at " + say(b.x) + " and " + say(a.x) + " m. Put them further apart");
         }
-        for (const Notch& n : l_.notches) if (std::none_of(l_.jumps.begin(), l_.jumps.end(), [&](const FlowJump& j) { return std::fabs(j.lip - n.x) < 0.6; })) fail(line, "the gap at " + say(n.x) + " m has no jump over it. Put one in \"jumps\" with the same \"x\"");
+        for (const Notch& n : l_.notches) if (std::none_of(l_.jumps.begin(), l_.jumps.end(), [&](const FlowJump& j) { return std::fabs(j.lip - n.x) < 0.6; }) && std::none_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return (f.kind == Feature::Box || f.kind == Feature::Rail) && f.x0 < n.x && f.x1 > n.x + n.gap; })) fail(line, "the gap at " + say(n.x) + " m has no jump over it. Put one in \"jumps\" with the same \"x\", or lead one of the \"rails\" or \"boxes\" over it from edge to edge");
         const auto apartFrom = [&](auto& list, const char* what, const auto& from, const auto& to) {
             for (size_t i = 0; i < list.size(); ++i) for (size_t k = 0; k < i; ++k) if (from(list[i]) < to(list[k]) && from(list[k]) < to(list[i])) fail(line, std::string("two ") + what + " are at work at the same time, between " + say(std::max(from(list[i]), from(list[k]))) + " and " + say(std::min(to(list[i]), to(list[k]))) + " m. Put one after the other");
         };
@@ -672,5 +880,9 @@ private:
     }
     static bool stirs(const Heave& h, double x) { return std::fabs(h.up(x)) > 1e-6 || std::fabs(h.lean(x)) > 1e-6 || std::fabs(h.wall(x)) > 1e-6; }
 };
+
+#if !defined(__wasm__) && !defined(WITH_ENGINE)
+inline const bool runsRead = LevelFile::readRuns();
+#endif
 
 }  // namespace board

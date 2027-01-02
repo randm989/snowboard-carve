@@ -1,5 +1,6 @@
 // Over the edge: a rider who goes off a cliff that nobody comes back from (Brink::lost), or down into a gap (Notch), falls out of
-// the picture and starts again on the run a little above. Standard C++17, no engine dependency.
+// the picture and starts again on the run a little above. So does a rider who comes to a stop in a dip, or right above a gap, on a run that says where to start
+// again (Course::restarts), such as between two walls on a skills run. Standard C++17, no engine dependency.
 //
 // How a host runs it:
 //     lost.clear();                                     when the rider is put anywhere
@@ -19,7 +20,9 @@ public:
     double above = 18;       // m further up the run that they start again
     double runUp = 78;       // and at least so far above the lip of a gap
 
-    void clear() { since_ = after_ = 0; on_ = false; from_ = -1; }
+    double waits = 1.5;      // s at a standstill in a dip before they are taken out of it
+
+    void clear() { since_ = after_ = still_ = 0; on_ = false; from_ = -1; }
     bool on() const { return on_; }
 
     bool step(const State& s, const Course& course, double dt) {
@@ -27,6 +30,8 @@ public:
         if (course.mountain || (course.notches().empty() && course.brinks().empty() && !course.models.digs())) return false;
         const double x = s.pos.x;
         if (from_ < 0) from_ = x;
+        still_ = !on_ && !course.restarts().empty() && s.fall == Fall::None && !s.airborne && !s.seated && length(s.vel) < 0.9 && dip(course, x, s.pos.y) ? still_ + dt : 0;
+        if (still_ > waits) { on_ = true; since_ = watched; still_ = 0; }
         if (!on_) {
             if (course.under(x, s.pos.y, s.pos.z) < deep && !(s.fall != Fall::None && course.inNotch(x, s.pos.y))) {
                 if (!s.airborne && std::fabs(s.pos.y - course.trackCentre(x)) < course.trackHalf(x) + 1) from_ = x;
@@ -63,8 +68,15 @@ public:
     double fade() const { return on_ ? std::max(0.0, std::min(1.0, (since_ - watched) / covers)) : after_ / covers; }
 
 private:
+    // Whether the way on goes up from there, by more than a hand, or over a gap that takes a run up.
+    static bool dip(const Course& course, double x, double y) {
+        for (const Notch& n : course.notches()) if (x < n.x + n.gap + 1.5 && x > n.x - 8) return true;  // or hanging on its far edge
+        for (double on = 0.5; on < 14; on += on < 2 ? 0.5 : 1.5) if (course.height(x + on, y) > course.height(x, y) + 0.1) return true;
+        return false;
+    }
+
     bool on_ = false;
-    double from_ = -1, since_ = 0, after_ = 0;
+    double from_ = -1, since_ = 0, after_ = 0, still_ = 0;
 };
 
 }  // namespace board

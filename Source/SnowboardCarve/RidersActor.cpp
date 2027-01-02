@@ -1,8 +1,9 @@
 #include "RidersActor.h"
 
+#include "Async/ParallelFor.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "ProceduralMeshComponent.h"
+#include "QuickMesh.h"
 #include "RideFilm.h"
 #include "RideLook.h"
 #include "RideMeasure.h"
@@ -18,19 +19,33 @@ static FString LinesFile()
 	return FPaths::ProjectSavedDir() / TEXT("MountainLines.bin");
 }
 
+/** The triangles between two rows of Across corners. */
+static TArray<uint32> Strip(uint32 Across)
+{
+	TArray<uint32> Joins;
+	for (uint32 A = 0, B = Across; A + 1 < Across; ++A, ++B)
+	{
+		Joins.Append({A, A + 1, B, A + 1, B + 1, B});
+	}
+	return Joins;
+}
+
 ARiders::ARiders()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	People = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("People"));
-	Tracks = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Tracks"));
-	Cast = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Cast"));
-	for (UProceduralMeshComponent* Mesh : {People.Get(), Tracks.Get(), Cast.Get()})
+	People = CreateDefaultSubobject<UQuickMesh>(TEXT("People"));
+	Tracks = CreateDefaultSubobject<UQuickMesh>(TEXT("Tracks"));
+	FarTracks = CreateDefaultSubobject<UQuickMesh>(TEXT("FarTracks"));
+	Cast = CreateDefaultSubobject<UQuickMesh>(TEXT("Cast"));
+	for (UQuickMesh* Mesh : {People.Get(), Tracks.Get(), FarTracks.Get(), Cast.Get()})
 	{
 		Mesh->SetupAttachment(RootComponent);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetCastShadow(false);
 		Mesh->ComponentTags.Add(TEXT("people")); // for RideMeasure.h
 	}
+	Tracks->SetUnit(2 * 11, Strip(11));
+	FarTracks->SetUnit(2 * 2, Strip(2));
 	Cast->SetHiddenInGame(true);
 	Cast->SetCastHiddenShadow(true);
 }
@@ -59,6 +74,10 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 	Hill = &Course;
 	Crew.clear();
 	Riders = MakeUnique<board::Riders>(Course);
+	Riders->trails.spread = [](size_t Parts, const std::function<void(size_t)>& Do)
+	{
+		ParallelFor(static_cast<int32>(Parts), [&Do](int32 Part) { Do(static_cast<size_t>(Part)); });
+	};
 	Land = &Scenery;
 	Riders->setLight(Scenery.GetDaylight(), &Scenery.GetShadeMap());
 	Voices = board::Voices(static_cast<uint32>(FMath::Rand())); // or every game would open with the same words
@@ -76,6 +95,7 @@ void ARiders::Clear()
 	Voices.reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
+	FarTracks->SetVisibility(false);
 	Cast->SetCastShadow(false);
 }
 
@@ -256,7 +276,10 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 		Riders->setLight(Land->GetDaylight(), &Land->GetShadeMap()); // the day goes by
 		Riders->hours = Land->GetHours();							 // and the snowcats set out by it
 	}
-	Riders->draw(Snow, From, Ahead, DeltaSeconds, Blend);
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsidePaintPeople);
+		Riders->draw(Snow, From, Ahead, DeltaSeconds, Blend);
+	}
 	if (Friends)
 	{
 		Friends->draw(*Riders, Snow, *Hill, From, Ahead, DeltaSeconds, Blend);
@@ -274,63 +297,55 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);
 	Riders->events.clear();
-	Show(People, Riders->mesh, PeoplePieces);
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSendPeople);
+	Show(*People, Riders->mesh);
 	Cast->SetCastShadow(!Riders->cast.indices.empty()); // hiding it would not stop its shadow
-	Show(Cast, Riders->cast, CastPieces);
+	Show(*Cast, Riders->cast);
 	if (TrackVersion != Riders->trails.version)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSendTracks);
 		TrackVersion = Riders->trails.version;
-		Show(Tracks, Riders->trails.mesh, TrackPieces);
+		ShowRows(*Tracks, 11, Riders->trails.banks);
+		ShowRows(*FarTracks, 2, Riders->trails.bands);
 	}
 }
 
-/**
- * Sends the triangles to the screen, three corners each, in pieces of one size. A piece can be filled again
- * quickly but not resized, so more are added when needed, and those not in use are hidden and not sent.
- */
-void ARiders::Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FPieces& Pieces)
+/** Sends Count corners to the screen. Corner(Index) gives one. */
+template <class CornerType>
+static void Fill(UQuickMesh& Mesh, int32 Count, const CornerType& Corner)
 {
-	constexpr int32 Size = 3072;
-	const int32 Count = static_cast<int32>(Shape.indices.size());
-	Mesh->SetVisibility(Count > 0);
-	if (Count == 0)
+	constexpr int32 Some = 3072; // for one processor core at a time
+	const TSharedRef<FQuickCorners> Corners = Mesh.Borrow(Count);
+	const int32 Parts = FMath::DivideAndRoundUp(Count, Some);
+	ParallelFor(Parts, [&](int32 Part)
 	{
-		return;
-	}
-	Points.SetNumUninitialized(Size);
-	Normals.SetNumUninitialized(Size);
-	Colors.SetNumUninitialized(Size);
-	const int32 Used = FMath::DivideAndRoundUp(Count, Size);
-	for (int32 Piece = 0; Piece < Used; ++Piece)
-	{
-		const int32 First = Piece * Size;
-		for (int32 Index = 0; Index < Size; ++Index)
+		for (int32 Index = Part * Some; Index < FMath::Min(Count, (Part + 1) * Some); ++Index)
 		{
-			// In the last piece, the corners left over all sit on its first one.
-			const board::Shape::Vertex& Corner = Shape.vertices[Shape.indices[First + Index < Count ? First + Index : First]];
-			Points[Index] = FVector(Corner.x, Corner.y, Corner.z) * 100.0;
-			Normals[Index] = FVector(Corner.nx, Corner.ny, Corner.nz);
+			const board::Shape::Vertex& Vertex = Corner(Index);
 			float Paint[3];
-			scarf::color(Corner.tone, Paint);
-			Colors[Index] = FColor(static_cast<uint8>(255.0f * Paint[0]), static_cast<uint8>(255.0f * Paint[1]), static_cast<uint8>(255.0f * Paint[2]));
+			scarf::color(Vertex.tone, Paint);
+			Corners->Set(Index, FVector3f(Vertex.x, Vertex.y, Vertex.z) * 100.0f, FVector3f(Vertex.nx, Vertex.ny, Vertex.nz),
+				FColor(static_cast<uint8>(255.0f * Paint[0]), static_cast<uint8>(255.0f * Paint[1]), static_cast<uint8>(255.0f * Paint[2])));
 		}
-		if (Piece < Pieces.Made)
-		{
-			Mesh->UpdateMeshSection(Piece, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
-			continue;
-		}
-		TArray<int32> Triangles;
-		Triangles.SetNumUninitialized(Size);
-		for (int32 Index = 0; Index < Size; ++Index)
-		{
-			Triangles[Index] = Index;
-		}
-		Mesh->CreateMeshSection(Piece, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
-		Mesh->SetMaterial(Piece, GetDefault<URideLook>()->Prop.LoadSynchronous());
-	}
-	for (int32 Piece = FMath::Min(Used, Pieces.Shown); Piece < FMath::Max(Used, Pieces.Shown); ++Piece)
+	}, Parts < 3 ? EParallelForFlags::ForceSingleThread : EParallelForFlags::None);
+	if (Count > 0 && !Mesh.OverrideMaterials.Num())
 	{
-		Mesh->SetMeshSectionVisible(Piece, Piece < Used);
+		Mesh.SetMaterial(0, GetDefault<URideLook>()->Prop.LoadSynchronous());
 	}
-	Pieces = {FMath::Max(Pieces.Made, Used), Used};
+	Mesh.Send(Corners);
+}
+
+void ARiders::Show(UQuickMesh& Mesh, const board::Shape& Shape)
+{
+	Fill(Mesh, static_cast<int32>(Shape.indices.size()), [&](int32 Index) -> const board::Shape::Vertex& { return Shape.vertices[Shape.indices[Index]]; });
+}
+
+/** Tracks are strips between two rows of Across corners, which the triangles share. */
+void ARiders::ShowRows(UQuickMesh& Mesh, int32 Across, const std::vector<std::array<unsigned, 2>>& Strips)
+{
+	const std::vector<board::Shape::Vertex>& Vertices = Riders->trails.mesh.vertices;
+	Fill(Mesh, static_cast<int32>(Strips.size()) * 2 * Across, [&](int32 Index) -> const board::Shape::Vertex&
+	{
+		return Vertices[Strips[Index / (2 * Across)][Index / Across % 2] + Index % Across];
+	});
 }

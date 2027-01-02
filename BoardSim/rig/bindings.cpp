@@ -116,6 +116,7 @@ static void raise(CourseId id, double steepness) {
     riders.reset();
     air.reset();
     scenery = std::make_unique<Scenery>(*course);
+    snow.stones = scenery->stones();
     life = std::make_unique<Life>(*course, *scenery);
     life->setLight(day, &shade);
     life->blasts = &blasts;
@@ -453,6 +454,8 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     errands.prepare(sim.tune, sim.s);
     sim.step(eased, g, *course, mine);
     if (out_) runOut.slow(sim.s, 1.0 / 120);
+    photos.others.clear();
+    for (const Other& o : nearby(riders.get(), &company)) photos.others.push_back(o.pos);
     if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = *p; crew.took(*p); }
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
@@ -651,7 +654,7 @@ EXPORT(lipPaint) const double* paintOnLip(int i) {  // three strips: x0, x1, y0,
 EXPORT(railShape) const double* shapeOfRail(int i) {  // how many numbers, then they, three to a corner
     static std::vector<double> all;
     all.assign(1, 0);
-    for (const Vec3& p : railShape(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    for (const Vec3& p : railShape(course->features[size_t(i)], [](double x, double y) { return course->metalBase(x, y); }, [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
     all[0] = double(all.size() - 1);
     return all.data();
 }
@@ -659,7 +662,7 @@ EXPORT(bends) int bends(int i) { return course->features[size_t(i)].bend != null
 EXPORT(bentDeck) const double* deckOfBent(int i) {  // the same, of the deck of a box that bends
     static std::vector<double> all;
     all.assign(1, 0);
-    for (const Vec3& p : bentDeck(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); }, 0.01)) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    for (const Vec3& p : bentDeck(course->features[size_t(i)], [](double x, double y) { return course->metalBase(x, y); }, 0.01)) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
     all[0] = double(all.size() - 1);
     return all.data();
 }
@@ -1051,7 +1054,7 @@ EXPORT(sceneFile) const char* sceneFile(int nameLength) {
 // A level of a player's, in the same way.
 EXPORT(levelFile) const char* levelFile(int nameLength) {
     static std::string said;
-    const OwnLevel& own = *ownLevels()[size_t(int(LevelFile::give(words.substr(0, size_t(nameLength)), words.substr(size_t(nameLength)))) - firstOwn)];
+    const OwnLevel& own = *fileLevel(LevelFile::give(words.substr(0, size_t(nameLength)), words.substr(size_t(nameLength))));
     said.clear();
     for (const std::string& w : own.wrong) said += own.key + ", " + w + "\n";
     return said.c_str();
@@ -1294,6 +1297,7 @@ EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
 EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, double wy, double wz, double dt) {
+    if (dt > 0) riders->lens = 1;
     riders->hours = hours;
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
@@ -1328,6 +1332,7 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
 EXPORT(photoToTake) const double* photoToTake() {
     out[0] = photoDue ? photoDue->slot : -1;
     if (photoDue) { const Photo& p = *photoDue; const double v[] = {p.eye.x, p.eye.y, p.eye.z, p.target.x, p.target.y, p.target.z, p.fov, p.shape}; std::copy(std::begin(v), std::end(v), out + 1); }
+    if (photoDue) riders->lens = photoDue->closeness();  // until the next frame
     photoDue.reset();
     return out;
 }

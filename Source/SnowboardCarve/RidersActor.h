@@ -12,7 +12,7 @@
 #include "RidersActor.generated.h"
 
 class AScenery;
-class UProceduralMeshComponent;
+class UQuickMesh;
 
 /**
  * The other people on the hill, from BoardSim/core/Riders.h: one mesh made afresh each frame, plainer
@@ -90,20 +90,14 @@ private:
 	void KeepLines();
 	void KeepNew();
 	int32 TrackVersion = -1;
-	TArray<FVector> Points, Normals; // kept only to save making them again
-	TArray<FColor> Colors;
 
-	/** How many pieces a mesh has, and how many of them are seen. */
-	struct FPieces
-	{
-		int32 Made = 0, Shown = 0;
-	};
-	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FPieces& Pieces);
+	static void Show(UQuickMesh& Mesh, const board::Shape& Shape);
+	void ShowRows(UQuickMesh& Mesh, int32 Across, const std::vector<std::array<unsigned, 2>>& Strips);
 
-	FPieces PeoplePieces, TrackPieces, CastPieces;
 	board::PhotoCrew Crew;
 	UPROPERTY() TObjectPtr<const AScenery> Land;
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cast; // never seen, only casts the shadows of those near the camera
+	UPROPERTY() TObjectPtr<UQuickMesh> People;
+	UPROPERTY() TObjectPtr<UQuickMesh> Tracks;	 // near ones, with their banks
+	UPROPERTY() TObjectPtr<UQuickMesh> FarTracks; // plain bands
+	UPROPERTY() TObjectPtr<UQuickMesh> Cast; // never seen, only casts the shadows of those near the camera
 };

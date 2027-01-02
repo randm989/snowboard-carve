@@ -23,7 +23,7 @@ namespace design {
 // new part added at the end of one of these, or anywhere in Layout, leaves the runs that don't use it as they were. If one of these
 // lines doesn't compile, something has a new part: add it here, too.
 inline auto parts(const Rollers& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
-inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g, h] = it; return std::tie(a, b, c, d, e, f, g, h); }
+inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const Mound& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Moguls& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k] = it; return std::tie(a, b, c, d, e, f, g, h, i, j, k); }
 inline auto parts(const Pillow& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
@@ -72,6 +72,7 @@ public:
         for (size_t i = 0; i < t.points.size(); i += 10) {
             const Trail::Point& p = t.points[i];
             for (double v : {p.x, p.y, m.bare(p.x, p.y)}) d.add(std::round(v));  // m
+            if (t.groomed) for (double off : {-6.0, 6.0}) d.add(std::round(4 * m.cutUp(p.x, p.y + off)));  // the slow snow inside its bends
         }
         for (const Bit& b : m.bits.all()) for (size_t i = 0; t.groomed && i < t.points.size(); i += 10)
             if (std::hypot(b.x - t.points[i].x, b.y - t.points[i].y) < 24) { d.add(b); break; }
@@ -133,7 +134,7 @@ private:
             "length", "side", "startY", "pitch", "line", "half", "flat", "bankLeft", "bankRight", "bowl", "wall", "shoulder", "heaped",
             "tilt", "route", "cut", "chop", "woods", "glades", "rocks", "carved", "kicker", "pieces", "seed", "besides",
             "beside", "marked", "startLine", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "pillows", "ledges", "tables", "jumps", "pipes",
-            "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "straight", "heaves", "heaveHalf", "seaFrom", "seaTo", "seaWash", "trench", "snaps",
+            "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "straight", "heaves", "heaveHalf", "seaFrom", "seaTo", "seaWash", "shelf", "trench", "snaps",
             "poles", "dyes", "brinks", "notches", "sights", "photographers", "wild", "islands", "bits", "ways", "cuts", "cabin", "remote",
             "treeless", "laden", "overhead", "traces", "models", "fatal", "thick", "restarts", "tread", "spine"};
         static const Layout fresh;
@@ -141,12 +142,12 @@ private:
             const auto& [length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, bowl_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
-                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
+                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, shelf_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
                 sights_, photographers_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_, restarts_, tread_, spine_] = it;
             return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, bowl_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
-                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
+                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, shelf_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
                 sights_, photographers_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_, restarts_, tread_, spine_);
         };
         using Parts = decltype(all(l));

@@ -5,6 +5,7 @@
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "QuickMesh.h"
 #include "RideLook.h"
 #include "RideMeasure.h"
 
@@ -21,6 +22,7 @@ namespace Paint
 	static double saturate(double V) { return FMath::Clamp(V, 0.0, 1.0); }
 	static double pow(double A, double B) { return std::pow(A, B); }
 	static double fmod(double A, double B) { return std::fmod(A, B); }
+	static double max(double A, double B) { return FMath::Max(A, B); }
 	static double min(double A, double B) { return FMath::Min(A, B); }
 	static double floor(double V) { return std::floor(V); }
 	static double abs(double V) { return std::abs(V); }
@@ -52,7 +54,8 @@ ASnowCover::ASnowCover()
 	Swell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Swell->SetCastShadow(false);
 	Swell->SetVisibility(false);
-	Spray = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Spray"));
+	Spray = CreateDefaultSubobject<UQuickMesh>(TEXT("Spray"));
+	Spray->SetUnit(4, {0, 1, 2, 1, 3, 2});
 	Spray->SetupAttachment(RootComponent);
 	Spray->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Spray->SetCastShadow(false);
@@ -358,6 +361,7 @@ void ASnowCover::DrawSwell(const board::Course& Course)
 
 void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideLayPatch);
 	// It moves by whole metres, so most of its points lie where others lay before, and only the new edge has to be asked for. Asking
 	// for all of them took about 8 ms, once a metre. A blast changes the snow, so after one nothing is kept.
 	constexpr int32 PerMetre = 20;
@@ -454,106 +458,70 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 	Patch->SetMaterial(0, Fine);
 }
 
-/** One square a clump, turned to the eye. All of them are always there, the spare ones with no size. */
+/** One square a clump, turned to the eye. */
 void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above)
 {
-	// In blocks, so that what is not in the air costs nothing: a block is a section of its own, and an empty one is hidden and left alone.
-	constexpr int32 Block = 120, Blocks = (board::Snow::maxGrains + board::Gusts::mostHaze + Block - 1) / Block;
-	const int32 Clumps = static_cast<int32>(Snow.grains.size()), Flying = Clumps + static_cast<int32>(Haze.size());
-	TArray<FVector> Points, Normals;
-	TArray<FVector2D> UVs;
-	TArray<FColor> Colors;
-	Points.SetNumZeroed(Block * 4);
-	Normals.Init(FVector::UpVector, Block * 4);
-	UVs.SetNumZeroed(Block * 4);
-	Colors.SetNumZeroed(Block * 4);
-	if (Spray->GetNumSections() == 0)
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSpray);
+	constexpr int32 Some = 200; // for one processor core at a time
+	const int32 Flying = static_cast<int32>(Snow.grains.size() + Haze.size()), Parts = FMath::DivideAndRoundUp(Flying, Some);
+	const TSharedRef<FQuickCorners> Corners = Spray->Borrow(Flying * 4);
+	ParallelFor(Parts, [&](int32 Part)
 	{
-		TArray<int32> Triangles;
-		for (int32 A = 0; A < Block * 4; A += 4)
-		{
-			Triangles.Append({A, A + 1, A + 2, A + 1, A + 3, A + 2});
-		}
-		UMaterialInterface* Material = Spray->GetMaterial(0);
-		for (int32 Section = 0; Section < Blocks; ++Section)
-		{
-			Spray->CreateMeshSection(Section, Points, Triangles, Normals, UVs, Colors, TArray<FProcMeshTangent>(), false);
-			Spray->SetMaterial(Section, Material);
-			Spray->SetMeshSectionVisible(Section, false);
-		}
-	}
-	for (int32 Section = 0; Section < Blocks; ++Section)
-	{
-		const bool bUsed = Section * Block < Flying;
-		if (Spray->IsMeshSectionVisible(Section) != bUsed)
-		{
-			Spray->SetMeshSectionVisible(Section, bUsed);
-		}
-		if (bUsed)
-		{
-			FillSpray(Section * Block, Eye, Haze, Above, Points, UVs, Colors);
-			Spray->UpdateMeshSection(Section, Points, Normals, UVs, Colors, TArray<FProcMeshTangent>());
-		}
-	}
+		FillSpray(Part * Some, FMath::Min(Flying, (Part + 1) * Some), Eye, Haze, Above, *Corners);
+	}, Parts < 3 ? EParallelForFlags::ForceSingleThread : EParallelForFlags::None);
+	Spray->Send(Corners);
 }
 
-/** Lays out as many squares as Points has room for, from the clump or haze numbered First on. Those left over have no size.
+/** Lays out the squares of the clumps, and then of the haze, numbered from First to just before End.
  * With Above, none dips into that course's snow, which would cut it off along a straight line. */
-void ASnowCover::FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const
+void ASnowCover::FillSpray(int32 First, int32 End, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, FQuickCorners& Corners) const
 {
-	const auto Find = [&](int32 Number) -> const board::Grain* // the haze of the gusts comes after the clumps
+	const int32 Clumps = static_cast<int32>(Snow.grains.size());
+	for (int32 Number = First; Number < End; ++Number)
 	{
-		const int32 Beyond = Number - static_cast<int32>(Snow.grains.size());
-		return Beyond < 0 ? &Snow.grains[static_cast<size_t>(Number)] : Beyond < static_cast<int32>(Haze.size()) ? &Haze[static_cast<size_t>(Beyond)] : nullptr;
-	};
-	const board::Grain* Leader = Find(First);
-	const FVector Middle = Leader ? FVector(Leader->pos.x, Leader->pos.y, Leader->pos.z) * 100.0 : Eye;
-	for (int32 Index = 0; Index < Points.Num() / 4; ++Index)
-	{
-		const board::Grain* Found = Find(First + Index);
-		FVector Centre = Middle, Across = FVector::ZeroVector, Over = FVector::ZeroVector;
-		Paint::float4 Clump(0.0, 0.0, 0.0, 0.0);
-		FColor Color(0, 0, 0, 0);
-		if (Found)
+		const board::Grain& Grain = Number < Clumps ? Snow.grains[static_cast<size_t>(Number)] : Haze[static_cast<size_t>(Number - Clumps)]; // the haze of the gusts comes after the clumps
+		const double Id = Grain.id % 4095;
+		Paint::float4 Clump = Paint::Clump(Grain.volume * 1000.0, Grain.age, Id);
+		if (Clump.Y <= 0.0)
 		{
-			const board::Grain& Grain = *Found;
-			const double Id = Grain.id % 4095;
-			Clump = Paint::Clump(Grain.volume * 1000.0, Grain.age, Id);
-			if (Clump.Y <= 0.0)
-			{
-				Clump.X = 0.0; // faded away, but fine snow hangs on and grows, and would still cost its full size to draw
-			}
-			Centre = FVector(Grain.pos.x, Grain.pos.y, Grain.pos.z) * 100.0;
-			// No clump covers more than about a third of the picture's height, or one that drifts past the eye would fill it.
-			Clump.X = FMath::Min(Clump.X, FVector::Distance(Eye, Centre) * 0.0033);
-			const FVector Toward = (Eye - Centre).GetSafeNormal();
-			// Drawn out along its flight, as the eye sees it.
-			const FVector Going(Grain.stroke().x, Grain.stroke().y, Grain.stroke().z);
-			Across = FVector::VectorPlaneProject(Going, Toward).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector ^ Toward) * Clump.X * 50.0;
-			Over = (Toward ^ Across) / Paint::ClumpStretch(Grain.volume * 1000.0, Going.Size(), Id);
-			if (Above && Clump.X > 0.0)
-			{
-				double Under = 0.0;
-				for (int32 Corner = 0; Corner < 4; ++Corner)
-				{
-					const FVector At = Centre + Across * (Corner & 1 ? 1.0 : -1.0) + Over * (Corner & 2 ? 1.0 : -1.0);
-					Under = FMath::Max(Under, Above->snowTop(At.X / 100.0, At.Y / 100.0) * 100.0 + 3.0 - At.Z);
-				}
-				// Nearer and smaller, so that it looks the same. At most half a metre, or it would come out in front of the rider.
-				const double Away = FVector::Distance(Eye, Centre), Nearer = FMath::Min3(Under / FMath::Max(0.3, Toward.Z), 50.0, Away * 0.5);
-				Centre += Toward * Nearer;
-				Across *= 1.0 - Nearer / Away;
-				Over *= 1.0 - Nearer / Away;
-			}
-			const uint8 Tone = static_cast<uint8>(255.0 * Paint::ClumpInk(Grain.volume * 1000.0, Id));
-			Color = FColor(Tone, Tone, Tone, static_cast<uint8>(255.0 * Clump.Y));
+			Clump.X = 0.0; // faded away, but fine snow hangs on and grows, and would still cost its full size to draw
 		}
+		FVector Centre = FVector(Grain.pos.x, Grain.pos.y, Grain.pos.z) * 100.0;
+		// No clump covers more than about a third of the picture's height, or one that drifts past the eye would fill it.
+		Clump.X = FMath::Min(Clump.X, FVector::Distance(Eye, Centre) * 0.0033);
+		if (Paint::Powder(Grain.volume * 1000.0, Id))
+		{
+			const FVector Body = FVector(Snow.still.mover.x, Snow.still.mover.y, Snow.still.mover.z) * 100.0 - Eye, Out = Centre - Eye;
+			const FVector Line = Body.GetSafeNormal();
+			const double Along = Out | Line;
+			Clump.Y *= Paint::PowderClears((Out - Line * Along).Size() / 100.0, Along / 100.0, Body.Size() / 100.0, Clump.X);
+		}
+		const FVector Toward = (Eye - Centre).GetSafeNormal();
+		// Drawn out along its flight, as the eye sees it.
+		const FVector Going(Grain.stroke().x, Grain.stroke().y, Grain.stroke().z);
+		FVector Across = FVector::VectorPlaneProject(Going, Toward).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector ^ Toward) * Clump.X * 50.0;
+		FVector Over = (Toward ^ Across) / Paint::ClumpStretch(Grain.volume * 1000.0, Going.Size(), Id);
+		if (Above && Clump.X > 0.0)
+		{
+			double Under = 0.0;
+			for (int32 Corner = 0; Corner < 4; ++Corner)
+			{
+				const FVector At = Centre + Across * (Corner & 1 ? 1.0 : -1.0) + Over * (Corner & 2 ? 1.0 : -1.0);
+				Under = FMath::Max(Under, Above->snowTop(At.X / 100.0, At.Y / 100.0) * 100.0 + 3.0 - At.Z);
+			}
+			// Nearer and smaller, so that it looks the same. At most half a metre, or it would come out in front of the rider.
+			const double Away = FVector::Distance(Eye, Centre), Nearer = FMath::Min3(Under / FMath::Max(0.3, Toward.Z), 50.0, Away * 0.5);
+			Centre += Toward * Nearer;
+			Across *= 1.0 - Nearer / Away;
+			Over *= 1.0 - Nearer / Away;
+		}
+		const uint8 Tone = static_cast<uint8>(255.0 * Paint::ClumpInk(Grain.volume * 1000.0, Id));
+		const FColor Color(Tone, Tone, Tone, static_cast<uint8>(255.0 * Clump.Y));
 		for (int32 Corner = 0; Corner < 4; ++Corner)
 		{
 			const double U = Corner & 1, V = Corner >> 1;
-			Points[Index * 4 + Corner] = Centre + Across * (2.0 * U - 1.0) + Over * (2.0 * V - 1.0);
-			UVs[Index * 4 + Corner] = FVector2D((Clump.Z + 0.02 + 0.96 * U) / 4.0, (Clump.W + 0.02 + 0.96 * V) / 4.0);
-			Colors[Index * 4 + Corner] = Color;
+			Corners.Set(Number * 4 + Corner, FVector3f(Centre + Across * (2.0 * U - 1.0) + Over * (2.0 * V - 1.0)), FVector3f::UpVector, Color,
+				FVector2f(static_cast<float>((Clump.Z + 0.02 + 0.96 * U) / 4.0), static_cast<float>((Clump.W + 0.02 + 0.96 * V) / 4.0)));
 		}
 	}
 }

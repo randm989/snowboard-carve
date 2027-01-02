@@ -92,5 +92,36 @@ int main() {
         Snow s; s.reset({}); for (Snow::Cell& e : s.cells) e.height = -0.03f; BoardSim b; b.reset({}, way, 15); b.s.up = n; b.s.airborne = false; b.s.load = 20;
         for (int i = 0; i < 40; ++i) { Ground g; g.point = b.s.pos; g.normal = n; g.surface = surfaces::groomed; const Ground u = s.under(g, b.s, b.tune, 1.0 / 120); worst = std::max(worst, length(u.point - g.point)); b.s.pos = b.s.pos + way * 0.125; } }
       CHECK(worst > 0.01 && worst < 0.07, "a track in snow that stands upright is no deeper than on the flat: %.3f m at most", worst); }
+    { double came[4]; int k = 0; for (Surface u : {surfaces::ice(), surfaces::groomed, surfaces::medium, surfaces::deep}) { // a second on it, then half a second in the air
+        Course c(CourseId::BunnyHill); BoardSim b; Snow s; Ground g = c.sample(0, 0); g.surface = u; b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); b.s.load = 9.81;
+        Snow::Cargo on; for (int i = 0; i < 120; ++i) s.stream(on, b.s, g, 1.0 / 120);
+        b.s.airborne = true; s.grains.clear(); for (int i = 0; i < 60; ++i) { b.s.pos = b.s.pos + b.s.vel * (1.0 / 120); s.stream(on, b.s, g, 1.0 / 120); }
+        came[k++] = double(s.grains.size()); }
+      CHECK(came[0] < 8 && came[1] < 8 && came[2] > 5 * came[1] && came[3] > 1.5 * came[2] && came[3] < 400, "the deeper the snow at the takeoff, the more trails off the board: %.0f grains off ice, %.0f off a groomed run, %.0f off soft snow, %.0f off deep", came[0], came[1], came[2], came[3]); }
+    { const auto held = [](Surface u, double edge, bool rocky, bool down) { // an edge held for a second on one kind of ground, or a hard landing on it. Litres in the air at most, grains, the biggest in ml, and how high they get
+        struct Seen { double litres = 0, biggest = 0, high = 0; size_t grains = 0; double off = 0; } seen;
+        Course c(CourseId::BunnyHill); BoardSim b; Snow s; Ground g = c.sample(0, 0); g.surface = u; b.reset(g.point, onPlane({1, 0, 0}, g.normal), 10); s.reset(g.point);
+        if (rocky) { auto all = std::make_shared<Stones>(); for (double x = -2; x < 14; x += 0.06) for (double y = -2; y < 2; y += 0.06) all->spots.insert(Stones::key(x, y)); s.stones = all; }
+        for (int i = 0; i < 120; ++i) { b.s.pos = b.s.pos + b.s.vel * (1.0 / 120); b.s.pos.z = c.hill(b.s.pos.x, b.s.pos.y); b.s.edge = edge; b.s.load = 14; b.s.stomp = down && i == 1 ? 1 : 0; if (down && i == 0) b.s.spring = 4; else b.s.spring = 0;
+            g = c.sample(b.s.pos.x, b.s.pos.y); g.surface = u; s.step(b.s, b.tune, g, c, 1.0 / 120);
+            double all = 0; for (const Grain& k : s.grains) { all += k.volume; seen.biggest = std::max(seen.biggest, k.volume * 1e6); seen.high = std::max(seen.high, k.pos.z - c.hill(k.pos.x, k.pos.y)); }
+            seen.litres = std::max(seen.litres, all * 1000); seen.grains = std::max(seen.grains, s.grains.size()); }
+        seen.off = s.heapedVolume() + s.flyingVolume() + s.packedVolume + s.lostVolume - s.addedVolume;
+        return seen; };
+      for (bool down : {false, true}) {
+        const auto snow = held(surfaces::groomed, 0.6, false, down), ice = held(surfaces::ice(), 0.6, false, down), steep = held(surfaces::lying(surfaces::ice(), 0.5), 0.6, false, down), rock = held(surfaces::rock, 0.6, false, down), shown = held(surfaces::groomed, 0.6, true, down);
+        std::printf("      %s: snow %zu grains, %.3f l, biggest %.2f ml; ice %zu, %.5f l, %.3f ml, %.2f m high\n", down ? "landing" : "edge", snow.grains, snow.litres, snow.biggest, ice.grains, ice.litres, ice.biggest, ice.high);
+        CHECK(snow.grains > 20 && ice.grains > 20 && ice.biggest < 1 && ice.litres < 0.02 * snow.litres, "ice gives a fine spray and no snow");
+        CHECK(steep.grains > 20 && steep.biggest < 1, "and so does ice on a steep wall: %zu", steep.grains);
+        CHECK(rock.grains == 0 && shown.grains == 0, "rock gives nothing, also where it is only drawn: %zu, %zu", rock.grains, shown.grains);
+        CHECK(std::fabs(ice.off) < 1e-5 && std::fabs(shown.off) < 1e-5, "none made or lost: %.4f, %.4f l", ice.off * 1000, shown.off * 1000); }
+      // Half icy ground is drawn as sheets with snow between them. The ground is snow where the sheets aren't, and the spray goes by what is drawn.
+      { Course c(CourseId::BunnyHill); BoardSim b; Snow s; Surface half = mix(surfaces::groomed, surfaces::ice(), 0.38); Ground g = c.sample(0, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 10); s.reset(g.point); int wrong = 0, lumps = 0, specks = 0, on = 0; uint32_t last = 0;
+        for (int i = 0; i < 480; ++i) { b.s.pos = b.s.pos + b.s.vel * (1.0 / 120); b.s.pos.z = c.hill(b.s.pos.x, b.s.pos.y); b.s.edge = 0.6; b.s.load = 14; g = c.sample(b.s.pos.x, b.s.pos.y); g.surface = half; s.step(b.s, b.tune, g, c, 1.0 / 120); on += Sheets::at(b.s.pos.x, b.s.pos.y, 0.38);
+            uint32_t newest = last; for (const Grain& k : s.grains) if (k.id > last) { newest = std::max(newest, k.id); const Vec3 from = k.pos - k.vel * (1.0 / 120); const bool speck = k.volume < 9.5e-7; ++(speck ? specks : lumps);
+                const bool edge = Sheets::at(from.x + 0.06, from.y, 0.38) != Sheets::at(from.x - 0.06, from.y, 0.38) || Sheets::at(from.x, from.y + 0.06, 0.38) != Sheets::at(from.x, from.y - 0.06, 0.38); wrong += !edge && Sheets::at(from.x, from.y, 0.38) != speck; } last = newest; }
+        CHECK(lumps > 50 && specks > 50 && wrong == 0, "half icy: %d lumps off the snow, %d specks off the sheets, %d the wrong way round; %d of 480 steps on a sheet", lumps, specks, wrong, on); }
+      const auto flat_ = held(surfaces::ice(), 0, false, false);
+      CHECK(flat_.grains == 0, "a flat board on ice stirs up nothing: %zu", flat_.grains); }
     std::printf("%d failed\n", failed); return failed != 0;
 }

@@ -156,6 +156,7 @@ struct OwnLevel {
     std::vector<double> alongs;       // for a run laid out along a route: how far along it each metre down the hill lies
     double told(double x) const { return alongs.empty() ? x : alongs[size_t(std::max(0.0, std::min(double(alongs.size() - 1), x + 0.5)))]; }  // a place down the hill, as its file counts it
     bool good() const { return wrong.empty() && !gone; }
+    int replaces = -1;                // the CourseId of the game's own run that this is the file of, or -1: see RunFile
 };
 inline std::vector<std::shared_ptr<OwnLevel>>& ownLevels() {
     static std::vector<std::shared_ptr<OwnLevel>> all;
@@ -166,10 +167,39 @@ inline std::map<std::string, std::shared_ptr<const ModelFile>>& modelFiles() {
     static std::map<std::string, std::shared_ptr<const ModelFile>> all;
     return all;
 }
+// The game's own runs that are files too, so that they can be changed while somebody rides them. Such a file says "replaces": and the run's key. The run
+// keeps its number, key, name and place in every list, so saves, missions and the trail map know it as before, and only its shape comes from the file.
+// LevelFile.h fills this. What levels/*.h has for such a run is only ridden when its file is missing or broken from the start.
+struct RunFile {
+    std::shared_ptr<OwnLevel> ridden, newest;  // the last one that could be read, and the last one that was saved
+    int saves = 0;                             // how often it has been read
+};
+inline std::map<int, RunFile>& runFiles() {
+    static std::map<int, RunFile> all;
+    return all;
+}
 inline bool isOwn(CourseId id) { return int(id) >= firstOwn; }
 inline const OwnLevel* ownLevel(CourseId id) {
     const size_t i = size_t(int(id) - firstOwn);
     return isOwn(id) && i < ownLevels().size() ? ownLevels()[i].get() : nullptr;
+}
+// Every level that is a file, as it was saved last: the player's own, and the game's runs.
+inline std::vector<std::shared_ptr<OwnLevel>> fileLevels() {
+    std::vector<std::shared_ptr<OwnLevel>> all = ownLevels();
+    for (const auto& [id, run] : runFiles()) all.push_back(run.newest);
+    return all;
+}
+// What was read from a level's file as it was saved last, for a level of the player's own and for a run of the game's that is a file.
+inline const OwnLevel* fileLevel(CourseId id) {
+    if (isOwn(id)) return ownLevel(id);
+    const auto at = runFiles().find(int(id));
+    return at == runFiles().end() ? nullptr : at->second.newest.get();
+}
+// And what the hill was made from: while the newest file has a mistake in it, a run of the game's keeps the one before.
+inline const OwnLevel* riddenLevel(CourseId id) {
+    if (isOwn(id)) return ownLevel(id);
+    const auto at = runFiles().find(int(id));
+    return at == runFiles().end() ? nullptr : at->second.ridden.get();
 }
 // Whether there is such a level, and it can be ridden.
 inline bool standing(CourseId id) {
@@ -180,6 +210,7 @@ inline bool standing(CourseId id) {
 }
 inline const Level& levelOf(CourseId id) {
     if (const OwnLevel* own = ownLevel(id)) return own->level;  // its name and key are there even when the rest can't be read
+    if (const auto at = runFiles().find(int(id)); at != runFiles().end() && at->second.ridden) return at->second.ridden->level;
     for (const Level& l : levels) if (l.id == id) return l;
     for (const Level& l : resting) if (l.id == id) return l;
     return levels[0];
@@ -207,6 +238,25 @@ inline double sameChance(int a, int b) {
     h = (h ^ (h >> 13)) * 1274126177u;
     h = (h ^ (h >> 16)) * 2246822519u;
     return double((h ^ (h >> 15)) >> 8) / 16777216.0;
+}
+inline double sameNoise(double x, double y) {  // 0 to 1, smooth, about one hill per unit
+    const auto smooth = [](double t) { return t * t * (3 - 2 * t); };
+    const double i = std::floor(x), j = std::floor(y), u = smooth(x - i), v = smooth(y - j);
+    const auto at = [&](int a, int b) { return sameChance(int(i) + a + 5000, int(j) + b + 9000); };
+    return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+}
+// The roll of snow that the wind has built out over the edge of a tall cliff (Ledge::crag), from the snow it grew from round to under the edge:
+// how far past the edge and how far above it, for a size of 1. Nothing rides on it, but it hides who falls past it. `nth`: which ledge of the course, from 1.
+inline constexpr int rollRound = 11;
+inline constexpr double rollShape[rollRound][2] = {{-3.0, -0.06}, {-1.6, 0.05}, {-0.4, 0.09}, {0.4, 0.05}, {0.95, -0.14}, {1.35, -0.45}, {1.5, -0.85}, {1.35, -1.25}, {0.9, -1.55}, {0.35, -1.6}, {-0.2, -1.4}};
+// The rock under it: how far past the edge it may reach at a height of `t`, 0 at its foot and 1 at the top. The layers and blocks that the drawing adds
+// stand out by up to `cliffBlocks` more.
+inline constexpr double cliffBlocks = 1.25;
+inline double cliffLumps(int nth, double y, double k) { return sameNoise(y / 2.6, k * 0.9 + 200 + 11 * nth); }
+inline double cliffReach(const Ledge& e, int nth, double y, double t) { return (1 - t) * (0.15 + 0.16 * e.height * (0.75 + 0.6 * cliffLumps(nth, y * 0.6, 7 + 1.5 * t))); }
+inline double rollSize(const Ledge& e, int nth, double y) {
+    const double t = std::max(0.0, std::min(1.0, 1.4 * e.tall(y) / e.height));
+    return std::min(1.15, e.tall(y) / 4.5) * t * t * (3 - 2 * t) * (0.45 + 0.45 * cliffLumps(nth, y * 0.5, 60));
 }
 // The tree drawn for a course's trunk, counted from 1: its size against the model, and its kind as in Tree.
 struct TrunkLook { double size; int kind; };
@@ -367,6 +417,9 @@ public:
     bool fatal() const { return l_.fatal; }
     const std::vector<Layout::Restart>& restarts() const { return l_.restarts; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
+
+    // What a box or a rail stands on: the snow as it was before gaps were cut into it, so that metal can lead over one.
+    double metalBase(double x, double y) const { return hill(x, y) + notched(x, y); }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
     double hill(double x, double y) const {
@@ -576,7 +629,7 @@ public:
         if (heap != 0) z += heap;
         if (!l_.heaves.empty()) z += heaved(x, y);
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
-        for (const Notch& n : l_.notches) z -= n.deep * cuts(n, x, y);
+        z -= notched(x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].lid <= 0 && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (l_.cavern.any()) z -= sunk(x, y);
         for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (l_.trench > 0 ? -s.deep : -dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
@@ -620,7 +673,7 @@ public:
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
     double levelled(double x, double y) const {
-        const double out = y - l_.line(x), t = (l_.route(x + 1) - l_.route(x - 1)) / 2, in = 1 - ease((std::fabs(out) - l_.half(x)) / (l_.trench > 0 ? 30 : 14));
+        const double out = y - l_.line(x), t = (l_.route(x + 1) - l_.route(x - 1)) / 2, in = 1 - ease((std::fabs(out) - l_.half(x)) / (l_.shelf > 0 ? l_.shelf : l_.trench > 0 ? 30 : 14));
         return in <= 0 || t == 0 ? 0 : in * (dropTo(x) - dropTo(x + out * t / (1 + t * t)));
     }
     // How far down an open edge a spot is, 0 to 1.
@@ -635,18 +688,24 @@ public:
         const double off = y - l_.line(x), open = n.broad > 0 ? ease((std::fabs(off - n.bridge) - n.broad) / Notch::wall) : 1;
         return in <= 0 ? 0 : in * open * (1 - ease((std::fabs(off) - l_.half(x) - 3) / n.past));
     }
+    double notched(double x, double y) const {  // m that the gaps take away there
+        double deep = 0;
+        for (const Notch& n : l_.notches) deep += n.deep * cuts(n, x, y);
+        return deep;
+    }
     bool inNotch(double x, double y) const {  // or hanging on its far edge
         return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
     }
     double bitAt(double x, double y) const { const Bits& b = mountain ? mountain->bits : bits_; return b.empty() ? 0 : b.height(x, y); }  // how much of the hill is one of them
     const std::vector<Bit>& bits() const { return mountain ? mountain->bits.all() : bits_.all(); }
+    const std::vector<Mound>& mounds() const { return l_.mounds; }
     const std::vector<Brink>& brinks() const { return l_.brinks; }
     const std::vector<Notch>& notches() const { return l_.notches; }
     // How far a spot lies under the run that it fell from, m, or 0 where nobody is lost. See Lost.h.
     double under(double x, double y, double z) const {
         double gone = 0;
         for (const Brink& b : l_.brinks) if (b.lost) gone += b.deep * drops(b, x, y);
-        for (const Notch& n : l_.notches) gone += n.deep * cuts(n, x, y);
+        gone += notched(x, y);
         // Or through a hole that was made in the hill and given no floor.
         if (gone < 1 && models.digsAbout(x, y, 0) && z < bare(x, y) - 5 && models.ray({x, y, z + 1}, {0, 0, -1}, 60).tri < 0 && undug({x, y, z})) return bare(x, y) - z;
         return gone < 1 ? 0 : std::max(0.0, bare(x, y) + gone - z);
@@ -772,9 +831,9 @@ public:
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         if (!l_.heaves.empty()) if (const double k = walled(x, y); k > 0) s = mix(s, surfaces::firm, std::min(1.0, 2 * k));  // nothing loose stays on a wall
-        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) s = mix(s, p.surface, k);
-        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, mix(surfaces::firm, surfaces::ice(), 0.3), k);
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) s = mix(s, p.surface, k);
+        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, y - l_.route(x)); k > 0) s = mix(s, surfaces::scraped(), k);
         for (const Moguls& m : l_.moguls) if (m.powder > 0) if (const double v = y - l_.route(x), in = within(m, x, v); in > 0) {
             const double up = stands(m, x, v) / (m.height * in);
             s = mix(s, surfaces::firm, in * (1 - ease((up - 0.18) / 0.3)));
@@ -806,6 +865,7 @@ public:
 
     // The other ways down, where each parts from the line, and which of them a spot is on, or -1.
     const std::vector<Way>& ways() const { return l_.ways; }
+    const Layout& layout() const { return l_; }  // what it was built from
     double parts(const Way& w) const {
         double x = w.x0;
         while (x < w.x1 && std::fabs(w.line(x) - l_.line(x)) - (w.carved ? 1 : w.half(x)) < l_.half(x) + 1.5) x += 0.5;
@@ -852,25 +912,26 @@ public:
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
-        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
     }
     // How grey the snow is where no ice is, 0..1, for drawing. The front of a pillow hangs over, so little light gets under it. It is
     // drawn a little that way, or nobody would see the drop.
     double greyAt(double x, double y) const {
+        if (mountain) return 0.35 * std::min(1.0, mountain->cutUp(x, y));  // the slow snow inside bends there
         double grey = 0;
         for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) grey = std::max(grey, 0.4 * p.hangs(x, y));
         for (const Moguls& m : l_.moguls) if (m.powder > 0) grey = std::max(grey, shade(m, x, y - l_.route(x)));
-        return !mountain && l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
+        return l_.official() ? std::max({grey, sided(x, y), rough(x, y)}) : grey;
     }
     // Slow snow on a groomed run, cut up or soft, is drawn: a light wash, and short ink strokes over it from paintLines. In its own white it
     // can't be told from combed snow at speed, and whether to cut a bend over it is a choice. A wash alone looks like the shade of a tree.
     double rough(double x, double y) const { return 0.3 * slowed(x, y); }
     double slowed(double x, double y) const {
         double slow = 0;
-        const double across = l_.patches.empty() ? 0 : y - l_.route(x);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, across); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
+        const double across = l_.patches.empty() ? 0 : y - l_.route(x), bent = l_.patches.empty() ? 0 : y - l_.line(x);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, p.bends ? bent : across); k > 0) slow += ((p.surface.hold > 0.5 && p.surface.glide > 0.05 ? 1 : 0) - slow) * k;
         return slow <= 0 ? 0 : slow * ease((trackHalf(x) + 0.5 - std::fabs(y - trackCentre(x))) / 1.0);  // beside the run nobody has to choose
     }
     // How dark the sides of what was built or piled up on a groomed run are drawn. White on white, a landing, a wall or a pile hardly shows from
@@ -906,7 +967,7 @@ public:
         // What a boulder carries has settled there in layers, and holds together even where it hangs over the brow.
         const Surface on = f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y);
         double held = l_.pillows.empty() || f >= 0 ? 0 : std::min(1.0, 2 * Pillow::all(l_.pillows, x, y).snow);
-        if (f < 0) for (const Patch& p : l_.patches) if (p.stays) held = std::max(held, cover(p, x, y - l_.route(x)));
+        if (f < 0) for (const Patch& p : l_.patches) if (p.stays) held = std::max(held, cover(p, x, y - (p.bends ? l_.line(x) : l_.route(x))));
         Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, mix(surfaces::lying(on, k), on, held)};
         if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;
@@ -932,9 +993,9 @@ public:
             if (out < base && out < best) { best = out; on = &f; }
         }
         if (!on) return g;
-        const double off = std::max(0.0, best - feet), z = bare(x, y) + on->metalTop(x, y) - 0.5 * off * off, e = 0.02;
+        const double off = std::max(0.0, best - feet), z = bare(x, y) + notched(x, y) + on->metalTop(x, y) - 0.5 * off * off, e = 0.02;
         if (s.pos.z < z - 0.12) return g;
-        const auto top = [&](double a, double b) { return bare(a, b) + on->metalTop(a, b); };
+        const auto top = [&](double a, double b) { return bare(a, b) + notched(a, b) + on->metalTop(a, b); };
         const double dx = (top(x + e, y) - top(x - e, y)) / (2 * e), dy = (top(x, y + e) - top(x, y - e)) / (2 * e) + (y > on->middle(x) ? -off : off);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         Ground held = g;
@@ -1312,7 +1373,9 @@ private:
     }
 
     double heightOn(int f, double x, double y) const {
-        return bare(x, y) + (f < 0 ? 0 : above(features[size_t(f)], x, y));
+        if (f < 0) return bare(x, y);
+        const Feature& on = features[size_t(f)];
+        return bare(x, y) + above(on, x, y) + (on.kind == Feature::Box || on.kind == Feature::Rail ? notched(x, y) : 0);
     }
 
     static double above(const Feature& f, double x, double y) {
@@ -1549,11 +1612,31 @@ private:
             });
         }), features.end());
     }
+    static double chance(int i, int k, double salt) { const double v = std::sin(i * 12.9898 + k * 78.233 + salt) * 43758.5453; return v - std::floor(v); }
+    // One of the strokes that show slow snow, like the cuts that boards leave: bent, thin at both ends, of any length. `way` is where the run goes.
+    void stroke(int i, int k, double x, double y, double way, double size) {
+        const auto any = [&](double salt) { return chance(i, k, salt); };
+        const double turn = way + (any(4) < 0.5 ? -1 : 1) * (0.35 + 0.75 * any(5)), out = (0.3 + 0.55 * any(6)) * size, bend = 0.5 * (any(7) - 0.5) * out, a = std::cos(turn), b = std::sin(turn);
+        Dye cut{{}, 0.07 + 0.07 * any(8)};
+        cut.flick = true;
+        for (int j = -2; j <= 2; ++j) { const double u = out * j / 2, v = bend * (1 - j * j / 4.0); cut.through.push_back({x + a * u - b * v, y + b * u + a * v, 0}); }
+        dyes.push_back(std::move(cut));
+    }
     void paintLines() {
         poles = l_.poles;
         dyes.clear();
+        if (mountain) {  // the slow snow inside bends there. Fewer and longer ones than on the other runs, for there are miles of it
+            for (const Trail& t : mountain->trails) if (t.groomed) for (size_t i = 6; i + 6 < t.points.size(); i += 2) {
+                const Trail::Point &p = t.points[i], &q = t.points[i - 6], &r = t.points[i + 6];
+                const double way = std::atan2(r.y - q.y, r.x - q.x), half = Mountain::groomedHalf(p.x);
+                for (int k = -int(half / 1.6); k <= int(half / 1.6); ++k) {
+                    const double off = (k + 0.8 * chance(int(i), k, 2) - 0.4) * 1.6, on = 1.6 * chance(int(i), k, 1), x = p.x + on * std::cos(way) - off * std::sin(way), y = p.y + on * std::sin(way) + off * std::cos(way);
+                    if (std::fabs(off) < half - 1 && mountain->cutUp(x, y) > 0.35 + 0.3 * chance(int(i), k, 3)) stroke(int(i), k, x, y, way, 1.3);
+                }
+            }
+        }
         if (!l_.official()) return;
-        dyes = l_.dyes;
+        dyes.insert(dyes.end(), l_.dyes.begin(), l_.dyes.end());
         for (const Dye& d : dyes) if (d.clear > 0) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             return f.kind == Feature::Trunk && std::any_of(d.through.begin(), d.through.end(), [&](const Vec3& p) { return std::hypot(p.x - (f.x0 + f.x1) / 2, p.y - (f.y0 + f.y1) / 2) < d.clear; });
         }), features.end());
@@ -1581,15 +1664,10 @@ private:
             for (int k = -4; k <= 4; ++k) soft += slowed(i * 1.5, trackCentre(i * 1.5) + k * trackHalf(i * 1.5) / 5) > 0.4;
             const double half = trackHalf(i * 1.5), apart = std::min(1.3, half / 4);  // a narrow track gets smaller ones, closer together
             if (soft > 0 && soft < 8) for (int k = -int(half / apart); k <= int(half / apart); ++k) {
-                const auto any = [&](double salt) { const double v = std::sin(i * 12.9898 + k * 78.233 + salt) * 43758.5453; return v - std::floor(v); };
+                const auto any = [&](double salt) { return chance(i, k, salt); };
                 const double x = (i + 0.8 * any(1)) * 1.5, y = trackCentre(x) + (k + 0.8 * any(2) - 0.4) * apart;
                 if (std::fabs(y - trackCentre(x)) > trackHalf(x) - apart || slowed(x, y) < 0.35 + 0.3 * any(3)) continue;
-                // Like the cuts that boards leave: bent, thin at both ends, of any length.
-                const double turn = (any(4) < 0.5 ? -1 : 1) * (0.35 + 0.75 * any(5)), out = (0.3 + 0.55 * any(6)) * std::min(1.0, half / 5), bend = 0.5 * (any(7) - 0.5) * out, a = std::cos(turn), b = std::sin(turn);
-                Dye cut{{}, 0.07 + 0.07 * any(8)};
-                cut.flick = true;
-                for (int j = -2; j <= 2; ++j) { const double u = out * j / 2, v = bend * (1 - j * j / 4.0); cut.through.push_back({x + a * u - b * v, y + b * u + a * v, 0}); }
-                dyes.push_back(std::move(cut));
+                stroke(i, k, x, y, 0, std::min(1.0, half / 5));
             }
         }
         const double half = std::min(10.0, l_.half(length));
@@ -1600,3 +1678,6 @@ private:
 };
 
 }  // namespace board
+
+// Files of the game's own runs. In the game the host reads them; tests and tools read them from Levels/ by themselves, in LevelFile.h.
+#include "LevelFile.h"

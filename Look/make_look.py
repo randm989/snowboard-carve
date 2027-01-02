@@ -116,8 +116,15 @@ struct FInk
 {
 	float gain;
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
-	// Where there is nothing, there is bare paper.
-	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
+	// Where there is nothing, there is bare paper. Flying snow leaves no depth, so against the sky it is laid on that paper here: M_Spray
+	// says in blue how much of it is covered. Falling snow is white, and its own blue does as well.
+	float3 Scene(float2 u)
+	{
+		u = clamp(u, 0.0005, 0.9995);
+		float3 c = SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain;
+		float mark = c.r + 0.8 * (1.0 - saturate(c.b));
+		return Depth(u) > 5900.0 ? float3(mark, mark, mark) : c;
+	}
 	bool Marked(float2 u, float Mark) { u = clamp(u, 0.0005, 0.9995); return abs(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomStencil), PPI_CustomStencil, false).r - Mark) < 0.5 && SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomDepth), PPI_CustomDepth, false).r / 100.0 < Depth(u) + 0.004; }
 """ + text("sky.hlsl") + text("ink.hlsl") + text("real.hlsl") + """
 };
@@ -357,8 +364,11 @@ finish(snow)
 spray = material("M_Spray", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
 colour = node(spray, "VertexColor")
 blot = node(spray, "TextureSample", texture=splats, sampler_type=LINEAR)
-edit.connect_material_property(colour, "R", P.MP_EMISSIVE_COLOR)
-solid = shader(spray, "struct FSpray\n{\n" + text("spray.hlsl") + "\n};\nFSpray K;\nreturn K.ClumpPaint(Mark, Left, Tone);", F1, Mark=(blot, "R"), Left=(colour, "A"), Tone=(colour, "R"))
+# Against the sky it can't be told how much of a see-through mark there is, as the engine has black there. So there, and only there, blue is 1: what
+# M_Ink finds of it is how much of the paper is covered.
+edit.connect_material_property(shader(spray, "return float3(Tone, Tone, Far > 590000.0 ? 1.0 : Tone);", F3, Tone=(colour, "R"), Far=node(spray, "SceneDepth")), "", P.MP_EMISSIVE_COLOR)
+solid = shader(spray, "struct FSpray\n{\n" + text("spray.hlsl") + text("powder.hlsl") + "\n};\nFSpray K;\nreturn K.IsPowder(Tone) ? K.PowderPaint(At, Left) : K.ClumpPaint(Mark, Left, Tone);", F1,
+               Mark=(blot, "R"), Left=(colour, "A"), Tone=(colour, "R"), At=node(spray, "TextureCoordinate"))
 edit.connect_material_property(solid, "", P.MP_OPACITY)
 folded(spray)
 finish(spray)

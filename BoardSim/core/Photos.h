@@ -29,6 +29,7 @@ struct Photo {
     enum Kind { Flying, Passing, Fallen, Closer, Carving, Trailing } kind = Flying;
     double good = 0;           // how much there is to see, to choose between them
     int slot = 0;              // the number that the host and the menus know it by. A better one may take over that of another
+    double closeness() const { return std::min(1.0, std::tan(fov / 114.59) / 0.7); }  // how much closer things look than to the player, for Riders::lens
     std::string name() const { return painting(size_t(slot)); }
     static std::string painting(size_t number) { return "photo" + std::to_string(number); }  // what the menus call it, see ui::paintings()
 };
@@ -39,6 +40,7 @@ public:
     static constexpr double eyes = 1.6;      // m over the snow
     static constexpr double zooms = 0.15;    // s from the wide picture to the closer one. The hosts make one picture a frame, so not at once
     std::vector<Photo> album;                // of this run, the first one first
+    std::vector<Vec3> others;                // where everybody else is, set each frame: nobody is taken from behind somebody's back
 
     void clear() { album.clear(); again(); }  // at the top, or on another run
     void again() { near_ = -1; }              // back at a saved spot: the pictures so far are kept
@@ -64,7 +66,7 @@ public:
         if (zoom_ >= 0 && s.airborne && s.airTime >= zoom_) { zoom_ = -1; return take(c, s, Photo::Closer, flies_ - 1.5); }
         if (taken_) return nullptr;
         if (p.wants == Photographer::Trail) {
-            if (s.pos.x < p.passes || !seen(c, p, s)) return nullptr;
+            if (s.pos.x < p.passes || !clear(c, p, s)) return nullptr;
             taken_ = true;
             return take(c, s, Photo::Trailing, 2 + 0.2 * length(s.vel));
         }
@@ -72,7 +74,7 @@ public:
             const double hard = s.airborne ? 0 : carved(s);
             hardest_ = std::max(hardest_, hard);
             const bool past = s.pos.x >= p.passes;
-            if ((!past && (hardest_ < 1.5 || hard > 0.93 * hardest_)) || !seen(c, p, s)) return nullptr;
+            if ((!past && (hardest_ < 1.5 || hard > 0.93 * hardest_)) || !clear(c, p, s)) return nullptr;
             taken_ = true;
             if (hardest_ < 1.5) return take(c, s, Photo::Passing, 1);
             return take(c, s, Photo::Carving, 1.5 + 0.45 * hardest_);
@@ -80,15 +82,27 @@ public:
         if (s.airborne) {
             // Worked out again every tenth of a second, because a rider who tucks or flips doesn't fly quite as a stone does.
             if (due_ < 0 || s.airTime > planned_ + 0.1) { planned_ = s.airTime; due_ = best(c, p, s, tune.gravity, flies_); }
-            if (due_ >= 0 && s.airTime >= due_) { taken_ = true; if (p.closer > 0) zoom_ = s.airTime + zooms; return take(c, s, Photo::Flying, flies_); }
+            if (due_ >= 0 && s.airTime >= due_ && !behind(eyeOf(c, p), s.pos)) { taken_ = true; if (p.closer > 0) zoom_ = s.airTime + zooms; return take(c, s, Photo::Flying, flies_); }
         } else {
             due_ = -1;
-            if (s.pos.x > p.passes) { taken_ = true; return take(c, s, Photo::Passing, 1); }
+            if (s.pos.x > p.passes && !behind(eyeOf(c, p), s.pos)) { taken_ = true; return take(c, s, Photo::Passing, 1); }
         }
         return nullptr;
     }
 
     static bool seen(const Course& c, const Photographer& p, const State& s) { return sky(c, eyeOf(c, p), s.pos + Vec3{0, 0, 0.5}) > -1; }
+    // Whether somebody else is between the lens and the rider, or so close beside that line that they would be big in the picture.
+    bool behind(const Vec3& eye, const Vec3& at) const {
+        const Vec3 to = at + Vec3{0, 0, 0.9} - eye;
+        const double away = length(to);
+        for (const Vec3& o : others) {
+            const Vec3 d = o + Vec3{0, 0, 0.9} - eye;
+            const double deep = dot(d, to) / std::max(0.1, away);
+            if (deep > 0 && deep < 0.85 * away && length(d - to * (deep / away)) < 3.2 * deep / away + 0.8) return true;
+        }
+        return false;
+    }
+    bool clear(const Course& c, const Photographer& p, const State& s) const { return seen(c, p, s) && !behind(eyeOf(c, p), s.pos); }
     // How hard somebody is turning, for the eye: how far over they are, and how fast.
     static double carved(const State& s) {
         const Vec3 body = s.up * std::cos(s.lean) + cross(s.up, s.heading) * std::sin(s.lean);
@@ -140,7 +154,7 @@ public:
         for (const Vec3& by : {Vec3{0, 0, 2.6}, Vec3{0, 0, -1.3}, Vec3{1.3, 1.3, 0}, Vec3{-1.3, -1.3, 0}, Vec3{1.3, -1.3, 0}, Vec3{-1.3, 1.3, 0}}) in.push_back(body + by);
         if (p.shows.empty()) {  // the snow under them, so that one sees how high they are, and what they leave behind
             in.push_back({s.pos.x, s.pos.y, std::max(c.hill(s.pos.x, s.pos.y), s.pos.z - 3.5)});
-            if (p.wants != Photographer::Air) in.push_back(body - unit(s.vel) * 4);
+            if (p.wants != Photographer::Air) in.push_back(body - unit(s.vel) * 3);
         }
         const size_t own = in.size();
         for (const Vec3& v : p.shows) in.push_back({v.x, v.y, c.hill(v.x, v.y) + v.z});
@@ -164,7 +178,7 @@ public:
             for (size_t i = own; i < in.size(); ++i) if (length(in[i] - body) > length(in[far] - body)) far = i;
             in.erase(in.begin() + std::ptrdiff_t(far));
         }
-        out.fov = std::max(12.0, std::min(85.0, out.fov));
+        out.fov = std::max(7.0, std::min(85.0, out.fov));
         return out;
     }
 

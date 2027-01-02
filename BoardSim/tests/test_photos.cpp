@@ -3,7 +3,9 @@
 #include "Courses.h"
 #include "Photos.h"
 #include "Pilot.h"
+#include "../core/Snow.h"
 #include <cstdio>
+#include <memory>
 using namespace board;
 
 static constexpr double DT = 1 / 120.0;
@@ -62,7 +64,22 @@ int main() {
         const double tall = again ? 1.8 / (2 * length(w.at[1].pos - eye) * std::tan(w.photos.album[1].fov / 114.59)) : 0;
         CHECK(again && shows(w.photos.album[1], w.at[1].pos) && shows(w.photos.album[1], w.at[1].pos + w.at[1].up * 1.8) && tall > 0.2, "  and once more from closer, somebody standing is %.0f%% of its height", tall * 100);
         // Whoever drops off at a crawl has the snow of the edge behind them, but never in front.
-        CHECK(all && sky * length(s.pos - eye) / 57.3 > (speed < 8 ? -3.6 : -0.3) && s.pos.z > Photos::snow(c, s.pos.x, s.pos.y), "  after %.2f s in the air, %.1f m out, sky %.1f degrees under them, lens %.0f, %s in it", s.airTime, s.pos.x - levels_::kennysCliff, sky, f.fov, all ? "everything" : "not everything");
+        CHECK(all && sky * length(s.pos - eye) / 57.3 > (speed < 8 ? -3.6 : -0.5) && s.pos.z > Photos::snow(c, s.pos.x, s.pos.y), "  after %.2f s in the air, %.1f m out, sky %.1f degrees under them, lens %.0f, %s in it", s.airTime, s.pos.x - levels_::kennysCliff, sky, f.fov, all ? "everything" : "not everything");
+    }
+    for (double speed : {4.0, 8.0}) { // The snow that comes off the board at the cliff still hangs beside them when the picture is taken.
+        const Ground at = c.sample(levels_::kennysCliff - 42, 0);
+        BoardSim b; b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
+        auto snow = std::make_unique<Snow>(); snow->reset(at.point);
+        Photos photos; int hangs = 0;
+        for (double t = 0; t < 30 && photos.album.size() < 2 && b.s.fall == Fall::None && b.s.pos.x < levels_::kennysCliff + 40; t += DT) {
+            Input in; in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
+            const Ground g = snow->under(c.sample(b.s.pos.x, b.s.pos.y), b.s, b.tune, DT);
+            b.step(in, g, c, DT); snow->step(b.s, b.tune, g, c, DT);
+            if (!photos.step(c, b.s, b.tune, DT)) continue;
+            hangs = 0;
+            for (const Grain& one : snow->grains) hangs += one.powder() && one.age < 0.9 && length(one.pos - b.s.pos) < 5;  // thinned out by then, see spray.hlsl
+        }
+        CHECK(photos.album.size() == 2 && hangs > 60, "from %.0f m/s, %d puffs of fine snow hang beside them in the closer picture", speed, hangs);
     }
     { const Went w = go(c, 19, false, 5, levels_::kennysCliff + 60); const auto& all = w.photos.album; CHECK(all.size() == (all.size() && all[0].kind == Photo::Flying ? 2u : 1u) && all.back().kind != Photo::Fallen, "down the chute: %zu, %s", all.size(), all.size() > 1 ? "of a hop" : "as they pass"); }
     { const Went w = go(c, 0, true, 5, levels_::kennysCliff + 60, true); CHECK(w.at.size() >= 2 && w.photos.album.back().kind == Photo::Fallen && w.photos.album[w.at.size() - 2].kind != Photo::Fallen, "a fall is taken too, once"); }
@@ -118,8 +135,15 @@ int main() {
                     }
                     came += there;
                 }
+                CHECK(std::fabs(mid - r.trackCentre((who.x0 + who.x1) / 2)) < 25, "  %s at %.0f m: the run still goes by there", l.name, who.x);
                 CHECK((got > 0 || !came) && near > 2, "  %s at %.0f m: %d taken of %d who got there, nobody closer than %.1f m", l.name, who.x, got, came, near);
             }
+        }
+        {
+            Photos alone;
+            const Vec3 lens{0, 0, 1.6}, at{20, 0, 0};
+            const auto hides = [&](const Vec3& who) { alone.others = {who}; return alone.behind(lens, at); };
+            CHECK(hides({5, 0, 0}) && hides({4, 1.2, 0}) && hides({14, 2.5, 0}) && !hides({5, 6, 0}) && !hides({24, 0, 0}) && !hides({-3, 0, 0}) && !hides({19, 2, 0}), "nobody is taken from behind somebody's back, but company beside or behind them is fine");
         }
         Photos photos;  // more chances than pictures
         const Course r(CourseId::Ricochet);

@@ -4,6 +4,7 @@
 #pragma once
 #include "Courses.h"
 #include "ShadeMap.h"
+#include "Stones.h"
 
 namespace board {
 
@@ -39,7 +40,7 @@ struct TreePlace { double x, y, z, yaw, scale; int kind; };  // kinds 0 to 2 are
 // rider meets them in shade, and the carved run a low sun that shows its walls.
 inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall, Across, Night };
-    if (const OwnLevel* own = ownLevel(id); own && own->light >= 0) return own->light;
+    if (const OwnLevel* own = riddenLevel(id); own && own->light >= 0) return own->light;
     switch (id) {
     case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: case CourseId::ValleyRoad: case CourseId::KennysRun: return Midday;
     case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: case CourseId::EasyStreet: case CourseId::Groundswell: return Evening;
@@ -142,7 +143,7 @@ public:
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
             buildLifts();
-            buildBits();
+            noting([this] { buildBits(); });
             return;
         }
         buildLand();
@@ -152,7 +153,7 @@ public:
         buildCliffs();
         buildNotches();
         buildCavern();
-        buildBits();
+        noting([this] { buildBits(); });
         buildFences();
         putSigns();
         for (const Sight& it : c.sights()) {
@@ -167,6 +168,33 @@ public:
         buildRocks();
         buildCountry();
         if (!c.fold.empty()) clothe();
+    }
+
+    // Where the rocks, logs and stumps drawn on and beside the run show through the snow, as high up as a board meets them.
+    // The open edges (buildBrinks) are left out: they are so steep that the ride has no loose snow there either.
+    std::shared_ptr<const Stones> stones() const {
+        auto all = std::make_shared<Stones>();
+        const auto tri = [&](const Vec3& a, const Vec3& b, const Vec3& c) {
+            const double wide = std::max({length(b - a), length(c - b), length(a - c)}), snow = course.height(a.x, a.y);
+            if (std::min({a.z, b.z, c.z}) > snow + 0.35 + 1.5 * wide || std::max({a.z, b.z, c.z}) < snow - 1.5 * wide) return;  // far over it, or buried
+            const int n = std::min(60, 1 + int(wide / (Stones::cell * 0.8)));
+            for (int i = 0; i <= n; ++i) for (int k = 0; i + k <= n; ++k) {
+                const Vec3 p = a + (b - a) * (double(i) / n) + (c - a) * (double(k) / n);
+                if (all->at(p.x, p.y)) continue;
+                const double over = p.z - course.height(p.x, p.y);
+                if (over > 0.01 && over < 0.35) all->spots.insert(Stones::key(p.x, p.y));
+            }
+        };
+        const auto shape = [&](const Shape& s, size_t from, size_t to, const Placement& p) {
+            const double c = std::cos(p.yaw), d = std::sin(p.yaw);
+            const auto at = [&](size_t i) { const auto& v = s.vertices[s.indices[i]]; return Vec3{p.x + p.scale * (v.x * c - v.y * d), p.y + p.scale * (v.x * d + v.y * c), p.z + p.scale * v.z}; };
+            for (size_t i = from; i + 2 < to; i += 3) if (s.vertices[s.indices[i]].tone < 0.5) tri(at(i), at(i + 1), at(i + 2));  // the paler ones are snow that lies on it
+        };
+        for (Kind kind : {RockLow, RockTall, RockSplit})
+            for (const Placement& p : placements[kind])  // they lean so little that it is left out
+                if (course.mountain || (p.x > -5 && p.x < course.length + 5 && std::fabs(p.y - course.trackCentre(p.x)) < course.trackHalf(p.x) + 3 + p.scale)) shape(shapes[kind], 0, shapes[kind].indices.size(), p);
+        for (const auto& [from, to] : hard_) shape(cable, from, to, {0, 0, 0, 0, 1, 0});
+        return all;
     }
 
     double mist(double as) const { return course.fold.mist(as); }  // the air over it, for Look/ink.hlsl
@@ -388,9 +416,7 @@ private:
     static double chance(int a, int b) { return sameChance(a, b); }
     static double smooth(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
     static double noise(double x, double y) {  // 0 to 1, smooth, about one hill per unit
-        const double i = std::floor(x), j = std::floor(y), u = smooth(x - i), v = smooth(y - j);
-        const auto at = [&](int a, int b) { return chance(int(i) + a + 5000, int(j) + b + 9000); };
-        return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+        return sameNoise(x, y);
     }
 
 public:
@@ -1933,57 +1959,139 @@ public:
         }
     }
 
-    // A tall cliff across a run (Ledge::crag): rock in tilted layers, each standing out a little over the one below, snow on what lies flat enough to
-    // hold it, and along the edge a round roll of snow that the wind has built out into the air. The roll hangs past where the hill drops, so that it
-    // hides the ground's own edge. Riders fly over it, and nobody can stand on it.
+    // The rock of a tall cliff: big slabs between beds that dip to one side, no two as far out as each other, with cracks across them and snow on their
+    // ledges. Most have one flat face and hard edges. About three in ten, in patches, have crumbled into small broken faces with snow blown into them.
+    // All of one kind looked like crumpled paper, or like masonry. Every face stays well inside what cliffReach and cliffBlocks allow, or it hides the
+    // rider (test_kenny seen).
+    void buildRock(const Ledge& e, int salt) {
+        constexpr double dip = -0.55, deep = 3;
+        const double cosine = std::cos(dip), sine = std::sin(dip), yMid = (e.y0 + e.y1) / 2, longest = (e.y1 - e.y0) / 2 + 6;
+        const auto within = [&](double y) { return std::max(e.y0 + 0.05, std::min(e.y1 - 0.05, y)); };
+        const auto low = [&](double y) { return course.hill(e.lip(within(y)) + e.face() + 0.7, y) - 0.5; };
+        const auto high = [&](double y) { return std::max(course.hill(e.lip(within(y)) - 0.3, y) - 0.15, low(y) + 0.1); };
+        // How far out the rock stands at most, and where it would be without its blocks.
+        const auto wall = [&](double y, double z, double more) {
+            const double from = low(y), t = std::max(0.0, std::min(1.0, (z - from) / std::max(0.5, high(y) - from)));
+            return e.lip(within(y)) + 0.1 + 0.4 * e.face() * (1 - t) + std::min(1.0, e.tall(within(y)) / 3) * (cliffReach(e, salt, y, t) + more * cliffBlocks * (1 - 0.6 * t));
+        };
+        const double zMid = low(yMid);
+        const auto mix = [](double a, double b, double t) { return a + (b - a) * t; };
+        int row = 0;
+        for (double b = -longest * std::fabs(sine) - 9, next; b < longest * std::fabs(sine) + 24; b = next, ++row) {
+            const double r = chance(row, 3000 + salt), thick = mix(0.5, 2.1, r * r), ledge = 0.5 * chance(row, 3010 + salt);
+            next = b + thick;
+            double s = -longest * 1.3 - 3 * chance(row, 3020 + salt);
+            for (int n = 0; s < longest * 1.3; ++n) {
+                const int id = 1000 * row + n + 50000 * salt;
+                const auto L = [&](int k) { return chance(id, 3100 + k); };
+                const double wide = mix(0.8, 4.2, std::pow(L(1), 1.5)), from = s, v0 = b;
+                s += wide;
+                const auto place = [&](double u, double v) {  // across and up, for a share of the block's width and thickness
+                    const double along = from + 0.015 + (wide - 0.03) * u + 0.9 * (L(5) - 0.5) * (v - 0.5), up = v0 + 0.01 + (thick - 0.02) * v;
+                    return std::pair{yMid + along * cosine - up * sine, zMid + along * sine + up * cosine};
+                };
+                const auto [my, mz] = place(0.5, 0.5);
+                if (my <= e.y0 || my >= e.y1 || e.tall(my) < 0.35 || mz < low(my) - 1.6 || mz > high(my) - 0.2) continue;
+                // One flat face, turned a little to either side and up or down.
+                const double w0 = wall(my, mz, 0), acrossBy = 0.5 * (wall(my + 1, mz, 0) - wall(my - 1, mz, 0)) + 0.5 * (L(3) - 0.5), upBy = 0.5 * (wall(my, mz + 1, 0) - wall(my, mz - 1, 0)) - 0.45 * (L(4) - 0.35);
+                double stands = (ledge + 0.9 * L(2)) * cliffBlocks * std::min(1.0, e.tall(my) / 4);
+                const auto flat = [&](double u, double v) { const auto [y, z0] = place(u, v); const double z = std::min(z0, high(y)); return Vec3{w0 + stands + acrossBy * (y - my) + upBy * (z - mz), y, z}; };
+                double over = 0;
+                for (int k = 0; k < 35; ++k) { const Vec3 p = flat(k % 7 / 6.0, k / 7 / 4.0); over = std::max(over, p.x + 0.03 - wall(p.y, p.z, 0.65)); }
+                stands -= over;
+                const Vec3 out{1, 0, 0}, mid = flat(0.5, 0.5);
+                const double bare = 0.11 + 0.25 * L(6) * L(6) + 0.07 * L(9);
+                // Patches of it have crumbled, and lone slabs among the others.
+                const bool crumbled = 0.75 * noise(my / 3.4, mz / 2.6 + 410 + 9 * salt) + 0.25 * L(20) > 0.60;
+                // Its outline, with a corner or two knocked off.
+                std::vector<std::pair<double, double>> ring;
+                for (int k = 0; k < 4; ++k) {
+                    const double u = k == 1 || k == 2, v = k >= 2, cut = !crumbled && L(11 + k) < 0.45 ? 0.12 + 0.3 * L(15 + k) : 0;
+                    if (cut == 0) { ring.push_back({u, v}); continue; }
+                    const std::pair<double, double> side{u, v + (v > 0 ? -1 : 1) * std::min(0.6, 1.3 * cut)}, level{u + (u > 0 ? -1 : 1) * cut, v};
+                    ring.push_back(u == v ? side : level); ring.push_back(u == v ? level : side);
+                    Vec3 corner = flat(u, v);
+                    corner.x -= 0.25 + 0.5 * cut;
+                    face(cable, flat(side.first, side.second), flat(level.first, level.second), corner, {1, 0, v > 0 ? 0.5 : -0.5}, 0.85 * bare);
+                }
+                const auto stain = [&](const Vec3& p) { return bare * (0.60 + 0.80 * noise(p.y / 0.9 + 70, p.z / 0.8 + 90)); };
+                const int count = int(ring.size());
+                for (int k = 0; k < count; ++k) {  // what one sees of its sides
+                    const Vec3 p = flat(ring[size_t(k)].first, ring[size_t(k)].second), q = flat(ring[size_t((k + 1) % count)].first, ring[size_t((k + 1) % count)].second), in{deep, 0, 0};
+                    quad(cable, p, q, q - in, p - in, {0, (p.y + q.y) / 2 - mid.y, (p.z + q.z) / 2 - mid.z}, 0.8 * bare);
+                    if (!crumbled) face(cable, p, q, mid, out, stain(p), stain(q), stain(mid));
+                }
+                if (crumbled) {
+                    const int us = std::max(2, int(wide / 0.38)), vs = std::max(2, int(thick / 0.36));
+                    const auto rough = [&](int i, int k) {
+                        const bool rim = i == 0 || k == 0 || i == us || k == vs;
+                        const auto luck = [&](int c) { return chance(id + 7 * i, 3200 + 40 * c + k) - 0.5; };
+                        Vec3 p = flat((i + (rim ? 0 : 0.6 * luck(0))) / us, (k + (rim ? 0 : 0.6 * luck(1))) / vs);
+                        p.x -= rim ? 0.05 : 0.22 + 0.44 * luck(2);
+                        return p;
+                    };
+                    const auto white = [&](int i, int k) {  // where snow has blown in: on what lies back, thinning out at its rim
+                        const Vec3 p = rough(i, k);
+                        Vec3 facing = cross(rough(std::min(us, i + 1), k) - rough(std::max(0, i - 1), k), rough(i, std::min(vs, k + 1)) - rough(i, std::max(0, k - 1)));
+                        facing = facing * ((facing.x < 0 ? -1 : 1) / std::max(1e-9, length(facing)));
+                        return smooth((facing.z + 0.05) / 0.3) * smooth((noise(p.y / 1.1, p.z / 0.7 + 340 + salt) - 0.55) / 0.10);
+                    };
+                    for (int i = 0; i < us; ++i) for (int k = 0; k < vs; ++k) {
+                        const auto side = [&](int i0, int k0, int i1, int k1, int i2, int k2, int c) {
+                            const double tone = bare * (0.55 + 0.9 * chance(id + 7 * i, 3400 + 2 * k + c));
+                            const auto shade = [&](int a, int d) { return mix(tone, 0.95, white(a, d)); };
+                            face(cable, rough(i0, k0), rough(i1, k1), rough(i2, k2), {1, 0, 0.3}, shade(i0, k0), shade(i1, k1), shade(i2, k2));
+                        };
+                        if (chance(id + 7 * i, 3300 + k) < 0.5) side(i, k, i + 1, k, i, k + 1, 0), side(i + 1, k, i + 1, k + 1, i, k + 1, 1);
+                        else side(i, k, i + 1, k, i + 1, k + 1, 0), side(i, k, i + 1, k + 1, i, k + 1, 1);
+                    }
+                }
+                // Cracks are thin black pieces just in front of it: one along most of its lower edge, and some across, which end in the middle of the stone.
+                const auto crack = [&](double u0, double a0, double u1, double a1, double broad, int c) {
+                    constexpr int pieces = 4;
+                    const auto point = [&](int k, double edge) {
+                        const double t = double(k) / pieces, bend = k == 0 || k == pieces ? 0 : 0.16 * (chance(id, 3500 + 9 * c + k) - 0.5), w = broad * (1 - 0.8 * t) * edge;
+                        const double du = (u1 - u0) * wide, dv = (a1 - a0) * thick, far_ = std::max(0.01, std::hypot(du, dv));
+                        Vec3 p = flat(std::max(0.0, std::min(1.0, u0 + (u1 - u0) * t - (bend + w) * dv / far_ / wide)), std::max(0.0, std::min(1.0, a0 + (a1 - a0) * t + (bend + w) * du / far_ / thick)));
+                        p.x += 0.02;
+                        return p;
+                    };
+                    for (int k = 0; k < pieces; ++k) quad(cable, point(k, -0.5), point(k + 1, -0.5), point(k + 1, 0.5), point(k, 0.5), out, 0.015);
+                };
+                if (!crumbled) {
+                    if (L(30) < 0.7) crack(0, 0.02, 0.6 + 0.4 * L(31), 0.02, 0.09, 0);
+                    if (L(32) < 0.6) crack(1, 1, 0.99, 0.1, 0.07, 1);
+                    for (int c = 0, most = int(0.8 + 0.85 * wide + 0.9 * L(33)); c < most; ++c) {
+                        const auto M = [&](int k) { return chance(id, 3600 + 10 * c + k); };
+                        if (M(0) < 0.55) { const double u = (c + 0.2 + 0.6 * M(1)) / most, v = M(2) < 0.5; crack(u, v, u + 0.5 * (M(3) - 0.3) * thick / wide, v > 0 ? 1 - 0.35 - 0.65 * M(4) : 0.35 + 0.65 * M(4), 0.035 + 0.04 * M(5), 2 + c); }
+                        else { const double v = 0.15 + 0.7 * M(1), left = M(2) < 0.5; crack(left > 0 ? 0 : 1, v, left > 0 ? 0.25 + 0.6 * M(3) : 0.75 - 0.6 * M(3), v + 0.14 * (M(4) - 0.5), 0.03 + 0.04 * M(5), 2 + c); }
+                    }
+                }
+                // Snow on the ledge that its top makes, more of them toward the end that runs out in the slope. Its rim is hard, as on real rock.
+                if (L(7) + 0.9 * (noise(my / 3.1, mz / 2.2 + 540) - 0.5) + 0.25 * smooth((my - e.y1 + 9) / 9) < 0.47 || mz + thick / 2 > high(my) - 0.3) continue;
+                const Vec3 p = flat(0.02, 1), q = flat(0.98, 1);
+                const int parts = std::max(1, int(std::hypot(p.y - q.y, p.z - q.z) / 0.45 + 0.5));
+                const auto lies = [&](int k, int across) {
+                    const double end = smooth(3.0 * std::min(k, parts - k) / parts), d = (0.5 + L(8)) * (0.35 + 0.9 * chance(id + k, 3700)) * (0.35 + 0.65 * end), heap = 0.05 + 0.2 * d;
+                    const Vec3 at = p + (q - p) * (double(k) / parts);
+                    const double back[] = {0.02 + 0.12 * chance(id + k, 3710), 0.06, 0.5 * d, 1.5 * d + 0.3}, up[] = {-0.03, heap, heap + 0.24 * d, heap + 0.85 * d};
+                    return Vec3{at.x - back[across], at.y, at.z + up[across]};
+                };
+                for (int k = 0; k < parts; ++k) for (int c = 0; c < 3; ++c) quad(cable, lies(k, c), lies(k + 1, c), lies(k + 1, c + 1), lies(k, c + 1), {0.3, 0, 1}, c ? 0.97 : 0.9);
+            }
+        }
+    }
+
+    // A tall cliff across a run (Ledge::crag): the rock, and along the edge a round roll of snow that the wind has built out into the air. The
+    // roll hangs past where the hill drops, so that it hides the ground's own edge. Riders fly over it, and nobody can stand on it.
     void buildCliffs() {
         int salt = 0;
         for (const Ledge& e : course.ledges()) {
             ++salt;
             if (!e.crag) continue;
-            const int rows = std::max(6, int(e.height / 0.28)), columns = int((e.y1 - e.y0) / 0.28);
+            buildRock(e, salt);
+            const int columns = int((e.y1 - e.y0) / 0.28);
             const auto across = [&](int i) { return e.y0 + (e.y1 - e.y0) * i / columns; };
-            const auto lumpy = [&](double y, double k) { return noise(y / 2.6, k * 0.9 + 200 + 11 * salt); };
-            // It has broken into blocks, no two as far out as each other. Their beds dip to one side.
-            const auto block = [&](double y, double up) {
-                const double bed = (up - 0.22 * y + 1.6 * noise(y / 5, 170 + salt)) / 1.25;
-                const int row = int(std::floor(bed + 100)), at = int(std::floor(y / (1.3 + 1.3 * chance(row, 2800 + salt)) + 7.0 * chance(row, 2810 + salt) + 100));
-                return chance(at + 400 * salt, row + 2900);
-            };
-            const auto rock = [&](int i, int k) {
-                const double t = double(k) / rows, y = across(i) + 0.2 * (chance(i, k + 40 * salt + 2300) - 0.5), tall = e.tall(y), lip = e.lip(y);
-                const double top = std::max(course.hill(lip - 0.3, y) - 0.12, 0.1 + course.hill(lip + e.face() + 0.7, y) - 0.5), foot = course.hill(lip + e.face() + 0.7, y) - 0.5;
-                const double up = foot + (top - foot) * std::min(1.0, t + (k && k < rows ? 0.35 * (chance(i, k + 40 * salt + 2350) - 0.5) / rows : 0));
-                const double stands = (1 - t) * (0.3 + 0.38 * e.height * (0.35 + lumpy(y * 0.6, 7 + 1.5 * t))) + 1.25 * block(y, up - foot) * (1 - 0.6 * t) + 0.17 * chance(i, k + 40 * salt + 2400);
-                const double out = lip + 0.1 + 0.4 * e.face() * (1 - t) + std::min(1.0, tall / 3) * stands;
-                return Vec3{out, y, std::max(up, course.hill(out, y) - 0.4)};
-            };
-            // Snow lies where a block sticks out, and in patches where the wind has packed it on: more of them toward the end that runs out in the
-            // slope. It thins out at its rim, so it is worked out for every point and not for every face, which would look like cut paper.
-            std::vector<Vec3> at(size_t((columns + 1) * (rows + 1)));
-            std::vector<double> white(at.size());
-            const auto spot = [&](int i, int k) { return size_t(std::max(0, std::min(columns, i)) * (rows + 1) + std::max(0, std::min(rows, k))); };
-            for (int i = 0; i <= columns; ++i) for (int k = 0; k <= rows; ++k) at[spot(i, k)] = rock(i, k);
-            for (int i = 0; i <= columns; ++i) for (int k = 0; k <= rows; ++k) {
-                const Vec3 p = at[spot(i, k)];
-                Vec3 n = cross(at[spot(i + 1, k)] - at[spot(i - 1, k)], at[spot(i, k + 1)] - at[spot(i, k - 1)]);
-                n = n * ((n.x < 0 ? -1 : 1) / std::max(1e-9, length(n)));
-                const double share = (e.y1 - p.y) / (e.y1 - e.y0), packed = 0.7 * noise(p.y / 2.1, p.z / 1.3 + 340 + salt) + 0.3 * noise(p.y / 0.7, p.z / 0.6 + 380);
-                white[spot(i, k)] = std::max(smooth((n.z - 0.56 + 0.2 * share) / 0.16), smooth((n.z + 0.1) / 0.2) * smooth((packed - 0.64 + 0.17 * share) / 0.07));
-            }
-            const auto side = [&](size_t a, size_t b, size_t c, int luck) {
-                const Vec3 mid = (at[a] + at[b] + at[c]) * (1 / 3.0);
-                const double foot = course.hill(e.lip(mid.y) + e.face() + 0.7, mid.y) - 0.5, bare = 0.05 + 0.26 * block(mid.y, mid.z - foot) + 0.09 * chance(luck, 2500 + salt);
-                face(cable, at[a], at[b], at[c], {1, 0, 0.3}, bare + (0.95 - bare) * white[a], bare + (0.95 - bare) * white[b], bare + (0.95 - bare) * white[c]);
-            };
-            for (int i = 0; i < columns; ++i) {
-                if (std::max(e.tall(across(i)), e.tall(across(i + 1))) < 0.25) continue;
-                for (int k = 0; k < rows; ++k) {
-                    const size_t a = spot(i, k), b = spot(i + 1, k), c = spot(i, k + 1), d = spot(i + 1, k + 1);
-                    if (chance(i, k + 40 * salt + 2700) < 0.5) side(a, b, c, 80 * i + 2 * k), side(b, d, c, 80 * i + 2 * k + 1);
-                    else side(a, b, d, 80 * i + 2 * k), side(a, d, c, 80 * i + 2 * k + 1);
-                }
-            }
             if (e.kick > 0) {  // the little kicker: dug snow is whiter than what the wind has packed, and darker where the shovel cut it. Clods of it lie about
                 constexpr double step = 0.16;
                 const auto heap = [&](int i, int k) { const double y = e.kickAt + (i - 11) * step, past = std::min(-0.01, (k - 16) * step); return Vec3{e.lip(y) + past, y, course.hill(e.lip(y) + past, y) + 0.015}; };
@@ -2011,12 +2119,11 @@ public:
                 }
             }
             // The roll: back over the snow it grew from, far out over the edge, round, and in under itself. Thick, and never as thick for long.
-            static constexpr double shape[][2] = {{-3.0, -0.06}, {-1.6, 0.05}, {-0.4, 0.09}, {0.4, 0.05}, {0.95, -0.14}, {1.35, -0.45}, {1.5, -0.85}, {1.35, -1.25}, {0.9, -1.55}, {0.35, -1.6}, {-0.2, -1.4}};
-            constexpr int round = int(sizeof shape / sizeof shape[0]);
+            constexpr int round = rollRound;
             const auto roll = [&](int i, int k) {
-                const double y = across(i), size = std::min(1.15, e.tall(y) / 4.5) * smooth(1.4 * e.tall(y) / e.height) * (0.6 + 0.75 * lumpy(y * 0.5, 60));
-                const double x = e.lip(y) + shape[k][0] * (k < 2 ? 1 : size), from = std::min(x, e.lip(y) - 0.35);
-                return Vec3{x, y, course.hill(from, y) - e.wedge(from - e.lip(y), y) + shape[k][1] * size};  // a kicker stands on it
+                const double y = across(i), size = rollSize(e, salt, y);
+                const double x = e.lip(y) + rollShape[k][0] * (k < 2 ? 1 : size), from = std::min(x, e.lip(y) - 0.35);
+                return Vec3{x, y, course.hill(from, y) - e.wedge(from - e.lip(y), y) + rollShape[k][1] * size};  // a kicker stands on it
             };
             for (int i = 0; i < columns; ++i) for (int k = 0; k + 1 < round; ++k) {
                 if (std::min(e.tall(across(i)), e.tall(across(i + 1))) < 0.6) continue;
@@ -2025,6 +2132,10 @@ public:
             }
         }
     }
+
+    // Keeps which part of `cable` was made by it, for `stones`.
+    template <class Make> void noting(const Make& make) { const size_t from = cable.indices.size(); make(); hard_.push_back({from, cable.indices.size()}); }
+    std::vector<std::pair<size_t, size_t>> hard_;
 
     // The open edges beside a run: a face of rock over the steep snow, which it follows closely enough to ride and fall on.
     void buildBrinks() {

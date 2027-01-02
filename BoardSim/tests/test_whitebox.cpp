@@ -50,7 +50,7 @@ int main(int count, char** words) {
         std::stringstream text;
         text << in.rdbuf();
         const CourseId id = LevelFile::give(file, text.str());
-        const OwnLevel* own = ownLevel(id);
+        const OwnLevel* own = fileLevel(id);
         check(own && own->good(), file + " is read" + (own && !own->good() ? ": " + own->wrong[0] : std::string()));
         if (!own || !own->good() || !own->whitebox || own->level.rating == Rating::Park || own->level.skills) continue;  // in a park they don't know which jump to pick, and test_skills sends a pro down the skills runs
         const Course c(id);

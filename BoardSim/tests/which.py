@@ -93,6 +93,8 @@ def touched(base):
             want('mountain', 1), want('lines', 1), want('map', 1)
         elif f.startswith('Levels/'):
             want('own_levels', 1), want('hang', 1)
+            if f.endswith('.json') and os.path.exists(ROOT + '/' + f) and '"replaces"' in read(ROOT + '/' + f):  # one of the game's own runs
+                want('blasts' if f.endswith('/blasting.json') else 'levels:' + os.path.basename(f)[:-5], 1)  # test_levels leaves Fire in the Hole to test_blasts
     if files & {'BoardSim/core/GameUi.h', 'BoardSim/core/RunDesign.h', 'BoardSim/core/SavedSpot.h', 'BoardSim/core/Places.h'}:
         for t in MUST:
             want(t, 0.5)

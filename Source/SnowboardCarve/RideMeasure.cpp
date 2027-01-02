@@ -17,6 +17,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "RenderTimer.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "RideLook.h"
 #include "SceneryActor.h"
 #include "TestCourse.h"
@@ -54,10 +55,19 @@ namespace
 	}
 }
 
-FTimedWork::FTimedWork(EWork InWork) : Work(InWork), Began(bCounting ? FPlatformTime::Cycles64() : 0) {}
+FTimedWork::FTimedWork(EWork InWork) : Work(InWork), Began(bCounting ? FPlatformTime::Cycles64() : 0)
+{
+#if CPUPROFILERTRACE_ENABLED
+	if (bool(CpuChannel))
+	{
+		FCpuProfilerTrace::OutputBeginDynamicEvent(WorkNames[static_cast<int32>(Work)]); // the usual macro would keep the first name for all
+	}
+#endif
+}
 
 FTimedWork::~FTimedWork()
 {
+	TRACE_CPUPROFILER_EVENT_MANUAL_END();
 	if (Began)
 	{
 		Worked[static_cast<int32>(Work)] += FPlatformTime::Cycles64() - Began;

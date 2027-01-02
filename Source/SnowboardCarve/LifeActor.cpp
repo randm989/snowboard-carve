@@ -2,7 +2,7 @@
 
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
-#include "ProceduralMeshComponent.h"
+#include "QuickMesh.h"
 #include "RideLook.h"
 #include "RideMeasure.h"
 #include "RideSound.h"
@@ -14,7 +14,7 @@ ALife::ALife()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // like the scenery, which moves the lift
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mesh"));
+	Mesh = CreateDefaultSubobject<UQuickMesh>(TEXT("Mesh"));
 	Mesh->SetupAttachment(RootComponent);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->ComponentTags.Add(TEXT("life")); // for RideMeasure.h
@@ -118,44 +118,17 @@ void ALife::Tick(float DeltaSeconds)
 /** Sends the triangles to the screen. */
 void ALife::Show(int32 Count)
 {
-	const std::vector<board::Shape::Vertex>& Corners = Life->mesh.vertices;
-	Mesh->SetVisibility(Count > 0);
-	if (Count == 0)
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSendLife);
+	const TSharedRef<FQuickCorners> Corners = Mesh->Borrow(Count);
+	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		return;
+		const board::Shape::Vertex& Vertex = Life->mesh.vertices[Index];
+		const uint8 Tone = static_cast<uint8>(255.0f * FMath::Clamp(Vertex.tone, 0.0f, 1.0f));
+		Corners->Set(Index, FVector3f(Vertex.x, Vertex.y, Vertex.z) * 100.0f, FVector3f(Vertex.nx, Vertex.ny, Vertex.nz), FColor(Tone, Tone, Tone));
 	}
-	// The corners not in use all sit on the first one. Making the mesh anew costs more than changing it, so room is added in large
-	// steps, and only given back once most of it has been idle for a while, as after a blast.
-	Idle = Count < Points.Num() / 3 ? Idle + 1 : 0;
-	int32 Room = Points.Num();
-	if (Count > Room || (Idle > 120 && Room > 9216))
+	if (!Mesh->OverrideMaterials.Num())
 	{
-		Room = FMath::DivideAndRoundUp(Count + Count / 2, 3072) * 3072;
-		Idle = 0;
+		Mesh->SetMaterial(0, GetDefault<URideLook>()->Prop.LoadSynchronous());
 	}
-	const bool bGrown = Room != Points.Num();
-	Points.SetNumUninitialized(Room);
-	Normals.SetNumUninitialized(Room);
-	Colors.SetNumUninitialized(Room);
-	for (int32 Index = 0; Index < Room; ++Index)
-	{
-		const board::Shape::Vertex& Corner = Corners[Index < Count ? Index : 0];
-		Points[Index] = FVector(Corner.x, Corner.y, Corner.z) * 100.0;
-		Normals[Index] = FVector(Corner.nx, Corner.ny, Corner.nz);
-		const uint8 Tone = static_cast<uint8>(255.0f * FMath::Clamp(Corner.tone, 0.0f, 1.0f));
-		Colors[Index] = FColor(Tone, Tone, Tone);
-	}
-	if (!bGrown)
-	{
-		Mesh->UpdateMeshSection(0, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
-		return;
-	}
-	TArray<int32> Triangles;
-	Triangles.SetNumUninitialized(Room);
-	for (int32 Index = 0; Index < Room; ++Index)
-	{
-		Triangles[Index] = Index;
-	}
-	Mesh->CreateMeshSection(0, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
-	Mesh->SetMaterial(0, GetDefault<URideLook>()->Prop.LoadSynchronous());
+	Mesh->Send(Corners);
 }

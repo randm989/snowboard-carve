@@ -6,7 +6,7 @@
 #include "LifeActor.generated.h"
 
 class AScenery;
-class UProceduralMeshComponent;
+class UQuickMesh;
 class USoundBase;
 
 /**
@@ -50,11 +50,8 @@ private:
 	int32 EmptyChair = -1;
 	TArray<int32> TakenChairs;
 	const board::Snow* Under = nullptr; // set by Update, until drawn
-	TArray<FVector> Points, Normals;
-	TArray<FColor> Colors;
-	int32 Idle = 0; // frames that most of them have not been needed
 
 	UPROPERTY() TObjectPtr<AScenery> Scenery;
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
+	UPROPERTY() TObjectPtr<UQuickMesh> Mesh;
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Sounds; // in the order of Life::Sound
 };

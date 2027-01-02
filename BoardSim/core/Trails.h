@@ -8,7 +8,9 @@
 #include "Scenery.h"
 #include "Snow.h"
 #include <algorithm>
+#include <array>
 #include <deque>
+#include <functional>
 
 namespace board {
 
@@ -25,13 +27,18 @@ public:
     // One ribbon for all of them, to draw with the material that Life uses. `version` goes up when it changes.
     Shape mesh;
     int version = 0;
+    // The same pieces as `mesh.indices`, each as the first corners of its two rows, for a card that wants them all alike:
+    // banks have 11 corners to a row, bands 2.
+    std::vector<std::array<unsigned, 2>> banks, bands;
+    // Does a job for every number below the first argument, if the engine can do many at once.
+    std::function<void(size_t, const std::function<void(size_t)>&)> spread;
     OldTracks* old = nullptr;  // lines from earlier rides, to draw as well
     const Groomer* groomer = nullptr;  // the snowcats that wipe tracks out, if there are any
 
     // With `keep` the friends' tracks stay: they ride on while the player starts again.
     void clear(bool keep = false) {
         lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [keep](const Line& l) { return !keep || l.who < guests; }), lines_.end());
-        wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version;
+        wait_ = 0; drawnAt_ = {1e9, 0, 0}; empty(); ++version;
     }
     // Their track goes too, once the player is too far off to see it.
     void forget(int who) { if (Line* l = find(who)) l->over = true; }
@@ -161,8 +168,7 @@ private:
     Line* find(int who) { for (Line& l : lines_) if (l.who == who) return &l; return nullptr; }
 
     void ribbon(const Vec3& player, const Snow& snow, const Daylight& day, const ShadeMap* shade) {
-        mesh.vertices.clear();
-        mesh.indices.clear();
+        empty();
         ++version;
         centre_ = player;
         const Vec3 sun = day.toSun();
@@ -172,7 +178,7 @@ private:
             double run = 0;
             for (size_t i = 0; i < marks.size(); ++i) {
                 if (i % block == 0 && distant(marks[i], player)) { i += block - 1; from = nullptr; continue; }
-                stretch(marks[i], from, run, snow, sun, day.sun, shade, old->left(r));
+                stretch(marks[i], from, run, snow, old->left(r));
             }
         }
         for (Line& l : lines_) {
@@ -182,21 +188,30 @@ private:
             for (size_t i = 0; i < l.marks.size(); ++i) {
                 const Mark& m = l.marks[i];
                 near = near || std::hypot(m.pos.x - player.x, m.pos.y - player.y) < seen;
-                stretch(m, from, run, snow, sun, day.sun, shade, 1, i + 1 == l.marks.size() || !l.marks[i + 1].joined);
+                stretch(m, from, run, snow, 1, i + 1 == l.marks.size() || !l.marks[i + 1].joined);
             }
             if (l.over && !near) l.marks.clear();
         }
         lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [](const Line& l) { return l.over && l.marks.empty(); }), lines_.end());
+        mesh.vertices.resize(rows_.empty() ? 0 : rows_.back().first + rows_.back().count());
+        constexpr size_t some = 64;
+        const std::function<void(size_t)> fill = [&](size_t part) {
+            for (size_t i = part * some; i < std::min(rows_.size(), (part + 1) * some); ++i) lay(rows_[i], snow, sun, day.sun, shade);
+        };
+        const size_t parts = (rows_.size() + some - 1) / some;
+        if (spread && parts > 2) spread(parts, fill);
+        else for (size_t part = 0; part < parts; ++part) fill(part);
     }
+    void empty() { mesh.vertices.clear(); mesh.indices.clear(); banks.clear(); bands.clear(); rows_.clear(); }
     // Draws from the mark `from` to this one, when it is far enough along or the `last` before a gap.
-    void stretch(const Mark& m, const Mark*& from, double& run, const Snow& snow, const Vec3& sun, double share, const ShadeMap* shade, double left, bool last = false) {
+    void stretch(const Mark& m, const Mark*& from, double& run, const Snow& snow, double left, bool last = false) {
         const double off = std::hypot(m.pos.x - centre_.x, m.pos.y - centre_.y);
         // The fine snow shows its own track. The ribbon starts just inside its edge, so no gap opens as it moves on.
         if (off > seen || snow.reaches(m.pos.x, m.pos.y, 3)) { from = nullptr; return; }
-        if (!from || !m.joined) { from = &m; run = 0; return; }
+        if (!from || !m.joined) { from = &m; run = 0; open_ = false; return; }
         run += step;
         if (run < 0.025 * off && !last) return;  // further off, longer pieces
-        quad(*from, m, off, snow, sun, share, shade, left);
+        quad(*from, m, off, left);
         from = &m;
         run = 0;
     }
@@ -213,37 +228,56 @@ private:
         if (value < 0.8) value += (0.8 - value) * 0.5 * (1 - lit);  // as InShade
         return std::max(0.22, std::min(1.0, value));
     }
-    void quad(const Mark& a, const Mark& b, double off, const Snow& snow, const Vec3& sun, double share, const ShadeMap* shade, double left) {
-        const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy)), fade = smooth((seen - off) / 40);
-        const double lift = 0.012 + 0.0006 * off;  // the ground is drawn coarser flat away, but higher than this and Ink draws an outline round it
-        const double level = std::max(1e-6, std::hypot(sun.x, sun.y)), facing = (-dy * sun.x + dx * sun.y) / (l * level);  // how far the left side of the track is toward the sun, -1 to 1
+    // The corners across a track at one mark.
+    struct Row {
+        const Mark* m;
+        double off, dx, dy, left;
+        bool relieved;
+        unsigned first;
+        unsigned count() const { return relieved ? 11 : 2; }
+    };
+    std::vector<Row> rows_;
+    bool open_ = false;  // the last row is where the next piece begins
+
+    void quad(const Mark& a, const Mark& b, double off, double left) {
+        const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy));
         // Near enough it is drawn as the fine snow would draw it: the outside of the bank, its top, the wall and the floor,
         // and the same again. Far off that would only flicker, so it turns into one band.
         const bool relieved = off < 60 && std::min(a.wide, b.wide) > 0.0022 * off;
-        const unsigned count = relieved ? 11 : 2;
-        const double flat = relieved ? smooth((off - 35) / 25) : 1, sunk = left < 1 ? 0.2 + 0.35 * left : 1;  // an old one's edges have fallen in, as where it is laid into the fine snow
-        const auto corner = [&](const Mark& m, unsigned i) {
-            // Never so thin that it breaks up into dots.
-            const double thick = std::max(double(m.wide), 0.0022 * off), deep = m.deep * sunk, floor = std::max(0.02, thick / 2 - Snow::cell / 2), rim = floor + snow.wall(deep), bank = Snow::bank(thick);
-            const double places[] = {rim + bank, rim + 0.5 * bank, rim + 0.15 * bank, (floor + rim) / 2, floor, 0};
-            const double at = !relieved ? (i ? thick / 2 : -thick / 2) : i < 6 ? -places[i] : places[10 - i], px = -dy / l * at, py = dx / l * at;
-            const Vec3 n{m.nx, m.ny, 1};
-            const double tall = length(n), direct = std::max(0.0, dot(n, sun)) / tall / sun.z, lit = shade ? shade->at(m.pos.x, m.pos.y) : 1;
-            // As light as the snow it lies on, less its ink. The material adds the sun as if nothing stood in it.
-            const double snowy = (1 - share + share * std::min(direct, 1.0) * lit) / (1 - share + share * direct);
-            const double thin = std::min(1.0, double(m.wide) / thick);
-            double value = std::fabs(at) <= floor + 1e-6 || !relieved ? 1 - m.ink * left * (0.4 + 0.6 * thin) : 1;  // the band
+        const auto add = [&](const Mark& m) { rows_.push_back({&m, off, dx / l, dy / l, left, relieved, rows_.empty() ? 0 : rows_.back().first + rows_.back().count()}); };
+        if (!open_ || rows_.back().relieved != relieved) add(a);
+        add(b);
+        open_ = true;
+        const unsigned to = rows_.back().first, from = rows_[rows_.size() - 2].first, count = rows_.back().count();
+        (relieved ? banks : bands).push_back({from, to});
+        for (unsigned k = 0; k + 1 < count; ++k)
+            for (unsigned i : {from + k, from + k + 1, to + k, from + k + 1, to + k + 1, to + k}) mesh.indices.push_back(i);
+    }
+    // Works out the corners of one row. Nothing but its own corners changes, so many can be done at once.
+    void lay(const Row& row, const Snow& snow, const Vec3& sun, double share, const ShadeMap* shade) {
+        const Mark& m = *row.m;
+        const double off = row.off, left = row.left, fade = smooth((seen - off) / 40);
+        const double lift = 0.012 + 0.0006 * off;  // the ground is drawn coarser flat away, but higher than this and Ink draws an outline round it
+        const double level = std::max(1e-6, std::hypot(sun.x, sun.y)), facing = (-row.dy * sun.x + row.dx * sun.y) / level;  // how far the left side of the track is toward the sun, -1 to 1
+        const double flat = row.relieved ? smooth((off - 35) / 25) : 1, sunk = left < 1 ? 0.2 + 0.35 * left : 1;  // an old one's edges have fallen in, as where it is laid into the fine snow
+        // Never so thin that it breaks up into dots.
+        const double thick = std::max(double(m.wide), 0.0022 * off), deep = m.deep * sunk, floor = std::max(0.02, thick / 2 - Snow::cell / 2), rim = floor + snow.wall(deep), bank = Snow::bank(thick);
+        const double places[] = {rim + bank, rim + 0.5 * bank, rim + 0.15 * bank, (floor + rim) / 2, floor, 0};
+        const Vec3 n{m.nx, m.ny, 1};
+        const double tall = length(n), direct = std::max(0.0, dot(n, sun)) / tall / sun.z, lit = shade ? shade->at(m.pos.x, m.pos.y) : 1;
+        // As light as the snow it lies on, less its ink. The material adds the sun as if nothing stood in it.
+        const double snowy = (1 - share + share * std::min(direct, 1.0) * lit) / (1 - share + share * direct);
+        const double thin = std::min(1.0, double(m.wide) / thick);
+        for (unsigned i = 0; i < row.count(); ++i) {
+            const double at = !row.relieved ? (i ? thick / 2 : -thick / 2) : i < 6 ? -places[i] : places[10 - i], px = -row.dy * at, py = row.dx * at;
+            double value = std::fabs(at) <= floor + 1e-6 || !row.relieved ? 1 - m.ink * left * (0.4 + 0.6 * thin) : 1;  // the band
             if (flat < 1) {
                 const double lumpy = 0.5 + (snow.lumpAt(m.pos.x + px, m.pos.y + py) - 0.5) * (1 - smooth((off - 25) / 15));
                 value += (inkedAs(snow, thick, deep, at, lumpy, facing, lit) / 0.8 - value) * (1 - flat);
             }
-            mesh.vertices.push_back({float(m.pos.x + px), float(m.pos.y + py), float(m.pos.z - m.nx * px - m.ny * py + lift), float(m.nx / tall), float(m.ny / tall), float(1 / tall),
-                                     float(0.8 * snowy * (1 + (value - 1) * fade))});
-        };
-        const unsigned first = unsigned(mesh.vertices.size());
-        for (const Mark* m : {&a, &b}) for (unsigned i = 0; i < count; ++i) corner(*m, i);
-        for (unsigned k = 0; k + 1 < count; ++k)
-            for (unsigned i : {k, k + 1, k + count, k + 1, k + count + 1, k + count}) mesh.indices.push_back(first + i);
+            mesh.vertices[row.first + i] = {float(m.pos.x + px), float(m.pos.y + py), float(m.pos.z - m.nx * px - m.ny * py + lift), float(m.nx / tall), float(m.ny / tall), float(1 / tall),
+                                            float(0.8 * snowy * (1 + (value - 1) * fade))};
+        }
     }
 };
 

@@ -65,6 +65,7 @@ public:
     bool goofy = false;
     // Poses per second, for the drawn look of the trailer: 12 is "on twos". 0 is smooth.
     double posesPerSecond = 0;
+    double offBeat = 0;  // how far into a drawing's time the first one is over, 0 to 1, so that a crowd isn't drawn anew all at once
     // The body gives and the board flexes with the snow. Off for the many riders seen from afar.
     bool lively = true;
     // Somebody else's ride, moved elsewhere and seen late. A body that falls is not quite the one they see, so it keeps close to theirs.
@@ -107,7 +108,9 @@ public:
 
     void reset() {
         const bool was = lively, theirs = guest;
+        const double beat = offBeat;
         *this = Animator(goofy, posesPerSecond);
+        offBeat = beat;
         lively = was; guest = theirs;
     }
     explicit Animator(bool goofy_ = false, double posesPerSecond_ = 0) : goofy(goofy_), posesPerSecond(posesPerSecond_) {
@@ -219,7 +222,7 @@ public:
         wait_ -= dt;
         if (inStep ? !inStep->fresh_ : posesPerSecond > 0 && wait_ > 0) return;
         const double every = inStep ? inStep->posesPerSecond : posesPerSecond, held = every > 0 ? 1 / every : dt;
-        wait_ = every > 0 ? std::max(0.0, wait_ + held) : 0;
+        wait_ = every > 0 ? std::max(0.0, wait_ + held * (drawings_ == 0 ? 1 - offBeat : 1)) : 0;
         fresh_ = true;
         ++drawings_;
         if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
@@ -406,6 +409,7 @@ private:
     double leads_ = 1, leans_ = 1;            // 1 when the left foot leads, and when they lean over the toes, else -1
     double rolled_ = 0;                       // how much of the board's roll onto one end is drawn with that, 0 to 1
     double tucked_ = 0, drives_ = 0, timed_ = 0, pushed_ = 9;  // a tap, as drawn: legs up, legs down, how well that was timed, and s since
+    double missed_ = 0, sinceMiss_ = 9;                       // and one that was meant to be and wasn't, -1 too early and 1 too late
     double stomped_ = 0, stompWas_ = 0, sinceStomp_ = 9;       // the last landing that was stomped, and s since
     double sprung_ = 0;                       // how much of an ollie the arms still show in the air, 0 to 1
     double loads_ = 0;                        // how far the tail is bent for an ollie, as drawn, 0 to 1
@@ -739,14 +743,20 @@ private:
         stompWas_ = s.stomp;
         sinceStomp_ += dt;
         if (s.fall != board::Fall::None || (s.airborne && s.airTime > 0.15)) stomped_ = 0;
-        const double late = sinceStomp_ - 0.45, stands = stomped_ * smooth(sinceStomp_ / 0.06) * (1 - smooth(late / 0.35)), sinks = stomped_ * smooth(sinceStomp_ / 0.06) * (1 - smooth((sinceStomp_ - 0.10) / 0.14));
+        // Any big landing folds the legs. What tells a stomp apart is how it goes on: straight up out of it, arms out level, and
+        // steady. Mistimed, the legs had nothing left and they are thrown upright, or they fold over their knees with both arms flapping.
+        const double sinks = stomped_ * smooth(sinceStomp_ / 0.05) * (1 - smooth((sinceStomp_ - 0.14) / 0.10)), stands = stomped_ * smooth((sinceStomp_ - 0.14) / 0.10) * (1 - smooth((sinceStomp_ - 0.75) / 0.35));
+        if (s.fall != board::Fall::None) missed_ = 0;
+        else if (std::fabs(s.missed) > 0.9 && rides && sinceMiss_ > 0.3) missed_ = s.missed < 0 ? -1 : 1, sinceMiss_ = 0;
+        sinceMiss_ += dt;
+        const double wrong = std::fabs(missed_) * smooth(sinceMiss_ / 0.05) * (1 - smooth((sinceMiss_ - 0.50) / 0.30)), early = missed_ < 0 ? wrong : 0, tardy = missed_ > 0 ? wrong : 0;
         const bool pushing = rides && s.beat == 2;
         toward(tucked_, rides && s.beat == 1 ? 1 : pushing ? smooth((s.coil - 0.25) / 0.5) : 0, 0.05, 0.05);
         if (pushing) timed_ = s.timing(), pushed_ = 0;
         pushed_ += dt;
         toward(drives_, pushing ? smooth((0.80 - s.coil) / 0.25) : rides && pushed_ < 0.18 ? 1 : 0, 0.04, 0.12);
-        const double tuck = tucked_ * (1 - stands), drive = drives_ * (1 - stands), good = drive * std::max(0.25, timed_), bad = drive * std::max(0.0, -timed_);
-        if (tuck + drive + stands < 0.01) return;
+        const double other = 1 - std::max({sinks, stands, wrong}), tuck = tucked_ * other, drive = drives_ * other, good = drive * std::max(0.25, timed_), bad = drive * std::max(0.0, -timed_);
+        if (tuck + drive + sinks + stands + wrong < 0.01) return;
         // Where a hand goes, told along the board and across it, however far the shoulders are turned.
         const double turned = f.hipsTurn + f.chestTurn, c = std::cos(turned), n = std::sin(turned);
         const auto arm = [&](bool front, const Vec3& h, double much) {
@@ -774,13 +784,25 @@ private:
         f.hipsForward -= 0.20 * bad;
         arm(true, {0.26, 0.40, 0.56}, bad);
         arm(false, {0.38, -0.34, 0.50}, bad);
-        reach(0.56 - 0.12 * sinks / std::max(0.01, stomped_), stands);
-        f.hipsForward += (0.50 - f.hipsForward) * 0.9 * stands;
-        f.chestForward += (-0.05 - f.chestForward) * 0.9 * stands;
-        arm(true, {0.30, 0.56, 0.06 + 0.30 * sinks}, 0.95 * stands);
-        arm(false, {0.36, -0.42, 0.02 + 0.30 * sinks}, 0.95 * stands);
+        const auto trunk = [&](double hips, double chest, double much) { f.hipsForward += (hips - f.hipsForward) * 0.9 * much; f.chestForward += (chest - f.chestForward) * 0.9 * much; };
+        reach(0.40, sinks);
+        trunk(0.70, 0.10, sinks);
+        reach(0.98, stands);
+        trunk(0.04, -0.06, stands);
+        for (const double much : {sinks, stands}) arm(true, {0.14, 0.60, 0.02}, 0.95 * much), arm(false, {0.14, -0.60, 0.02}, 0.95 * much);
+        const double flails = 0.12 * std::sin(sinceMiss_ * 16);
+        reach(0.66, early);
+        trunk(-0.10, -0.30, early);
+        f.hips.x -= 0.22 * ahead * early;
+        f.chestSide -= 0.45 * ahead * early;
+        arm(true, {0.22, 0.34, 0.56 + flails}, early);
+        arm(false, {0.34, -0.36, 0.48 - flails}, early);
+        reach(0.38, tardy);
+        trunk(1.00, 0.65, tardy);
+        arm(true, {0.14, 0.50, 0.34 + flails}, 0.95 * tardy);
+        arm(false, {0.14, -0.50, 0.34 - flails}, 0.95 * tardy);
         f.headForward = clamp(-(f.hipsForward + f.chestForward) * 0.85, -0.95, 0.5);
-        f.flex = std::min(0.09, f.flex + 0.035 * std::max(0.0, timed_) * drive + 0.045 * sinks);
+        f.flex = std::min(0.09, f.flex + 0.035 * std::max(0.0, timed_) * drive + 0.045 * std::max(sinks, tardy));
     }
 
     // A body turns faster the closer everything is to the axis it turns about, and slower stretched out. So whoever hurries a

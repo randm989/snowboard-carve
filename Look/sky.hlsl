@@ -168,8 +168,8 @@ float2 SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float secon
 	at.x += turned;
 	if (down > -0.4)
 	{
-		float pass = frac(about - sun + 0.5) - 0.5, there = smoothstep(-0.40, 0.10, down);
-		float high = there * lerp(0.62, 0.36, smoothstep(0.05, 0.90, down)) * (1.0 - 0.60 * exp(-pass * pass * 200.0));
+		float gap = frac(about - sun + 0.5) - 0.5, there = smoothstep(-0.40, 0.10, down);
+		float high = there * lerp(0.62, 0.36, smoothstep(0.05, 0.90, down)) * (1.0 - 0.60 * exp(-gap * gap * 200.0));
 		r = Peaks(TEXARGS, at, 10.0, 0.13, -0.03, high, sun + turned, 0.50 * clear * glare, 0.30);
 		ink = lerp(ink, r.x, r.y * saturate(clear * 2.0));
 		open *= 1.0 - r.y * saturate(clear * 2.0);

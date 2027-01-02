@@ -11,6 +11,8 @@
 class UMaterialInstanceDynamic;
 class UMeshComponent;
 class UProceduralMeshComponent;
+class UQuickMesh;
+struct FQuickCorners;
 class UTexture2D;
 
 /**
@@ -72,7 +74,7 @@ private:
 	void LiftPatch(const board::Course& Course);
 	void DrawSwell(const board::Course& Course);
 	void PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above);
-	void FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const;
+	void FillSpray(int32 First, int32 End, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, FQuickCorners& Corners) const;
 
 	board::Snow Snow;
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);
@@ -87,7 +89,7 @@ private:
 
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Patch;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Swell;
-	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spray;
+	UPROPERTY() TObjectPtr<UQuickMesh> Spray;
 	UPROPERTY() TObjectPtr<UTexture2D> Track;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Broad;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Fine;

@@ -14,6 +14,7 @@ The folder is `Levels/`, beside this page. In a copy of the game that runs witho
 | `Levels/sawmill.json` | A small example with comments. Copy its form |
 | `Levels/every-feature.json` | One of everything small that can be ridden |
 | `Levels/top-to-bottom-packed.json` | A long, dense run |
+| `Levels/ricochet.json` and others with `"replaces"` in them | The game's own runs. Changing one changes that run for the player. Do that if they ask for it. Otherwise copy it, and take that line out |
 | `Levels/<name>.report.md` | Written by the game: what is wrong with a level, or how test riders did on it |
 
 ## Making a level
