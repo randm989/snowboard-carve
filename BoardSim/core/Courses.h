@@ -968,7 +968,7 @@ public:
         const double e = 0.02;  // slopes are taken along one shape, never across its edge
         double left = y - e, right = y + e;
         for (const Pipe& p : l_.pipes) if (x > p.x0 && x < p.x1) for (double side : {-1.0, 1.0}) if (const double lip = p.y + side * lipOf(p, x); lip > left && lip < right) (lip > y ? right : left) = y;
-        double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), dy = (heightOn(f, x, right) - heightOn(f, x, left)) / (right - left), log = 0;
+        double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), dy = (heightOn(f, x, right) - heightOn(f, x, left)) / (left == y - e && right == y + e ? 2 * e : right - left), log = 0;
         if (const Bit* b = bits_.empty() ? nullptr : bits_.beam(x, y)) {  // goes down as the hill does, but its top is level from side to side however the hill leans
             double a, out;
             b->place(x, y, a, out);
