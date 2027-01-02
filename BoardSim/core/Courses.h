@@ -806,6 +806,7 @@ public:
 
     // The other ways down, where each parts from the line, and which of them a spot is on, or -1.
     const std::vector<Way>& ways() const { return l_.ways; }
+    const Layout& layout() const { return l_; }  // what it was built from
     double parts(const Way& w) const {
         double x = w.x0;
         while (x < w.x1 && std::fabs(w.line(x) - l_.line(x)) - (w.carved ? 1 : w.half(x)) < l_.half(x) + 1.5) x += 0.5;
