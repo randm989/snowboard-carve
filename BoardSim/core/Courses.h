@@ -882,6 +882,7 @@ public:
     // How strongly to draw snow that others have packed, 0..1.
     double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).shown, troughAt(x, y)); }
     const std::vector<Quarter>& quarters() const { return l_.quarters; }
+    const std::vector<Pipe>& pipes() const { return l_.pipes; }
     const std::vector<Rib>& ribs() const { return l_.ribs; }
     double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
     // How high the moguls stand there, m.
