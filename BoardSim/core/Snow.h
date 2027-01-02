@@ -38,7 +38,7 @@ struct SnowTuning {
     double skims = 0.6;           // and with all the weight on the back foot, share
     double ankles = 1000;         // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
-    double carried = 340, shedTime = 0.55;  // flecks of snow that a board brings up out of knee-deep powder, and how long most of it takes to come off, s
+    double carried = 480, shedTime = 0.9;  // flecks of snow that a board brings up out of knee-deep powder, and how long most of it takes to come off, s
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
     // For films, which show what a few hundredths of a second hide: a landing goes in over a moment instead of in one step,
     // and the dent makes room for the whole of the drawn board, with its upturned ends. The ride feels the snow otherwise.
@@ -325,10 +325,19 @@ public:
             const Vec3 arm = s.heading * (any(-0.5, 0.5) * tune.boardLength) + right * any(-0.13, 0.13) + s.up * any(0.0, 0.08);
             const Vec3 vel = s.vel + cross(s.flip, arm), at = s.pos + arm - s.vel * any(0, dt), loose{any(-1, 1), any(-1, 1), any(-0.6, 1)};
             const double big = any(0, 1);
-            if (any(0, 1) < 0.62) {  // the fine part stays behind in the air
-                sift(at + loose * 0.12, vel * any(0.25, 0.7) + loose * 0.5, 1e-5 * (1 + 4 * big * big));
-                if (!grains.empty() && grains.back().id % 30 == 0) grains.back().id = nextId_ += 5;  // spray.hlsl paints these ones in black ink
+            if (any(0, 1) < 0.66) {  // the fine part hangs in the air along the whole flight
+                sift(at + loose * 0.12, vel * any(0.45, 0.95) + loose * 0.5, 1e-5 * (1 + 4 * big * big));
+                if (!grains.empty()) grains.back().id = nextId_ = trailing(nextId_, any(0, 1) < 0.45);
             } else crumb(at, vel * any(0.75, 1.04) + loose * 0.9, 1.2e-6 * (1 + 14 * big * big * big));  // and the lumps fly along for a while
+        }
+    }
+
+    // The next number for fine snow that is to hang for long, as spray.hlsl paints it: a thin wash, which shows against pale
+    // sky and snow, or white, which shows against rock and woods. Never black ink.
+    static uint32_t trailing(uint32_t id, bool wash) {
+        for (id += 5 - id % 5;; id += 5) {
+            const uint32_t pick = id % 4095 / 5, kind = pick % 6;  // the page and Unreal hand on no more of it than that
+            if (id % 4095 % 5 == 0 && (wash ? kind == 1 : kind > 1) && std::fmod(pick * 0.377, 1.0) < 0.35) return id;
         }
     }
 

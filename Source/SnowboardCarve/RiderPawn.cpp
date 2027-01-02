@@ -1518,7 +1518,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	DualSense.Read(DeltaSeconds);
 	MeetFriends();
 	TendLevels(DeltaSeconds);
-	RunMenus(DeltaSeconds);
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideMenus);
+		RunMenus(DeltaSeconds);
+	}
 	TendTalk(DeltaSeconds);
 	TendClips(DeltaSeconds);
 	Sound->Share(Together->Split.GetEars(), GetHalf());
@@ -1598,6 +1601,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	AgreeOnLift(Now - Accumulator);
 	while (Accumulator >= StepSeconds)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideStep);
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
@@ -1824,6 +1828,7 @@ void ARiderPawn::ShowLift(double Blend)
 
 void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsidePose);
 	const board::State& State = Sim.s;
 	const FVector Position = FMath::Lerp(PreviousPosition, ToUnreal(State.pos), Blend) * ToCentimetres;
 	Up = FMath::Lerp(Up, ToUnreal(State.up), 1.0 - FMath::Exp(-DeltaSeconds / 0.05)).GetSafeNormal();

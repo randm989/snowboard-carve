@@ -12,7 +12,7 @@ class UPrimitiveComponent;
 /** The parts of a frame that the game itself works out, for FTimedWork. */
 enum class EWork : uint8 { Ride, Snow, People, Pose, Life, Sound, Camera, DrawPeople, DrawSnow, Menus, Count };
 
-/** Adds the time until it goes out of scope to one part of the frame. Does nothing unless the game was started with -measure. */
+/** Adds the time until it goes out of scope to one part of the frame. Does nothing unless the game was started with -measure, or with -trace=cpu, which shows it by name. */
 class FTimedWork
 {
 public:

@@ -118,6 +118,7 @@ void ALife::Tick(float DeltaSeconds)
 /** Sends the triangles to the screen. */
 void ALife::Show(int32 Count)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSendLife);
 	const std::vector<board::Shape::Vertex>& Corners = Life->mesh.vertices;
 	Mesh->SetVisibility(Count > 0);
 	if (Count == 0)
