@@ -3,6 +3,7 @@
 //   test_levels <key>       one level, with speed and pitch every 25 m and each fall
 // Fails only if nobody can finish some level.
 #include "Pilot.h"
+#include "some_levels.h"
 #include "../playtest/Pro.h"
 #include <atomic>
 #include <cstdio>
@@ -235,7 +236,7 @@ static int rails() {
 // without a sign may lie inside another, and is then come to from there.
 static int ways(const char* only) {
     int bad = 0;
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
         if (level.id == CourseId::Impossible) continue;  // these riders only know the hill; see test_impossible_ways.cpp
         const Course c(level.id);
@@ -301,7 +302,7 @@ static int ways(const char* only) {
 // hills, the parks and the few whose point is something else are left as they are.
 static int straights(const char* only) {
     int bad = 0;
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
         if (level.id == CourseId::BunnyHill || level.id == CourseId::FallingLeaf || level.id == CourseId::Park || level.id == CourseId::BigPark || level.id == CourseId::Impossible || level.id == CourseId::Folding || level.id == CourseId::Restless) continue;
         const Course c(level.id);
@@ -326,7 +327,7 @@ static int straights(const char* only) {
 // Below an open edge: whoever ends up there, at speed or standing about, gets back to the run by letting the hill take them.
 static int brinks() {
     int bad = 0;
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         if (level.id == CourseId::Mountain) continue;
         const Course c(level.id);
         for (const Brink& b : c.brinks()) if (!b.lost) for (double part : {0.1, 0.5, 0.9}) {  // from under some of them nobody has to: see test_lost
@@ -373,7 +374,7 @@ int main(int argc, char** argv) {
     const int seeds = argc > 2 ? std::atoi(argv[2]) : 20;  // more rides, steadier numbers
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
     std::vector<Job> jobs;
-    for (const Level& l : levels) {
+    for (const Level& l : someLevels()) {
         if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || l.id == CourseId::Blasting || (argc > 1 && std::strcmp(argv[1], l.key))) continue;  // the mountain has no one line, and its own test
         Job j{&l, Course(l.id), {{"beginner", skills::beginner}, {"intermediate", skills::intermediate}, {"expert", skills::expert}}, {}};
         if (l.id == CourseId::Park) {

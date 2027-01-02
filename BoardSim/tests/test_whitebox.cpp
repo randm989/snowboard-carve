@@ -60,7 +60,12 @@ int main(int count, char** words) {
         check(clean, std::string(own->title) + ": " + std::to_string(run) + " of 24 experts get down" + (run >= 8 ? "" : clean ? ", and the best rider there is" : ", and not even the best rider there is"));
         for (const Way& w : c.ways()) {
             const int good = down(c, &w, skills::expert, 48);
-            check(good >= 24, std::string(own->title) + ", " + w.name + ": " + std::to_string(good) + " of 48 experts get down");
+            // The same goes for a way off it, as on a hard run no way is the easy one.
+            const auto on = [&](double x) { return x > w.x0 && x < w.x1; };
+            pro::Options o; o.from = std::max(0.0, w.x0 - 4); o.to = std::min(c.length - 1, w.x1 + 20); o.speed = 9;
+            o.line = [&](double x) { return on(x) ? w.line(x) : c.trackCentre(x); }; o.half = [&](double x) { return on(x) ? w.half(x) : c.trackHalf(x); };
+            const bool rides = good >= 24 || pro::ride(c, o).down;
+            check(rides, std::string(own->title) + ", " + w.name + ": " + std::to_string(good) + " of 48 experts get down" + (good >= 24 ? "" : rides ? ", and the best rider there is" : ", and not even the best rider there is"));
         }
     }
     std::printf(failed ? "%d FAILED\n" : "all good\n", failed);

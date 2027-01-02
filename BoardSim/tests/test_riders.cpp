@@ -2,6 +2,7 @@
 //   test_riders            all of it
 //   test_riders <key>      one level, and what everybody does on it
 #include "../core/Riders.h"
+#include "some_levels.h"
 #include <chrono>
 #include <cstdio>
 #include <set>
@@ -171,7 +172,7 @@ int main(int argc, char** argv) {
     if (f) std::fclose(f);
     CHECK(theMountain().load(data.data(), data.size()), "the mountain loads");
     std::printf("\n  level          people  rides  rests  down  falls/min jumps  passed/by  startled  hit  ms/s  worst ms  corners  (a minute is one person's minute)\n");
-    for (const Level& l : levels) for (int way = 0; way < (l.id == CourseId::Mountain ? 2 : 1); ++way) {
+    for (const Level& l : someLevels()) for (int way = 0; way < (l.id == CourseId::Mountain ? 2 : 1); ++way) {
         if (argc > 1 && std::strcmp(argv[1], l.key)) continue;
         Report sum;
         const int runs = argc > 1 ? 1 : 2;

@@ -1,53 +1,31 @@
 {
-  // A whitebox: only the structure, to find out if it's fun before anybody dresses it. It would take the place of Cold Feet.
-  // The run in one sentence: long, fast sweepers from one side of the valley to the other, and a frozen river in the way seven times.
-  // Its rhythm: big arcs that take five seconds or more. In the middle they get shorter for three bends, then they open up again.
-  // The river takes the short way down the valley, so the run meets it once in every straight. Where they meet there's a kicker on one side
-  // and bare ice on the other, and the kicker changes sides.
-  // Everything is measured along the route: x is metres along the run, and it is laid out first.
+  // A whitebox: only the structure, to find out if it's fun before anybody dresses it. It would take the place of Cold Feet. Written by cold_feet.py.
+  // The run in one sentence: long, fast sweepers from one side of the valley to the other, above a gorge that a frozen river has cut, and the river
+  // in the way seven times. Rebuilt on 2 January so that there is no easy way down: in the sweepers the low side falls away, so the turn has to be
+  // held all the way round. Where the river crosses there's a kicker on one side and bare ice on the other, and the kicker changes sides.
+  // Everything is measured along the route: x is metres along the run.
   "format": 1,
   "name": "Cold Feet, New Route",
   "whitebox": true,
   "author": "Heelside",
-  "about": "Flat on ice, straight off lips",
-  "note": "Long sweepers over a frozen river, seven times. Go off the kicker, or keep your base flat on the ice.",
+  "about": "Long turns over a gorge",
+  "note": "Long sweepers above a gorge, and a frozen river to cross: off the kicker, or flat on the ice.",
   "rating": "black",
   "people": 0,
-
   "length": 1900,
   "side": 60,
-  "route": {
-    // [where along the run, degrees off straight down after it, metres it takes]
-    "legs": [[92, 52, 92], [272, -52, 150], [470, 58, 170], [655, -34, 130], [778, 42, 84], [975, -60, 180], [1185, 54, 168], [1370, -30, 120], [1500, 40, 90], [1650, -42, 120], [1790, 0, 100]],
-    "banks": 34
-  },
-  "pitch": [[0, 23], [26, 23], [56, 13], [160, 14], [169, 13.8], [175, 17.6], [198, 16.0], [214, 12.5], [270, 11], [360, 15.0], [366, 18.8], [389, 16.9], [405, 13.4], [470, 11], [560, 16], [561, 16.0], [567, 19.7], [590, 17.7], [606, 14.0], [650, 12], [839, 14.5], [845, 18.5], [868, 17.8], [884, 14.9], [980, 11.5], [1073, 15.7], [1079, 20.0], [1102, 18.1], [1118, 14.4], [1190, 11.5], [1270, 16], [1279, 15.8], [1285, 19.7], [1308, 18.1], [1324, 14.8], [1400, 13], [1560, 14], [1572, 13.7], [1578, 17.6], [1601, 16.1], [1617, 12.8], [1700, 11], [1900, 7]],
-  "width": [[0, 24], [45, 18.9], [60, 12.9], [122, 12.9], [127, 13.2], [142, 18.7], [146, 19], [218, 19], [227, 19.7], [237, 15.3], [242, 15.6], [244, 15.8], [252, 20.6], [313, 17.2], [317, 17.5], [318, 13.2], [332, 14], [333, 18.7], [337, 19], [409, 19], [410, 19.1], [418, 19.7], [425, 20.2], [433, 20.8], [435, 21], [490, 18.4], [505, 13.2], [514, 12.9], [519, 13.2], [534, 18.7], [538, 19], [610, 19], [619, 19.7], [620, 14.8], [634, 15.6], [635, 20.9], [636, 21], [700, 19.4], [715, 14.3], [792, 12.9], [797, 13.2], [812, 18.7], [816, 19], [888, 19], [897, 18.4], [912, 13], [914, 12.9], [915, 12.9], [930, 17.2], [995, 17.2], [1010, 12.9], [1026, 12.9], [1031, 13.2], [1046, 18.7], [1050, 19], [1122, 19], [1131, 19.7], [1146, 15.6], [1148, 15.8], [1150, 15.7], [1165, 20.2], [1170, 20], [1185, 19.3], [1230, 17.3], [1232, 17.2], [1237, 17.6], [1245, 18.2], [1252, 18.7], [1256, 19], [1310, 19], [1325, 19], [1328, 19], [1337, 19.7], [1352, 20.8], [1354, 21], [1370, 20.6], [1385, 20.3], [1390, 20.2], [1405, 14.9], [1525, 12.9], [1530, 13.2], [1545, 18.7], [1549, 19], [1621, 19], [1630, 18.4], [1645, 13], [1647, 12.9], [1700, 12.9], [1820, 16.9], [1825, 17.1], [1840, 23.6], [1900, 27]],
-  "flat": [[0, 15.0], [60, 9.8], [122, 9.8], [146, 17], [218, 17], [244, 9.8], [313, 9.8], [337, 17], [409, 17], [435, 9.8], [514, 9.8], [538, 17], [610, 17], [636, 9.8], [792, 9.8], [816, 17], [888, 17], [914, 9.8], [1026, 9.8], [1050, 17], [1122, 17], [1148, 9.8], [1232, 9.8], [1256, 17], [1328, 17], [1354, 9.8], [1525, 9.8], [1549, 17], [1621, 17], [1647, 9.8], [1700, 9.8], [1900, 18.0]],
-  "bankLeft": [[0, 4], [80, 13.0], [1750, 13.0], [1900, 3]],
-  "bankRight": [[0, 4], [80, 13.0], [1750, 13.0], [1900, 3]],
+  "route": {"legs": [[92, 52, 92], [272, -52, 150], [470, 58, 170], [655, -34, 130], [778, 42, 84], [975, -60, 180], [1185, 54, 168], [1370, -30, 120], [1500, 40, 90], [1650, -42, 120], [1790, 0, 100]], "banks": 42},
+  "pitch": [[0, 23], [26, 23], [56, 13], [160, 14], [169, 13.8], [175, 17.6], [198, 16.0], [214, 12.5], [270, 16.0], [360, 15.0], [366, 18.8], [389, 16.9], [405, 13.4], [470, 16.0], [560, 16], [561, 16.0], [567, 19.7], [590, 17.7], [606, 14.0], [650, 17.0], [839, 14.5], [845, 18.5], [868, 17.8], [884, 14.9], [980, 16.5], [1073, 15.7], [1079, 20.0], [1102, 18.1], [1118, 14.4], [1190, 16.5], [1270, 16], [1279, 15.8], [1285, 19.7], [1308, 18.1], [1324, 14.8], [1400, 18.0], [1560, 14], [1572, 13.7], [1578, 17.6], [1601, 16.1], [1617, 12.8], [1700, 11], [1900, 7]],
+  "width": [[0, 24], [45, 18], [66, 10.0], [126, 10.0], [146, 19.0], [216, 19.0], [236, 10.0], [317, 10.0], [337, 19.0], [407, 19.0], [427, 10.0], [518, 10.0], [538, 19.0], [608, 19.0], [628, 10.0], [672, 10.0], [692, 19.0], [762, 19.0], [782, 10.0], [796, 10.0], [816, 19.0], [886, 19.0], [906, 10.0], [1030, 10.0], [1050, 19.0], [1120, 19.0], [1140, 10.0], [1236, 10.0], [1256, 19.0], [1326, 19.0], [1346, 10.0], [1529, 10.0], [1549, 19.0], [1619, 19.0], [1639, 10.0], [1720, 10.0], [1760, 20], [1900, 30]],
+  "flat": [[0, 15], [60, 5], [1740, 5], [1900, 15]],
+  "bankLeft": [[0, 4], [80, 14], [1750, 14], [1900, 3]],
+  "bankRight": [[0, 4], [80, 14], [1750, 14], [1900, 3]],
   "shoulder": 5,
   "woods": [[0, 0.3], [70, 0.7], [1760, 0.7], [1880, 0.3]],
   "snowBeside": "powder",
   "ground": {"woodsEdge": 7, "across": 0.1, "along": 0, "luck": 5, "clumps": false},
-
-  "rivers": [{"path": [
-    {"x": 120, "off": 40}, {"x": 176, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 180, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 184, "off": -18, "width": 8, "bank": 4, "depth": 0.3},
-    {"x": 270, "off": -30, "width": 9, "bank": 6, "depth": 0.3},
-    {"x": 367, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 371, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 375, "off": 18, "width": 8, "bank": 4, "depth": 0.3},
-    {"x": 470, "off": 32, "width": 9, "bank": 6, "depth": 0.3},
-    {"x": 568, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 572, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 576, "off": -18, "width": 8, "bank": 4, "depth": 0.3},
-    {"x": 655, "off": -22, "width": 9, "bank": 6, "depth": 0.3},
-    {"x": 722, "off": -16, "width": 8, "bank": 4, "depth": 0.3}, {"x": 726, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 730, "off": 16, "width": 8, "bank": 4, "depth": 0.3},
-    {"x": 780, "off": 21, "width": 9, "bank": 6, "depth": 0.3},
-    {"x": 846, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 850, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 854, "off": -18, "width": 8, "bank": 4, "depth": 0.3},
-    {"x": 975, "off": -36, "width": 9, "bank": 6, "depth": 0.3},
-    {"x": 1080, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 1084, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 1088, "off": 18, "width": 8, "bank": 4, "depth": 0.3},
-    {"x": 1185, "off": 34, "width": 9, "bank": 6, "depth": 0.3},
-    {"x": 1286, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 1290, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 1294, "off": -18, "width": 8, "bank": 4, "depth": 0.3},
-    {"x": 1370, "off": -45}, {"x": 1420, "off": -60, "width": 9, "bank": 6, "depth": 0.3}
-  ]}],
-  "jumps":[
+  "rivers": [{"path": [{"x": 120, "off": 40}, {"x": 176, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 180, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 184, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 270, "off": -30, "width": 9, "bank": 6, "depth": 0.3}, {"x": 367, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 371, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 375, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 470, "off": 32, "width": 9, "bank": 6, "depth": 0.3}, {"x": 568, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 572, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 576, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 655, "off": -22, "width": 9, "bank": 6, "depth": 0.3}, {"x": 722, "off": -16, "width": 8, "bank": 4, "depth": 0.3}, {"x": 726, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 730, "off": 16, "width": 8, "bank": 4, "depth": 0.3}, {"x": 780, "off": 21, "width": 9, "bank": 6, "depth": 0.3}, {"x": 846, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 850, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 854, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 975, "off": -36, "width": 9, "bank": 6, "depth": 0.3}, {"x": 1080, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 1084, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 1088, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 1185, "off": 34, "width": 9, "bank": 6, "depth": 0.3}, {"x": 1286, "off": 18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 1290, "off": 0, "width": 7, "bank": 4, "depth": 0.3}, {"x": 1294, "off": -18, "width": 8, "bank": 4, "depth": 0.3}, {"x": 1370, "off": -45}, {"x": 1420, "off": -60, "width": 9, "bank": 6, "depth": 0.3}]}],
+  "jumps": [
     {"x": 172, "off": 1.2, "width": 8, "runUp": 11, "height": 1.9, "crest": 0.4, "landing": 10, "foot": 5, "sides": 4, "gap": 8, "second": 1.9, "notch": 0, "drop": {"base": 8, "from": 11.0, "full": 20.0, "steep": 28.0, "to": 36.0, "after": 20}},
     {"x": 172, "off": -7, "width": 4, "runUp": 7, "height": 0.9, "crest": 0.4, "landing": 12, "foot": 3, "sides": 2, "gap": 4.5, "second": 0.9},
     {"x": 363, "off": -1.2, "width": 8, "runUp": 11, "height": 1.8, "crest": 0.4, "landing": 10, "foot": 5, "sides": 4, "gap": 7, "second": 0.6, "notch": 0.2, "drop": {"base": 8, "from": 11.0, "full": 20.0, "steep": 28.0, "to": 36.0, "after": 20}},
@@ -65,18 +43,43 @@
   ],
   "rollers": [{"x": 1420, "count": 2, "spacing": 12, "height": 0.5}],
   "sideTrails": [
-    {"name": "The River Road", "hint": "Down by the river and back up onto the run.", "width": 12, "from": 272, "to": 470, "through": [[284, -7.3], [294, -12.3], [306, -16.2], [318, -18.4], [329, -19.2], [339, -19.0], [346, -18.4], [353, -17.7], [359, -16.9], [366, -16.0], [371, -15.0], [377, -13.8], [382, -12.6], [387, -11.2], [392, -9.7], [397, -8.1], [402, -6.5], [406, -4.8], [411, -3.1], [416, -1.2], [422, 0.6], [427, 2.3], [434, 3.4], [441, 3.9], [449, 3.5], [457, 2.5]]},
-    {"name": "Dry Feet", "hint": "Around the outside, and no ice at all.", "width": 12, "from": 655, "to": 975, "through": [[672, 4.9], [677, 8.4], [682, 12.7], [687, 17.6], [690, 22.9], [694, 28.5], [696, 34.2], [699, 39.7], [703, 44.8], [704, 50.1], [707, 55.3], [709, 60.7], [713, 66.3], [717, 72.1], [720, 77.9], [839, 77.3], [846, 74.2], [852, 71.1], [858, 68.0], [863, 65.1], [868, 62.2], [872, 59.3], [877, 56.4], [881, 53.4], [885, 50.3], [889, 47.1], [893, 43.8], [897, 40.5], [900, 37.2], [903, 33.9], [907, 30.6], [910, 27.3], [914, 24.0], [917, 20.6], [921, 17.3], [925, 14.1], [930, 11.0], [935, 8.0], [940, 5.4], [946, 3.3], [952, 1.6], [959, 0.4]]},
-    {"name": "The Far Bank", "hint": "Out along the far bank, and back late.", "snow": "groomed", "width": 15, "from": 1185, "to": 1370, "through": [[1196, 6.4], [1207, 11.0], [1221, 14.7], [1236, 16.9], [1248, 17.6], [1259, 17.5], [1268, 17.1], [1275, 16.5], [1282, 15.9], [1288, 15.2], [1293, 14.3], [1298, 13.5], [1304, 12.4], [1308, 11.4], [1313, 10.1], [1317, 8.9], [1321, 7.6], [1325, 6.3], [1329, 5.0], [1333, 3.6], [1338, 2.3], [1343, 1.2], [1349, 0.3], [1356, -0.1]]}
+    {"name": "Dry Feet", "hint": "Around the outside, and no ice at all. Narrow all the way.", "width": 9.0, "from": 655, "to": 975, "through": [[672, 4.9], [677, 8.4], [682, 12.7], [687, 17.6], [690, 22.9], [694, 28.5], [696, 34.2], [699, 39.7], [703, 44.8], [704, 50.1], [707, 55.3], [709, 60.7], [713, 66.3], [717, 72.1], [720, 77.9], [839, 77.3], [846, 74.2], [852, 71.1], [858, 68.0], [863, 65.1], [868, 62.2], [872, 59.3], [877, 56.4], [881, 53.4], [885, 50.3], [889, 47.1], [893, 43.8], [897, 40.5], [900, 37.2], [903, 33.9], [907, 30.6], [910, 27.3], [914, 24.0], [917, 20.6], [921, 17.3], [925, 14.1], [930, 11.0], [935, 8.0], [940, 5.4], [946, 3.3], [952, 1.6], [959, 0.4]]}
   ],
-  // Nobody combs the inside of these bends: the short way is slow there, and in the others it is not.
-  "snowPatches": [{"from": 55.2, "to": 128.8, "left": 1, "right": 9.4, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 418, "to": 529.5, "left": -1, "right": 10.2, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 744.4, "to": 811.6, "left": 0, "right": 9.6, "snow": "medium", "amount": 1, "blend": 2}, {"from": 903, "to": 1046, "left": -9.4, "right": -1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1337, "to": 1412, "left": -10.7, "right": 1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1630, "to": 1698, "left": -9.4, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 1750, "to": 1830, "left": 1, "right": 10.9, "snow": "chopped", "amount": 1, "blend": 2}],
   "hints": [
     {"x": 0, "name": "The top", "hint": "Drop in and open it up."},
+    {"x": 60, "name": "The gorge", "hint": "Hold the turn, and keep inside the black line. There is nothing behind it."},
     {"x": 130, "name": "First crossing", "hint": "Kicker on the right, ice on the left. Flat base on the ice."},
     {"x": 420, "name": "The big right", "hint": "One turn, all the way across."},
     {"x": 900, "name": "The biggest left", "hint": "Hold it. It opens up at the end."},
     {"x": 1250, "name": "Last crossing", "hint": "Straight off the lip."},
     {"x": 1530, "name": "Last jump", "hint": "Then let it run."}
+  ],
+  "drops": [
+    {"from": 64, "to": 148, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 74, "fullTo": 138},
+    {"from": 224, "to": 317, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 234, "fullTo": 307},
+    {"from": 227, "to": 339, "side": "right", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 237, "fullTo": 329},
+    {"from": 415, "to": 521, "side": "right", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 425, "fullTo": 511},
+    {"from": 419, "to": 540, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 429, "fullTo": 530},
+    {"from": 616, "to": 694, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 626, "fullTo": 684},
+    {"from": 616, "to": 649, "side": "right", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 626, "fullTo": 639},
+    {"from": 753, "to": 818, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 763, "fullTo": 808},
+    {"from": 894, "to": 1029, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 904, "fullTo": 1019},
+    {"from": 1128, "to": 1235, "side": "right", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 1138, "fullTo": 1225},
+    {"from": 1135, "to": 1258, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 1145, "fullTo": 1248},
+    {"from": 1334, "to": 1406, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 1344, "fullTo": 1396},
+    {"from": 1334, "to": 1527, "side": "right", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 1344, "fullTo": 1517},
+    {"from": 1473, "to": 1551, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 1483, "fullTo": 1541},
+    {"from": 1627, "to": 1686, "side": "left", "off": 1.0, "depth": 12, "face": 5, "lost": true, "fullFrom": 1637, "fullTo": 1676}
+  ],
+  "restarts": [
+    {"x": 4, "speed": 3},
+    {"x": 132, "speed": 10},
+    {"x": 323, "speed": 10},
+    {"x": 524, "speed": 10},
+    {"x": 678, "speed": 10},
+    {"x": 802, "speed": 10},
+    {"x": 1036, "speed": 10},
+    {"x": 1242, "speed": 10},
+    {"x": 1535, "speed": 10}
   ]
 }

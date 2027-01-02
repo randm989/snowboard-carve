@@ -1,55 +1,74 @@
 {
-  // A whitebox: only the structure of a run, to find out if it is fun before anybody dresses it. Rebuilt on 31 December after Josh rode it and could
-  // point it straight down: now walls that run into each other hold the speed, and ways that look alike cross each other. Written by ways.py.
-  // In one sentence: from each shelf you see the tops of the next chutes and not their ends, you pick one, and it winds down between rocks and trees
-  // to the next shelf. A door that looks easy can turn tight, and the drop can be the easy one.
+  // A whitebox: only the structure of a run, to find out if it is fun before anybody dresses it. Written by no_take_backs.py.
+  // Rebuilt on 2 January, because a careful rider got down it nearly every time: on a black run, getting to the bottom takes difficult turns.
+  // In one sentence: each shelf ends in a drop, and below it you hold the walls of a narrow chute with pits beside them, or you take the door beside it,
+  // which is about a second quicker and hard in its own way. There is no easy way down.
   "format": 1,
   "name": "No Take-Backs",
   "whitebox": true,
   "author": "Heelside",
-  "about": "Committing from above",
-  "note": "From the shelf you see where the chutes start, not where they go. Pick one.",
+  "about": "Pits below, doors beside",
+  "note": "Narrow chutes with pits beside them, or a door. Once you drop in, you are in.",
   "rating": "black",
   "people": 0,
   "length": 1299,
   "side": 70,
-  "route": {"legs": [[91, 46, 50], [152, -50, 72], [224, 48, 72], [283, 0, 46], [361, -50, 50], [422, 52, 72], [494, -54, 72], [566, 50, 72], [625, 0, 46], [703, 48, 50], [764, -54, 72], [836, 54, 72], [908, -54, 72], [980, 50, 72], [1039, 0, 46], [1187, -40, 56], [1237, 0, 44]], "banks": 44},
-  "pitch": [[0, 16], [28, 16], [41, 8], [61, 8], [71, 15], [110, 15], [121, 16], [182, 16], [193, 15], [254, 15], [265, 12], [300, 12], [311, 6], [331, 6], [341, 15], [380, 15], [391, 15], [452, 15], [463, 15], [524, 15], [535, 14], [596, 14], [607, 12], [642, 12], [653, 6], [673, 6], [683, 17], [722, 17], [733, 17], [794, 17], [805, 17], [866, 17], [877, 16], [938, 16], [949, 15], [1010, 15], [1021, 12], [1056, 12], [1067, 6], [1087, 6], [1094, 8], [1157, 9], [1164, 14], [1209, 14], [1220, 12], [1253, 12], [1265, 10], [1299, 7]],
-  "width": [[0, 26], [40, 16], [45, 16], [46, 12], [60, 12], [61, 16], [126, 16], [141, 12], [223, 12], [238, 16], [286, 16], [301, 16], [303, 16], [306, 16], [318, 16], [321, 16], [366, 16], [381, 16], [387, 16], [402, 16], [434, 16], [449, 16], [467, 16], [482, 16], [494, 16], [509, 16], [514, 16], [529, 12], [565, 12], [580, 16], [628, 16], [643, 16], [645, 16], [648, 16], [660, 16], [663, 16], [708, 16], [723, 16], [729, 16], [744, 16], [776, 16], [791, 16], [809, 16], [824, 16], [836, 16], [851, 16], [856, 16], [871, 12], [979, 12], [994, 16], [1059, 16], [1064, 12], [1074, 12], [1079, 16], [1084, 16], [1098, 19], [1145, 19], [1161, 16], [1164, 16], [1179, 12], [1224, 12], [1239, 16], [1259, 16], [1299, 28]],
+  "route": {"legs": [[91, 46, 50], [152, -50, 72], [224, 48, 72], [283, 0, 46], [361, -50, 50], [422, 52, 72], [494, -54, 72], [566, 50, 72], [625, 0, 46], [703, 48, 50], [764, -54, 72], [836, 54, 72], [908, -54, 72], [980, 50, 72], [1039, 0, 46], [1187, -40, 56], [1237, 0, 44]], "banks": 46},
+  "pitch": [[0, 16], [28, 16], [41, 8], [61, 8], [71, 21.0], [110, 21.0], [121, 22.0], [182, 22.0], [193, 21.0], [254, 21.0], [265, 12], [300, 12], [311, 6], [331, 6], [341, 21.0], [380, 21.0], [391, 21.0], [452, 21.0], [463, 21.0], [524, 21.0], [535, 20.0], [596, 20.0], [607, 12], [642, 12], [653, 6], [673, 6], [683, 23.0], [722, 23.0], [733, 23.0], [794, 23.0], [805, 23.0], [866, 23.0], [877, 22.0], [938, 22.0], [949, 21.0], [1010, 21.0], [1021, 12], [1056, 12], [1067, 6], [1087, 6], [1094, 8], [1157, 9], [1164, 14], [1209, 14], [1220, 12], [1253, 12], [1265, 10], [1299, 7]],
+  "width": [[0, 26], [40, 16], [66, 14], [90, 10.0], [290, 10.0], [306, 16.0], [336, 16.0], [352, 10.0], [632, 10.0], [648, 16.0], [678, 16.0], [694, 10.0], [1046, 10.0], [1062, 16], [1255, 16], [1299, 28]],
   "flat": 6,
-  "bankLeft": 13, "bankRight": 13,
+  "bankLeft": 14,
+  "bankRight": 14,
   "shoulder": 4,
   "woods": [[0, 0.3], [60, 0.8], [1249, 0.8], [1299, 0.3]],
-  "snow": "medium", "snowBeside": "powder",
+  "snow": "groomed",
+  "snowBeside": "powder",
   "ground": {"woodsEdge": 7, "across": 0, "along": 0, "luck": 1.6, "clumps": false},
   "sideTrails": [
-    {"width": 15, "snow": "medium", "name": "The Left Door", "hint": "Wide at the top.", "from": 81, "to": 283, "through": [[96, -4.0], [100, -7.1], [103, -10.4], [107, -13.9], [109, -17.7], [113, -21.6], [117, -25.8], [123, -29.8], [176, -29.0], [182, -22.6], [185, -16.3], [187, -10.3], [187, -4.7], [188, 0.7], [189, 6.1], [190, 11.9], [193, 18.0], [195, 24.3], [204, 30.5], [255, 27.4], [261, 23.0], [264, 18.8], [267, 14.9], [270, 11.2]]},
-    {"width": 14, "snow": "medium", "name": "The Crack", "hint": "You cannot see the end of it from here.", "from": 321, "to": 494, "through": [[338, 0.0], [345, 0.4], [352, 1.9], [357, 4.7], [362, 8.5], [365, 12.9], [367, 17.6], [369, 22.2], [369, 26.9], [371, 32.0], [374, 37.1], [375, 42.4], [466, 45.9], [468, 40.6], [471, 35.1], [472, 29.8], [473, 24.8], [475, 20.0], [477, 15.1], [478, 10.5], [481, 6.0]]},
-    {"width": 11, "snow": "medium", "name": "The Back Door", "hint": "Goes off the wrong way. Maybe it comes back.", "from": 422, "to": 625, "through": [[435, -6.6], [438, -10.4], [441, -14.4], [442, -18.4], [444, -22.6], [446, -27.3], [448, -32.4], [450, -38.1], [536, -40.6], [540, -35.6], [542, -30.9], [544, -26.8], [547, -23.0], [548, -19.6], [550, -16.1], [552, -12.0], [555, -7.4], [559, -2.3], [565, 2.7], [574, 6.0], [583, 6.7], [591, 5.5], [597, 3.6], [602, 2.0], [608, 0.8], [614, -0.0]]},
-    {"width": 14, "snow": "medium", "name": "The Plunge", "hint": "Steep right away. That could be the worst of it.", "from": 663, "to": 836, "through": [[680, -0.5], [687, -1.3], [693, -2.8], [699, -5.7], [703, -9.4], [706, -13.8], [709, -18.4], [711, -22.9], [712, -27.7], [714, -32.7], [716, -37.8], [719, -43.1], [808, -43.5], [810, -38.2], [813, -32.9], [814, -27.8], [815, -23.2], [817, -18.7], [819, -14.1], [820, -9.8], [823, -5.6]]},
-    {"width": 14, "snow": "medium", "name": "The Funnel", "hint": "Wide here. It is called that for a reason.", "from": 764, "to": 1039, "through": [[781, 0.6], [786, 2.2], [790, 4.2], [794, 6.4], [797, 9.3], [800, 13.0], [805, 17.0], [812, 21.1], [846, 22.1], [857, 16.6], [862, 11.0], [865, 6.1], [867, 1.7], [869, -2.1], [871, -5.9], [874, -10.1], [876, -14.9], [882, -20.0], [897, -24.6], [932, -20.9], [938, -15.7], [941, -10.9], [944, -6.7], [946, -2.9], [948, 0.9], [950, 5.0], [953, 9.8], [957, 15.0], [967, 20.2], [996, 20.9], [1006, 17.0], [1011, 12.6], [1015, 8.8], [1019, 6.1], [1023, 3.9], [1028, 2.1]]}
+    {"width": 8.0, "snow": "medium", "name": "The Left Door", "hint": "Wide at the top. Then it isn't, and rocks stand in it.", "from": 81, "to": 206, "through": [[100, -7.1], [103, -10.4], [107, -13.9], [109, -17.7], [113, -21.6], [117, -25.8], [123, -29.8], [176, -29.0], [182, -22.6], [185, -16.3], [187, -10.3]]},
+    {"width": 13.0, "snow": "medium", "name": "The Crack", "hint": "You cannot see the end of it from here. It turns hard, twice.", "from": 321, "to": 494, "through": [[338, 0.0], [345, 0.4], [352, 1.9], [357, 4.7], [362, 8.5], [365, 12.9], [367, 17.6], [369, 22.2], [369, 26.9], [371, 32.0], [374, 37.1], [375, 42.4], [466, 45.9], [468, 40.6], [471, 35.1], [472, 29.8], [473, 24.8], [475, 20.0], [477, 15.1], [478, 10.5], [481, 6.0]]},
+    {"width": 9.0, "snow": "medium", "name": "The Plunge", "hint": "Steep and straight into a corner. Narrow all the way.", "from": 663, "to": 836, "through": [[680, -0.5], [687, -1.3], [693, -2.8], [699, -5.7], [703, -9.4], [706, -13.8], [709, -18.4], [711, -22.9], [712, -27.7], [714, -32.7], [716, -37.8], [719, -43.1], [808, -43.5], [810, -38.2], [813, -32.9], [814, -27.8], [815, -23.2], [817, -18.7], [819, -14.1], [820, -9.8], [823, -5.6]]}
   ],
   "jumps": [
     {"x": 1109, "off": 0, "width": 11.5, "runUp": 11, "height": 1.8, "crest": 0.4, "landing": 10, "foot": 5, "sides": 4, "gap": 7, "second": 0.6, "notch": 0.2, "drop": {"base": 8, "from": 11, "full": 22, "steep": 30, "to": 36, "after": 0}, "poles": false}
   ],
-  "boulders": [
-    {"x": 91.0, "off": -12, "size": 1.8},
-    {"x": 152.0, "off": 12, "size": 1.8},
-    {"x": 224.0, "off": -12, "size": 2},
-    {"x": 422.0, "off": -12, "size": 2.1},
-    {"x": 494.0, "off": 12, "size": 1.8},
-    {"x": 566.0, "off": -12, "size": 1.6},
-    {"x": 764.0, "off": 12, "size": 1.8},
-    {"x": 908.0, "off": 12, "size": 1.9},
-    {"x": 980.0, "off": -12, "size": 1.6}
-  ],
-  // Nobody combs the inside of these bends: the short way is slow there, and in the others it is not.
-  "snowPatches": [{"from": 68.5, "to": 113.5, "left": 0, "right": 9, "snow": "medium", "amount": 1, "blend": 2}, {"from": 123.2, "to": 180.8, "left": -9, "right": 1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 191.6, "to": 256.4, "left": -1, "right": 9, "snow": "medium", "amount": 1, "blend": 2}, {"from": 264.6, "to": 301.4, "left": -9, "right": -1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 338.5, "to": 383.5, "left": -9, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 389.6, "to": 454.4, "left": 0, "right": 9, "snow": "medium", "amount": 1, "blend": 2}, {"from": 465.2, "to": 522.8, "left": -9, "right": 1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 533.6, "to": 598.4, "left": -1, "right": 9, "snow": "medium", "amount": 1, "blend": 2}, {"from": 606.6, "to": 643.4, "left": -9, "right": -1, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 680.5, "to": 725.5, "left": 0, "right": 9, "snow": "medium", "amount": 1, "blend": 2}, {"from": 731.6, "to": 796.4, "left": -9, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 807.2, "to": 864.8, "left": -1, "right": 9, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 875.6, "to": 940.4, "left": -9, "right": 1, "snow": "medium", "amount": 1, "blend": 2}, {"from": 951.2, "to": 1008.8, "left": 1, "right": 9, "snow": "chopped", "amount": 1, "blend": 2}, {"from": 1018.3, "to": 1059.7, "left": -9, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 1164, "to": 1212.2, "left": -9, "right": 0, "snow": "medium", "amount": 1, "blend": 2}, {"from": 1219.4, "to": 1239, "left": -1, "right": 9, "snow": "chopped", "amount": 1, "blend": 2}],
   "hints": [
-    {"x": 0, "name": "No take-backs", "hint": "Two doors. Look before you drop in."},
-    {"x": 308, "name": "The first shelf", "hint": "Three now. None of them shows you its end."},
-    {"x": 650, "name": "The second shelf", "hint": "Steeper. Pick one and stay with it."},
+    {"x": 0, "name": "No take-backs", "hint": "A chute, and a door on the left. Look before you drop in."},
+    {"x": 130, "name": "Pits", "hint": "Hold the wall, and keep inside the black line. There is nothing behind it."},
+    {"x": 308, "name": "The first shelf", "hint": "It ends in a drop. The door is on the right this time."},
+    {"x": 650, "name": "The second shelf", "hint": "Same again, with more rocks on the walls."},
     {"x": 1064, "name": "How big?", "hint": "Straight off it."},
     {"x": 1165, "name": "Runout", "hint": "You are down. Let it run."}
+  ],
+  "drops": [
+    {"from": 146, "to": 230, "side": "right", "off": 1.0, "depth": 14, "face": 4, "lost": true, "fullFrom": 156, "fullTo": 220},
+    {"from": 416, "to": 500, "side": "left", "off": 1.0, "depth": 14, "face": 4, "lost": true, "fullFrom": 426, "fullTo": 490},
+    {"from": 560, "to": 631, "side": "left", "off": 1.0, "depth": 14, "face": 4, "lost": true, "fullFrom": 570, "fullTo": 621},
+    {"from": 758, "to": 842, "side": "right", "off": 1.0, "depth": 14, "face": 4, "lost": true, "fullFrom": 768, "fullTo": 832},
+    {"from": 902, "to": 986, "side": "right", "off": 1.0, "depth": 14, "face": 4, "lost": true, "fullFrom": 912, "fullTo": 976},
+    {"from": 974, "to": 1045, "side": "left", "off": 1.0, "depth": 14, "face": 4, "lost": true, "fullFrom": 984, "fullTo": 1035}
+  ],
+  "cliffs": [
+    {"x": 338, "left": -12, "right": 12, "height": 1.6, "runUp": 10},
+    {"x": 680, "left": -12, "right": 12, "height": 1.6, "runUp": 10}
+  ],
+  "boulders": [
+    {"x": 118, "off": 0.4, "size": 1.0},
+    {"x": 190, "off": 0.5, "size": 0.9},
+    {"x": 392, "off": -0.9, "size": 1.1},
+    {"x": 454, "off": 0, "size": 0.9},
+    {"x": 533, "off": -0.6, "size": 1.1},
+    {"x": 734, "off": -0.3, "size": 1.0},
+    {"x": 798, "off": -0.5, "size": 1.1},
+    {"x": 874, "off": 0.2, "size": 1.0},
+    {"x": 944, "off": -0.6, "size": 1.0},
+    {"x": 138, "off": -31.2, "size": 0.9},
+    {"x": 160, "off": -28.4, "size": 0.9}
+  ],
+  "restarts": [
+    {"x": 4, "speed": 3},
+    {"x": 312, "speed": 6},
+    {"x": 654, "speed": 6},
+    {"x": 1066, "speed": 6}
   ]
 }

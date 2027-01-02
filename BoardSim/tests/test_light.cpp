@@ -1,6 +1,7 @@
 // The light levels, how one is picked, and their row in Settings. Run from the repository root.
 #include "../core/GameUi.h"
 #include "../core/Scenery.h"
+#include "some_levels.h"
 #include <chrono>
 #include <cstdio>
 #include <functional>
@@ -123,7 +124,7 @@ int main() {
     double longest = 0;
     int widest = 0;
     bool same = true;
-    for (const Level& level : levels) {
+    for (const Level& level : someLevels()) {
         const int id = int(level.id);
         const Course course{CourseId(id)};
         if (course.mountain) continue;
