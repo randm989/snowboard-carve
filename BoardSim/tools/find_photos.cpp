@@ -13,7 +13,7 @@
 using namespace board;
 
 struct Point { Vec3 pos, vel, body; bool air; };
-struct Event { bool air; Vec3 at; double worth, last; Vec3 goes; double from, to; };  // at its best moment, and the stretch it takes
+struct Event { bool air; Vec3 at; double worth, last; Vec3 goes; double from, to; Vec3 off, down; };  // at its best moment, and the stretch it takes
 struct Spot { bool air; std::vector<Event> all; double worth = 0; Vec3 eye; double sees = -1e9, sky = 0; };
 
 static void ride(const Course& c, double speed, double over, double lip, unsigned seed, std::vector<Point>& track, std::vector<Event>& events) {
@@ -33,6 +33,7 @@ static void ride(const Course& c, double speed, double over, double lip, unsigne
     constexpr double dt = 1 / 120.0;
     Event now{};
     bool open = false;
+    Vec3 left = b.s.pos;
     int falls = 0;
     const double end = lip > 0 ? std::min(c.length, lip + 70) : c.length;
     for (double t = 0; t < 420 && b.s.pos.x < end; t += dt) {
@@ -44,8 +45,9 @@ static void ride(const Course& c, double speed, double over, double lip, unsigne
         const double tilt = std::acos(std::max(-1.0, std::min(1.0, body.z))), v = std::hypot(s.vel.x, s.vel.y);
         // In the air until they land, and worth how long that was. Or leaning hard, and worth that and the speed.
         const bool air = s.airborne && s.airTime > 0.15, hard = !s.airborne && tilt > 0.45 && v > 6;
-        if (open && (now.air ? !s.airborne : !hard)) { if (now.air ? now.last > 0.75 : now.last > 0.2) { now.to = s.pos.x; events.push_back(now); } open = false; }
-        if (!open && (air || hard)) { open = true; now = {air, s.pos, 0, 0, s.vel, s.pos.x, s.pos.x}; }
+        if (open && (now.air ? !s.airborne : !hard)) { if (now.air ? now.last > 0.75 : now.last > 0.2) { now.to = s.pos.x; now.down = s.pos; events.push_back(now); } open = false; }
+        if (!open && (air || hard)) { open = true; now = {air, s.pos, 0, 0, s.vel, s.pos.x, s.pos.x, left, s.pos}; }
+        if (!s.airborne) left = s.pos;
         if (open && now.air) { now.last = s.airTime; if (const double high = s.pos.z - c.hill(s.pos.x, s.pos.y); high > now.worth) { now.worth = high; now.at = s.pos; now.goes = s.vel; } }
         if (open && !now.air) { now.last += dt; if (const double w = (tilt - 0.3) * v; w > now.worth) { now.worth = w; now.at = s.pos; now.goes = s.vel; } }
     }
@@ -97,7 +99,7 @@ int main(int argc, char** argv) {
             for (const Event& e : s.all) { goes = goes + e.goes; mid = mid + e.at; if (at.size() < 5) at.push_back(e.at); }
             mid = mid * (1.0 / double(s.all.size()));
             const double way = std::atan2(goes.y, goes.x);
-            for (double far : s.air ? std::vector<double>{13, 17, 22, 28, 35} : std::vector<double>{6, 8, 11, 14, 18, 23}) for (int k = -11; k <= 11; ++k) {
+            for (double far : s.air ? std::vector<double>{13, 17, 22, 28, 35, 43} : std::vector<double>{6, 8, 11, 14, 18, 23}) for (int k = -11; k <= 11; ++k) {
                 const double turn = way + k * 0.15, x = mid.x + far * std::cos(turn), y = mid.y + far * std::sin(turn);
                 if (x < 5 || x > c.length + 60 || std::fabs(y) > c.halfWidth + 6) continue;
                 const double steep = std::hypot(c.hill(x + 0.5, y) - c.hill(x - 0.5, y), c.hill(x, y + 0.5) - c.hill(x, y - 0.5));
@@ -126,7 +128,20 @@ int main(int argc, char** argv) {
                 seen /= double(at.size());
                 clear /= double(at.size());
                 // From ahead and to one side is best, and not from so far that the lens has to reach.
-                const double worth = 9 * seen + 1.6 * clear - 1.1 * std::fabs(std::fabs(k * 0.15) - 0.65) - 0.04 * far;
+                // And of a jump, both where they leave the snow and where they land, near enough together that the rider isn't a speck.
+                double whole = 0;
+                if (s.air) {
+                    int n = 0;
+                    for (const Event& e : s.all) {
+                        if (++n > 5) break;
+                        const auto sees = [&](const Vec3& q) { return Photos::sky(c, eye, {q.x, q.y, c.hill(q.x, q.y) + 0.5}) > -1; };
+                        const Vec3 off = e.off - eye, down = e.down - eye;
+                        const double away = length(e.at - eye), spread = std::acos(std::max(-1.0, std::min(1.0, dot(off, down) / length(off) / length(down)))) + 3 / away;
+                        const double share = 1.8 / away / (2 * std::tan(std::min(1.5, spread) * 0.55));
+                        whole += (1.5 * sees(e.off) + 2.5 * sees(e.down) + 30 * std::min(0.2, share) - 8 * (spread > 1.3)) / std::min<double>(5, double(s.all.size()));
+                    }
+                }
+                const double worth = whole + 9 * seen + 1.6 * clear - 1.1 * std::fabs(std::fabs(k * 0.15) - 0.65) - 0.04 * far;
                 if (seen > 0.9 && worth > s.sees) { s.sees = worth; s.eye = eye; s.sky = clear; }
             }
         });

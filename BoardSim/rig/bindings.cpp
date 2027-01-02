@@ -23,6 +23,7 @@
 #include "../core/LiftRide.h"
 #include "../core/PathRider.h"
 #include "../core/PhotoCrew.h"
+#include "../core/PhotoSights.h"
 #include "../core/Pupil.h"
 #include "../core/StandIn.h"
 #include "../core/RideCamera.h"
@@ -116,6 +117,7 @@ static void raise(CourseId id, double steepness) {
     riders.reset();
     air.reset();
     scenery = std::make_unique<Scenery>(*course);
+    photos.sights = photoSights(*course, *scenery);
     snow.stones = scenery->stones();
     life = std::make_unique<Life>(*course, *scenery);
     life->setLight(day, &shade);
@@ -454,6 +456,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     errands.prepare(sim.tune, sim.s);
     sim.step(eased, g, *course, mine);
     if (out_) runOut.slow(sim.s, 1.0 / 120);
+    photos.sun = photoSun(day);
     photos.others.clear();
     for (const Other& o : nearby(riders.get(), &company)) photos.others.push_back(o.pos);
     if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = *p; crew.took(*p); }

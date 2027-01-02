@@ -1,4 +1,5 @@
 #include "RiderPawn.h"
+#include "PhotoSights.h"
 
 #include "LevelFile.h"
 #include "Algo/Find.h"
@@ -521,6 +522,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	LastStretch.clear();
 	Out->clear();
 	Photos->clear();
+	Photos->sights = board::photoSights(*Course->GetCourse(), Course->GetScenery()->GetAround());
 	PhotoCamera->Clear();
 	PhotoDue.reset();
 	Together->Session.placed();
@@ -1663,6 +1665,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		}
 		if (bFree)
 		{
+			Photos->sun = board::photoSun(Course->GetScenery()->GetDaylight());
 			Photos->others.clear();
 			for (const board::Other& Each : board::nearby(Course->GetRiders()->GetPeople(), &Together->Session.company))
 			{
