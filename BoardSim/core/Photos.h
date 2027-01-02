@@ -144,7 +144,7 @@ public:
     // The rider, and what belongs to them. `off` is where they left the snow and `down` where they come back to it, for a jump. Everything goes in
     // as long as the rider doesn't get too small for it, what matters most first.
     Photo frame(const Course& c, const Photographer& p, const State& s, Photo::Kind kind) const {
-        struct Piece { std::vector<Vec3> at; int what; double least; };  // how much of the picture's height a rider who stands has to keep, 0 to 1
+        struct Shown { std::vector<Vec3> at; int what; double least; };  // how much of the picture's height a rider who stands has to keep, 0 to 1
         Photo out;
         out.eye = eyeOf(c, p);
         out.shape = p.shape;
@@ -154,18 +154,18 @@ public:
         for (const Vec3& by : {Vec3{0, 0, 1.7}, Vec3{0, 0, -1.3}, Vec3{1.2, 1.2, 0}, Vec3{-1.2, -1.2, 0}, Vec3{1.2, -1.2, 0}, Vec3{-1.2, 1.2, 0}}) in.push_back(body + by);
         const auto ground = [&](double x, double y) { return Vec3{x, y, c.hill(x, y)}; };
         const auto sees = [&](const Vec3& at) { return sky(c, out.eye, at + Vec3{0, 0, 0.6}) > -1; };
-        std::vector<Piece> parts;
+        std::vector<Shown> parts;
         if (!p.shows.empty()) {
-            Piece all{{}, Photo::Asked, 0.05};
+            Shown all{{}, Photo::Asked, 0.05};
             for (const Vec3& v : p.shows) all.at.push_back(ground(v.x, v.y) + Vec3{0, 0, v.z});
             parts.push_back(all);
         }
         if (kind == Photo::Flying) {
-            const Piece lands{{lands_ + side * 1.2, lands_ - side * 1.2, lands_ + goes * (p.shows.empty() ? 1.5 : 3.0)}, Photo::Landing, p.shows.empty() ? 0.07 : 0.055}, off{{left_ + side * 1.2, left_ - side * 1.2, left_ - goes * 1.5}, Photo::Takeoff, 0.07};
+            const Shown lands{{lands_ + side * 1.2, lands_ - side * 1.2, lands_ + goes * (p.shows.empty() ? 1.5 : 3.0)}, Photo::Landing, p.shows.empty() ? 0.07 : 0.055}, off{{left_ + side * 1.2, left_ - side * 1.2, left_ - goes * 1.5}, Photo::Takeoff, 0.07};
             if (sees(lands_)) parts.push_back(lands);
             if (sees(left_) || sees(left_ + Vec3{0, 0, 1.2})) parts.push_back(off);  // from below, the edge itself hides the snow on it
         } else {
-            Piece line{{}, Photo::Line, 0.1};
+            Shown line{{}, Photo::Line, 0.1};
             double gone = 0;
             for (size_t i = came_.size(); i-- > 0;) {  // as much of it as is a good 9 m long
                 gone += length(came_[i] - (i + 1 < came_.size() ? came_[i + 1] : s.pos));
@@ -192,7 +192,7 @@ public:
         }
         if (thing) parts.push_back({{thing->foot, thing->foot + Vec3{0, 0, thing->tall}}, Photo::Thing, kind == Photo::Flying ? 0.11 : 0.15});
         double needs = fit(out, in, body);
-        for (const Piece& part : parts) {
+        for (const Shown& part : parts) {
             std::vector<Vec3> both = in;
             bool ahead = true;
             for (const Vec3& v : part.at) { both.push_back(v); ahead = ahead && dot(unit(v - out.eye), look) > 0.3; }
