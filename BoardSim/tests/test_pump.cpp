@@ -84,7 +84,7 @@ int main() {
         double longest[2] = {0, 0};  // how long they can lean with no edge under it, and still come back
         for (int taps : {0, 1}) for (double t = 0.02; t < 2; t += 0.01) {
             BoardSim c = riding(true, 11, 0.12);
-            for (int i = 0; i < 360; ++i) { Input in; in.jump = taps && i >= 10 && i < 19; const double since = i * DT - 0.45; in.lean = since > 0 && since < t ? 0.6 : 0; Ground g; g.point = {c.s.pos.x, c.s.pos.y, -std::tan(0.12) * c.s.pos.x}; g.normal = {std::sin(0.12), 0, std::cos(0.12)}; c.step(in, g, DT); }
+            for (int i = 0; i < 360; ++i) { Input in; in.jump = taps && i >= 10 && i < 19; const double since = i * DT - 0.45; in.lean = since > 0 && since < t ? 0.7 : 0; Ground g; g.point = {c.s.pos.x, c.s.pos.y, -std::tan(0.12) * c.s.pos.x}; g.normal = {std::sin(0.12), 0, std::cos(0.12)}; c.step(in, g, DT); }
             if (c.s.fall != Fall::None) break;
             longest[taps] = t;
         }
