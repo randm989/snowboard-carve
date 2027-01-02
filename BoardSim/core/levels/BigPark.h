@@ -4,8 +4,8 @@
 // air every one has to fall away past its deck at 33 to 38 degrees, near the angle a rider comes down at. Landing short, on the
 // deck, is a thump; far too fast flies past the slope to the flat, and folds the legs. Below the last one it is
 // nearly level for 130 m, to lose speed before the pipe. Two kickers up onto a raised box run down the left.
-// Both ways meet above the halfpipe: 4.4 m walls, 18 m between their tops and steep enough (75
-// degrees) that speed goes up them and comes back.
+// Both ways meet above the halfpipe: 4.5 m walls, 16 m between their tops and so near upright there (84
+// degrees) that whoever goes off the top comes down inside again.
 #pragma once
 #include "../Layout.h"
 
@@ -37,7 +37,7 @@ inline Layout bigPark() {
     l.rail(180, -4, 10, 0.4, 0.6);
     l.rail(322, -4.5, 12, 0.5, 0.2, 1);
     // It runs on past the finish: where walls sink away, their edge is low and throws a fast rider out sideways.
-    l.pipes.push_back({542 + lower, 733 + lower, 0, 3.2, 6, 1.309, 25, 30});
+    l.pipes.push_back({542 + lower, 733 + lower, 0, 3.2, 5, 84 / 57.29577951308232, 25, 30});
     for (double s : {-1.0, 1.0}) l.paintAlong(567 + lower, 722 + lower, [&](double) { return s * 9.3; });
     // Trees down both sides, clear of every way down.
     for (int i = 0; i < 55; ++i) {

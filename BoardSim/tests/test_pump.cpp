@@ -81,6 +81,14 @@ int main() {
             air += a.s.airborne;
         }
         CHECK(air == 0 && std::fabs(length(a.s.vel) - length(b.s.vel)) < 0.02, "on an even slope a tap does not leave the snow and is worth %.3f m/s", length(a.s.vel) - length(b.s.vel));
+        double longest[2] = {0, 0};  // how long they can lean with no edge under it, and still come back
+        for (int taps : {0, 1}) for (double t = 0.02; t < 2; t += 0.01) {
+            BoardSim c = riding(true, 11, 0.12);
+            for (int i = 0; i < 360; ++i) { Input in; in.jump = taps && i >= 10 && i < 19; const double since = i * DT - 0.45; in.lean = since > 0 && since < t ? 0.7 : 0; Ground g; g.point = {c.s.pos.x, c.s.pos.y, -std::tan(0.12) * c.s.pos.x}; g.normal = {std::sin(0.12), 0, std::cos(0.12)}; c.step(in, g, DT); }
+            if (c.s.fall != Fall::None) break;
+            longest[taps] = t;
+        }
+        CHECK(longest[1] > longest[0] && longest[1] < 1.3 * longest[0], "but it steadies them a little: %.2f s of leaning with no edge under it, %.2f without", longest[1], longest[0]);
     }
     {
         // Pressed where a flat turns up into a ramp: as a tap that costs speed, as the start of a jump nothing. Pressed over a crest it brings nothing either.
