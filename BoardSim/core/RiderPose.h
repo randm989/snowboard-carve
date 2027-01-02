@@ -88,6 +88,26 @@ public:
     // arm. How much of the arm does that, how far it has come from the pocket, how far the palm is turned up, all 0 to 1.
     // Or it takes something from a place in the world first, palm down on it, and carries it from there: how much of the arm has gone to it.
     struct Offer { double share = 0, out = 0, up = 0, takes = 0; Vec3 from; } offer;
+    double bodyScale = 1;  // Outfit::tall: how large the body is drawn, for what it takes hold of and looks at
+    // Somebody on skis. They face the way they go, so the ride has to be handed over turned, by across() below.
+    struct Skis {
+        static constexpr double childs = 0.82;  // how long a child's are for their size
+        bool on = false;
+        double pizza = 0;  // 0 side by side, 1 the tips together and the tails far apart
+        double tuck = 0;   // 1 is down in a racer's crouch
+        double lean = 0;   // into a turn, rad, more is to the right. across() leaves it here
+    } skis;
+    // The same ride, as if on a board that lies across it under somebody who looks down the hill.
+    static board::State across(board::State s, Skis& skis) {
+        const bool falls = s.fall != board::Fall::None;
+        skis.lean = falls ? 0 : clamp(s.lean, -0.9, 0.9) * s.travel;
+        const Vec3 on = s.heading * s.travel;
+        s.heading = cross(on, s.up);
+        s.travel = 1;
+        s.lean = falls ? s.fall == board::Fall::OverNose || s.fall == board::Fall::Collided ? 0.2 : -0.2 : 0;  // most sit down
+        s.edge = s.leanRate = s.balancedLean = s.yawRate = s.skid = s.handDown = 0;
+        return s;
+    }
     // One held pose, as in a comic: nothing moves until `change` counts on, and then the next one is there at once. The figure is added to
     // how they would stand, but its hands are where they go, and with the boots free each foot may stand elsewhere. With `flutters`
     // their scarf goes on moving in the air meanwhile, on ones, and nothing else of them does. Whoever sits or lies is held just as they are.
@@ -141,7 +161,11 @@ public:
         board::State upright = s;  // what a rider getting up is aiming for
         if (rising) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
         if (climbing) { upright = stoodUp(s, 1 - smooth((upTime_ - onFeet) / (hops - onFeet))); upright.load = s.load; }  // just as the ride will set off, or the body would jump into it
-        const Figure wanted = ride(upright, in, tune, face, dt);
+        const double soon = 1 - std::exp(-dt / 0.2), up = s.fall == board::Fall::None && !rising && !s.seated ? 1 : 0;
+        onSkis_ += ((skis.on ? up : 0) - onSkis_) * soon; pizza_ += (skis.pizza - pizza_) * soon; tuck_ += (skis.tuck - tuck_) * soon;
+        if (!started_) { onSkis_ = skis.on ? up : 0; pizza_ = skis.pizza; tuck_ = skis.tuck; }
+        Figure wanted = ride(upright, in, tune, face, dt);
+        if (skis.on && !s.seated) wanted = skiing();
         if (rising || s.fall != board::Fall::None) step_ = {};
         if (s.fall != board::Fall::None || !started_) { pointed_ = s.heading; stoodOn_ = s.up; }
         if (rising) {
@@ -225,8 +249,8 @@ public:
         wait_ = every > 0 ? std::max(0.0, wait_ + held * (drawings_ == 0 ? 1 - offBeat : 1)) : 0;
         fresh_ = true;
         ++drawings_;
-        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
-        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) + Vec3{0, 0, sunk};
+        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
+        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
         handsShare_ = 1 - std::exp(-held / 0.05);
         if (up_ == Up::Crawling && s.helped && upTime_ < onFeet) sitUp(s, face, held); else if (up_ == Up::Crawling) crawl(s, face, held); else if (up_ == Up::Rolling || up_ == Up::Swinging) laidOut(s, course, face, held); else if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) gatherUp(s, face, riseTime_, dt);
@@ -342,6 +366,7 @@ private:
             at.vel = {}; at.yawRate = 0;
             if (!started_ || fallTime_ >= 0 || riseTime_ >= 0) update(at, in, tune, dt, false, course);
             for (int i = 0; i < 40; ++i) base_ = ride(at, {}, tune, face, 0.05);
+            if (skis.on) base_ = skiing();
             manner = own;
         } else for (int i = 0; i < 40; ++i) update(s, in, tune, 0.05, rising, course);  // however they sit or lie, they have settled into it
         settling_ = false;
@@ -358,7 +383,7 @@ private:
         f.left = struck_.figure.left; f.right = struck_.figure.right;
         f.headForward = struck_.figure.headForward + clamp(-0.85 * (f.hipsForward + f.chestForward), -0.95, 0.5);
         if (struck_.looks) {
-            const Vec3 to = struck_.look - s.pos - s.up * 1.6, right = cross(s.up, s.heading);
+            const Vec3 to = struck_.look - s.pos - s.up * (1.6 * bodyScale), right = cross(s.up, s.heading);
             const double round = std::remainder(std::atan2(dot(to, s.heading) * face, dot(to, right) * face) - f.yaw, 2 * pi), left = clamp(round, -2.0, 2.0) - f.hipsTurn - f.chestTurn;
             f.hipsTurn += 0.10 * left; f.chestTurn += 0.25 * left;
             f.headTurn = clamp(0.65 * left, -1.15, 1.15) + struck_.figure.headTurn;
@@ -374,8 +399,8 @@ private:
         wait_ = 0;
         fresh_ = true;
         ++drawings_;
-        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
-        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) + Vec3{0, 0, sunk};
+        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
+        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) * (1 / bodyScale) + Vec3{0, 0, sunk};
         solve(f, face);
         if (scarf) {  // it hangs as it would after a while, and only then holds still
             board::State at = s;
@@ -457,6 +482,30 @@ private:
     static Vec3 unit(const Vec3& v) { const double l = length(v); return l > 1e-9 ? v * (1 / l) : Vec3{0, 0, 1}; }
 
     // ---------- riding ----------
+    // Upright on skis, facing where they go: the whole body leans into the turn, and the chest less than the legs.
+    Figure skiing() const {
+        const double p = smooth(pizza_), t = smooth(tuck_) * (1 - p), l = skis.lean;
+        const auto mix3 = [&](const Vec3& easy, const Vec3& wedge, const Vec3& low) { return easy * (1 - p - t) + wedge * p + low * t; };
+        const auto mixed = [&](double easy, double wedge, double low) { return easy * (1 - p - t) + wedge * p + low * t; };
+        Figure f;
+        f.flex = boardCamber;
+        const Vec3 over = mix3({0, -0.08, 0.80}, {0, -0.13, 0.76}, {0, -0.24, 0.56});
+        f.hips = {-std::sin(l) * over.z, over.y, std::cos(l) * over.z};
+        f.hipsForward = mixed(0.22, 0.28, 0.85); f.chestForward = mixed(0.25, 0.20, 0.50); f.headForward = mixed(-0.35, -0.35, -1.0);
+        f.hipsSide = -0.75 * l; f.chestSide = 0.45 * l; f.headSide = 0.25 * l;
+        f.left = mix3({0.30, 0.34, -0.20}, {0.46, 0.26, -0.06}, {0.13, 0.44, -0.02});
+        f.right = {-f.left.x, f.left.y, f.left.z};
+        f.knees = mixed(0.05, -0.25, 0.05);
+        return f;
+    }
+    // Where the left boot goes from a board's stance, and how far its toes turn in. The tips of the skis never cross.
+    void wedge(double& out, double& in) const {
+        const double p = smooth(pizza_), x = 0.12 + 0.20 * p, tip = 0.90 * (bodyScale < 0.8 ? Skis::childs : 1);
+        out = (x - bones[FootL].rest.x) * onSkis_;
+        in = p * std::asin((x - 0.05) / tip) * onSkis_;
+    }
+    double onSkis_ = 0, pizza_ = 0, tuck_ = 0;
+
     Figure ride(const board::State& s, const board::Input& in, const board::Tuning& tune, double face, double dt) {
         const double edge = s.edge * face, lean = s.lean * face;        // positive toward the toes
         const double ahead = s.travel * face;                           // positive when the left foot leads
@@ -2390,6 +2439,7 @@ private:
         std::array<Vec3, 2> stepped{};
         std::array<double, 2> toed{}, heeled{};
         if (keeps_ && afoot) stepped = struck_.feet, toed = struck_.toes, heeled = struck_.heels;
+        else if (onSkis_ > 0.001) { double out, in; wedge(out, in); stepped = {Vec3{out, 0, 0}, Vec3{-out, 0, 0}}; toed = {-in, in}; }
         else if (step_.out > 0) stepped[step_.foot] = step_.off, toed[step_.foot] = step_.toes;
         const auto ankle = [&](Bone foot) { return f.board + boardTurn * seat(foot, f.flex, face).pos + stepped[foot == FootR]; };
         const auto hip = [&](Bone leg) { return f.hips + hipsTurn * (bones[leg].rest - bones[Pelvis].rest); };

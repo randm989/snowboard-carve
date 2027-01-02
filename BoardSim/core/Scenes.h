@@ -359,7 +359,7 @@ class ScenePlayer {
 public:
     struct View { Vec3 eye, target, overhead{0, 0, 1}; double fov = 50, roll = 0; };
     // Who is on the hill: the rider first.
-    struct Figure { std::string name; Vec3 pos, vel, faces; };  // `faces`: the way their chest looks, if shots go by that
+    struct Figure { std::string name; Vec3 pos, vel, faces; double tall = 1; };  // `faces`: the way their chest looks, if shots go by that. `tall`: against a grown-up
     struct Stage { const Course* course = nullptr; std::vector<Figure> figures; };
 
     double letterRate = 44;  // letters a second
@@ -658,7 +658,7 @@ private:
         const Vec3 right{-on.y, on.x, 0}, up{0, 0, 1};
         Vec3 aim = who->pos + on * c.ahead + right * c.side;
         if ((c.ahead != 0 || c.side != 0) && hill.paths.empty()) aim.z = hill.height(aim.x, aim.y);
-        aim.z += c.aim;
+        aim.z += c.aim * who->tall;
         constexpr double degree = 57.29577951308232;
         const double b = c.up / degree;
         double away = c.away, lens = std::tan(c.fov / 2 / degree);

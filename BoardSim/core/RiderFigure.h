@@ -23,8 +23,12 @@ struct Outfit {
     bool pack = false;     // a rucksack
     int scarf = -1;        // its dye, or -1 for none
     int self = -1;         // a Person::Who for somebody who has a model of their own, or -1 for one that fits the clothes
+    enum Skis { NoSkis, OnSkis, WithPoles };
+    int skis = NoSkis;     // on skis and not on a board. Animator::skis says how they stand on them
 
-    int model() const { return self >= 0 ? self : tall < 0.8 ? int(Person::Child) : int(Person::Helmet) + int(hat); }
+    bool child() const { return tall < 0.8; }
+
+    int model() const { return self >= 0 ? self : child() ? int(Person::Child) : int(Person::Helmet) + int(hat); }
 };
 static_assert(int(Person::Beanie) - int(Person::Helmet) == int(Outfit::Beanie) && int(Person::Hood) - int(Person::Helmet) == int(Outfit::Hood));
 
@@ -32,14 +36,19 @@ class FigurePainter {
 public:
     FigurePainter(board::Shape& mesh_, const Animator& animator, const board::State& s, const Outfit& outfit, int detail_, double sink)
         : mesh(mesh_), o(outfit), pose(animator.pose), afoot(animator.afoot), rides(s.board), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_), fine(detail_ > 2),
-          hung(animator.scarf), origin(s.pos - s.up * sink), ahead(s.heading * outfit.tall), right(cross(s.up, s.heading) * outfit.tall), up(s.up * outfit.tall), used(mesh_.vertices.size()) {}
+          hung(animator.scarf), roll(animator.skis.lean), falls(s.fall != board::Fall::None), origin(s.pos - s.up * sink + seated(s, animator.goofy, outfit.tall)), ahead(s.heading * outfit.tall), right(cross(s.up, s.heading) * outfit.tall), up(s.up * outfit.tall), used(mesh_.vertices.size()) {}
 
+    // A chair is made for a grown-up, whose board hangs this far below and ahead of the seat. Somebody smaller sits on it all the same.
+    static Vec3 seated(const board::State& s, bool goofy, double tall) {
+        return s.seated ? (s.up * 0.45 - cross(s.up, s.heading) * (goofy ? -0.58 : 0.58)) * (1 - tall) : Vec3{};
+    }
     void draw() {
-        if (!afoot) deck();
+        if (o.skis) { for (double side : {1.0, -1.0}) { ski(side); if (o.skis == Outfit::WithPoles && detail > 0) pole(side); } }
+        else if (!afoot) deck();
         const Person* const model = detail > 0 ? Person::of(o.model()) : nullptr;
         if (model) {
             dress(*model, model->level[fine ? 0 : detail == 2 ? 1 : 2]);
-            if (detail == 2 && !afoot) for (double side : {1.0, -1.0}) binding(side, against(o.trousers, 0.07, 0.5), model);
+            if (detail == 2 && !afoot && !o.skis) for (double side : {1.0, -1.0}) binding(side, against(o.trousers, 0.07, 0.5), model);
             if (o.pack) pack();
             if (o.scarf >= 0) { if (!model->scarf) wound(); if (hung) ends(); }
             room(used);
@@ -84,6 +93,8 @@ private:
     const int detail;
     const bool fine;  // so close that a model shows all it has
     const bool hung;  // the ends of the scarf move
+    const double roll;  // how far skis are on their edges
+    const bool falls;
     const Vec3 origin, ahead, right, up;
     size_t used;  // corners in the list; it is made longer in steps, which is quicker than one by one
 
@@ -297,6 +308,78 @@ private:
         }
     }
 
+    // ---------- skis ----------
+    // One under each boot, along its toes. A child's are shorter for their size.
+    void ski(double side) {
+        struct Station { double y, wide, z; int least; };
+        static constexpr Station all[] = {{-0.74, 0.040, 0.012, 0}, {-0.55, 0.046, 0, 1}, {0, 0.036, 0.004, 1}, {0.60, 0.050, 0, 0}, {0.74, 0.056, 0.020, 1}, {0.84, 0.046, 0.065, 1}, {0.90, 0.016, 0.105, 0}};
+        constexpr double thick = 0.020;
+        const Bone foot = side < 0 ? FootR : FootL;
+        const double shorter = o.child() ? Animator::Skis::childs : 1, c = std::cos(roll), q = std::sin(roll);
+        // Somebody lying down has their toes anywhere. A ski can't go into the snow, so it gives at the boot and lies on it.
+        const Vec3 sole{side * 0.26, -0.01, 0}, under = carried(foot, sole);
+        Quat gives;
+        if (falls) {
+            const Vec3 along = pose[size_t(foot)].turn * Vec3{0, 1, 0};
+            const double high = std::max(0.0, under.z - 0.03), rise = std::min(high / (0.74 * shorter), std::max(-high / (0.90 * shorter), along.z));
+            const double level = std::hypot(along.x, along.y), keeps = std::sqrt(std::max(0.0, 1 - rise * rise)) / std::max(1e-6, level);
+            if (std::fabs(rise - along.z) > 1e-6 && level > 1e-3) {
+                const Vec3 to{along.x * keeps, along.y * keeps, rise}, axis = cross(along, to);
+                if (const double s = length(axis); s > 1e-6) gives = about(axis * (1 / s), std::atan2(s, dot(along, to)));
+            }
+        }
+        const auto at = [&](double x, double y, double z) { return world(under + gives * (carried(foot, {side * 0.26 + x * c + z * q, y, z * c - x * q}) - under)); };
+        const Vec3 above = at(0, 0, 1) - at(0, 0, 0), aside = at(1, 0, 0) - at(0, 0, 0);
+        const double top = o.boardTone, base = against(top, 0.12, 0.42);
+        const Station* last = nullptr;
+        for (const Station& s : all) {
+            if (s.least > detail) continue;
+            if (last) {
+                const double wide = detail ? 1 : 1.5;
+                const auto edge = [&](const Station& e, double way, double high) { return at(way * e.wide * wide, e.y * shorter, e.z + high); };
+                const Vec3 a = edge(*last, -1, thick), b = edge(*last, 1, thick), d = edge(s, -1, thick), e = edge(s, 1, thick);
+                flat(a, b, d, above, top); flat(b, e, d, above, top);
+                const Vec3 f = edge(*last, -1, 0), g = edge(*last, 1, 0), h = edge(s, -1, 0), i = edge(s, 1, 0);
+                flat(f, g, h, above * -1, base); flat(g, i, h, above * -1, base);
+                if (detail == 2) { flat(a, f, d, aside * -1, top); flat(f, h, d, aside * -1, top); flat(b, g, e, aside, top); flat(g, i, e, aside, top); }
+            }
+            last = &s;
+        }
+        if (detail < 2) return;
+        // What holds the boot, before its toes and behind its heel.
+        for (const double y : {0.155, -0.165}) {
+            const double deep = 0.030, high = 0.060;
+            const auto spot = [&](double x, double v, double z) { return at(0.030 * x, y + deep * v, thick + high * z); };
+            const Vec3 front = at(0, 1, 0) - at(0, 0, 0);
+            const double tone = against(top, 0.05, 0.6);
+            const auto four = [&](const Vec3& a, const Vec3& b, const Vec3& d, const Vec3& e, const Vec3& out) { flat(a, b, d, out, tone); flat(b, e, d, out, tone); };
+            four(spot(-1, -1, 1), spot(1, -1, 1), spot(-1, 1, 1), spot(1, 1, 1), above);
+            for (double w : {-1.0, 1.0}) {
+                four(spot(-1, w, 0), spot(1, w, 0), spot(-1, w, 1), spot(1, w, 1), front * w);
+                four(spot(w, -1, 0), spot(w, 1, 0), spot(w, -1, 1), spot(w, 1, 1), aside * w);
+            }
+        }
+    }
+    // From the fist down and back, as far as the snow for somebody who stands.
+    void pole(double side) {
+        const Bone hand = side < 0 ? HandR : HandL;
+        const Quat& chest = pose[Spine3].turn;
+        const Vec3 fist = carried(hand, {side * 0.60, -0.008, 1.02}), fore = normal(fist - pose[size_t(hand - 1)].pos), down = chest * Vec3{side * 0.10, -0.55, -0.85};
+        const Vec3 way = normal(down - fore * (0.6 * dot(down, fore)));
+        const double whole = 1.02, far = way.z < -0.1 && fist.z > 0.3 ? std::min(whole, (fist.z - 0.02) / -way.z) : whole;
+        const Vec3 u = normal(cross(way, Vec3{0.3, 0.9, 0.2})), v = cross(way, u);
+        const double thin = detail == 2 ? 0.009 : 0.013, tone = 0.06;
+        const auto rod = [&](double from, double to, double wide, double end) {
+            for (int i = 0; i < 3; ++i) {
+                const auto at = [&](int k, double along, double r) { const double a = 2 * pi * k / 3; return world(fist + way * along + (u * std::cos(a) + v * std::sin(a)) * r); };
+                const Vec3 a = at(i, from, wide), b = at(i + 1, from, wide), d = at(i, to, end), e = at(i + 1, to, end), out = a + b - world(fist + way * from) * 2;
+                flat(a, b, d, out, tone); flat(b, e, d, out, tone);
+            }
+        };
+        rod(-0.09, far, thin, thin);
+        if (detail == 2) rod(far - 0.085, far - 0.060, 0.045, 0.012);
+    }
+
     // ---------- legs, boots and bindings ----------
     void leg(double side) {
         static constexpr Ring trouser[] = {  // the last one stands in for the boot, far away
@@ -324,7 +407,7 @@ private:
         const double leather = against(o.trousers, 0.07, 0.5);
         c.around = pick(3, 4, 6); c.wide = 1; c.fold = 0; c.square = 0.5; c.start = pi / 2;
         tube(boot, c, [&](int, int) { return leather; });
-        if (detail == 2 && !afoot) binding(side, leather);
+        if (detail == 2 && !afoot && !o.skis) binding(side, leather);
     }
     // The plate behind the calf and a strap over the foot, round a modelled boot if there is one.
     void binding(double side, double leather, const Person* who = nullptr) {
