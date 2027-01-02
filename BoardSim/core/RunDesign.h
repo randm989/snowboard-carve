@@ -138,34 +138,20 @@ private:
             "tilt", "route", "cut", "chop", "woods", "glades", "rocks", "carved", "kicker", "pieces", "seed", "besides",
             "beside", "marked", "startLine", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "pillows", "ledges", "tables", "jumps", "pipes",
             "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "straight", "heaves", "heaveHalf", "seaFrom", "seaTo", "seaWash", "shelf", "trench", "snaps",
-<<<<<<< HEAD
-            "poles", "dyes", "brinks", "cracks", "notches", "sights", "photographers", "wild", "islands", "bits", "ways", "cuts", "cabin", "remote",
-=======
-            "poles", "dyes", "brinks", "notches", "sights", "photographers", "roofs", "wild", "islands", "bits", "ways", "cuts", "cabin", "remote",
->>>>>>> origin/claude/next-clean
+            "poles", "dyes", "brinks", "cracks", "notches", "sights", "photographers", "roofs", "wild", "islands", "bits", "ways", "cuts", "cabin", "remote",
             "treeless", "laden", "overhead", "traces", "models", "fatal", "thick", "restarts", "tread", "spine"};
         static const Layout fresh;
         const auto all = [](const Layout& it) {
             const auto& [length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, bowl_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
-<<<<<<< HEAD
                 features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, shelf_, trench_, snaps_, poles_, dyes_, brinks_, cracks_, notches_,
-                sights_, photographers_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_, restarts_, tread_, spine_] = it;
-            return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, bowl_, wall_, shoulder_, heaped_, tilt_,
-                route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
-                snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
-                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, shelf_, trench_, snaps_, poles_, dyes_, brinks_, cracks_, notches_,
-                sights_, photographers_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_, restarts_, tread_, spine_);
-=======
-                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, shelf_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
                 sights_, photographers_, roofs_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_, restarts_, tread_, spine_] = it;
             return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, bowl_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_, startLine_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
-                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, shelf_, trench_, snaps_, poles_, dyes_, brinks_, notches_,
+                features_, sections_, paths_, charges_, cavern_, folds_, straight_, heaves_, heaveHalf_, seaFrom_, seaTo_, seaWash_, shelf_, trench_, snaps_, poles_, dyes_, brinks_, cracks_, notches_,
                 sights_, photographers_, roofs_, wild_, islands_, bits_, ways_, cuts_, cabin_, remote_, treeless_, laden_, overhead_, traces_, models_, fatal_, thick_, restarts_, tread_, spine_);
->>>>>>> origin/claude/next-clean
         };
         using Parts = decltype(all(l));
         static_assert(std::tuple_size_v<Parts> == std::size(names), "a name for each part of Layout, in its order");
