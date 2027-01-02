@@ -237,6 +237,8 @@ struct Tuning {
     double hardTilt = 0.03;       // tilt at which the base leaves a hard surface, rad
     double softTilt = 0.17;       // extra tilt before it leaves snow that the edge sinks into, rad
     double bodyInertia = 0.10;    // roll inertia about the rider's middle, relative to about their feet
+    double sheer = 0.6;           // ground whose normal points up less than this, about 53 degrees, is a cliff, and nobody's legs follow it down
+    double pumpPulls = 4;         // and ground that falls away faster than this, g, is an edge: legs can't push a board down that quickly
     double absorbTime = 0.10;     // how long the legs take to soak up a bump, s
     double legLimit = 10.6;       // load at which the legs give way, in g
     double stepHeight = 0.20;     // tallest sudden rise the board can ride over, m
@@ -831,11 +833,11 @@ private:
         const bool fresh = s.load < 0;  // only just put here
         if (!s.airborne) {
             const double push = legs(in, ground.surface, dt, real);
-            const double raw = support(ground.surface, push - dot(gravity, n), -dot(s.vel, n), dt) + follows(in, push - dot(gravity, n) - dot(s.vel, n) / dt, dt);
+            const double raw = support(ground.surface, push - dot(gravity, n), -dot(s.vel, n), dt) + follows(in, push - dot(gravity, n) - dot(s.vel, n) / dt, dt, n.z < tune.sheer);
             if (s.load < 0) s.load = -dot(gravity, n);
             const double bump = 1 - smooth(-dot(s.vel, n) / 1.5);  // the raised nose can bend over a bump, but does nothing for a landing
             s.load += (raw - s.load) * (1 - std::exp(-dt / (tune.absorbTime * (1 + tune.noseSoaks * overFoot(-1) * bump))));
-            if (s.load <= 0) leaveGround();
+            if (s.load <= 0 || (raw <= 0 && n.z < tune.sheer)) leaveGround();  // over the edge of a cliff there is nothing left to feel for
             else if (s.spring > 0 && s.coil <= 0) jumpOff(-dot(gravity, n));
         }
         if (s.airborne) { fly(in, gravity, dt, real); return; }
@@ -1251,10 +1253,10 @@ private:
 
     // Over a crest the snow falls away faster than the body does. Legs that are folded, or still folding, then let the board go down after
     // it, and the body flies on above as it would have. It lasts until they are straight. Returns what that keeps on the snow, m/s^2.
-    double follows(const Input& in, double carried, double dt) {
+    double follows(const Input& in, double carried, double dt, bool cliff) {
         if (tune.pumps <= 0) return 0;
         const double misses = tune.pumpHolds * tune.gravity - carried;
-        if (!taps(in) || s.coil <= 0 || misses <= 0) { s.reach *= std::exp(-dt / tune.absorbTime); return 0; }
+        if (cliff || misses > tune.pumpPulls * tune.gravity || !taps(in) || s.coil <= 0 || misses <= 0) { s.reach *= std::exp(-dt / tune.absorbTime); return 0; }
         s.reach += misses * dt;
         s.coil = std::max(0.0, s.coil - s.reach * dt / tune.pumpReach);
         if (s.coil <= 0) s.reach = 0;

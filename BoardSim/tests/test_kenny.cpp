@@ -148,8 +148,8 @@ static void seen(const Course& c) {
                         look = way_;
                         from = off;
                         if (t < f.left || t > f.landed + 0.5) continue;
-                        bool hidden = false;
-                        for (double up : {0.9, 1.5}) hidden = hidden || (rock.between(c, cam.eye, rider + Vec3{0, 0, up}) && !rock.between(c, rider + Vec3{0.5, 0, 25}, rider + Vec3{0, 0, up}));  // someone inside the drawn snow can't be seen from anywhere
+                        bool hidden = true;
+                        for (double up : {0.9, 1.5}) hidden = hidden && rock.between(c, cam.eye, rider + Vec3{0, 0, up});  // chest and head, both
                         run = hidden ? run + 2 * DT : 0;
                         out.longest = std::max(out.longest, run);
                     }
@@ -168,15 +168,15 @@ static void seen(const Course& c) {
         // And on every line there is: at any place along it, on a slant, sliding round its low end, and for those who fall there.
         struct Line { double y, slant, speed; Off how; };
         std::vector<Line> lines;
-        for (double y = e.y0 - 1; y <= e.y1 + 1; y += 1.5) for (double slant : {-0.5, -0.25, 0.0, 0.25, 0.5}) for (double speed : {3.0, 5.0, 8.0}) for (Off how : {Glide, Hop}) lines.push_back({y, slant, speed, how});
-        std::vector<std::pair<double, double>> hid(lines.size());  // for how long, and up to what y
+        for (double y = e.y0 - 1; y <= e.y1 + 1; y += 1.5) for (double slant : {-0.5, -0.25, 0.0, 0.25, 0.5}) for (double speed : {3.0, 5.0, 8.0}) for (Off how : {Glide, Hop, Flip}) lines.push_back({y, slant, speed, how});
+        std::vector<std::pair<double, double>> hid(lines.size()), down(lines.size());  // for how long, and up to what y. `down`: on the face itself, as if it were a slope
         next = 0;
         crew.clear();
         for (int w = 0; w < 4; ++w) crew.emplace_back([&] {
             for (size_t n; (n = next++) < lines.size();) {
                 const Line& l = lines[n];
                 std::vector<State> film;
-                fly(c, e, l.y, l.speed, l.how, 1, -1, 0.61, true, &film, l.slant, 2);
+                fly(c, e, l.y, l.speed, l.how, 1, l.how == Glide ? -1 : 0, l.how == Flip ? 1.3 : 0.1, true, &film, l.slant, 2);  // a tap of the jump, and a long press
                 if (film.empty()) continue;
                 RideCamera cam;
                 cam.restart(film[0], film[0].heading, c);
@@ -185,10 +185,11 @@ static void seen(const Course& c) {
                     const State& s = film[i];
                     cam.update(s, s.pos, {}, c, 2 * DT);
                     const double past = s.pos.x - e.lip(s.pos.y);
-                    if (past < -3 || past > 30) continue;
+                    if (past < -3 || past > (s.fall == Fall::None ? 30 : 8)) continue;  // whoever lies in the snow further down isn't hidden by the cliff
+                    if (past > 0.1 && past < 0.8 * e.face() && e.tall(s.pos.y) > 3 && !s.airborne && s.fall == Fall::None) down[n].first += 2 * DT, down[n].second = s.pos.y;
                     const Vec3 rider = s.pos - s.swung;
-                    bool hidden = false;
-                    for (double up : {0.9, 1.5}) hidden = hidden || (rock.between(c, cam.eye, rider + Vec3{0, 0, up}) && !rock.between(c, rider + Vec3{0.5, 0, 25}, rider + Vec3{0, 0, up}));
+                    bool hidden = true;
+                    for (double up : {0.9, 1.5}) hidden = hidden && rock.between(c, cam.eye, rider + Vec3{0, 0, up});  // chest and head, both
                     run = hidden ? run + 2 * DT : 0;
                     if (run > hid[n].first) hid[n] = {run, s.pos.y};
                 }
@@ -197,6 +198,8 @@ static void seen(const Course& c) {
         for (std::thread& t : crew) t.join();
         const size_t worst = size_t(std::max_element(hid.begin(), hid.end()) - hid.begin());
         CHECK(hid[worst].first < 0.15, "%.1f m at %.0f m: on %d lines over it and round its ends it hides the rider for %.2f s at most, at %.0f m to the side", e.height, e.x, int(lines.size()), hid[worst].first, hid[worst].second);
+        const size_t held = size_t(std::max_element(down.begin(), down.end()) - down.begin());
+        CHECK(down[held].first < 0.1, "%.1f m at %.0f m: nobody rides down the rock as if it were a slope: %.2f s at most, at %.0f m to the side", e.height, e.x, down[held].first, down[held].second);
     }
 }
 

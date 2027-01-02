@@ -253,10 +253,10 @@ inline constexpr double rollShape[rollRound][2] = {{-3.0, -0.06}, {-1.6, 0.05}, 
 // stand out by up to `cliffBlocks` more.
 inline constexpr double cliffBlocks = 1.25;
 inline double cliffLumps(int nth, double y, double k) { return sameNoise(y / 2.6, k * 0.9 + 200 + 11 * nth); }
-inline double cliffReach(const Ledge& e, int nth, double y, double t) { return (1 - t) * (0.3 + 0.38 * e.height * (0.35 + cliffLumps(nth, y * 0.6, 7 + 1.5 * t))); }
+inline double cliffReach(const Ledge& e, int nth, double y, double t) { return (1 - t) * (0.15 + 0.16 * e.height * (0.75 + 0.6 * cliffLumps(nth, y * 0.6, 7 + 1.5 * t))); }
 inline double rollSize(const Ledge& e, int nth, double y) {
     const double t = std::max(0.0, std::min(1.0, 1.4 * e.tall(y) / e.height));
-    return std::min(1.15, e.tall(y) / 4.5) * t * t * (3 - 2 * t) * (0.6 + 0.75 * cliffLumps(nth, y * 0.5, 60));
+    return std::min(1.15, e.tall(y) / 4.5) * t * t * (3 - 2 * t) * (0.45 + 0.45 * cliffLumps(nth, y * 0.5, 60));
 }
 // The tree drawn for a course's trunk, counted from 1: its size against the model, and its kind as in Tree.
 struct TrunkLook { double size; int kind; };
