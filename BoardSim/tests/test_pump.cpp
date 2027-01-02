@@ -1,6 +1,7 @@
 // The tap of the jump button (Trials::Pump): speed from bumps by its timing alone, no hop, and a landing it helps with.
 //   BoardSim/check.sh pump
 #include "../core/Courses.h"
+#include "../core/RiderPose.h"
 #include "../core/Rumble.h"
 #include "../core/Snow.h"
 #include "../core/SoundFeel.h"
@@ -13,7 +14,7 @@ static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 static const double DT = 1.0 / 120, tau = 6.28318530718;
 
-static BoardSim rider(bool on, double speed, double slope) {
+static BoardSim riding(bool on, double speed, double slope) {
     BoardSim b;
     Trials t; t.on[Trials::Pump] = on; t.ride(b.tune);
     b.reset({}, {std::cos(slope), 0, -std::sin(slope)}, speed);
@@ -22,7 +23,7 @@ static BoardSim rider(bool on, double speed, double slope) {
 struct Ride { double kmh = 0, air = 0; Fall fall = Fall::None; };
 // Three rollers on a run of 7 degrees, with a tap `before` m ahead of each crest, or none.
 static Ride rollers(bool on, double speed, double high, double each, double before, bool taps = true) {
-    BoardSim b = rider(on, speed, 0.12);
+    BoardSim b = riding(on, speed, 0.12);
     const auto up = [&](double x) { const double u = x - 20; return -0.1206 * x + (u > 0 && u < 3 * each ? high * (1 - std::cos(u * tau / each)) / 2 : 0); };
     Ride r;
     int next = 0;
@@ -44,7 +45,7 @@ static Landing land(bool on, double drop, double early, double lean = 0, double 
     double touch = 0;
     Landing l;
     for (int round = 0; round < 2; ++round) {
-        BoardSim b = rider(on, 12, 0);
+        BoardSim b = riding(on, 12, 0);
         for (int i = 0; i < 120 * 4 && b.s.fall == Fall::None; ++i) {
             const double t = i * DT;
             Input in; in.jump = round && t >= touch - early && t < touch - early + hold;
@@ -73,7 +74,7 @@ int main() {
         CHECK(good.air == 0 && good.kmh > plain.kmh + 1.2 && bad.kmh < plain.kmh, "%.1f m by %.0f m at %.0f m/s: pumped %.1f km/h and never in the air, without %.1f and %.2f s, in the dips %.1f", high, each, speed, good.kmh, plain.kmh, plain.air, bad.kmh);
     }
     {
-        BoardSim a = rider(true, 11, 0.12), b = a;
+        BoardSim a = riding(true, 11, 0.12), b = a;
         double air = 0;
         for (int i = 0; i < 480; ++i) {
             for (BoardSim* s : {&a, &b}) { Input in; in.jump = s == &a && i % 100 >= 40 && i % 100 < 49; Ground g; g.point = {s->s.pos.x, s->s.pos.y, -std::tan(0.12) * s->s.pos.x}; g.normal = {std::sin(0.12), 0, std::cos(0.12)}; s->step(in, g, DT); }
@@ -85,7 +86,7 @@ int main() {
         // Pressed where a flat turns up into a ramp: as a tap that costs speed, as the start of a jump nothing. Pressed over a crest it brings nothing either.
         for (const double bend : {0.08, -0.05}) {
             const auto after = [&](double held, bool on) {
-                BoardSim b = rider(on, 14, 0);
+                BoardSim b = riding(on, 14, 0);
                 for (int i = 0; i < 96; ++i) {
                     const double x = b.s.pos.x, far = std::min(3.0, std::max(0.0, x - 3)), slope = bend * far;
                     Input in; in.jump = i >= 20 && i < 20 + int(std::lround(held / DT));
@@ -104,7 +105,7 @@ int main() {
         struct Told { double timing = 0, snow = 0, crunch = 0, slap = 0, heavy = 0, light = 0; };
         const auto told = [](double lead, double high) {  // lead: m before the top
             static const Course hill(CourseId::BunnyHill);
-            BoardSim b = rider(true, 15, 0.14); SoundFeel sound; Rumble rumble; auto snow = std::make_unique<Snow>(); Told a; int at = -1;
+            BoardSim b = riding(true, 15, 0.14); SoundFeel sound; Rumble rumble; auto snow = std::make_unique<Snow>(); Told a; int at = -1;
             snow->reset(b.s.pos);
             for (int i = 0; i < 400 && (at < 0 || i - at < 75); ++i) {
                 const double x = b.s.pos.x, k = tau / 13, down = std::tan(0.14), slope = x < 13 ? 0 : -high / 2 * k * std::sin(k * (x - 19.5)), all = slope - down, n = std::sqrt(1 + all * all);
@@ -130,12 +131,12 @@ int main() {
     {
         // How long it is held says which jump it is.
         const auto jump = [](double held, int board, bool on) {
-            BoardSim b = rider(on, 11, 0); Boards::fit(b.tune, board); double top = 0;
+            BoardSim b = riding(on, 11, 0); Boards::fit(b.tune, board); double top = 0;
             for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) { Input in; in.jump = i >= 30 && i < 30 + int(std::lround(held / DT)); Ground g; g.point = {b.s.pos.x, b.s.pos.y, 0}; b.step(in, g, DT); top = std::max(top, b.s.pos.z); }
             return b.s.fall == Fall::None ? top : -1;
         };
-        const double tap = jump(0.08, 0, true), hop = jump(0.3, 0, true), late = jump(0.48, 0, true), full = jump(0.55, 0, true), most = jump(0.95, 0, true), ollie = jump(1.4, 0, true), before = jump(0.95, 0, false);
-        CHECK(tap < 0.01 && hop > 0.15 && late < 0.75 * full && full > 0.93 * most, "tapped %.2f m, held 0.3 s %.2f, 0.48 s %.2f, 0.55 s %.2f, 0.95 s %.2f", tap, hop, late, full, most);
+        const double tap = jump(0.08, 0, true), hop = jump(0.3, 0, true), late = jump(0.36, 0, true), full = jump(0.41, 0, true), most = jump(0.95, 0, true), ollie = jump(1.4, 0, true), before = jump(0.95, 0, false);
+        CHECK(tap < 0.01 && hop > 0.15 && late < 0.75 * full && full > 0.93 * most, "tapped %.2f m, held 0.3 s %.2f, 0.36 s %.2f, 0.41 s %.2f, 0.95 s %.2f", tap, hop, late, full, most);
         CHECK(std::fabs(most - before) < 0.005, "the full one is as high as it always was, %.2f m, %.2f without the switch", most, before);
         CHECK(ollie > 1.25 * most && ollie < 1.7 * most, "off the bent tail %.2f m", ollie);
         double least = 9; for (double held = 1; held < 1.5; held += 0.02) for (int board : {0, 1, 2}) least = std::min(least, jump(held, board, true) - jump(0.95, board, true));
@@ -154,5 +155,33 @@ int main() {
         CHECK(longest[1] > longest[0] + 0.05, "leaning too far as they land, a rider has %.2f s to come back stomped, %.2f without", longest[1], longest[0]);
     }
     std::printf("\n%s\n", failed ? (std::to_string(failed) + " FAILED").c_str() : "All good");
+    {   // A press that began in the air, let go at any step round the touchdown, is a stomp, and one that missed it says which way.
+        const auto press = [](double early, double lasts) {
+            struct Told { double stomp = 0, missed = 0, head = 0; bool hopped = false; } told;
+            double touch = 0;
+            for (int round = 0; round < 2; ++round) {
+                BoardSim b = riding(true, 16, 0);
+                rider::Animator a(false);
+                for (int i = 0, since = 0; i < 360 && since < 72; ++i) {
+                    const double t = i * DT, slope = b.s.pos.x > 3 ? 0.3 : 0, k = std::hypot(1, slope);
+                    Input in; in.jump = round && t > touch - early - 1e-9 && t < touch - early + lasts - 1e-9;
+                    Ground g; g.point = {b.s.pos.x, b.s.pos.y, slope > 0 ? -4 - slope * (b.s.pos.x - 3) : 0}; g.normal = {slope / k, 0, 1 / k};
+                    const bool flew = b.s.airborne;
+                    b.step(in, g, DT);
+                    if (flew && !b.s.airborne && !round) { touch = t; break; }
+                    if (round && t >= touch) { ++since; told.stomp = std::max(told.stomp, b.s.stomp); if (std::fabs(b.s.missed) > std::fabs(told.missed)) told.missed = b.s.missed; if (since > 1 && b.s.airborne) told.hopped = true; }
+                    if (i % 2) a.update(b.s, in, b.tune, 2 * DT);
+                    if (since == 48) told.head = a.pose[size_t(rider::Head)].pos.z;
+                }
+            }
+            return told;
+        };
+        double least = 1; bool hops = false;
+        for (double early : {0.05, 0.10, 0.15}) for (int steps = 4; steps <= 22; ++steps) { const auto p = press(early, steps * DT); least = std::min(least, p.stomp); hops = hops || p.hopped; }
+        CHECK(least > 0.8 && !hops, "pressed 0.05 to 0.15 s before the touchdown for 0.03 to 0.18 s, the stomp is worth at least %.2f and never ends in a hop", least);
+        const auto good = press(0.08, 0.08), plain = press(9, 0.08), early = press(0.4, 0.08), late = press(-0.2, 0.08);
+        CHECK(good.missed == 0 && plain.missed == 0 && early.missed < -0.9 && late.missed > 0.9, "it is told too early %.1f and too late %.1f", early.missed, late.missed);
+        CHECK(good.head > plain.head + 0.2 && late.head < plain.head - 0.1, "0.4 s on the head is %.2f m over the board after a stomp, %.2f after a plain landing, %.2f when too late", good.head, plain.head, late.head);
+    }
     return failed != 0;
 }

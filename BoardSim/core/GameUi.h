@@ -2423,7 +2423,7 @@ private:
             break;
         case board::Fall::OverEdged: head = "Thrown over"; words = "The edge gripped harder than you were ready for."; break;
         case board::Fall::CaughtEdge: head = "Caught an edge"; words = "The downhill edge caught. Keep it lifted with the other edge."; break;
-        case board::Fall::Crumpled: head = "Heavy landing"; words = "Your legs couldn't soak up the drop."; break;
+        case board::Fall::Crumpled: head = "Heavy landing"; words = ride.state->missed < 0 ? "You tapped jump too early. Tap it right as you touch down." : "Your legs couldn't soak up the drop."; break;
         case board::Fall::OverNose: head = "Went over the nose"; words = "The nose sank in the pow. Sit back to keep it up, and carry some speed."; break;
         case board::Fall::Collided: head = "Hit something"; words = "Trees, rocks, and box edges don't move."; break;
         default: break;

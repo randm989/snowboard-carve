@@ -1039,7 +1039,7 @@ The second round came from a video of somebody riding slowly with remarkable bal
 
 ## A tap that pumps (31 December)
 
-The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to half a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
+The boardercross runs had rollers, but no way to pump them for speed. The designer's idea was to use the jump button: a tap lifts the legs for a beat and sets them down again, and only a longer hold is a jump. The same tap right at the touchdown stomps the landing. Under a tenth of a second it is a pump, up to three eighths of a second a small hop, up to a second a full one, and past that the rider sits back, bends the tail and pops off it.
 
 - There is no speed bonus for a tap. A body moving up and down over snow that curves speeds up or slows down like someone on a swing, and that alone rewards a tap at the top of a roller and punishes one in the dip.
 - The stomp came out of the same legs. If they have just begun to fold as the board touches down they can give with it, and if they folded too early there is nothing left.
@@ -1235,6 +1235,19 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - Two walls in a row turned out to have three answers: crawl over, lean forward over the top, or fly the lot. Too slow rolls back, too fast hits the second wall. Nobody planned the lean. It comes from the physics.
 - On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
 - Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
+
+## The copies were straight (2 January 2027)
+
+- Single File got "a fantastic fantastic run". The two courses copied from videos didn't: they went straight down all the way, because the real ones do. What makes a real course hard to ride isn't always what makes it good to play.
+- So both kept their features and got a new lane. Each bend has its outside raised into a bank, and the lane heads the other way after it. On the pump track the rolls now lie in the bends.
+- Our test rider said the new lane couldn't be ridden. It was wrong again: when two ways down looked alike it kept the one that missed the rail, and threw the other away.
+- On the first new version the rider who did nothing but follow the middle got nearly to the end, because every rail lay exactly in the middle. Moving them 80 cm aside ended that.
+
+**A stomp that nobody could see**
+
+- A well-timed tap at a landing already had its own pose: the rider sank in and stood low. But every big landing folds the legs, and deeper than that, so the two looked the same. An animation has to be compared with what the player sees without it, not with standing still.
+- Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
+- The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
 
 ## Adding to these notes
 

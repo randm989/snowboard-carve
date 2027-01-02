@@ -1139,7 +1139,7 @@ private:
             p.sink += (deep - p.sink) * 2 * dt / 0.05;
         }
         trails.note(p.id, s, p.sim.tune, g, near);
-        if (!near) spray(p, snow, dt);
+        if (!near && g.surface.loose > 0 && !Sheets::at(s.pos.x, s.pos.y, g.surface.icy)) spray(p, snow, dt);
         if (const int i = int(s.pos.x); (p.teacher) && i >= 0) {
             if (int(p.path.size()) <= i) p.path.resize(size_t(i) + 40, -1e9f);
             p.path[size_t(i)] = float(s.pos.y);

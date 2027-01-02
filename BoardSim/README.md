@@ -60,7 +60,7 @@ In all this the physics only sees `Input::twist`. Lean and edge do not change a 
 | Held | What it is | On the flat |
 |---|---|---|
 | under 0.1 s | a pump, no jump | 0 |
-| to `hopMost`, 0.5 s | a small hop, with `hopPush` of the push | 0.1 to 0.2 m |
+| to `hopMost`, 0.375 s | a small hop, with `hopPush` of the push | 0.1 to 0.2 m |
 | to `tailFrom`, 1 s | the full hop, the same as before | 0.4 m |
 | longer | an ollie: they sit back and bend the tail (`State::tail`) | 0.6 m |
 
@@ -76,10 +76,12 @@ The first 0.1 s of a longer press fold the legs like a tap. Whatever that did to
 |---|---|---|---|---|
 | It pays | knees up, then tall over the front foot, arms thrown down | a fan from both edges | a crunch | a knock |
 | It costs speed | knees up, then thrown back, arms in the air | none | the board slaps | a faint flutter |
-| A stomp | sinks in, then stands wide and low for half a second | a burst all round | landing and slap at once | a heavy knock |
+| A stomp | sinks in, then straight up tall with the arms out level, for half a second | a wide, low sheet to both sides | landing and slap at once | a heavy knock |
+| A stomp too early | thrown back, arms in the air | as any landing | the board slaps | a faint flutter |
+| A stomp too late | folded over the knees, arms flapping | as any landing | the board slaps | a faint flutter |
 | An ollie | sits back, board curved up off its tail (`pops`, `curls`, `loads` in `BoardFlex.h`), springs straight (`snaps`), nose up for a moment (`hangs`) | as any jump | a knock from the tail | none |
 
-**The same tap at a touchdown is a stomp** (`stompOn`). Legs that have just begun to fold give with the landing and still have all their way to go, so they carry `stompHolds` more, 25 percent, which is a drop 1.6 times as high. Folded up too early they have nothing left to give, and the landing is the usual one. For a second after it the rider can be further off balance (`stompWide`). Up to 0.12 s late it still steadies, but no longer softens the hit. `tests/test_pump.cpp` checks both.
+**The same tap at a touchdown is a stomp** (`stompOn`). Legs that have just begun to fold give with the landing and still have all their way to go, so they carry `stompHolds` more, 25 percent, which is a drop 1.6 times as high. Folded up too early they have nothing left to give, and the landing is the usual one. Any big landing folds the legs deep, so what shows a stomp is how the rider comes up out of it. A tap that missed it is told in `State::missed`: -1 too early, 1 too late, after a jump longer than `stompFrom`. A press that began in the air has the landing in mind and may last `tapAir`, 0.2 s. For a second after it the rider can be further off balance (`stompWide`). Up to 0.12 s late it still steadies, but no longer softens the hit. `tests/test_pump.cpp` checks both.
 
 ## Pushing along
 

@@ -4,6 +4,7 @@
 #pragma once
 #include "Courses.h"
 #include "ShadeMap.h"
+#include "Stones.h"
 
 namespace board {
 
@@ -142,7 +143,7 @@ public:
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
             buildLifts();
-            buildBits();
+            noting([this] { buildBits(); });
             return;
         }
         buildLand();
@@ -152,7 +153,7 @@ public:
         buildCliffs();
         buildNotches();
         buildCavern();
-        buildBits();
+        noting([this] { buildBits(); });
         buildFences();
         putSigns();
         for (const Sight& it : c.sights()) {
@@ -167,6 +168,33 @@ public:
         buildRocks();
         buildCountry();
         if (!c.fold.empty()) clothe();
+    }
+
+    // Where the rocks, logs and stumps drawn on and beside the run show through the snow, as high up as a board meets them.
+    // The open edges (buildBrinks) are left out: they are so steep that the ride has no loose snow there either.
+    std::shared_ptr<const Stones> stones() const {
+        auto all = std::make_shared<Stones>();
+        const auto tri = [&](const Vec3& a, const Vec3& b, const Vec3& c) {
+            const double wide = std::max({length(b - a), length(c - b), length(a - c)}), snow = course.height(a.x, a.y);
+            if (std::min({a.z, b.z, c.z}) > snow + 0.35 + 1.5 * wide || std::max({a.z, b.z, c.z}) < snow - 1.5 * wide) return;  // far over it, or buried
+            const int n = std::min(60, 1 + int(wide / (Stones::cell * 0.8)));
+            for (int i = 0; i <= n; ++i) for (int k = 0; i + k <= n; ++k) {
+                const Vec3 p = a + (b - a) * (double(i) / n) + (c - a) * (double(k) / n);
+                if (all->at(p.x, p.y)) continue;
+                const double over = p.z - course.height(p.x, p.y);
+                if (over > 0.01 && over < 0.35) all->spots.insert(Stones::key(p.x, p.y));
+            }
+        };
+        const auto shape = [&](const Shape& s, size_t from, size_t to, const Placement& p) {
+            const double c = std::cos(p.yaw), d = std::sin(p.yaw);
+            const auto at = [&](size_t i) { const auto& v = s.vertices[s.indices[i]]; return Vec3{p.x + p.scale * (v.x * c - v.y * d), p.y + p.scale * (v.x * d + v.y * c), p.z + p.scale * v.z}; };
+            for (size_t i = from; i + 2 < to; i += 3) if (s.vertices[s.indices[i]].tone < 0.5) tri(at(i), at(i + 1), at(i + 2));  // the paler ones are snow that lies on it
+        };
+        for (Kind kind : {RockLow, RockTall, RockSplit})
+            for (const Placement& p : placements[kind])  // they lean so little that it is left out
+                if (course.mountain || (p.x > -5 && p.x < course.length + 5 && std::fabs(p.y - course.trackCentre(p.x)) < course.trackHalf(p.x) + 3 + p.scale)) shape(shapes[kind], 0, shapes[kind].indices.size(), p);
+        for (const auto& [from, to] : hard_) shape(cable, from, to, {0, 0, 0, 0, 1, 0});
+        return all;
     }
 
     double mist(double as) const { return course.fold.mist(as); }  // the air over it, for Look/ink.hlsl
@@ -2104,6 +2132,10 @@ public:
             }
         }
     }
+
+    // Keeps which part of `cable` was made by it, for `stones`.
+    template <class Make> void noting(const Make& make) { const size_t from = cable.indices.size(); make(); hard_.push_back({from, cable.indices.size()}); }
+    std::vector<std::pair<size_t, size_t>> hard_;
 
     // The open edges beside a run: a face of rock over the steep snow, which it follows closely enough to ride and fall on.
     void buildBrinks() {
