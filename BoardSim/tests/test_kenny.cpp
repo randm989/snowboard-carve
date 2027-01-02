@@ -40,23 +40,23 @@ static double inAir(const Course& c, const State& s, bool flips) {
 }
 
 struct Flight { double air = 0, flew = 0, load = 0, flipped = 0, x = 0, y = 0; bool away = false; Fall fall = Fall::None; double left = -1, landed = -1; };  // the last two: when, s
-static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed, int deck = -1, double hold = 0.61, bool levels = true, std::vector<State>* film = nullptr) {
+static Flight fly(const Course& c, const Ledge& e, double y, double speed, Off how, unsigned seed, int deck = -1, double hold = 0.61, bool levels = true, std::vector<State>* film = nullptr, double slant = 0, double after = 0) {  // `slant`: how far to the side they go, per metre down. `after`: s to go on after a fall
     const double from = e.x - 42;
-    const Ground at = c.sample(from, y);
+    const Ground at = c.sample(from, y - 42 * slant);
     BoardSim b;
     if (deck >= 0) { Trials().ride(b.tune); Boards::fit(b.tune, deck); }
-    b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
+    b.reset(at.point, onPlane({1, slant, 0}, at.normal), speed);
     StickLean stick;
     stick.reset(b.s.heading);
     PilotOptions o;
     o.speed = 24;
-    o.lane = [&](double x) { return y + (c.trackCentre(x) - y) * std::max(0.0, std::min(1.0, (x - e.x - 50) / 60)); };
+    o.lane = [&](double x) { return y + slant * std::min(x - e.x, 12.0) + (c.trackCentre(x) - y) * std::max(0.0, std::min(1.0, (x - e.x - 50) / 60)); };
     Pilot pilot(c, seed % 2 ? skills::expert : skills::intermediate, seed + 1, o);
     Flight f;
     const State& s = b.s;
     bool up = false, down = false;
     double lip = 0, landed = 0;
-    for (double t = 0; t < 30 && s.fall == Fall::None && s.pos.x < e.x + 105; t += DT) {
+    for (double t = 0, lies = 0; t < 30 && (s.fall == Fall::None || (lies += DT) < after) && s.pos.x < e.x + 105; t += DT) {
         Input in = pilot(s, DT);
         const double v = length(s.vel);
         if (!up && !s.airborne && s.pos.x < e.x) in.lean = one(s.balancedLean * s.travel / 0.9), in.left = in.right = in.twist = 0;
@@ -165,6 +165,38 @@ static void seen(const Course& c) {
             }
             CHECK(most.flights > 0 && most.longest < 0.1, "%.1f m at %.0f m, %s: of %d flights the cliff hides the rider for %.2f s at most; the view turns by %.0f deg/s and the eye moves past the rider by %.1f m/s at most", e.height, e.x, RideCamera::nameOf(style), most.flights, most.longest, most.turned, most.moved);
         }
+        // And on every line there is: at any place along it, on a slant, sliding round its low end, and for those who fall there.
+        struct Line { double y, slant, speed; Off how; };
+        std::vector<Line> lines;
+        for (double y = e.y0 - 1; y <= e.y1 + 1; y += 1.5) for (double slant : {-0.5, -0.25, 0.0, 0.25, 0.5}) for (double speed : {3.0, 5.0, 8.0}) for (Off how : {Glide, Hop}) lines.push_back({y, slant, speed, how});
+        std::vector<std::pair<double, double>> hid(lines.size());  // for how long, and up to what y
+        next = 0;
+        crew.clear();
+        for (int w = 0; w < 4; ++w) crew.emplace_back([&] {
+            for (size_t n; (n = next++) < lines.size();) {
+                const Line& l = lines[n];
+                std::vector<State> film;
+                fly(c, e, l.y, l.speed, l.how, 1, -1, 0.61, true, &film, l.slant, 2);
+                if (film.empty()) continue;
+                RideCamera cam;
+                cam.restart(film[0], film[0].heading, c);
+                double run = 0;
+                for (size_t i = 2; i < film.size(); i += 2) {
+                    const State& s = film[i];
+                    cam.update(s, s.pos, {}, c, 2 * DT);
+                    const double past = s.pos.x - e.lip(s.pos.y);
+                    if (past < -3 || past > 30) continue;
+                    const Vec3 rider = s.pos - s.swung;
+                    bool hidden = false;
+                    for (double up : {0.9, 1.5}) hidden = hidden || (rock.between(c, cam.eye, rider + Vec3{0, 0, up}) && !rock.between(c, rider + Vec3{0.5, 0, 25}, rider + Vec3{0, 0, up}));
+                    run = hidden ? run + 2 * DT : 0;
+                    if (run > hid[n].first) hid[n] = {run, s.pos.y};
+                }
+            }
+        });
+        for (std::thread& t : crew) t.join();
+        const size_t worst = size_t(std::max_element(hid.begin(), hid.end()) - hid.begin());
+        CHECK(hid[worst].first < 0.15, "%.1f m at %.0f m: on %d lines over it and round its ends it hides the rider for %.2f s at most, at %.0f m to the side", e.height, e.x, int(lines.size()), hid[worst].first, hid[worst].second);
     }
 }
 

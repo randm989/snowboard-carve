@@ -69,7 +69,7 @@ public:
     double cliffUp = 5.4, cliffBack = 4.6, cliffFoot = 0.02, cliffSoon = 2.4;  // s before the edge
     // A slow rider falls right down the face, and an eye that far behind them would still be over the top of the cliff, with its edge between them.
     // So the eye comes closer, out over the drop, as far as it takes to see them from the edge to the landing. Least: the share of its distance left.
-    double closest = 0.12;
+    double closest = 0.02;
     // The lens from top to bottom, in degrees, for a picture of this shape (width / height). Half a screen is too narrow to
     // see where a turn leads, or so wide that the sides are stretched. Ordinary screens keep what they have.
     static double lens(double degrees, double aspect) {
@@ -157,7 +157,7 @@ public:
         if (dt > 0) {
             judge(s, course, dt);
             flight_ = s.fall == Fall::None && s.airborne ? s.airTime + leftInAir(s, course) : 0;
-            outTo_ = (cliff_ > 0 || out_.at < 0.98) && s.fall == Fall::None && style != Steady ? outFor(s, pos, course) : 1;
+            outTo_ = (cliff_ > 0 || out_.at < 0.98 || underCliff(s, course)) && style != Steady ? outFor(s, pos, course) : 1;
             const int steps = std::max(1, int(std::ceil(dt * 120 - 1e-6)));  // small steps, so every frame rate sees the same
             const Vec3 start = from_;
             swingTo_ = swingFor(pos + aside_, course, s.fall == Fall::None ? 0.35 : 0);
@@ -624,8 +624,8 @@ private:
         return swing;
     }
     // Whether a spot is in the snow, or in the rock of a tall cliff or the roll that hangs over its edge.
-    static bool buried(const Course& course, const Vec3& p) {
-        if (ground(course, p.x, p.y) > p.z) return true;
+    static bool buried(const Course& course, const Vec3& p, bool land = true) {
+        if (land && ground(course, p.x, p.y) > p.z) return true;
         int nth = 0;
         for (const Ledge& e : course.ledges()) {
             ++nth;
@@ -648,19 +648,30 @@ private:
         }
         return false;
     }
+    // Whether a rider is below the edge of a tall cliff, or beside the end of one, where its corner can hide them as they slide past.
+    static bool underCliff(const State& s, const Course& course) {
+        for (const Ledge& e : course.ledges()) {
+            if (!e.crag || e.height <= 5 || s.pos.y < e.y0 - 6 || s.pos.y > e.y1 + 6) continue;
+            const double past = s.pos.x - e.lip(s.pos.y);
+            if (past > -1 && past < 16) return true;
+        }
+        return false;
+    }
     // How far back the eye may stand, as a share of where it would like to be, for a clear line to a rider in the air, now and a moment on.
     double outFor(const State& s, const Vec3& pos, const Course& course) const {
         Shot shot = now();
         const double falls = 9.81 * ridePace * ridePace, whole = shot.back / std::max(1e-3, out_.at);
         double out = 1;
-        for (double t : {0.0, 0.15, 0.3, 0.45}) {
-            Vec3 at = pos + s.vel * t - Vec3{0, 0, falls * t * t / 2};
-            at.z = std::max(at.z, ground(course, at.x, at.y));
+        const bool flies = s.airborne && s.fall == Fall::None;  // on the snow only the rock counts: the ground is for `liftFor`
+        for (double t : {0.0, 0.15, 0.3, 0.45, 0.6}) {
+            Vec3 at = pos + s.vel * t - Vec3{0, 0, flies ? falls * t * t / 2 : 0};
+            at.z = flies ? std::max(at.z, ground(course, at.x, at.y)) : ground(course, at.x, at.y);
             const auto clear = [&](double share) {
                 shot.back = whole * share;
                 const Vec3 from = eyeAt(at, shot, swing_.at) + Vec3{0, 0, lift_.at};
-                if (buried(course, from - Vec3{0, 0, 0.5})) return false;  // or it would be pushed up to the top of the cliff
-                for (double up : {0.3, 1.5}) for (int i = 1; i < 14; ++i) if (buried(course, at + Vec3{0, 0, up} + (from - at - Vec3{0, 0, up}) * (i / 14.0))) return false;
+                if (buried(course, from - Vec3{0, 0, 0.5}, flies)) return false;  // or it would be pushed up to the top of the cliff
+                for (const Vec3& by : {Vec3{0, -0.9, 0}, Vec3{0, 0.9, 0}, Vec3{-1.0, 0, 0}}) if (buried(course, from + by, false)) return false;  // or rock fills half the picture
+                for (double up : {0.3, 1.5}) for (int i = 1; i < 14; ++i) if (buried(course, at + Vec3{0, 0, up} + (from - at - Vec3{0, 0, up}) * (i / 14.0), flies)) return false;
                 return true;
             };
             if (clear(out)) continue;
