@@ -39,7 +39,7 @@ inline Layout knuckles() {
         for (double y = from; y <= to + 0.1; y += 2.3) l.boulder(x + lean * (y - from) + 0.8 * std::sin(1.9 * y + x), y, 1.15 + 0.3 * std::sin(2.7 * y + x));
     };
     band(752, -17, -9.5, 0.2); band(780, -10.5, -1, -0.2); band(808, -19, -9.5, 0.25);
-    band(772, 9, 13.5, 0.2); band(797, 14.5, 19, -0.2); band(818, 3, 7.5, 0.2);
+    band(771, 14.4, 19, 0.2); band(796, 8, 12.6, -0.2); band(820, 8.6, 13.2, 0.2);
     l.hem(64, 850, 4.2);
     l.overhead = -46;
     l.sections = {{0, "Drop in", "It's steep from the first metre, and the lift runs right over it. Turn early."},

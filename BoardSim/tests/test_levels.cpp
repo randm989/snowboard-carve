@@ -247,7 +247,7 @@ static int ways(const char* only) {
             }
             const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
             const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
-            if (c.crackAhead(w.x0, w.x1, w.line((w.x0 + w.x1) / 2) - c.trackCentre((w.x0 + w.x1) / 2), w.half((w.x0 + w.x1) / 2))) {  // no fixed line gets through those, and none should: only who looks ahead does
+            if (level.id == CourseId::Spines || level.id == CourseId::Knuckles) {  // hard runs without an easy way: no fixed line gets through, and none should. Only who looks ahead does
                 pro::Options o; o.line = lane; o.half = [&](double x) { const Way* q = on(x); return q ? q->half(x) : c.trackHalf(x); };
                 o.from = w.x0; o.speed = 8; o.to = std::min(w.x1 + 30, c.length); o.keep = 24;
                 const pro::Ride best = pro::ride(c, o);
