@@ -419,6 +419,10 @@ public:
         if (!race_.empty()) runRace(dt);
     }
 
+    // How near a long lens brings everybody: below 1 they are made as finely as if they stood that much closer. For a photographer's picture,
+    // whom a far figure's plain shape would spoil. Set it back to 1 for the player's own eyes.
+    double lens = 1;
+
     // Once a frame, after the snow has moved. `blend` is how far the picture is between the last two steps.
     // eye and way: where the camera is and which way it looks; those behind it are not drawn.
     void draw(Snow& snow, const Vec3& eye, const Vec3& way, double dt, double blend = 1) {
@@ -1824,6 +1828,7 @@ private:
     // Further off, a figure is only made again with its next pose, and moved along until then.
     void again(Person& p, const State& s, double away, const Snow& snow) {
         const Vec3 hand = p.animator.pose[rider::Head].pos;
+        if (lens < 1) { paint(p.animator, p.outfit, p.sink, s, away, snow); p.drawn.clear(); return; }
         const bool posed = hand.x != p.drawnHand.x || hand.y != p.drawnHand.y || hand.z != p.drawnHand.z || (p.animator.panel.on && p.drawnPose != p.animator.drawings());
         const size_t from = mesh.vertices.size(), under = cast.vertices.size();
         if (p.drawn.empty() || (posed && (away < 65 || p.drawnAge > 0.15))) {
@@ -1852,11 +1857,11 @@ private:
         }
     }
     void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow, double there = 1) {
-        const int detail = rider::detailAt(away);
+        const int detail = rider::detailAt(away * lens);
         const size_t from = mesh.vertices.size();
         rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
-        const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
+        const double fade = smooth((away * lens - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
         const Vec3 sun = day_.toSun();
         for (size_t i = from; i < mesh.vertices.size(); ++i) {
             const Shape::Vertex& v = mesh.vertices[i];

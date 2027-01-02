@@ -29,6 +29,7 @@ struct Photo {
     enum Kind { Flying, Passing, Fallen, Closer, Carving, Trailing } kind = Flying;
     double good = 0;           // how much there is to see, to choose between them
     int slot = 0;              // the number that the host and the menus know it by. A better one may take over that of another
+    double closeness() const { return std::min(1.0, std::tan(fov / 114.59) / 0.7); }  // how much closer things look than to the player, for Riders::lens
     std::string name() const { return painting(size_t(slot)); }
     static std::string painting(size_t number) { return "photo" + std::to_string(number); }  // what the menus call it, see ui::paintings()
 };

@@ -1296,6 +1296,7 @@ EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
 EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, double wy, double wz, double dt) {
+    if (dt > 0) riders->lens = 1;
     riders->hours = hours;
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
@@ -1330,6 +1331,7 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
 EXPORT(photoToTake) const double* photoToTake() {
     out[0] = photoDue ? photoDue->slot : -1;
     if (photoDue) { const Photo& p = *photoDue; const double v[] = {p.eye.x, p.eye.y, p.eye.z, p.target.x, p.target.y, p.target.z, p.fov, p.shape}; std::copy(std::begin(v), std::end(v), out + 1); }
+    if (photoDue) riders->lens = photoDue->closeness();  // until the next frame
     photoDue.reset();
     return out;
 }
