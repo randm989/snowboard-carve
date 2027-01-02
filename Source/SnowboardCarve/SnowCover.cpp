@@ -358,6 +358,7 @@ void ASnowCover::DrawSwell(const board::Course& Course)
 
 void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideLayPatch);
 	// It moves by whole metres, so most of its points lie where others lay before, and only the new edge has to be asked for. Asking
 	// for all of them took about 8 ms, once a metre. A blast changes the snow, so after one nothing is kept.
 	constexpr int32 PerMetre = 20;
@@ -457,8 +458,9 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 /** One square a clump, turned to the eye. All of them are always there, the spare ones with no size. */
 void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above)
 {
-	// In blocks, so that what is not in the air costs nothing: a block is a section of its own, and an empty one is hidden and left alone.
-	constexpr int32 Block = 120, Blocks = (board::Snow::maxGrains + board::Gusts::mostHaze + Block - 1) / Block;
+	TRACE_CPUPROFILER_EVENT_SCOPE(HeelsideSpray);
+	// In blocks, so that what is not in the air costs nothing, but few of them, as each costs something to send: a block is a section of its own, and an empty one is hidden and left alone.
+	constexpr int32 Block = 370, Blocks = (board::Snow::maxGrains + board::Gusts::mostHaze + Block - 1) / Block;
 	const int32 Clumps = static_cast<int32>(Snow.grains.size()), Flying = Clumps + static_cast<int32>(Haze.size());
 	TArray<FVector> Normals;
 	Normals.Init(FVector::UpVector, Block * 4);
