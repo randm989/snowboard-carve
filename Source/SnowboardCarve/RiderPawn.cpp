@@ -281,11 +281,12 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 		{
 			continue;
 		}
-		const bool bGood = board::standing(static_cast<board::CourseId>(Number - 1));
+		const board::OwnLevel& File = *board::fileLevel(static_cast<board::CourseId>(Number - 1));
+		const bool bGood = File.good();
 		if (Live)
 		{
 			std::string Words = bGood ? "ok" : "";
-			for (const std::string& Wrong : board::ownLevels()[static_cast<size_t>(Number - 1 - board::firstOwn)]->wrong)
+			for (const std::string& Wrong : File.wrong)
 			{
 				Words += Wrong + "\n";
 			}
@@ -374,7 +375,7 @@ void ARiderPawn::TendTalk(double DeltaSeconds)
 	{
 		return;
 	}
-	const board::OwnLevel* Own = board::ownLevel(static_cast<board::CourseId>(CourseNumber - 1));
+	const board::OwnLevel* Own = board::riddenLevel(static_cast<board::CourseId>(CourseNumber - 1));
 	const bool bCan = Ui.pausing() && Own && !IsTogether();
 	if (bCan && !bToldWhere)
 	{
@@ -626,7 +627,7 @@ void ARiderPawn::MeetFriends()
 	{
 		Together->Split.SetReady();
 	}
-	if (GetHalf() == 2 && Session.stage() == board::Together::Joined && !Session.ownRun().empty() && Session.turn() != HillTurn)
+	if (GetHalf() == 2 && Session.stage() == board::Together::Joined && Session.turn() != HillTurn)
 	{
 		if (OwnLevels->Read().Contains(CourseNumber))
 		{
@@ -946,7 +947,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.skip = Lift->hint();
 	if (Live)
 	{
-		View.live = !board::isOwn(static_cast<board::CourseId>(CourseNumber - 1)) ? ui::RideView::BuiltIn : Live->IsHeard() ? ui::RideView::Listens : ui::RideView::Nobody;
+		View.live = !board::riddenLevel(static_cast<board::CourseId>(CourseNumber - 1)) ? ui::RideView::BuiltIn : Live->IsHeard() ? ui::RideView::Listens : ui::RideView::Nobody;
 		View.talk = Live->GetLine();
 	}
 	View.cover = FMath::Max(Lift->fade(), Missions->gone.on() ? 0.0 : Lost.fade());
@@ -1425,6 +1426,13 @@ void ARiderPawn::Tick(float DeltaSeconds)
 					First = static_cast<int32>(Own->level.id) + 1;
 				}
 			}
+			for (const auto& [Id, File] : board::runFiles()) // one of the game's own
+			{
+				if (File.newest->key == Key)
+				{
+					First = Id + 1;
+				}
+			}
 		}
 		const bool bShared = Together->HostsAtOnce() || Together->JoinsAtOnce(); // the others don't have the files
 		ChooseCourse(board::standing(static_cast<board::CourseId>(First - 1)) && !(bShared && board::isOwn(static_cast<board::CourseId>(First - 1))) ? First : 1);
@@ -1709,7 +1717,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			PutBack();
 		}
 	}
-	if (board::isOwn(static_cast<board::CourseId>(CourseNumber - 1)))
+	if (board::riddenLevel(static_cast<board::CourseId>(CourseNumber - 1)))
 	{
 		LastStretch.note(Sim.s, *Course->GetCourse(), DeltaSeconds);
 	}

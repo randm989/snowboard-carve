@@ -83,7 +83,7 @@ public:
     // All that somebody has to know who hears "make that one bigger", and can't see the hill. Places are as in the level file.
     std::string tell(const State& s, const Course& c, const Layout& l, const std::string& file) const {
         std::string t = "File: " + file + "\n";
-        const OwnLevel* own = ownLevel(c.id);
+        const OwnLevel* own = riddenLevel(c.id);
         const auto place = [&](double at) { return num(own ? own->told(at) : at); };  // as the file counts it
         if (own && !own->alongs.empty()) t += "This level has a \"route\": every x below is metres along it, as in the file. An off below is measured straight to the side, so where the run goes across the hill it is larger than the one in the file, which is square to the run.\n";
         const double x = s.pos.x, off = s.pos.y - l.line(x), speed = length(s.vel);
@@ -136,7 +136,7 @@ private:
     static std::vector<std::pair<double, std::string>> around(const Course& c, const Layout& l) {
         std::vector<std::pair<double, std::string>> all;
         const auto add = [&](double x, const std::string& what) { all.push_back({x, what}); };
-        const OwnLevel* own = ownLevel(c.id);
+        const OwnLevel* own = riddenLevel(c.id);
         const auto place = [&](double x) { return num(own ? own->told(x) : x); };
         const auto at = [&](double x, double y) { return "off " + num(y - l.line(x)); };
         for (const FlowJump& j : l.jumps) add(j.lip, "a jump (jumps), " + at(j.lip, j.y) + ", " + num(j.shape.high) + " m high, " + num(2 * j.half) + " m wide");

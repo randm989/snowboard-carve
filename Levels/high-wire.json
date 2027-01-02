@@ -1,0 +1,69 @@
+// High Wire, one of the game's own runs: this file is the run. Change it while it's being ridden and the hill changes with it. Its name, its place on the
+// trail map, best times, goals and missions stay as they are, for they go by "replaces".
+// A blue run along the top of a ridge. The riding is easy; what is on either side of it is not. On the left the ridge breaks off in a cliff that nobody
+// comes back from, on the right it falls away as an open face, which can be ridden and leads back to the end of the ridge. Two gaps cut right through it
+// and have to be jumped. Shaped after See Forever at Telluride and Ridge Run at Heavenly, both blue: every 100 to 200 m the crest turns by 40 to 70
+// degrees, and short pitches of 16 to 20 degrees part long stretches of 3 to 6.
+{
+  "format": 1,
+  "replaces": "high-wire",
+  "name": "High Wire",
+  "rating": "blue",
+  "length": 1640,
+  "side": 84,
+  "people": 0,
+  "pitch": [[0, 7], [45, 12], [110, 13], [175, 8], [250, 6], [330, 7], [395, 12], [450, 9], [515, 7.5], [560, 10], [598, 14], [607, 24], [625, 22], [660, 9], [720, 5.5], [790, 6], [865, 13], [920, 9], [960, 9], [1000, 14], [1016, 15], [1026, 25], [1039, 26], [1051, 14], [1080, 8], [1140, 9], [1220, 9.5], [1290, 13], [1390, 11], [1470, 9], [1570, 9], [1640, 9.5]],
+  "width": [[0, 32], [70, 24], [150, 16], [250, 14], [420, 15.0], [520, 15.0], [600, 14], [660, 16], [780, 13.6], [940, 15.0], [1015, 14], [1080, 16], [1200, 14], [1330, 18], [1430, 28], [1640, 32]],
+  "flat": [[0, 12], [150, 9.0], [1330, 9.0], [1430, 14], [1640, 16]],
+  "bankLeft": [[0, 3.43], [130, 9.65], [1290, 9.65], [1420, 4.57], [1640, 4.57]],
+  "bankRight": [[0, 3.43], [130, 5.14], [1290, 5.14], [1640, 4.57]],
+  "shoulder": 2.5,
+  "woods": [[0, 0.6], [120, 0.45], [400, 0.3], [1200, 0.35], [1420, 0.6], [1640, 0.35]],
+  "snowBeside": "medium",
+  "snowBesideShare": 0.8,
+  "ground": {"woodsEdge": 9, "across": 0.35, "along": 0.4, "luck": 1.6, "clumps": false},
+  // A cliff all along the left. On the right the ground falls away as an open face that can be ridden.
+  "drops": [{"side": "left", "from": 95, "fullFrom": 165, "fullTo": 1290, "to": 1430, "off": 2.5, "depth": 85, "face": 13, "lost": true}, {"side": "right", "from": 150, "fullFrom": 270, "fullTo": 960, "to": 1490, "off": 2, "depth": 19, "face": 46, "lost": false}],
+  // The gaps: each at the end of a straight, down a pitch that is steep enough to be over it at an ordinary speed.
+  "jumps": [{"x": 605, "width": 13, "runUp": 10.5, "height": 1.45, "crest": 0.5, "landing": 26.57, "foot": 3}, {"x": 1023, "width": 13, "runUp": 10.5, "height": 1.45, "crest": 0.5, "landing": 26.57, "foot": 3}],
+  "gaps": [{"x": 605, "gap": 2.4}, {"x": 1023, "gap": 3}],
+  "hints": [
+    {"x": 0, "name": "The summit", "hint": "Easy turns from here. Mind the left side."},
+    {"x": 150, "name": "The ridge", "hint": "Look along the ridge, not down. It's wider than it feels."},
+    {"x": 500, "name": "First gap", "hint": "Gap ahead. Straighten out early and go straight off the lip."},
+    {"x": 680, "name": "The crest", "hint": "Cliff on the left. On the right you can drop in any time."},
+    {"x": 925, "name": "Second gap", "hint": "Another gap, a bit wider. Let it run, then straight off the lip."},
+    {"x": 1100, "name": "The long view", "hint": "Breathe out. Big, easy turns."},
+    {"x": 1400, "name": "Back in the trees", "hint": "That's the ridge. Let it run."}
+  ],
+  // Rock stands out of the crest here and there, and along the cliff on the outside of its bends: the last thing before the drop.
+  "boulders": [
+    {"x": 236, "off": 10.9, "size": 1.5}, {"x": 240.5, "off": 12.5, "size": 0.9}, {"x": 384, "off": 11.4, "size": 1.8}, {"x": 389, "off": 12.9, "size": 1.1},
+    {"x": 729, "off": 11.5, "size": 1.6}, {"x": 827, "off": 10.5, "size": 1.3}, {"x": 832, "off": 11.3, "size": 2}, {"x": 1126, "off": 12, "size": 1.7},
+    {"x": 1131, "off": 13.5, "size": 1}, {"x": 1248, "off": 11.3, "size": 1.9}, {"x": 182, "off": -9.8, "size": 1}, {"x": 318, "off": -9.1, "size": 1.2},
+    {"x": 324, "off": -9.3, "size": 0.8}, {"x": 883, "off": -9.3, "size": 1.4}, {"x": 889, "off": -9.1, "size": 0.8}, {"x": 1190, "off": -9, "size": 1.3}
+  ],
+  "winding": {"path": [[0, 0], [55, 0], [190, 40], [325, -22], [440, 30], [555, -14], [655, -14], [770, 40], [880, -20], [965, 8], [1070, 8], [1190, -38], [1310, 30], [1430, -12], [1640, 62]], "dig": 1},
+  // The face beside the ridge, for whoever turns off to the right, or slips.
+  "crossings": [{"key": "lee-side", "name": "The Lee Side", "hint": "Down off the ridge and into soft snow. It meets the run again at the bottom.", "from": 270, "to": 1500, "width": 26, "snow": "medium", "path": [[325, 63.98], [430, 61.11], [550, 101.76], [660, 101.7], [775, 60.36], [900, 108.08], [1040, 78], [1180, 117.09], [1310, 50.04], [1410, 54.89]]}],
+  // Small ones, for it is narrow and there is a cliff.
+  "features": [
+    {"kind": "lip", "x": 60.3, "off": -4.5, "height": 0.78, "width": 5},
+    {"kind": "spine", "sort": "winding", "x": 157, "off": 2.4, "height": 0.71, "width": 4, "turn": 3},
+    {"kind": "pillows", "x": 293.6, "off": -1.7, "height": 0.37, "width": 3.9},
+    {"kind": "stump", "x": 357.1, "off": -1.7, "height": 0.34, "width": 1},
+    {"kind": "lip", "sort": "skewed", "x": 458.7, "off": -0.2, "height": 0.85, "width": 2.4, "taller": "right"},
+    {"kind": "spine", "x": 540.1, "off": -0.4, "height": 0.54, "width": 2.4, "turn": 4, "taller": "right"},
+    {"kind": "hump", "sort": "pair", "x": 655.5, "off": 0.4, "height": 0.65, "width": 2.4},
+    {"kind": "stump", "sort": "row", "x": 752.2, "off": -0.4, "height": 0.4, "width": 1, "taller": "right"},
+    {"kind": "spine", "sort": "winding", "x": 824.4, "off": -0.3, "height": 0.51, "width": 2.4, "turn": 6, "taller": "right"},
+    {"kind": "bowl", "x": 905.4, "off": -1.4, "height": 0.27, "width": 6.4, "taller": "right"},
+    {"kind": "rolls", "x": 1079.4, "off": 0.2, "height": 0.22, "width": 2.4, "taller": "left"},
+    {"kind": "lip", "sort": "step down", "x": 1153.8, "off": -0.4, "height": 0.77, "width": 2.4, "taller": "right"},
+    {"kind": "hump", "sort": "long", "x": 1236, "off": 1.6, "height": 0.54, "width": 4.8, "taller": "left"},
+    {"kind": "stump", "x": 1340.2, "off": -2, "height": 0.38, "width": 1, "taller": "right"},
+    {"kind": "ledge", "x": 1409.1, "off": -2.6, "height": 0.69, "width": 8, "taller": "right"},
+    {"kind": "rolls", "sort": "growing", "x": 1516.7, "off": -8.3, "height": 0.22, "width": 9.8},
+    {"kind": "bank", "x": 1584.2, "off": 16, "height": 0.71, "width": 5.6, "turn": -19}
+  ]
+}

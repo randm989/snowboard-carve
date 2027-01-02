@@ -1,0 +1,79 @@
+// Boarder Cross, one of the game's own runs: this file is the run. Change it while it's being ridden and the hill changes with it. Its name, its place on
+// the trail map, best times, goals and missions stay as they are, for they go by "replaces".
+// Timing: a race course that starts like the real ones (900 to 1,300 m) and turns the whole way down. Every turn is a berm: the wall takes up four fifths
+// of the run, and the run is narrower there, so narrow that the shortest way down has to turn almost as much as the middle does. What lies inside a wall
+// changes from one to the next, clean snow or slow snow, so that no one line is right for all of them. The turns run into each other, so what holds the
+// speed down is the riding, not a straight. Each landing is shaped for a rider who lets go of jump early as well as for one who times it.
+{
+  "format": 1,
+  "replaces": "boarder-cross",
+  "name": "Boarder Cross",
+  "rating": "blue",
+  // "raceDay" sets up the arch, the black edges, the flags beside every lip and inside every bend, the crowd and the judges. They move with the bends.
+  "race": {"start": 4.5, "raceDay": true},
+  "length": 1722,  // metres along the route, as is every x below
+  "side": 45,
+  "route": {
+    // [where along the run, degrees off straight down after it, metres it takes]. The five with 0.1 tighten at once, so that one wall ends where the next begins.
+    "legs": [
+      [135.5, 58, 79], [208.5, -42, 67], [348, 60, 86], [453, -64, 74], [597, 52, 82], [659.5, -40, 43, 0.1],
+      [702.5, 40, 43, 0.1], [745.5, -40, 43, 0.1], [788.5, 40, 43, 0.1], [831.5, -40, 43, 0.1], [883, 0, 60], [1006.5, 62, 67],
+      [1107, -62, 82], [1186.5, 60, 77], [1322.5, -42, 67], [1456, 62, 74], [1530, -58, 74], [1660.5, -20, 55]
+    ],
+    "banks": 34, "bankShare": 0.8, "pinch": 0.78, "steady": true
+  },
+  "pitch": [
+    [0, 8], [3.5, 8], [7, 25], [26, 25], [36, 8], [52, 8], [54, 8], [70, 34], [88, 34], [100, 9.4],
+    [169, 9.4], [179, 9.4], [236, 9.4], [244, 11], [258, 11], [258.5, 10], [273, 31], [293, 31], [309, 8], [381, 8],
+    [384, 4.8], [390, 4.8], [391.5, 18], [402, 30], [418, 30], [427, 9], [431, 8], [484, 8], [492, 8], [508, 8],
+    [510, 8], [521, 32], [548, 32], [560, 9.4], [632, 9.4], [642, 9.4], [675, 9.4], [685, 9.4], [718, 9.4], [728, 9.4],
+    [761, 9.4], [771, 9.4], [804, 9.4], [814, 9.4], [847, 9.4], [857, 8], [907, 8], [917, 9.8], [969, 9.8], [977, 9.4],
+    [1034, 9.4], [1045, 28], [1061, 28], [1070, 8], [1142, 8], [1152, 9.4], [1219, 9.4], [1227, 8], [1243, 8], [1246, 8],
+    [1254, 26], [1281, 26], [1293, 9.4], [1350, 9.4], [1358, 11], [1372, 11], [1372.5, 10], [1387, 31], [1407, 31], [1423, 9.4],
+    [1487, 9.4], [1497, 9.4], [1561, 9.4], [1569, 8], [1586, 8], [1589, 8], [1601, 34], [1625, 34], [1637, 9.4], [1682, 9.4],
+    [1694, 9], [1722, 6]
+  ],
+  "width": [[0, 26], [40, 14], [1682, 14], [1722, 26]],
+  "flat": 10,
+  "bankLeft": 12.41,
+  "bankRight": 12.41,
+  "shoulder": 3,
+  "woods": [[0, 0], [60, 0], [110, 0.7]],
+  "ground": {"woodsEdge": 8, "across": 0, "along": 0, "luck": 8.1, "clumps": false},
+  "rollers": [{"x": 917, "count": 4, "spacing": 13, "height": 0.5}],
+  // Slow snow inside some of the walls: shorter, but it costs speed.
+  "snowPatches": [
+    {"from": 103.9, "to": 167.1, "left": 1, "right": 10, "snow": "chopped", "blend": 2},
+    {"from": 317.9, "to": 378.1, "left": -1, "right": 10, "snow": "chopped", "blend": 2},
+    {"from": 564.2, "to": 629.8, "left": 0, "right": 10, "snow": "medium", "blend": 2},
+    {"from": 642.3, "to": 676.7, "left": -10, "right": -1, "snow": "chopped", "blend": 2},
+    {"from": 730.5, "to": 760.5, "left": -10, "right": 1, "snow": "chopped", "blend": 2},
+    {"from": 814.3, "to": 848.7, "left": -10, "right": 0, "snow": "medium", "blend": 2},
+    {"from": 859, "to": 907, "left": 1, "right": 10, "snow": "chopped", "blend": 2},
+    {"from": 1078.3, "to": 1135.7, "left": -10, "right": 1, "snow": "chopped", "blend": 2},
+    {"from": 1295.7, "to": 1349.3, "left": -10, "right": 0, "snow": "medium", "blend": 2},
+    {"from": 1426.4, "to": 1485.6, "left": 1, "right": 10, "snow": "chopped", "blend": 2},
+    {"from": 1641.2, "to": 1679.8, "left": -1, "right": 10, "snow": "chopped", "blend": 2}
+  ],
+  "jumps": [
+    // Table tops and steps up. Behind the second top the hill itself falls away.
+    {"x": 51, "width": 20, "sides": 8, "runUp": 11, "height": 1.75, "crest": 0.4, "landing": 11, "foot": 5, "gap": 6, "second": 1.8, "poles": false},
+    {"x": 507, "width": 20, "sides": 8, "runUp": 11, "height": 1.65, "crest": 0.4, "landing": 9, "foot": 5, "gap": 5, "second": 1.5, "poles": false},
+    {"x": 1242, "width": 20, "sides": 8, "runUp": 11, "height": 1.75, "crest": 0.4, "landing": 9, "foot": 5, "gap": 6, "second": 1.6, "poles": false},
+    {"x": 1585, "width": 20, "sides": 8, "runUp": 12, "height": 1.7, "crest": 0.4, "landing": 9, "foot": 5, "gap": 5, "second": 1.6, "poles": false},
+    // Hard drops: the snow runs out nearly level, then there is an edge, and the hill behind it steepens the way a rider falls.
+    {"x": 257, "width": 20, "sides": 8, "runUp": 12, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "poles": false},
+    {"x": 1371, "width": 20, "sides": 8, "runUp": 12, "height": 1.6, "crest": 20, "landing": 78, "foot": 0.2, "poles": false}
+  ],
+  "hints": [
+    {"x": 0, "name": "Out of the gate", "hint": "Jump at the lip. The slope behind it is steep."},
+    {"x": 92, "name": "The edge", "hint": "Two walls, then the ground is gone. Just ride off."},
+    {"x": 482, "name": "Up and over", "hint": "Straight off the wall, straight off the lip."},
+    {"x": 552, "name": "Six in a row", "hint": "Ride them on edge. Rough snow inside a wall is slow, but it is short.", "steer": "Rough snow inside a wall is slow, but it is short. Your call, every time."},
+    {"x": 907, "name": "Pump it", "hint": "Tap jump at each line."},
+    {"x": 1034, "name": "The way down", "hint": "High in. The wall lets you out into a steep drop."},
+    {"x": 1217, "name": "Over the table", "hint": "Jump at the lip, and you land where it's steep."},
+    {"x": 1285, "name": "One more edge", "hint": "One wall, and off it."},
+    {"x": 1559, "name": "Last jump", "hint": "Jump it straight. The finish is right there."}
+  ]
+}

@@ -156,6 +156,7 @@ struct OwnLevel {
     std::vector<double> alongs;       // for a run laid out along a route: how far along it each metre down the hill lies
     double told(double x) const { return alongs.empty() ? x : alongs[size_t(std::max(0.0, std::min(double(alongs.size() - 1), x + 0.5)))]; }  // a place down the hill, as its file counts it
     bool good() const { return wrong.empty() && !gone; }
+    int replaces = -1;                // the CourseId of the game's own run that this is the file of, or -1: see RunFile
 };
 inline std::vector<std::shared_ptr<OwnLevel>>& ownLevels() {
     static std::vector<std::shared_ptr<OwnLevel>> all;
@@ -166,10 +167,39 @@ inline std::map<std::string, std::shared_ptr<const ModelFile>>& modelFiles() {
     static std::map<std::string, std::shared_ptr<const ModelFile>> all;
     return all;
 }
+// The game's own runs that are files too, so that they can be changed while somebody rides them. Such a file says "replaces": and the run's key. The run
+// keeps its number, key, name and place in every list, so saves, missions and the trail map know it as before, and only its shape comes from the file.
+// LevelFile.h fills this. What levels/*.h has for such a run is only ridden when its file is missing or broken from the start.
+struct RunFile {
+    std::shared_ptr<OwnLevel> ridden, newest;  // the last one that could be read, and the last one that was saved
+    int saves = 0;                             // how often it has been read
+};
+inline std::map<int, RunFile>& runFiles() {
+    static std::map<int, RunFile> all;
+    return all;
+}
 inline bool isOwn(CourseId id) { return int(id) >= firstOwn; }
 inline const OwnLevel* ownLevel(CourseId id) {
     const size_t i = size_t(int(id) - firstOwn);
     return isOwn(id) && i < ownLevels().size() ? ownLevels()[i].get() : nullptr;
+}
+// Every level that is a file, as it was saved last: the player's own, and the game's runs.
+inline std::vector<std::shared_ptr<OwnLevel>> fileLevels() {
+    std::vector<std::shared_ptr<OwnLevel>> all = ownLevels();
+    for (const auto& [id, run] : runFiles()) all.push_back(run.newest);
+    return all;
+}
+// What was read from a level's file as it was saved last, for a level of the player's own and for a run of the game's that is a file.
+inline const OwnLevel* fileLevel(CourseId id) {
+    if (isOwn(id)) return ownLevel(id);
+    const auto at = runFiles().find(int(id));
+    return at == runFiles().end() ? nullptr : at->second.newest.get();
+}
+// And what the hill was made from: while the newest file has a mistake in it, a run of the game's keeps the one before.
+inline const OwnLevel* riddenLevel(CourseId id) {
+    if (isOwn(id)) return ownLevel(id);
+    const auto at = runFiles().find(int(id));
+    return at == runFiles().end() ? nullptr : at->second.ridden.get();
 }
 // Whether there is such a level, and it can be ridden.
 inline bool standing(CourseId id) {
@@ -180,6 +210,7 @@ inline bool standing(CourseId id) {
 }
 inline const Level& levelOf(CourseId id) {
     if (const OwnLevel* own = ownLevel(id)) return own->level;  // its name and key are there even when the rest can't be read
+    if (const auto at = runFiles().find(int(id)); at != runFiles().end() && at->second.ridden) return at->second.ridden->level;
     for (const Level& l : levels) if (l.id == id) return l;
     for (const Level& l : resting) if (l.id == id) return l;
     return levels[0];
@@ -639,7 +670,7 @@ public:
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
     double levelled(double x, double y) const {
-        const double out = y - l_.line(x), t = (l_.route(x + 1) - l_.route(x - 1)) / 2, in = 1 - ease((std::fabs(out) - l_.half(x)) / (l_.trench > 0 ? 30 : 14));
+        const double out = y - l_.line(x), t = (l_.route(x + 1) - l_.route(x - 1)) / 2, in = 1 - ease((std::fabs(out) - l_.half(x)) / (l_.shelf > 0 ? l_.shelf : l_.trench > 0 ? 30 : 14));
         return in <= 0 || t == 0 ? 0 : in * (dropTo(x) - dropTo(x + out * t / (1 + t * t)));
     }
     // How far down an open edge a spot is, 0 to 1.
@@ -1636,3 +1667,6 @@ private:
 };
 
 }  // namespace board
+
+// Files of the game's own runs. In the game the host reads them; tests and tools read them from Levels/ by themselves, in LevelFile.h.
+#include "LevelFile.h"

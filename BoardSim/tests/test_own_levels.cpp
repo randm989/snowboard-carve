@@ -23,9 +23,9 @@ static bool says(const std::string& text, const char* what) {
 }
 
 static void same() {
-    const CourseId id = LevelFile::give("high wire", load("BoardSim/tests/levels/high-wire.json"));
-    CHECK(standing(id) && std::string(levelOf(id).key) == "own-high-wire" && levelOf(id).rating == Rating::Blue, "High Wire is read from a file%s", ownLevel(id)->good() ? "" : (": " + ownLevel(id)->wrong[0]).c_str());
-    const Course a(CourseId::HighWire), b(id);
+    const CourseId id = LevelFile::give("wire again", load("BoardSim/tests/levels/high-wire.json"));
+    CHECK(standing(id) && std::string(levelOf(id).key) == "own-wire-again" && levelOf(id).rating == Rating::Blue, "High Wire is read from a file%s", ownLevel(id)->good() ? "" : (": " + ownLevel(id)->wrong[0]).c_str());
+    const Course a(CourseId::HighWire, levels_::highWire(), 1), b(id);  // as the code has it: the file that is ridden may have moved on
     double most = 0;
     int n = 0, off = 0;
     for (double x = 0; x < a.length; x += 3.7) for (double side : {-0.6, 0.0, 0.6}) {
@@ -37,6 +37,30 @@ static void same() {
     }
     CHECK(off * 100 < n, "its snow lies within a centimetre of the built-in one at %d of %d spots, and within %.2f m at all", n - off, n, most);
     CHECK(a.length == b.length && a.halfWidth == b.halfWidth && a.brinks().size() == b.brinks().size() && a.notches().size() == b.notches().size(), "and it is as long, as wide and has the same edges and gaps");
+}
+
+// The game's own runs that are files: each is there, can be read, and is still the run that saves and the trail map know.
+static void runs() {
+    for (const auto& [id, name] : {std::pair{CourseId::Ricochet, "ricochet"}, {CourseId::HighWire, "high-wire"}, {CourseId::BoarderCross, "boarder-cross"}, {CourseId::TreeRun, "tree-run"}, {CourseId::Blasting, "blasting"}}) {
+        const OwnLevel* file = fileLevel(id);
+        const Level& l = levelOf(id);
+        const Level* listed = nullptr;
+        for (const Level& each : levels) if (each.id == id) listed = &each;
+        CHECK(file && file->good() && l.file && l.id == id && std::string(l.key) == name && l.name == listed->name && l.remade == listed->remade && l.race == listed->race && l.rating == listed->rating, "%s is ridden from its file, and is still itself%s", name, file && !file->good() ? (": " + file->wrong[0]).c_str() : "");
+        std::vector<std::string> was, now;  // found trails are saved by their keys
+        for (const Way& w : listed->made().ways) was.push_back(w.key);
+        for (const Way& w : l.layout().ways) now.push_back(w.key);
+        for (const std::string& key : was) CHECK(std::find(now.begin(), now.end(), key) != now.end(), "%s still has the trail %s", name, key.c_str());
+    }
+    const size_t own = ownLevels().size();
+    const std::string text = load("Levels/tree-run.json");
+    const double length = levelOf(CourseId::TreeRun).layout().length;
+    std::string longer = text;
+    longer.replace(longer.find("\"length\": 376"), 13, "\"length\": 400");
+    CHECK(LevelFile::give("tree-run", longer) == CourseId::TreeRun && Course(CourseId::TreeRun).length == 400, "a change to the file changes the run");
+    CHECK(LevelFile::give("tree-run", longer.substr(0, longer.size() / 2)) == CourseId::TreeRun && !fileLevel(CourseId::TreeRun)->good() && standing(CourseId::TreeRun) && Course(CourseId::TreeRun).length == 400, "half a file leaves it as it was, and says what is wrong");
+    CHECK(LevelFile::give("tree-run", text) == CourseId::TreeRun && Course(CourseId::TreeRun).length == length && ownLevels().size() == own, "and none of it is listed as a level of the player's");
+    CHECK(says("{\"format\": 1, \"name\": \"A\", \"length\": 400, \"replaces\": \"nothing\"}", "the key of one of the game's own runs"), "a run that there isn't");
 }
 
 static void words() {
@@ -83,7 +107,7 @@ static void words() {
 // Files broken at random: a number changed, something cut out, doubled or swapped. Each is either refused or makes a hill that can be
 // stood on. Run it with -fsanitize=address,undefined after a change to LevelFile.h.
 static void broken(int tries, unsigned s = 5) {
-    std::vector<std::string> from = {load("Levels/sawmill.json"), load("BoardSim/tests/levels/high-wire.json"), load("BoardSim/tests/levels/everything.json")};
+    std::vector<std::string> from = {load("Levels/sawmill.json"), load("BoardSim/tests/levels/high-wire.json"), load("BoardSim/tests/levels/everything.json"), load("Levels/ricochet.json"), load("Levels/tree-run.json"), load("Levels/blasting.json")};
 
     const auto luck = [&](size_t n) { s = s * 1664525u + 1013904223u; return size_t(s >> 8) % std::max<size_t>(1, n); };
     static const char* const numbers[] = {"0", "-1", "1e9", "-1e9", "1e-9", "0.5", "3", "40", "139", "399", "12", "1e400", "-0"};
@@ -123,10 +147,11 @@ int main(int argc, char** argv) {
         const std::string text = load(argv[1]);
         if (text.empty()) { std::printf("Can't read %s\n", argv[1]); return 2; }
         const CourseId id = LevelFile::give("level", text);
-        std::printf("%s", LevelCheck::of(*ownLevel(id)).report.c_str());
-        return !standing(id);
+        std::printf("%s", LevelCheck::of(*fileLevel(id)).report.c_str());
+        return !fileLevel(id)->good();
     }
     same();
+    runs();
     words();
     const CourseId all = LevelFile::give("everything", load("BoardSim/tests/levels/everything.json"));
     CHECK(standing(all), "a level with one of everything is read%s", standing(all) ? "" : (": " + ownLevel(all)->wrong[0]).c_str());

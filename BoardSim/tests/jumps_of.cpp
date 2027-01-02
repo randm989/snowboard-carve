@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
         if (file.size() > 5 && file.substr(file.size() - 5) == ".json") { std::ifstream in(file); std::stringstream text; text << in.rdbuf(); id = LevelFile::give(file, text.str()); }
         else for (const Level& l : levels) if (file == l.key) id = l.id;
         const Course c(id);
-        const OwnLevel* own = ownLevel(id);
+        const OwnLevel* own = fileLevel(id);
         std::printf("%s\n   at   lip deg  landing deg   (km/h: s in the air, m, drop m)\n", levelOf(id).name);
         const auto go = [&](double x, double y, double yaw, double run) {
             const double cs = std::cos(yaw), sn = std::sin(yaw);

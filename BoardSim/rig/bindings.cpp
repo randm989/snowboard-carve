@@ -1053,7 +1053,7 @@ EXPORT(sceneFile) const char* sceneFile(int nameLength) {
 // A level of a player's, in the same way.
 EXPORT(levelFile) const char* levelFile(int nameLength) {
     static std::string said;
-    const OwnLevel& own = *ownLevels()[size_t(int(LevelFile::give(words.substr(0, size_t(nameLength)), words.substr(size_t(nameLength)))) - firstOwn)];
+    const OwnLevel& own = *fileLevel(LevelFile::give(words.substr(0, size_t(nameLength)), words.substr(size_t(nameLength))));
     said.clear();
     for (const std::string& w : own.wrong) said += own.key + ", " + w + "\n";
     return said.c_str();
