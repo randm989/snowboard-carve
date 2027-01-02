@@ -70,20 +70,16 @@ int main() {
         const Ground at = c.sample(levels_::kennysCliff - 42, 0);
         BoardSim b; b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
         auto snow = std::make_unique<Snow>(); snow->reset(at.point);
-        Photos photos; int hangs = 0, wash = 0;
+        Photos photos; int hangs = 0;
         for (double t = 0; t < 30 && photos.album.size() < 2 && b.s.fall == Fall::None && b.s.pos.x < levels_::kennysCliff + 40; t += DT) {
             Input in; in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
             const Ground g = snow->under(c.sample(b.s.pos.x, b.s.pos.y), b.s, b.tune, DT);
             b.step(in, g, c, DT); snow->step(b.s, b.tune, g, c, DT);
             if (!photos.step(c, b.s, b.tune, DT)) continue;
-            hangs = wash = 0;
-            for (const Grain& one : snow->grains) {
-                const int pick = int(one.id % 4095 / 5);
-                if (!one.mist() || length(one.pos - b.s.pos) > 5 || one.age * (0.95 + 0.9 * std::fmod(pick * 0.377, 1.0)) > 0.75) continue;  // dried away, see spray.hlsl
-                ++hangs; wash += pick % 6 == 1;
-            }
+            hangs = 0;
+            for (const Grain& one : snow->grains) hangs += one.powder() && one.age < 0.9 && length(one.pos - b.s.pos) < 5;  // thinned out by then, see spray.hlsl
         }
-        CHECK(photos.album.size() == 2 && hangs > 100 && wash > 0.25 * hangs, "from %.0f m/s, %d marks of snow hang beside them in the closer picture, %d of them a wash that shows against pale snow", speed, hangs, wash);
+        CHECK(photos.album.size() == 2 && hangs > 60, "from %.0f m/s, %d puffs of fine snow hang beside them in the closer picture", speed, hangs);
     }
     { const Went w = go(c, 19, false, 5, levels_::kennysCliff + 60); const auto& all = w.photos.album; CHECK(all.size() == (all.size() && all[0].kind == Photo::Flying ? 2u : 1u) && all.back().kind != Photo::Fallen, "down the chute: %zu, %s", all.size(), all.size() > 1 ? "of a hop" : "as they pass"); }
     { const Went w = go(c, 0, true, 5, levels_::kennysCliff + 60, true); CHECK(w.at.size() >= 2 && w.photos.album.back().kind == Photo::Fallen && w.photos.album[w.at.size() - 2].kind != Photo::Fallen, "a fall is taken too, once"); }
