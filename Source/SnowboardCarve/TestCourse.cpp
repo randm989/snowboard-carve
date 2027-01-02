@@ -536,7 +536,8 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 {
 	if (Feature.kind == board::Feature::Rail || Feature.bend)
 	{
-		const auto Hill = [this](double X, double Y) { return Course->hill(X, Y); };
+		const auto Hill = [this](double X, double Y) { return Course->metalBase(X, Y); };
+		const auto Floor = [this](double X, double Y) { return Course->hill(X, Y); };
 		const auto Lay = [this](const std::vector<board::Vec3>& Corners, UMaterialInterface* Material, uint8 Tone, bool bShade)
 		{
 			FSheet Metal;
@@ -547,7 +548,7 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 			}
 			Metal.Commit(AddSurface(bShade), Material);
 		};
-		Lay(board::railShape(Feature, Hill), URideLook::Material(ELook::Metal, this), 0, true);
+		Lay(board::railShape(Feature, Hill, Floor), URideLook::Material(ELook::Metal, this), 0, true);
 		if (Feature.kind == board::Feature::Box && GetDefault<URideLook>()->Metal.IsNull())
 		{
 			if (UMaterialInterface* Grey = GetDefault<URideLook>()->Prop.LoadSynchronous())

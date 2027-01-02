@@ -1225,6 +1225,15 @@ The designer grew up riding among the trees at Tahoe and found ours sparse. Coun
 - Before boards became a reward we sent 16 test riders down the runs on each of the five. No board wins everywhere. The race board is 5 to 15% faster, and on one narrow ridge run only 4 of 16 stayed up on it, against all 16 on the first one. But a board that is quicker nearly everywhere still makes the pick dull, so it comes last: it goes to whoever wins the hardest Boarder Cross, and its best times are a list of their own.
 - A pretend player who takes a different kind of thing each time got stuck after about 20 rides. After a lesson the game only ever offered the next lesson, and a run on the big mountain ridden a second time had no end. Both only showed because the test played 90 rides in a row.
 
+## Two courses from two videos (1 January 2027)
+
+- The designer sent films of a very narrow slopestyle course and of a pump track cut from blocks of snow. We went through both a picture at a time and kept their order and their spacing.
+- Rails had to cross holes, and ours couldn't: metal stood on the snow under it, so it sank into every gap. Now it stands on the snow as it was before the gap was cut. A rail can also lie at an angle, and then it has to be met at that angle.
+- Our best test rider failed at those two rails for an hour, and we nearly made them easier. The rider was at fault: it stopped steering six meters before every gap, to come in calm. Steering right up to the metal, it got over both eight times of eight.
+- Two walls in a row turned out to have three answers: crawl over, lean forward over the top, or fly the lot. Too slow rolls back, too fast hits the second wall. Nobody planned the lean. It comes from the physics.
+- On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
+- Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
