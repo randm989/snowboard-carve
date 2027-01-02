@@ -996,6 +996,14 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Then somebody measured the jumps. A lip that rises 11 degrees on a 13 degree hill still points down. Research for real snow parks asks for a take-off above the horizon and a landing three times as wide as the lip, so the lips are steeper now and the hill falls away under the landing.
 - Mistake: the last round was handed over without the test that looks for steps and flat spots in the snow. Two other sessions found six failures.
 
+## Halfpipes that take you back (2 January)
+
+The designer could not land a single jump in the halfpipes. Every one went over the edge and came down on the flat on top. The saved rides agreed: no flight longer than a second ended inside.
+
+The walls were to blame. They leaned outward by 15 to 24 degrees at the top, so riding off the edge always carried a rider outward as well as up. Only a jump timed just right made up for it, and our test riders had only ever tried jumps like that. The walls now stand 84 degrees at the top, as good as upright, and the rider's legs push off the last bit of wall. In 58 test rides straight up and off the edge, all 58 came down inside.
+
+The black ice on the walls is gone too. It is snow now, packed one step short of ice, and boards hardly mark it.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
@@ -1255,6 +1263,12 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - "We slide off way too easily." Measured, it was worse than that: full left, full right or hands off, the rider left the rail at exactly the same spot. No edge works on metal, and the lean had never been wired to anything else there.
 - Real riders lean the other way, which tips the board over the rail and brings it back. The ride now does that with a small push, and with nothing that holds anyone in the middle.
 - The first version also let the feet steady themselves too well: a rider with no hands on the pad stayed on bent rails they used to slide off. Most of that came out again, so that the lean is what saves you. The wavy boxes, loved for making you lean, were left exactly as they were.
+
+**Barrel rolls, and a pump as big as the racers do it**
+
+- Spins and flips were already wound up with the stick while jump is held. Now the triggers, which set the edges, wind up a roll. Riders nearly always leave a lip on an edge, so that edge doesn't count, only what is squeezed on top of it.
+- No new code was needed in the air. A roll is a flip about another axis, so leaning to hurry it or hold it back worked at once. Landing didn't: a few degrees too far over the nose can be ridden out, a few degrees over the edge can't, unless the rider catches it with a lean.
+- Pumping a roller now folds the rider right up and then stands them tall in the dip, where they would otherwise be at their lowest. On flat ground a tap looks like what it is: a low, wide stance that steadies them a little.
 
 ## Adding to these notes
 

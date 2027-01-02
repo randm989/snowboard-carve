@@ -644,7 +644,7 @@ EXPORT(courseLength) double courseLength() { return course->length; }
 EXPORT(featureCount) int featureCount() { return int(course->features.size()); }
 EXPORT(feature) double* feature(int i) {
     const Feature& f = course->features[size_t(i)];
-    const double v[] = {double(f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
+    const double v[] = {double(f.roof ? Feature::Lead : f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
