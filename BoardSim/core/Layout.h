@@ -1111,6 +1111,10 @@ struct Layout {
         for (FlowJump j : jumps0) { j.yaw += road.heads(j.lip); moved(j.lip, j.y); jumps.push_back(j); }
         for (Pole p : poles0) { moved(p.x, p.y); poles.push_back(p); }
         for (Notch n : notches0) { n.mid = spotOn(road, n.x, n.mid).y; n.x = road.x(n.x); notches.push_back(n); }
+        for (Brink& b : brinks) {
+            const double k = (slope(b.x0) + slope((b.x0 + b.x1) / 2) + slope(b.x1)) / 3;
+            b.x0 = road.x(b.x0); b.full = road.x(b.full); b.last = road.x(b.last); b.x1 = road.x(b.x1); b.off *= k; b.face *= k;
+        }
         for (Dye d : dyes0) { for (Vec3& p : d.through) moved(p.x, p.y); dyes.push_back(d); }
         for (Bit b : bits0) { b.yaw += road.heads(b.x); moved(b.x, b.y); bits.push_back(b); }
         for (Rollers& r : rollers) { const double s = r.x0; r.yaw = road.heads(s); r.y = spotOn(road, s, middle(s)).y; r.half = half0(s) + 1; r.x0 = road.x(s); }
