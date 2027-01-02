@@ -1243,6 +1243,12 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - Our test rider said the new lane couldn't be ridden. It was wrong again: when two ways down looked alike it kept the one that missed the rail, and threw the other away.
 - On the first new version the rider who did nothing but follow the middle got nearly to the end, because every rail lay exactly in the middle. Moving them 80 cm aside ended that.
 
+**A stomp that nobody could see**
+
+- A well-timed tap at a landing already had its own pose: the rider sank in and stood low. But every big landing folds the legs, and deeper than that, so the two looked the same. An animation has to be compared with what the player sees without it, not with standing still.
+- Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
+- The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
