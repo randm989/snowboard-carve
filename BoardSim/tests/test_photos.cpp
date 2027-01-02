@@ -171,7 +171,7 @@ int main() {
                 CHECK(std::fabs(share - who.lucky) < 0.08 && who.lucky < 0.5 && came[Life::Ravens] && came[Life::Eagle] && (who.denX != 0) == (came[Life::BearThere] > 0), "%s: animals at the jump at %.0f m in %.0f%% of rides (%d birds, %d ravens, %d eagles, %d bears)", levelOf(id).name, who.wildX, share * 100, came[1], came[2], came[3], came[4]);
                 Photos near;
                 near.wild = {{who.wildX, who.wildY, r.hill(who.wildX, who.wildY) + 2.5}};
-                s.pos = {who.wildX, (who.y0 + who.y1) / 2, 0};
+                s.pos = {who.wildX, who.wildY + (who.wildY < who.y ? 5 : -5), 0};
                 s.pos.z = r.hill(s.pos.x, s.pos.y) + 1.5;
                 const Photo f = near.frame(r, who, s, Photo::Passing);
                 CHECK((f.with & Photo::Wild) && shows(f, near.wild[0]), "  and birds there are in the picture");
