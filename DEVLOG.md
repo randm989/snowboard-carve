@@ -1236,6 +1236,13 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - On the pump track a tap right before a gap was the worst thing to do, because a pump keeps the board on the snow. So the taps go on the rolls and the hops over the gaps. The slope was then set to where a rider who never pumps runs out of speed halfway.
 - Whoever stood still between the two walls could never get out. On these courses somebody who stops in a dip is now put back.
 
+## The copies were straight (2 January 2027)
+
+- Single File got "a fantastic fantastic run". The two courses copied from videos didn't: they went straight down all the way, because the real ones do. What makes a real course hard to ride isn't always what makes it good to play.
+- So both kept their features and got a new lane. Each bend has its outside raised into a bank, and the lane heads the other way after it. On the pump track the rolls now lie in the bends.
+- Our test rider said the new lane couldn't be ridden. It was wrong again: when two ways down looked alike it kept the one that missed the rail, and threw the other away.
+- On the first new version the rider who did nothing but follow the middle got nearly to the end, because every rail lay exactly in the middle. Moving them 80 cm aside ended that.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
