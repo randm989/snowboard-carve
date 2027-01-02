@@ -29,7 +29,7 @@ struct Photo {
     double shape = 0.8;        // width over height
     int by = 0;                // which of the photographers
     enum Kind { Flying, Passing, Fallen, Carving, Trailing } kind = Flying;
-    enum With { Takeoff = 1, Landing = 2, Line = 4, Sun = 8, Thing = 16, Asked = 32 };
+    enum With { Takeoff = 1, Landing = 2, Line = 4, Sun = 8, Thing = 16, Asked = 32, Wild = 64 };
     int with = 0;              // what is in it besides the rider, and can be seen
     double good = 0;           // how much there is to see, to choose between them
     int slot = 0;              // the number that the host and the menus know it by. A better one may take over that of another
@@ -45,6 +45,7 @@ public:
     struct Sight { Vec3 foot; double tall, wide; };  // something that stands there
     std::vector<Photo> album;                // of this run, the first one first
     std::vector<Vec3> others;                // where everybody else is, set each frame: nobody is taken from behind somebody's back
+    std::vector<Vec3> wild;                  // where animals are, set each frame: Life::wild
     std::vector<Sight> sights;               // of this run, near the photographers. See PhotoSights.h
     Vec3 sun;                                // the way to where it is painted, or nothing if it isn't there or too high
 
@@ -180,6 +181,15 @@ public:
             const Vec3 by = unit(cross({0, 0, 1}, sun)) * 30;  // with the ring that is painted round it
             if (sky(c, out.eye, at) > 0) parts.insert(parts.begin(), {{at + Vec3{0, 0, 30}, at + by, at - by}, Photo::Sun, 0.1});
         }
+        // Birds going up, or a bear that looks on: the one nearest to the rider in the picture. Worth more than a tree.
+        const Vec3* beast = nullptr;
+        double by = std::cos(std::min(0.6, 9 / away));
+        for (const Vec3& w : wild) {
+            const Vec3 d = w - out.eye;
+            const double far = length(d), cosine = dot(d, look) / std::max(1.0, far);
+            if (cosine > by && far > 5 && far < 1.8 * away + 10 && sky(c, out.eye, w + Vec3{0, 0, 0.3}) > -1) { by = cosine; beast = &w; }
+        }
+        if (beast) { const double room = 1.4 * length(*beast - out.eye) / away; parts.push_back({{*beast + Vec3{0, 0, room}, *beast - Vec3{0, 0, 0.4}, *beast + Vec3{room, 0, 0}, *beast - Vec3{room, 0, 0}, *beast + Vec3{0, room, 0}, *beast - Vec3{0, room, 0}}, Photo::Wild, p.shows.empty() ? 0.1 : 0.055}); }
         // The thing nearest to the rider in the picture, that looks neither tiny nor overwhelming, and doesn't stand in front of them.
         const Sight* thing = nullptr;
         double most_ = 0.3;
@@ -249,7 +259,7 @@ private:
     const Photo* take(const Course& c, const State& s, Photo::Kind kind, double good) {
         Photo one = frame(c, c.photographers()[size_t(near_)], s, kind);
         if (!one.with || (one.with == Photo::Line && kind != Photo::Trailing)) return nullptr;  // somebody alone in the snow
-        good += 1.5 * ((one.with & Photo::Sun) > 0) + 0.3 * ((one.with & Photo::Thing) > 0) + 0.5 * ((one.with & Photo::Landing) > 0 && (one.with & Photo::Takeoff) > 0);
+        good += 1.5 * ((one.with & Photo::Sun) > 0) + 0.3 * ((one.with & Photo::Thing) > 0) + 1.2 * ((one.with & Photo::Wild) > 0) + 0.5 * ((one.with & Photo::Landing) > 0 && (one.with & Photo::Takeoff) > 0);
         int slot = int(album.size());
         if (album.size() >= most) {
             size_t least = 0;

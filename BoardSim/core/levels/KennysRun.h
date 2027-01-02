@@ -72,6 +72,12 @@ inline Layout kennysRun() {
 
     // Somebody with a camera, below the next cliff on the right and looking up at all of this one: its edge from end to end, its foot and the snow they land in.
     l.photographers.push_back({edge + 46, 42, {{edge, -6, 0.3}, {edge, 6, 0.3}, {edge + 3, 0, 0}, {edge + 16, 0, 0}}, edge - 6, edge + 30, -24, 39, edge + 12, 1});
+    // One ride in two or so, somebody else is at the edge too.
+    l.photographers.back().lucky = 0.45;
+    l.photographers.back().wildX = edge - 0.5;
+    l.photographers.back().wildY = -5.5;
+    l.photographers.back().denX = edge + 15;
+    l.photographers.back().denY = 13;
 
     l.sections = {{0, "Kenny's Cliff", "Nice and slow. For a flip, let go just before the edge. Easy way's the chute on either side."},
                   {edge + 6, "The powder", "Bottomless in here. Sit back and let it run."},

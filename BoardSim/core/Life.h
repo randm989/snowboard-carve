@@ -63,9 +63,43 @@ public:
     // The light it all stands in. shade may be null, for full sun everywhere.
     void setLight(const Daylight& day, const ShadeMap* shade) { toSun_ = day.toSun(); sun_ = day.sun; shade_ = shade; }
 
+    // Which animals are at the special jumps changes with this. A host gives another number each time; without one every ride is alike, for the tests.
+    void shuffle(uint32_t with) { guestSeed_ ^= with * 2654435761u; }
+    enum Guest { NoGuest, Birds, Ravens, Eagle, BearThere, GuestCount };
+    Guest guest() const { return guest_; }     // who came to the special jump ahead
+    void guestNow(Guest who) { wished_ = who; }  // for tests and filming: the next one brings these
+    // The middle of them, or nowhere.
+    bool guestPlace(Vec3& at) const {
+        if (guest_ == Eagle) { at = eagle_; return eagleOn_; }
+        if (guest_ == BearThere) { at = bearPlace(); return !bears_.empty(); }
+        if (guests_.birds.empty()) return false;
+        at = {};
+        for (const Bird& b : guests_.birds) at = at + b.pos * (1.0 / double(guests_.birds.size()));
+        return true;
+    }
+
+    // Where animals are to be seen just now, one place for a flock. For the photographers, who like to have them in the picture.
+    void wild(std::vector<Vec3>& out) const {
+        out.clear();
+        Vec3 at;
+        if (guest_ != BearThere && guestPlace(at)) out.push_back(at);
+        for (const Flock& f : flocks_) {
+            at = {};
+            int up = 0;
+            for (const Bird& b : f.birds) if (b.mode == Bird::Fly || f.home.open) { at = at + b.pos; ++up; }
+            if (up) out.push_back(at * (1.0 / up));
+        }
+        for (const Bear& b : bears_) out.push_back(b.pos + Vec3{0, 0, 0.6});
+        if (hare_.mode != Hare::Away) out.push_back(hare_.pos);
+    }
+
     // The rider has just been put somewhere.
     void reset(const State& s) {
         flocks_.clear();
+        guests_ = {};
+        guest_ = NoGuest;
+        host_ = -1;
+        eagleOn_ = false;
         lumps_.clear();
         trails_.clear();
         hare_ = {};
@@ -126,6 +160,7 @@ public:
         heard[Bang] = std::max(heard[Bang], banged_);
         if (blasts) { heard[Crack] = std::max(heard[Crack], blasts->snaps.crack); blasts->snaps.crack = 0; }
         for (Flock& f : flocks_) moveFlock(f, snow, dt);
+        moveGuests(s, snow, dt);
         shed(snow, dt);
         startRoller(dt);
         moveLumps(snow, dt);
@@ -146,6 +181,8 @@ public:
         for (const Flock& f : flocks_) for (const Bird& b : f.birds) if (length(b.pos - rider_) < 140) {
             drawBird(b, f.crow, f.home.open);
         }
+        for (const Bird& b : guests_.birds) if (length(b.pos - rider_) < 140) drawBird(b, guests_.crow, guests_.home.open);
+        if (eagleOn_) drawEagle();
         drawHawk();
         for (const Gusts::Swirl& s : gusts.swirls) drawSwirl(s);
         for (const Lump& l : lumps_) if (l.wait <= 0) drawLump(l);
@@ -289,6 +326,15 @@ private:
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
     double floodWait_ = 0, rushWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
     bool held_ = false;
+    Flock guests_;
+    Guest guest_ = NoGuest, wished_ = NoGuest;
+    int host_ = -1;  // the photographer whose jump is next
+    bool eagleOn_ = false;
+    double eagleT_ = 0, eagleUp_ = 0;
+    Vec3 eagle_, eagleWay_;
+    uint32_t guestSeed_ = 77;
+    double guestLuck() { guestSeed_ = guestSeed_ * 1664525u + 1013904223u; return double(guestSeed_ >> 8) / 16777216.0; }
+    double guestLuck(double lo, double hi) { return lo + (hi - lo) * guestLuck(); }
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -434,6 +480,91 @@ private:
         }
         f.home = t;
         hear(Flutter, first.pos, f.crow ? 0.5 : 0.8, 28);
+    }
+
+    // ---------- the special jumps ----------
+    // A few photographers have a jump where animals are about more often (Photographer::lucky). They are there before the rider is, and do
+    // what they would anyway: birds sit by the lip and go up as somebody comes off it, an eagle glides by behind, a bear looks on. Luck is
+    // drawn once for each ride past, with its own numbers, so that nothing else on the hill changes.
+    void moveGuests(const State& s, Snow& snow, double dt) {
+        const auto& all = course.photographers();
+        if (host_ < 0) {
+            for (size_t i = 0; i < all.size(); ++i) {
+                const Photographer& p = all[i];
+                const double on = p.wildX - s.pos.x;
+                if (p.lucky <= 0 || on < 4 || on > 85 || std::fabs(s.pos.y - p.wildY) > 50) continue;
+                host_ = int(i);
+                guest_ = NoGuest;
+                const double luck = guestLuck(), which = guestLuck();
+                const bool den = p.denX != 0 && hasBears() && bears_.empty();
+                if (wished_ != NoGuest) guest_ = wished_;
+                else if (luck < p.lucky) guest_ = which < 0.3 ? Birds : which < 0.62 ? Ravens : which < 0.85 || !den ? Eagle : BearThere;
+                wished_ = NoGuest;
+                guests_ = {};
+                eagleOn_ = false;
+                if (guest_ == Birds || guest_ == Ravens) {
+                    guests_.crow = guest_ == Ravens;
+                    guests_.home = {p.wildX, p.wildY, ground(p.wildX, p.wildY), 1, 1, 0, true};
+                    guests_.birds.assign(size_t(guests_.crow ? guestLuck(2, 4.99) : guestLuck(6, 11.99)), {});
+                    for (Bird& b : guests_.birds) {
+                        const double turn = guestLuck(-pi, pi), out = (guests_.crow ? 2.6 : 2.0) * std::sqrt(guestLuck());
+                        b.pos = {p.wildX + out * std::cos(turn), p.wildY + out * std::sin(turn), 0};
+                        b.pos.z = ground(b.pos.x, b.pos.y) + 0.01;
+                        b.to = {b.pos, guestLuck(-pi, pi)};
+                        b.yaw = b.to.yaw;
+                        b.wait = guestLuck(0, 3);
+                        b.size = guests_.crow ? guestLuck(0.42, 0.5) : guestLuck(0.18, 0.23);
+                        b.beat = guestLuck();
+                    }
+                }
+                if (guest_ == Eagle) { eagleOn_ = true; eagleT_ = -on / std::max(2.0, s.vel.x) - 0.5; eagleUp_ = guestLuck(1.5, 4); const double a = guestLuck(-0.5, 0.5); eagleWay_ = {std::cos(a) * 11, std::sin(a) * 11, -0.9}; }
+                if (guest_ == BearThere) {
+                    Bear b;
+                    b.pos = {p.denX, p.denY, ground(p.denX, p.denY)};
+                    b.yaw = b.aim = std::atan2(p.wildY - p.denY, p.wildX - p.denX);  // to see who comes
+                    b.size = guestLuck(0.95, 1.15);
+                    b.tone = guestLuck(0.17, 0.27);
+                    begin(b, Bear::Sit);
+                    b.wait = 60;
+                    b.sit = 1;
+                    bears_.push_back(b);
+                }
+                break;
+            }
+            if (host_ < 0) return;
+        }
+        const Photographer& p = all[size_t(host_)];
+        const double on = p.wildX - s.pos.x, v = std::max(2.0, s.vel.x);
+        const bool off = s.airborne && s.airTime > 0.04 && s.pos.x > p.x0 && s.pos.x < p.x1 && std::fabs(on) < 25;
+        if (!guests_.birds.empty()) {
+            if (!guests_.leaving && (off || on < 0.45 * v || away(p.wildX, p.wildY, s.pos) < 2.5)) {
+                guests_.leaving = true;
+                const double aside = p.wildY < p.y ? -1 : 1;  // away from the camera, and on beside the rider
+                hear(Flutter, guests_.birds[0].pos, 0.9, 35);
+                for (Bird& b : guests_.birds) {
+                    b.mode = Bird::Startled;
+                    b.wait = guestLuck(0, 0.22);
+                    b.vel = {guestLuck(2, 4) + 0.3 * v, aside * guestLuck(-0.5, 1.5), guestLuck(3.2, 5.2)};
+                    b.drift = {guestLuck(-1.5, 1.5), guestLuck(-1.5, 1.5), guestLuck(0, 1.8)};
+                    b.to.at = {p.wildX + guestLuck(60, 80), p.wildY + aside * guestLuck(15, 45), 0};
+                    b.to.at.z = ground(p.wildX, p.wildY) + guestLuck(2, 9);
+                }
+            }
+            for (Bird& b : guests_.birds) moveBird(b, guests_.crow, guests_.home.open, snow, dt);
+        }
+        if (eagleOn_) {
+            // It passes the lip a moment after the rider leaves it, so it comes sooner or later as they ride faster or slower.
+            eagleT_ += dt * (on > 0 && !off ? clamp(1 + 1.5 * (-on / v - 0.5 - eagleT_), 0.4, 1.9) : 1);
+            eagle_ = Vec3{p.wildX + 2, p.wildY, ground(p.wildX, p.wildY) + eagleUp_} + eagleWay_ * eagleT_;
+            eagle_.z = std::max(eagle_.z, ground(eagle_.x, eagle_.y) + 2.5);
+            if (eagleT_ > 12) eagleOn_ = false;
+        }
+        if (on < -60 || on > 110) { guests_ = {}; guest_ = NoGuest; eagleOn_ = false; host_ = -1; }
+    }
+    void drawEagle() {
+        const Vec3 f = unit(eagleWay_), r = unit(cross({0, 0, 1}, f)), u = cross(f, r);
+        const double beats = std::fmod(clock_, 5) < 0.9 ? 0.4 * std::sin(clock_ * 2 * pi * 1.9) : 0;
+        bird(eagle_, f, r, u, 0.72, 1, 0.13 + beats, 1.2, 0.06, 0.2);
     }
 
     void moveBird(Bird& b, bool crow, bool open, Snow& snow, double dt) {
