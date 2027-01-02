@@ -1295,8 +1295,8 @@ private:
     void finish(const State& s, const Riders& riders) {
         view_.passed = true;
         view_.stars = std::max(1, 3 - falls_ / 2);
-        if (chased()) { view_.result = caught_ == 0 ? "It never caught you." : caught_ == 1 ? "It caught you once." : "It caught you " + std::to_string(caught_) + " times."; view_.stars = std::max(1, 3 - caught_ - falls_ / 2); }
-        else if (mission_.outing) view_.result = "Down in " + clock(view_.time) + ".";
+        if (chased()) { view_.result = caught_ == 0 ? "It never caught you." : caught_ == 1 ? "It caught you once." : "It caught you " + std::to_string(caught_) + " times."; view_.result += " Down in " + clock(ridden_) + "."; view_.stars = std::max(1, 3 - caught_ - falls_ / 2); }
+        else if (mission_.outing) view_.result = "Down in " + clock(ridden_) + ".";
         else view_.result = (runs_ == 1 ? std::string("One run") : std::to_string(runs_) + " runs") + (falls_ == 0 ? " and no falls." : falls_ == 1 ? " and 1 fall." : " and " + std::to_string(falls_) + " falls.");
         tell(s, riders);
     }

@@ -1094,7 +1094,7 @@ private:
         const double limit = Progress::limit(key_, length);
         const board::Level* l = nullptr;
         for (const board::Level& it : board::levels) if (key_ == it.key) l = &it;
-        const std::string words[] = {"Fast: " + (limit > 0 ? "under " + limitWords(l, limit) : key_ == "story/welcome" ? "all of it in one run" : "nobody waits for you"), "Clean: no crashes", "Both in one ride"};
+        const std::string words[] = {"Fast: " + (limit > 0 ? "under " + (key_.rfind("story/", 0) == 0 ? board::RideClock::told(limit).substr(0, 4) : limitWords(l, limit)) : key_ == "story/welcome" ? "all of it in one run" : "nobody waits for you"), "Clean: no crashes", "Both in one ride"};
         const auto wide = [&](int i) { return Canvas::textWidth(Body, words[i], size) + size * 2.6; };
         if (centred) x -= (wide(0) + wide(1) + wide(2) - size * 2.6) / 2;
         for (int i = 0; i < 3; ++i) {
