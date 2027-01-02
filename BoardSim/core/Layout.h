@@ -116,6 +116,7 @@ struct Feature {
         return bend->up(u) + bend->lean(u) * v + bend->dish(u) * v * v;
     }
     bool covers(double x, double y) const { return !bend || std::fabs(y - middle(x)) <= halfAt(x) + (kind == Rail ? baseHalf : 0); }
+    bool hollow() const { return kind == Box && bend && bend->dish((x1 - x0) / 2) > 0; }  // as all boxes are that swing from side to side
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -1111,6 +1112,10 @@ struct Layout {
         for (FlowJump j : jumps0) { j.yaw += road.heads(j.lip); moved(j.lip, j.y); jumps.push_back(j); }
         for (Pole p : poles0) { moved(p.x, p.y); poles.push_back(p); }
         for (Notch n : notches0) { n.mid = spotOn(road, n.x, n.mid).y; n.x = road.x(n.x); notches.push_back(n); }
+        for (Brink& b : brinks) {
+            const double k = (slope(b.x0) + slope((b.x0 + b.x1) / 2) + slope(b.x1)) / 3;
+            b.x0 = road.x(b.x0); b.full = road.x(b.full); b.last = road.x(b.last); b.x1 = road.x(b.x1); b.off *= k; b.face *= k;
+        }
         for (Dye d : dyes0) { for (Vec3& p : d.through) moved(p.x, p.y); dyes.push_back(d); }
         for (Bit b : bits0) { b.yaw += road.heads(b.x); moved(b.x, b.y); bits.push_back(b); }
         for (Rollers& r : rollers) { const double s = r.x0; r.yaw = road.heads(s); r.y = spotOn(road, s, middle(s)).y; r.half = half0(s) + 1; r.x0 = road.x(s); }

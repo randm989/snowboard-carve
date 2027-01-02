@@ -38,7 +38,7 @@ public:
         const double nose = noseWarning(s), strain = caught ? 1 : up && s.strain > 0.6 ? std::min(1.0, s.strain - 0.4) : 0;
         const double track = track_.play(up ? jolt : 0, trackFrom, trackTime, trackRest, dt) * trackMost;
         const double land = land_.play(up ? shaking : 0, landFrom, landTime, landRest, dt) > 0 ? landMost : 0;
-        const double pump = pump_.play(up ? s.timing() : 0, 0.4, 0.09, 0.15, dt) * pumpMost, miss = miss_.play(up ? -s.timing() : 0, 0.4, 0.07, 0.15, dt) * 0.3;
+        const double pump = pump_.play(up ? s.timing() : 0, 0.4, 0.09, 0.15, dt) * pumpMost, miss = miss_.play(up ? std::max(-s.timing(), std::fabs(s.missed)) : 0, 0.4, 0.07, 0.15, dt) * 0.3;
         const double stomp = stomp_.play(up ? s.stomp : 0, 0.3, 0.14, 0.1, dt) * stompMost;
         light = std::max({strain, miss, 0.3 * pump, 0.5 * stomp, 0.3 * nose, 0.6 * track, 0.3 * land, 0.8 * thump});
         heavy = caught ? light : std::max({0.7 * nose, track, land, thump, pump, stomp});
