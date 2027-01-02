@@ -92,5 +92,11 @@ int main() {
         Snow s; s.reset({}); for (Snow::Cell& e : s.cells) e.height = -0.03f; BoardSim b; b.reset({}, way, 15); b.s.up = n; b.s.airborne = false; b.s.load = 20;
         for (int i = 0; i < 40; ++i) { Ground g; g.point = b.s.pos; g.normal = n; g.surface = surfaces::groomed; const Ground u = s.under(g, b.s, b.tune, 1.0 / 120); worst = std::max(worst, length(u.point - g.point)); b.s.pos = b.s.pos + way * 0.125; } }
       CHECK(worst > 0.01 && worst < 0.07, "a track in snow that stands upright is no deeper than on the flat: %.3f m at most", worst); }
+    { double came[4]; int k = 0; for (Surface u : {surfaces::ice(), surfaces::groomed, surfaces::medium, surfaces::deep}) { // a second on it, then half a second in the air
+        Course c(CourseId::BunnyHill); BoardSim b; Snow s; Ground g = c.sample(0, 0); g.surface = u; b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); b.s.load = 9.81;
+        Snow::Cargo on; for (int i = 0; i < 120; ++i) s.stream(on, b.s, g, 1.0 / 120);
+        b.s.airborne = true; s.grains.clear(); for (int i = 0; i < 60; ++i) { b.s.pos = b.s.pos + b.s.vel * (1.0 / 120); s.stream(on, b.s, g, 1.0 / 120); }
+        came[k++] = double(s.grains.size()); }
+      CHECK(came[0] < 8 && came[1] < 8 && came[2] > 5 * came[1] && came[3] > 2 * came[2] && came[3] < 400, "the deeper the snow at the takeoff, the more trails off the board: %.0f grains off ice, %.0f off a groomed run, %.0f off soft snow, %.0f off deep", came[0], came[1], came[2], came[3]); }
     std::printf("%d failed\n", failed); return failed != 0;
 }

@@ -38,6 +38,7 @@ struct SnowTuning {
     double skims = 0.6;           // and with all the weight on the back foot, share
     double ankles = 1000;         // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
+    double carried = 340, shedTime = 0.55;  // flecks of snow that a board brings up out of knee-deep powder, and how long most of it takes to come off, s
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
     // For films, which show what a few hundredths of a second hide: a landing goes in over a moment instead of in one step,
     // and the dent makes room for the whole of the drawn board, with its upturned ends. The ride feels the snow otherwise.
@@ -99,6 +100,7 @@ public:
         limbs_.clear();
         hands_.clear();
         airborne_ = false;
+        cargo_ = {};
         onFeet_ = 1;
         met_.assign(met_.size(), Met{});
         pours_ = 0;
@@ -198,6 +200,7 @@ public:
         still.mover = s.pos + s.up * 0.8;
         still.stirs = 1.6;
         shoves_ = s.vel * 0.35;
+        stream(cargo_, s, ground, dt);
         fly(course, dt);
     }
 
@@ -301,14 +304,43 @@ public:
             for (int ix = left; ix <= right; ++ix) if (const Cell& c = at(ix, iy); (c.height != 0 || c.worn != 0) && over((ix + 0.5) * cell, (iy + 0.5) * cell)) wipe(ix, iy);
     }
 
+    // The snow that lies on a board and comes off it in the air, as a trail that hangs where the board went by. A board that
+    // leaves deep powder brings a heap of it along, one that leaves a groomed run next to nothing.
+    struct Cargo { double deep = 0, left = 0, owed = 0; };
+    void stream(Cargo& c, const State& s, const Ground& ground, double dt, double share = 1) {
+        if (s.fall != Fall::None) { c = {}; return; }
+        if (!s.airborne) {
+            c.deep += (std::min(1.0, ground.surface.loose) * (ground.surface.depth + 0.03) - c.deep) * (1 - std::exp(-dt / 0.12));
+            const double part = clamp(c.deep / 0.45, 0, 1.3);
+            c.left = share * tune.carried * part * std::sqrt(part);
+            c.owed = 0;
+            return;
+        }
+        // It goes quickly at first, and more quickly off a board that turns over.
+        const double off = c.left * (1 - std::exp(-dt * (1 + 0.12 * length(s.flip)) / tune.shedTime));
+        c.left -= off;
+        const auto any = [&](double lo, double hi) { dust_ = dust_ * 1664525u + 1013904223u; return lo + (hi - lo) * double(dust_ >> 8) / 16777216.0; };
+        const Vec3 right = cross(s.up, s.heading);
+        for (c.owed += off; c.owed >= 1; c.owed -= 1) {
+            const Vec3 arm = s.heading * (any(-0.5, 0.5) * tune.boardLength) + right * any(-0.13, 0.13) + s.up * any(0.0, 0.08);
+            const Vec3 vel = s.vel + cross(s.flip, arm), at = s.pos + arm - s.vel * any(0, dt), loose{any(-1, 1), any(-1, 1), any(-0.6, 1)};
+            const double big = any(0, 1);
+            if (any(0, 1) < 0.62) {  // the fine part stays behind in the air
+                sift(at + loose * 0.12, vel * any(0.25, 0.7) + loose * 0.5, 1e-5 * (1 + 4 * big * big));
+                if (!grains.empty() && grains.back().id % 30 == 0) grains.back().id = nextId_ += 5;  // spray.hlsl paints these ones in black ink
+            } else crumb(at, vel * any(0.75, 1.04) + loose * 0.9, 1.2e-6 * (1 + 14 * big * big * big));  // and the lumps fly along for a while
+        }
+    }
+
     // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
     // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
-    struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; };
+    struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; Cargo cargo; };
     // The hill's other riders are not knocked about by ruts, which keeps them cheap. A friend is, on their
     // own machine, and `ground.rut` says how far.
     double other(Wake& w, const State& s, const Tuning& ride, const Ground& ground, double dt) {
         w.drive = s.airborne ? 0 : std::max(-dot(w.before, s.up), w.drive * std::exp(-dt / ride.absorbTime));
         w.before = s.vel;
+        if (reaches(s.pos.x, s.pos.y, 1)) stream(w.cargo, s, ground, dt, 0.35);  // the air has less room for theirs
         const Vec3 gone = w.down ? s.pos - w.from : Vec3{};  // since it last pressed, if it still does
         w.down = false;
         if (s.fall != Fall::None || s.airborne || s.load <= 0 || ground.surface.loose <= 0) return 0;
@@ -874,7 +906,8 @@ private:
     void add(const Vec3& pos, const Vec3& vel, double volume) {
         if (grains.size() < size_t(maxGrains)) throwGrain(pos, vel, volume); else drop(pos.x, pos.y, volume);
     }
-    uint32_t nextId_ = 0, dice_ = 7;
+    uint32_t nextId_ = 0, dice_ = 7, dust_ = 11;
+    Cargo cargo_;
     double lifts_ = 0;
 
     // Where time runs backwards a clump loses its way within a moment and climbs, getting smaller until nothing is left of it.

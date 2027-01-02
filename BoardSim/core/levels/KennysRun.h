@@ -28,7 +28,7 @@ inline Layout kennysRun() {
     l.length = out + 110;
     // Down to the edge the hill falls by as much as the ridge comes up, and a little more, so that what is ridden hardly goes down at all.
     std::vector<Curve::Key> falls{{-20, 9}, {0, 9}, {6, 6.6}, {edge - rise - 1.5, 6.2}};
-    for (double x = edge - rise; x < edge; x += 3.4) { const double t = (x - edge + rise) / rise; falls.push_back({x, std::atan(0.127 + tall * 6 * t * (1 - t) / rise) * 57.29578}); }
+    for (double x = edge - rise; x < edge; x += 3.4) { const double t = (x - edge + rise) / rise; falls.push_back({x, std::atan(0.146 + tall * 6 * t * (1 - t) / rise) * 57.29578}); }
     for (const Curve::Key& k : std::vector<Curve::Key>{{edge - 0.5, 7}, {edge + 1, 36}, {edge + 8, 45}, {edge + 22, 48}, {edge + 34, 46}, {edge + 54, 40}, {edge + 84, 33}, {edge + 114, 26}, {edge + 148, 19},
                                                        {250, 15.5}, {285, 18}, {315, 16}, {345, 17}, {375, 13}, {405, 9}, {in - 10, 7}, {in + 20, 7.5}, {in + 90, 7.5}, {in + 110, 6.5}, {in + 150, 6.5}, {in + 165, 8}, {out - 18, 8}, {out - 1, 11}, {out + 12, 11}, {out + 34, 7}, {900, 6}}) falls.push_back(k);
     l.pitch = Curve(falls);
@@ -42,7 +42,9 @@ inline Layout kennysRun() {
     l.carved = {{in - 12, 0}, {in + 2, 1}};
     l.kicker = lip;
     l.woods = {{0, 0}, {310, 0}, {395, 0.25}, {in - 6, 0.7}, {in + 8, 0.9}, {lip - 4, 0.9}, {lip + 20, 0.25}, {900, 0.25}};
-    l.patches = {{edge + 3, in - 55, -80, 80, surfaces::deep, 0.55, 20}, {edge + 3, 120, -80, 80, surfaces::bottomless, 1, 10, true}, {lip + 2, 1100, -90, 90, surfaces::groomed, 0.8, 20}};
+    // Knee deep on top of the cliff, so that a board brings a heap of it along into the air. Any deeper, and a jump let go a metre early drops back into it.
+    constexpr Surface heaped{0.06, 0.14, 0.7, 1.4, 0.4, 1, 0};
+    l.patches = {{edge + 3, in - 55, -80, 80, surfaces::deep, 0.55, 20}, {edge + 3, 120, -80, 80, surfaces::bottomless, 1, 10, true}, {edge - 18, edge + 1, -14, 11, heaped, 1, 4, true}, {lip + 2, 1100, -90, 90, surfaces::groomed, 0.8, 20}};
     l.wild = {8, 0.5, 0.4, 2.2};
 
     // The ridge: its edge runs across the whole hill, cliff after cliff, lower down the hill the further left.
