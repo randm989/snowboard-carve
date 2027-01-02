@@ -46,9 +46,14 @@ float4 Clump(float volume, float age, float id)
 	return float4(wide, left, fmod(pick, 4.0), floor(fmod(pick, 8.0) / 4.0) + (Fine(id) ? 2.0 : 0.0));
 }
 
-// How much of a puff is left where it hangs between the eye and the player's rider, who has to stay in sight. aside: how far its middle is
-// from the line between them, and behind: how far past the rider it is, both in metres.
-float PowderClears(float aside, float behind) { return max(smoothstep(0.5, 2.1, aside), smoothstep(0.1, 0.9, behind)) * 0.99 + 0.01; }
+// How much of a puff is left where it covers the player's rider, who has to stay in sight. aside: how far its middle is from the line between the
+// eye and them, along: how far out on that line, far: how far out they are, wide: the puff itself, all in metres. One that only hangs beside them stays.
+float PowderClears(float aside, float along, float far_, float wide)
+{
+	float near_ = far_ / max(along, 0.5); // a puff close to the eye covers more of them
+	float over = (aside - 0.28 * wide) * near_;
+	return max(smoothstep(0.1, 0.65, over), smoothstep(0.1, 0.9, along - far_)) * 0.97 + 0.03;
+}
 
 // How many times longer than wide it is: drawn out along its flight. Below 0 it is turned over.
 float ClumpStretch(float volume, float speed, float id)

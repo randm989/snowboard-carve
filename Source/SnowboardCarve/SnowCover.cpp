@@ -550,7 +550,7 @@ void ASnowCover::FillSpray(int32 First, const FVector& Eye, const std::vector<bo
 				const FVector Body = FVector(Snow.still.mover.x, Snow.still.mover.y, Snow.still.mover.z) * 100.0 - Eye, Out = Centre - Eye;
 				const FVector Line = Body.GetSafeNormal();
 				const double Along = Out | Line;
-				Clump.Y *= Paint::PowderClears((Out - Line * Along).Size() / 100.0, (Along - Body.Size()) / 100.0);
+				Clump.Y *= Paint::PowderClears((Out - Line * Along).Size() / 100.0, Along / 100.0, Body.Size() / 100.0, Clump.X);
 			}
 			const FVector Toward = (Eye - Centre).GetSafeNormal();
 			// Drawn out along its flight, as the eye sees it.
