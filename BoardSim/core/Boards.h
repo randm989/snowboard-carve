@@ -72,6 +72,13 @@ struct Boards {
         t.yawTime = now.yawTime * std::pow(b.torsion, 0.35);
         t.twistFlat = now.twistFlat * std::pow(b.torsion, -0.4);
 
+        // Turned on the spot, what counts is its weight and above all how far out that lies. A stiff one has more in it, too.
+        // The boots are the same on every board, and weigh the more on a light one, so the real difference is smaller.
+        const double along = b.base / wide;
+        const double swings = std::pow(along * along * wide * std::pow(b.bend, 0.45), -0.8 * t.swings);
+        t.twistRate = now.twistRate * swings;
+        t.airTwistSpeed *= swings;
+
         // One that bends goes over bumps like a spring, and its ends give way when the rider leans on them. At speed it
         // shakes, and an edge that shakes is only on the snow for part of the time.
         t.absorbTime = now.absorbTime * std::pow(b.bend, -0.35);
