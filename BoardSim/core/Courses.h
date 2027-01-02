@@ -5,6 +5,7 @@
 #include "Gem.h"
 #include "Layout.h"
 #include "Lift.h"
+#include "Moments.h"
 #include "Mountain.h"
 #include "Paths.h"
 #include "PhotoSpots.h"
@@ -773,6 +774,7 @@ public:
     mutable Burial burial;
     mutable Gem gem;  // the same goes for this: only a mission sets it
     mutable Cabin cabin;
+    mutable Moments moments;  // between people, animals and the lift
     mutable double ahead = -1e9;  // how far down whoever is first of a party has come, for what has to be out of their way too. A mission sets it
     const std::vector<Heave>& heaves() const { return l_.heaves; }
 

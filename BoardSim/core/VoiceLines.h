@@ -6,17 +6,17 @@
 namespace board {
 
 // The way somebody talks, from their traits.
-enum class Manner { Keen, Mellow, Worrier, Learner, Showy, Angry, Panicked, Frustrated, Stoked, Impatient, Hungry, Drunk, Nice, Teacher, Count };
+enum class Manner { Keen, Mellow, Worrier, Learner, Showy, Angry, Panicked, Frustrated, Stoked, Impatient, Hungry, Drunk, Nice, Teacher, Bro, Count };
 // What the line is for. Mutter is to nobody in particular, on the way past.
-enum class Say { Fell, Up, Spin, Half, Air, Startled, Bumped, Tumble, OnLeft, OnRight, Hello, Waiting, Arrived, Reply, SetOff, Landed, Mutter, Lesson, Count };
+enum class Say { Fell, Up, Spin, Half, Air, Startled, Bumped, Tumble, OnLeft, OnRight, Hello, Waiting, Arrived, Reply, SetOff, Landed, Mutter, Lesson, Drop, Okay, Thanks, Snap, Pizza, Giraffe, TooFast, Earl, Hype, Stuck, Groan, Meh, Count };
 // Only said by somebody who feels that way. Any is for everybody.
 enum class Feel { Any, Tired, Nervous, High };
 
 struct VoiceLine { Manner manner; Say say; Feel feel; const char* how; const char* words; };
 
-inline const char* nameOf(Manner m) { static const char* const n[] = {"keen", "mellow", "worrier", "learner", "showy", "angry", "panicked", "frustrated", "stoked", "impatient", "hungry", "drunk", "nice", "teacher"}; return n[int(m)]; }
+inline const char* nameOf(Manner m) { static const char* const n[] = {"keen", "mellow", "worrier", "learner", "showy", "angry", "panicked", "frustrated", "stoked", "impatient", "hungry", "drunk", "nice", "teacher", "bro"}; return n[int(m)]; }
 inline const char* nameOf(Say s) {
-    static const char* const n[] = {"fell", "up", "spin", "half", "air", "startled", "bumped", "tumble", "onleft", "onright", "hello", "waiting", "arrived", "reply", "setoff", "landed", "mutter", "lesson"};
+    static const char* const n[] = {"fell", "up", "spin", "half", "air", "startled", "bumped", "tumble", "onleft", "onright", "hello", "waiting", "arrived", "reply", "setoff", "landed", "mutter", "lesson", "drop", "okay", "thanks", "snap", "pizza", "giraffe", "toofast", "earl", "hype", "stuck", "groan", "meh"};
     return n[int(s)];
 }
 
@@ -435,6 +435,63 @@ inline const VoiceLine voiceLines[] = {
     {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "Heelside, and now toeside!"},
     {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "Lean with the edge, not before it!"},
     {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "If you feel it slipping, just sit down!"},
+    // The moments between people, see Riders::Moment: out of a chair, out of deep snow, pulled up, with a camera, and on skis.
+    {Manner::Keen, Say::Drop, Feel::Any, "yelling as they fall, more surprised than scared", "Whoa, whoa, WHOA!"},
+    {Manner::Stoked, Say::Drop, Feel::Any, "yelling as they fall, laughing", "Woo-hoo-oh no!"},
+    {Manner::Showy, Say::Drop, Feel::Any, "yelling as they fall", "Watch this! WAIT!"},
+    {Manner::Drunk, Say::Drop, Feel::Any, "slurred, yelling as they fall", "Where'd the chair gooo?"},
+    {Manner::Keen, Say::Okay, Feel::Any, "shouting from deep snow, muffled and cheerful", "I'm okay!"},
+    {Manner::Keen, Say::Okay, Feel::Any, "shouting, out of breath, laughing", "I'm OKAY! I'm good!"},
+    {Manner::Stoked, Say::Okay, Feel::Any, "shouting from deep snow, delighted", "I'm okay! Best chair ever!"},
+    {Manner::Stoked, Say::Okay, Feel::Any, "shouting, thrilled", "I'm okay! Let's do that again!"},
+    {Manner::Showy, Say::Okay, Feel::Any, "shouting, recovering their dignity", "I'm okay! I meant to do that!"},
+    {Manner::Drunk, Say::Okay, Feel::Any, "slurred, shouting, very pleased", "I'm okaaay!"},
+    {Manner::Learner, Say::Okay, Feel::Any, "a small child, shouting proudly", "I'm okay! Did you SEE that?"},
+    {Manner::Keen, Say::Thanks, Feel::Any, "cheerful", "Thanks! You're a legend!"},
+    {Manner::Mellow, Say::Thanks, Feel::Any, "warm", "Thanks, friend."},
+    {Manner::Worrier, Say::Thanks, Feel::Any, "relieved", "Oh, thank you. Thank you so much."},
+    {Manner::Learner, Say::Thanks, Feel::Any, "relieved, laughing", "Thanks! I was going to live there."},
+    {Manner::Showy, Say::Thanks, Feel::Any, "grinning", "Thanks! Nobody saw that, right?"},
+    {Manner::Angry, Say::Thanks, Feel::Any, "grumbling, but meaning it", "Yeah. Thanks. I had it."},
+    {Manner::Panicked, Say::Thanks, Feel::Any, "breathless", "Thank you! Don't let go! Okay, let go!"},
+    {Manner::Frustrated, Say::Thanks, Feel::Any, "tired, grateful", "Thanks. Again."},
+    {Manner::Stoked, Say::Thanks, Feel::Any, "delighted", "Thanks! High five!"},
+    {Manner::Impatient, Say::Thanks, Feel::Any, "quick, grateful", "Thanks! Gotta go!"},
+    {Manner::Hungry, Say::Thanks, Feel::Any, "grateful", "Thanks! I owe you a sandwich."},
+    {Manner::Drunk, Say::Thanks, Feel::Any, "slurred, touched", "Thanks, buddy. I love you, buddy."},
+    {Manner::Nice, Say::Thanks, Feel::Any, "warm", "Oh, that's so kind of you!"},
+    {Manner::Keen, Say::Snap, Feel::Any, "thrilled, calling out", "Nobody move! This is so good!"},
+    {Manner::Mellow, Say::Snap, Feel::Any, "quiet, pleased", "Hold still, beautiful. There we go."},
+    {Manner::Worrier, Say::Snap, Feel::Any, "whispering loudly", "Okay. One picture. Then we go."},
+    {Manner::Learner, Say::Snap, Feel::Any, "excited", "Wait, is the cap still on?"},
+    {Manner::Showy, Say::Snap, Feel::Any, "confident", "Work it! Yes! Work it!"},
+    {Manner::Stoked, Say::Snap, Feel::Any, "thrilled", "Oh, that's the one! That's the ONE!"},
+    {Manner::Nice, Say::Snap, Feel::Any, "warm, calling out", "Say cheese!"},
+    {Manner::Worrier, Say::Pizza, Feel::Any, "a parent on skis, yelling ahead at a child who won't stop, rising panic", "PIZZA! Do a PIZZA!"},
+    {Manner::Worrier, Say::Pizza, Feel::Any, "a parent on skis, yelling, louder", "PIZZA! Make a PIZZA!"},
+    {Manner::Worrier, Say::Pizza, Feel::Any, "a parent on skis, yelling at the top of their lungs", "PIZZAAA!"},
+    {Manner::Stoked, Say::Giraffe, Feel::Any, "yelling at the top of their lungs while shooting past at full speed, completely sure of it, drawn out", "I'M A GIRAFFE!"},
+    {Manner::Angry, Say::TooFast, Feel::Any, "yelling, completely out of control, while shooting past", "I CAN'T SLOW DOWN!"},
+    {Manner::Keen, Say::Earl, Feel::Any, "yelling after a friend who is far ahead and getting away, drawn out", "EARL!"},
+    // Two bros beside a big kicker, who yell at whoever comes: on the way in, after a landing, after a crash, and when nobody jumps.
+    {Manner::Bro, Say::Hype, Feel::Any, "yelling encouragement, a few seconds before the jump", "SEND IT!"},
+    {Manner::Bro, Say::Hype, Feel::Any, "yelling encouragement, a few seconds before the jump", "Do a FLIP!"},
+    {Manner::Bro, Say::Hype, Feel::Any, "yelling encouragement, a few seconds before the jump", "Full send, bro! FULL SEND!"},
+    {Manner::Bro, Say::Hype, Feel::Any, "yelling encouragement, a few seconds before the jump", "Let's GOOO!"},
+    {Manner::Bro, Say::Hype, Feel::Any, "yelling encouragement, a few seconds before the jump", "Go BIG, dude!"},
+    {Manner::Bro, Say::Hype, Feel::Any, "yelling encouragement, a few seconds before the jump", "Backflip! BACKFLIP!"},
+    {Manner::Bro, Say::Stuck, Feel::Any, "going wild, yelling", "YEAHHH! Bro!"},
+    {Manner::Bro, Say::Stuck, Feel::Any, "going wild, yelling", "Dude! DUDE! Did you SEE that?"},
+    {Manner::Bro, Say::Stuck, Feel::Any, "going wild, yelling", "Ohhh, that was SICK!"},
+    {Manner::Bro, Say::Stuck, Feel::Any, "going wild, yelling", "Stomped it! STOMPED it!"},
+    {Manner::Bro, Say::Stuck, Feel::Any, "going wild, yelling", "No WAY, bro!"},
+    {Manner::Bro, Say::Groan, Feel::Any, "wincing in sympathy, loud", "OHHH! Nooo!"},
+    {Manner::Bro, Say::Groan, Feel::Any, "wincing in sympathy, loud", "Oof! Bro!"},
+    {Manner::Bro, Say::Groan, Feel::Any, "wincing in sympathy, loud", "Ohhh, that's gonna hurt tomorrow!"},
+    {Manner::Bro, Say::Groan, Feel::Any, "wincing in sympathy, loud", "So close, dude! So close!"},
+    {Manner::Bro, Say::Groan, Feel::Any, "wincing in sympathy, loud", "Walk it off, bro! You got this!"},
+    {Manner::Bro, Say::Meh, Feel::Any, "friendly, yelling after somebody who rode past", "Aw, come on, bro! Next time!"},
+    {Manner::Bro, Say::Meh, Feel::Any, "friendly, yelling after somebody who rode past", "Dude, the jump's right HERE!"},
 };
 inline constexpr int voiceLineCount = int(sizeof(voiceLines) / sizeof(voiceLines[0]));
 inline constexpr int voicesEach = 2;  // every line is recorded by two people

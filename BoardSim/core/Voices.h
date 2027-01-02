@@ -47,6 +47,8 @@ public:
         int who = -1;
         double loud = 0, pan = 0, pitch = 1, cutoff = 16000;
         double away = 0;                // m from the player
+        double own = 1;                 // the pitch of their voice, when nobody moves
+        double carries = 1;             // times as far as somebody talking: a shout, and what it takes to be heard across a run
         double busy = 0;                // s until it is probably over
         double left = 0;                // s until even a long one is over
     };
@@ -231,7 +233,7 @@ private:
 
     void heard(Riders& riders, const Riders::Event& e) {
         const auto* p = find(riders, e.who);
-        if (!p || e.away > 30) return;
+        if (!p || e.away > (e.what >= Riders::Event::FellOut ? 110 : e.what >= Riders::Event::Lends ? 45 : 30)) return;
         using E = Riders::Event;
         switch (e.what) {
         case E::Bumped: speak(*p, Say::Bumped, true); break;
@@ -245,8 +247,28 @@ private:
             break;
         case E::SetOff: maybe(*p, Say::SetOff, 0.45); break;
         case E::Landed: maybe(*p, Say::Landed, 0.35); break;
+        case E::Lends: speak(*p, Say::Fell, true); break;
+        case E::Thanks: speak(*p, Say::Thanks, true); break;
+        case E::Snaps: speak(*p, Say::Snap, true); break;
+        case E::Cheered: speak(*p, Say::Air, true); break;
+        case E::FellOut: shout(*p, Say::Drop); break;
+        case E::IsOkay: shout(*p, Say::Okay); break;
+        case E::Pizza: shout(*p, Say::Pizza); break;
+        case E::Giraffe: shout(*p, Say::Giraffe); break;
+        case E::TooFast: shout(*p, Say::TooFast); break;
+        case E::Earl: shout(*p, Say::Earl); break;
+        case E::Hype: shout(*p, Say::Hype); break;
+        case E::Stuck: shout(*p, Say::Stuck); break;
+        case E::Groan: shout(*p, Say::Groan); break;
+        case E::Meh: shout(*p, Say::Meh); break;
         default: break;
         }
+    }
+    // At the top of their lungs, whatever anybody else is saying: these are heard from far off, and the joke is in when they come.
+    void shout(const Riders::Person& p, Say what) {
+        for (Slot& s : slots) if (s.who == p.id) s.busy = 0;
+        if (slots[0].left > 0 && slots[1].left > 0) (slots[0].left < slots[1].left ? slots[0] : slots[1]).left = 0;
+        speak(p, what, true, 3);
     }
 
     // About nothing much, so it can go unsaid.
@@ -256,10 +278,11 @@ private:
         return random() < chance * tune.chatty && speak(p, what, false);
     }
 
-    bool speak(const Riders::Person& p, Say what, bool matters) {
-        if (tune.chatty <= 0 || away(p) > tune.far || (me_.fall == Fall::None && me_.strain > tune.busy)) return false;
+    bool speak(const Riders::Person& p, Say what, bool matters, double carries = 1) {
+        const bool shouts = carries > 1;
+        if (tune.chatty <= 0 || away(p) > tune.far * carries || (!shouts && me_.fall == Fall::None && me_.strain > tune.busy)) return false;
         const bool atOnce = what == Say::Fell || what == Say::Up || what == Say::Reply || what == Say::Spin;
-        if (matters && quiet_ > tune.between - (atOnce ? tune.now : tune.soon)) return false;
+        if (matters && !shouts && quiet_ > tune.between - (atOnce ? tune.now : tune.soon)) return false;
         // An answer or a cheer may come over the end of something else, but nobody talks over themselves.
         Slot* slot = nullptr;
         for (Slot& s : slots) { if (s.busy > 0 && s.who == p.id) return false; if (s.left <= 0 && !slot) slot = &s; }
@@ -277,14 +300,16 @@ private:
             if (a > age) { age = a; best = i; }
         }
         // Better nothing than the same words again so soon, unless they are of use.
-        const bool useful = what == Say::OnLeft || what == Say::OnRight || what == Say::Fell;
-        if (best < 0 || (age < (useful ? 20 : 90))) return false;
+        const bool useful = shouts || what == Say::OnLeft || what == Say::OnRight || what == Say::Fell;
+        if (best < 0 || (age < (shouts ? 2 : useful ? 20 : 90))) return false;
         used_[best] = spoke_[p.id] = clock_;
         ++slot->serial;
         slot->line = best;
         slot->voice = p.voice;
         slot->who = p.id;
         slot->pitch = p.pitch;
+        slot->carries = carries;
+        slot->own = p.pitch;
         slot->left = longest;
         slot->busy = 1 + 0.09 * double(std::string(voiceLines[best].words).size());
         slot->loud = 0;
@@ -301,12 +326,17 @@ private:
             s.busy -= dt;
             const auto* p = find(riders, s.who);
             if (!p) { s.loud *= std::exp(-dt / 0.2); continue; }
-            const double d = away(*p), k = d / tune.near, edge = std::max(0.0, std::min(1.0, (tune.far + 8 - d) / 12));
+            const double d = away(*p), k = d / (tune.near * s.carries), edge = std::max(0.0, std::min(1.0, (tune.far * s.carries + 8 - d) / 12));
             const double calm = me_.fall == Fall::None ? 1 - 0.6 * std::max(0.0, std::min(1.0, (me_.strain - 0.4) / 0.4)) : 1;
             s.away = d;
             s.loud = edge * calm / (1 + 0.8 * k * k);
             s.pan = 0.8 * beside(p->sim.s.pos) / std::max(2.0, d);
-            s.cutoff = 16000 / (1 + d / 14);
+            s.cutoff = 16000 / (1 + d / (14 * s.carries));
+            if (s.carries > 1) {  // somebody who shoots past while they shout: higher on the way in, lower on the way out, twice as much as it really is
+                const Vec3 to = p->sim.s.pos - me_.pos, by = p->sim.s.vel - me_.vel;
+                const double leaves = (to.x * by.x + to.y * by.y + to.z * by.z) / std::max(1.0, d);
+                s.pitch = s.own * (1 - 2 * std::max(-40.0, std::min(40.0, leaves)) / 340);
+            }
         }
     }
 };

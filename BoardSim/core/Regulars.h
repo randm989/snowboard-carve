@@ -93,6 +93,57 @@ public:
         r.pitch = nth < voicesEach ? 1.06 : 1.1;
         return r;
     }
+    // Who can't stop, on skis, and who comes after them.
+    static Regular child() {
+        Regular r = pupil(1);
+        r.who = 921;
+        r.outfit.tall = 0.68;
+        r.outfit.jacket = 0.5;
+        r.outfit.trousers = 0.1;
+        r.outfit.skis = rider::Outfit::OnSkis;
+        r.goofy = false;
+        return r;
+    }
+    static Regular parent() {
+        Regular r = named("the parent of that kid", Manner::Worrier, 0);
+        r.who = 922;
+        r.nature = {0.9, 0.5, 0, 0, 0, 0};
+        r.outfit.skis = rider::Outfit::WithPoles;
+        r.goofy = false;
+        return r;
+    }
+    // Faster than anybody else on the mountain, and with something to say.
+    static Regular giraffe() {
+        Regular r = named("the giraffe", Manner::Stoked, 0);
+        r.who = 923;
+        r.nature = {1, 1, 0, 0, 0, 1};
+        r.goofy = false;
+        return r;
+    }
+    // The two who stand beside a big kicker.
+    static Regular bro(int nth) {
+        Regular r = named(nth ? "the other bro" : "the bro", Manner::Bro, nth);
+        r.who = 926 + nth;
+        r.nature = {0.8, 0.9, 0.3, 0.9, 0.5, 1};
+        r.outfit.cut = nth ? rider::Outfit::Long : rider::Outfit::Baggy;
+        r.outfit.hat = nth ? rider::Outfit::Hood : rider::Outfit::Beanie;
+        return r;
+    }
+    // Two friends, one of whom can't slow down.
+    static Regular earl() {
+        Regular r = named("Earl", Manner::Angry, 0);
+        r.who = 924;
+        r.nature = {0.3, 1, 0, 0, 0, 0};
+        r.goofy = false;
+        return r;
+    }
+    static Regular earlsFriend() {
+        Regular r = named("the friend of Earl", Manner::Keen, 0);
+        r.who = 925;
+        r.nature = {0.9, 1, 0, 0, 0, 0};
+        r.goofy = false;
+        return r;
+    }
     // Somebody with a name, as in a mission: the same name is the same person, wherever they turn up.
     static Regular named(const char* name, Manner manner, int voice) {
         uint32_t h = 2166136261u;

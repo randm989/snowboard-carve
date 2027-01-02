@@ -131,6 +131,7 @@ public:
     }
     static int strangers(int chair) { const double luck = chance(chair, 77); return luck > 0.42 ? 0 : luck < 0.10 ? 2 : 1; }
     static double strangerSide(int chair) { return chance(chair, 78) < 0.5 ? -1 : 1; }
+    static double seatOf(int chair, int nth) { return strangers(chair) == 2 ? (nth ? 1 : -1) : strangerSide(chair); }
     // One of them, from riding in at the bottom until they are away at the top. `board` is the middle of their board, `way`
     // where they face, and `seated` how far they are into the chair, 0 to 1.
     struct Stranger { bool here = false; Vec3 board, way; double seated = 0, speed = 0; };

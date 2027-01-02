@@ -172,6 +172,7 @@ public:
         if (!course.cabin.inside) puff(s, snow, dt);  // close to the camera in there, it would hide their face
         rush(s, snow, dt);
         call(dt);
+        share();
     }
 
     // Builds `mesh`. snow: what the feet stand on. liftSeconds: the clock the chairs are drawn by.
@@ -1333,6 +1334,16 @@ private:
         }
     }
 
+    // What the people on the hill need to know of all this, and what they ask for. See Moments.h.
+    void share() {
+        Moments& m = course.moments;
+        m.animals.clear();
+        for (const Bear& b : bears_) if (b.size > 0.7) m.animals.push_back({Moments::Animal::Bear, b.pos, b.speed > 0.3});
+        if (hare_.mode != Hare::Away) m.animals.push_back({Moments::Animal::Hare, hare_.pos, hare_.mode == Hare::Run});
+        for (const Moments::Flump& f : m.flumps) hear(Flump, f.at, f.loud, 110);
+        m.flumps.clear();
+    }
+
     // ---------- sound ----------
     void hear(Sound what, const Vec3& at, double loud, double carries) {
         const double k = loud * clamp(1.15 - length(at - rider_) / carries, 0, 1);
@@ -1928,6 +1939,8 @@ private:
     }
 
     void drawPassengers(double seconds) {
+        course.moments.liftSeconds = seconds;
+        const Moments::Lifted& loose = course.moments.lifted;
         const auto snow = [this](double x, double y) { return course.snowTop(x, y); };
         int first = 0;
         for (const Lift& l : course.lifts()) {
@@ -1936,24 +1949,27 @@ private:
                 for (int i = 0; i < l.chairs; ++i) {
                     const int people = Lift::strangers(i);
                     if (first + i == emptyChair || std::find(emptyAlso.begin(), emptyAlso.end(), first + i) != emptyAlso.end()) continue;
-                    for (int k = 0; k < people; ++k) drawPassenger(l.stranger(i, people == 2 ? (k ? 1 : -1) : Lift::strangerSide(i), seconds, snow), i, k, seconds);
+                    for (int k = 0; k < people; ++k) {
+                        const bool plays = loose.chair == first + i && loose.seat == k;
+                        if (!plays || !loose.off) drawPassenger(l.stranger(i, l.seatOf(i, k), seconds, snow), i, k, seconds, plays ? loose.wild : 0);
+                    }
                 }
             first += l.chairs;
         }
     }
-    void drawPassenger(const Lift::Stranger& who, int i, int k, double seconds) {
+    void drawPassenger(const Lift::Stranger& who, int i, int k, double seconds, double wild) {
         if (!who.here || std::hypot(who.board.x - rider_.x, who.board.y - rider_.y) > 100) return;
         const Vec3 f = who.way, r{-f.y, f.x, 0}, up{0, 0, 1};
         const double sits = who.seated, tone = 0.07 + 0.22 * chance(i, k, 79);
-        const double swing = sits * 0.22 * std::sin(seconds * (1.5 + 0.7 * chance(i, k, 80)) + i * 2 + k), look = 0.9 * std::sin(std::floor(seconds / 3.1 + i + k * 0.5) * 1.9);
+        const double swing = sits * 0.22 * std::sin(seconds * (1.5 + 0.7 * chance(i, k, 80)) + i * 2 + k) + wild * 0.75 * std::sin(seconds * 9), look = 0.9 * std::sin(std::floor(seconds / 3.1 + i + k * 0.5) * 1.9);
         // From standing over the board to sitting behind it.
-        const Vec3 seat = who.board + f * (-0.50 * sits) + up * (0.84 - 0.38 * sits);
+        const Vec3 seat = who.board + f * (-0.50 * sits) + up * (0.84 - 0.38 * sits) + (f * (0.16 * std::sin(seconds * 9 + 1)) + r * (0.13 * std::sin(seconds * 6.1)) + up * (0.13 * std::fabs(std::sin(seconds * 8)))) * wild;  // messing about in the chair
         const bool waves = chance(i, k, 81) < 0.5 && std::hypot(seat.x - rider_.x, seat.y - rider_.y) < 60 && std::fmod(seconds + 9 * chance(i, k, 82), 9.0) < 3.2;  // half of them do, to somebody they see riding below
         blob(seat + up * 0.30, up, f * -1, {0.34, 0.21, 0.15}, tone, tone);
         for (double arm : {-1.0, 1.0}) {
             const Vec3 joint = seat + up * 0.52 + r * (arm * 0.2);
-            if (waves && arm > 0) {
-                const Vec3 elbow = joint + r * 0.2 + up * 0.14, hand = elbow + up * 0.27 + r * (0.16 * std::sin(seconds * 9));
+            if ((waves && arm > 0) || wild > 0) {
+                const Vec3 elbow = joint + r * (arm * 0.2) + up * 0.14, hand = elbow + up * 0.27 + r * (0.16 * std::sin(seconds * (9 + 5 * wild) + arm));
                 limb(joint, elbow, 0.055, tone);
                 limb(elbow, hand, 0.05, tone);
             } else {

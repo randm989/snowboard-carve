@@ -1282,6 +1282,14 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - No new code was needed in the air. A roll is a flip about another axis, so leaning to hurry it or hold it back worked at once. Landing didn't: a few degrees too far over the nose can be ridden out, a few degrees over the edge can't, unless the rider catches it with a lean.
 - Pumping a roller now folds the rider right up and then stands them tall in the dip, where they would otherwise be at their lowest. On flat ground a tap looks like what it is: a low, wide stance that steadies them a little.
 
+## You aren't always the most interesting person here (2 January 2027)
+
+- A mountain full of people can still feel empty if they only ride. So now things happen between them: a stranger pulls another one up, friends pose for a picture with a flash, a teacher leads five small children, somebody fools about on the lift, drops into deep snow and shouts that they're okay a second later. And a few jokes every skier knows from the internet, all acted again with our own voices.
+- Each is rare, and none comes twice before the others had their turn. A surprise that happens on every run is scenery.
+- The best one depends on sound alone: somebody far too fast shouts from behind you and finishes the sentence far ahead. Real physics made that shift too polite, so these voices bend more than they should.
+- Two people beside the big jumps yell at you to send it, and they watch how it ends: wild for a landing, a groan for a crash.
+- What went wrong: the camera flash was counted by every test and seen by nobody, because its triangles faced away. The friends rode apart as soon as the player came near, because that is where people switch to the full ride physics. And once a second class arrived while two pupils of the first still sat in the snow, so the same children were on the hill twice.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

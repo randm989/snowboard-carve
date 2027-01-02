@@ -54,6 +54,7 @@ CAST = {
     "drunk": ["wo6udizrrtpIxWGp2qJk", "SB13jgWjPxi4e4JoTT1H"],
     "nice": ["nZpMT2RjIpaat0IaA7Sd", "VdlAJiY20k9brfuVL9hQ"],
     "teacher": ["Cz0K1kOv9tD8l0b5Qu53", "MnUw1cSnpiLoLhpd3Hqp"],
+    "bro": ["dSX8MUEljgxrFygPwhF5", "eadgjmk4R4uojdsheG9t"],  # a was then lowered by 13% and b raised by 4%, which this script doesn't do
 }
 MOODS = {"happy": "cheerful", "grin": "mischievous", "annoyed": "annoyed", "worried": "nervous", "wry": "dry, amused"}
 SHOUTED = {("good-riddance", "during"), ("good-riddance", "lost")}  # with an avalanche behind them

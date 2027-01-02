@@ -752,6 +752,10 @@ static void rise() {
     sim.s.rising = true;
     sim.s.helped = riders->help(sim.s, animator);
 }
+// One of the moments between people next, to look at it: Riders::Moment.
+EXPORT(moment) void moment(int which) { riders->wish = Riders::Moment(which); }
+// Where the one it is about is now: x, y, z, and whether it plays.
+EXPORT(momentAt) const double* momentAt() { static double at[4]; at[3] = 0; if (riders->playing() != Riders::Moment::None && !riders->cast_of().empty()) if (const auto* p = riders->person(riders->cast_of()[0])) { at[0] = p->sim.s.pos.x; at[1] = p->sim.s.pos.y; at[2] = p->sim.s.pos.z; at[3] = 1; } return at; }
 EXPORT(getUp) void getUp() { rise(); }
 EXPORT(cameraStyle) void cameraStyle(int i) { menu.settings.camera = camera.style = i; }
 // Where each bone starts, three numbers a bone.
