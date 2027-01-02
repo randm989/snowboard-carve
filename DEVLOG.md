@@ -1249,6 +1249,12 @@ The first cloud looked like an explosion. The board wasn't to blame: the lip of 
 - Now a stomp shows in how the rider comes out of the landing: straight up, arms out level, steady. Too early or too late look wrong in their own ways, so the timing can be learned by watching.
 - The ride logs also showed a bug: a button let go in the very step the board touched down counted as no tap at all.
 
+**A rail where leaning did nothing**
+
+- "We slide off way too easily." Measured, it was worse than that: full left, full right or hands off, the rider left the rail at exactly the same spot. No edge works on metal, and the lean had never been wired to anything else there.
+- Real riders lean the other way, which tips the board over the rail and brings it back. The ride now does that with a small push, and with nothing that holds anyone in the middle.
+- The first version also let the feet steady themselves too well: a rider with no hands on the pad stayed on bent rails they used to slide off. Most of that came out again, so that the lean is what saves you. The wavy boxes, loved for making you lean, were left exactly as they were.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
