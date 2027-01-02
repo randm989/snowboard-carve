@@ -338,7 +338,7 @@ public:
             const FriendsView::Person* other = ride.friends && ride.friends->here.size() == 1 && ride.friends->here[0].seen ? &ride.friends->here[0] : nullptr;
             for (const auto& p : m->people) {
                 if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}, {}});
-                else s.figures.push_back({p.name, p.pos, p.vel, p.faces});
+                else s.figures.push_back({p.name, p.pos, p.vel, p.faces, p.tall});
             }
             if (m->mission && !m->mission->cues.empty()) {
                 s.figures.push_back({"spot", m->spot, {}, {}});

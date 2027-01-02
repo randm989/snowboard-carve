@@ -90,7 +90,7 @@ Look at every line in a picture. A pose that reads well from the front can be a 
 | `up` | degrees above them | 12 |
 | `away` | metres | 5 |
 | `ahead`, `side` | look at a spot this far down their way and to their right instead | 0 |
-| `aim` | how far above the snow it looks, in metres | 1.2 |
+| `aim` | how far above the snow it looks, in metres. For Joey, a child, it is lowered by itself, so write it as for a grown-up | 1.2 |
 | `x`, `y` | where in the picture that is, from -1 to 1, right and up. The box covers the bottom third | 0, 0.2 |
 | `fov`, `roll` | degrees | 40, 0 |
 

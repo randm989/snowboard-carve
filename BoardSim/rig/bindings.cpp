@@ -457,6 +457,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     sim.step(eased, g, *course, mine);
     if (out_) runOut.slow(sim.s, 1.0 / 120);
     photos.sun = photoSun(day);
+    life->wild(photos.wild);
     photos.others.clear();
     for (const Other& o : nearby(riders.get(), &company)) photos.others.push_back(o.pos);
     if (lessons.current() < 0 && !errands.chosen()) if (const Photo* p = photos.step(*course, sim.s, sim.tune, 1.0 / 120)) { photoDue = *p; crew.took(*p); }
@@ -1375,6 +1376,8 @@ EXPORT(lifeRoll) const double* lifeRoll(int now) {  // for tests: starts snowbal
 }
 EXPORT(bent) const double* bent() { return &blasts.snaps.bent[0].x; }  // x, y, angle and height of the hinge for each of 8 trees
 EXPORT(shaken) const double* shaken() { return &life->gusts.shaken[0].x; }  // x, y and lean for each of 8 trees
+EXPORT(lifeGuest) void lifeGuest(int who) { life->guestNow(Life::Guest(who)); }  // for tests: who is at the next special jump
+EXPORT(lifeShuffle) void lifeShuffle(double with) { life->shuffle(uint32_t(with)); }
 EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
 EXPORT(lifeBearTo) void lifeBearTo(double x, double y) { life->bearTo(x, y); }
 EXPORT(lifeBear) void lifeBear(int doing) { life->bearNow(doing); }  // for tests: a Bear::Mode, or -1 for any

@@ -660,6 +660,7 @@ function draw(s, dt) {
 
 // #mission=4 goes straight to that one, once the mountain is here, and &scene=after to one of its scenes. #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
+sim.lifeShuffle(Date.now() % 1e9); // or the same animals would come to the same jump every time
 if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
 if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost', 'amid'].indexOf(wanted.get('scene')));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));

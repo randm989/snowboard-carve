@@ -679,11 +679,20 @@ void AScenery::AddShapes(const board::Course& Course)
 				Copies->SetCullDistances(30000, 32000); // the haze has nearly taken a birch there, and a long run has 1500
 			}
 			const int32 Sight = Kind - board::Scenery::Seen;
-			if (FarSights.IsValidIndex(Sight) && FarSights[Sight] && Course.fold.keepsAway()) // as with trees: it stands there twice, and the graphics chip picks one
+			UStaticMesh* FarShape = FarSights.IsValidIndex(Sight) ? FarSights[Sight].Get() : nullptr;
+			double FarFrom = board::Scenery::farSight;
+			if (Course.mountain && Kind <= board::Scenery::RockSplit) // 2000 rocks, nine tenths of all the triangles here
 			{
-				constexpr int32 Swap = static_cast<int32>(board::Scenery::farSight * 100.0), Never = 1000000; // cm
+				FarShape = Shapes[board::Scenery::PlainRock + Kind - board::Scenery::RockLow];
+				FarFrom = 100.0;
+			}
+			if (FarShape && Course.fold.keepsAway()) // as with trees: it stands there twice, and the graphics chip picks one
+			{
+				constexpr int32 Never = 1000000; // cm
+				const int32 Swap = static_cast<int32>(FarFrom * 100.0);
 				Copies->SetCullDistances(Swap + 200, Swap + 200);
-				UInstancedStaticMeshComponent* Plain = AddCopies(FarSights[Sight], Places);
+				UInstancedStaticMeshComponent* Plain = AddCopies(FarShape, Places);
+				Plain->SetCastShadow(Course.mountain != nullptr);
 				Plain->ComponentTags.Add(TEXT("props"));
 				Plain->InstanceMinDrawDistance = Swap;
 				Plain->SetCullDistances(Never, Never); // without an end, Unreal passes over the beginning too

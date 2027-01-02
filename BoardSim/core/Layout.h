@@ -540,7 +540,7 @@ struct Notch {
 struct Crack {
     double x, off, half;              // its upper edge, how far right of the line its middle is, and how far it reaches to each side of that, m
     double gap = 6, lean = 0;         // m down the hill where it is widest, and how much further down its right end lies than its middle
-    double deep = 14;
+    double deep = 14, lip = 0.9;      // how far down it goes, and how high its lower edge stands up
     static constexpr double wall = 0.5;
     // `across` is m right of its middle. Where the edges are there, or nothing at its ends.
     double from(double across) const { return x + lean * across / half + 0.25 * gap * (1 - open(across)) + 0.25 * std::sin(0.9 * across + x); }
@@ -592,6 +592,10 @@ struct Photographer {
     double shape = 0.8;               // of the picture, its width over its height
     enum Wants { Air, Carve, Trail } wants = Air;  // a jump, a turn at its hardest, or somebody coming past `passes` with their snow in the air behind them
     double high = 0;                  // the picture takes in at least this much of the hill from top to bottom, m
+    // At a few jumps animals turn up more often than elsewhere, for a picture that feels lucky. Life.h sends them.
+    double lucky = 0;                 // how often, 0 to 1
+    double wildX = 0, wildY = 0;      // where birds sit then: beside the lip, on the side away from the camera
+    double denX = 0, denY = 0;        // and a bear, near the landing but out of everybody's way. 0 for none
 };
 
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real

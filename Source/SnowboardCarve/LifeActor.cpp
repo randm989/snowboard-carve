@@ -30,6 +30,7 @@ void ALife::Build(const board::Course& Course, AScenery& InScenery, board::Blast
 	Life = MakeUnique<board::Life>(Course, Scenery->GetAround());
 	Life->setLight(Scenery->GetDaylight(), &Scenery->GetShadeMap());
 	Life->blasts = &Blasts;
+	Life->shuffle(static_cast<uint32>(FMath::Rand())); // or the same animals would come to the same jump in every game
 	if (Sounds.IsEmpty())
 	{
 		const URideSound* Set = GetDefault<URideSound>();
