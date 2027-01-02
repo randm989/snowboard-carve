@@ -42,6 +42,7 @@ struct PilotOptions {
     double sidecut = Tuning{}.sidecut;   // of the board it is on
     double steady = Tuning{}.steady;     // of the ride it is given
     double speed = 0;                    // instead of the skill's own, m/s
+    int turn = 0;                        // it looks ahead once in 8 steps, and this is in which. A crowd takes turns, or all of it looks ahead in one picture
     std::function<double(double)> middle, wide;  // the run at x and half its width, instead of the course's line
 };
 
@@ -86,7 +87,7 @@ public:
         seen_[tick_ % seen_.size()] = unhurried(now, o_.pace);
         const State& s = seen_[(tick_ + 1) % seen_.size()];
         look(s, dt);
-        if (tick_ % 8 == 0) plan();
+        if (tick_ == 0 || (tick_ + size_t(o_.turn)) % 8 == 0) plan();
         steer(s);
         ++tick_;
         for (double& w : wander_) w += -w * dt / 0.4 + (random() - 0.5) * std::sqrt(24 * dt / 0.4);  // unit size, 0.4 s long
@@ -181,9 +182,9 @@ private:
 
     // Rides ahead in its head: follow the lane shifted sideways by `shift`, aiming `ease` times as far
     // ahead as usual. Returns metres until that
-    // meets something, how close it passes to anything, and where it ends up.
+    // meets something, how close it passes to anything, and where it ends up. It gives up once the way costs more than `spare`, see plan.
     struct Path { double hit, near, x, y, bend; };
-    Path ride(double shift, double reach, double ease = 1) const {
+    Path ride(double shift, double reach, double ease = 1, double spare = 1e18) const {
         const double step = 0.8, ahead = aim_ * ease, start = clamp(yaw_ / std::max(2.0, v_), -0.15, 0.15);
         Path p{1e9, 9, x_, y_, 0};
         double a = course_, bend = start;
@@ -197,6 +198,7 @@ private:
             const double down = downBy(px, ahead), to = std::atan2(laneNear(px + down) + shift - py, down) - a - turned;
             const double want = clamp(2 * std::sin(clamp(to, -1.5, 1.5)) / ahead, -most_, most_);
             if (d == 0) p.bend = want;
+            if (costs(p) > spare) return p;
             bend += clamp(want - bend, -slew, slew);
             a += bend * step;
             p.x += std::cos(a) * step;
@@ -224,6 +226,8 @@ private:
         }
         return p;
     }
+    // What a hard turn and a near miss cost, which only grows along the way.
+    double costs(const Path& p) const { return 3.76 * std::fabs(p.bend) / most_ + 3.2 * std::max(0.0, 1.2 - p.near); }
     // Whether an arc of that bend is free of trees.
     bool openFor(double bend, double reach) const {
         double x = x_, y = y_, a = course_;
@@ -268,7 +272,11 @@ private:
             double best = 1e18;
             for (double ease : {2.5, 1.0}) for (int i = -14; i <= 14; ++i) {
                 const double shift = i == -14 ? 0 : i == -13 ? was : off + i;
-                const Path p = ride(shift, reach, ease);
+                // Most of them are worse than the best so far before they have gone anywhere, and needn't be ridden to the end.
+                const double spare = best - 0.235 * std::fabs(shift) - 3.3 * std::fabs(shift - was) + 1e-6;
+                if (spare < 0) continue;
+                const Path p = ride(shift, reach, ease, spare);
+                if (costs(p) > spare) continue;
                 double cost = 3.76 * std::fabs(p.bend) / most_ + (p.hit < 1e8 ? 20 + 80 * (1 - p.hit / reach) : 0) + 3.2 * std::max(0.0, 1.2 - p.near);
                 cost += 0.235 * std::fabs(shift) + 3.3 * std::fabs(shift - was) + 5 * std::max(0.0, std::fabs(p.y - middle(p.x)) - wide(p.x) + 1);
                 if (cost < best) { best = cost; path = p; shift_ = shift; }

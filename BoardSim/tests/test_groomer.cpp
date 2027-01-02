@@ -112,6 +112,23 @@ int main() {
     int hits = 0;
     for (int i = 0; i < 12 * 30; ++i) { riders.hours += 0.4 / 60 / 30; riders.draw(snow, in.pos, {1, 0, 0}, 1 / 30.0); hits += riders.groomer->hit(in); }
     CHECK(hits == 0, "a cat drives round somebody who stands in its way");
+    // Wherever that is: in bends too, and a little to either side of its middle.
+    int over = 0, tried = 0;
+    for (size_t k = 0; k < near.size(); k += 2) for (double aside : {-1.5, 0.0, 1.5}) {
+        riders.hours = day + 18;
+        riders.draw(snow, in.pos, {1, 0, 0}, 0);
+        const auto& cat = near[k];
+        for (const auto& later : [&] { riders.groomer->set(day + 18 + 5.0 * 0.4 / 60); return riders.groomer->cats(s.pos, 1e9); }()) if (later.run == cat.run && later.part == cat.part && later.lane == cat.lane) {
+            State who = at(c, later.pos.x, later.pos.y + aside, 0);
+            riders.hours = day + 18;
+            riders.reset(who, true);
+            ++tried;
+            bool caught = false;
+            for (int i = 0; i < 9 * 30; ++i) { riders.hours += 0.4 / 60 / 30; riders.groomer->set(riders.hours); riders.groomer->update(who, snow, 1 / 30.0); caught = caught || riders.groomer->hit(who); }
+            over += caught;
+        }
+    }
+    CHECK(tried > 30 && over == 0, "nor over anybody else, in bends or beside its middle: %d of %d", over, tried);
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

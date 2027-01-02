@@ -1924,10 +1924,18 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		const board::Photo Photo = *PhotoDue;
 		const FVector Eye = ToUnreal(Photo.eye) * ToCentimetres, Way = (ToUnreal(Photo.target) * ToCentimetres - Eye).GetSafeNormal();
 		const double Late = IsReplay() ? OthersLate / StepSeconds : Blend;
+		if (board::Riders* People = Course->GetRiders()->GetPeople())
+		{
+			People->lens = Photo.closeness();
+		}
 		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Eye, Way, 0.0, Late);
 		Course->GetSnow()->Draw(State, *Course->GetCourse(), Eye, Haze);
 		PhotoCamera->Take(Photo, Photo.slot, Camera->PostProcessSettings);
 		PhotoDue.reset();
+		if (board::Riders* People = Course->GetRiders()->GetPeople())
+		{
+			People->lens = 1.0;
+		}
 		Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), GetCompany(), Camera->GetComponentLocation(), Camera->GetForwardVector(), 0.0, Late);
 	}
 	else if (!bPhotoTried && Timer.finish <= 0.0 && !Course->GetCourse()->photographers().empty())
